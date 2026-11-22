@@ -307,6 +307,18 @@ export default {
   'stut.bigchain.key': 'Press ← to the left edge, then ↑ to drop. What will happen?',
   'stut.bigchain.touch': 'Swipe to the left edge and flick down. What will happen?',
 
+  // story screens
+  'menu.story': 'Story',
+  'menu.story.new': "Hinata and Rin's story (learn to play here)",
+  'menu.story.cont': 'Continue (Chapter {n})',
+  'title.continue': 'Continue (Chapter {n})',
+  'story.next': 'Next',
+  'story.retry': 'Try again',
+  'story.skip': 'Skip this chapter',
+  'story.assist': "The opponent's attacks are a little weaker now",
+  'story.win': 'You win!',
+  'story.lose': 'You lost...',
+
   // settings: language
   'opt.lang': 'Language',
 

@@ -307,6 +307,18 @@ export default {
   'stut.bigchain.key': '←で左はしへ、↑で落としてみて。どうなるかな？',
   'stut.bigchain.touch': '左はしへなぞって、はらってみて。どうなるかな？',
 
+  // 物語の画面
+  'menu.story': 'ストーリー',
+  'menu.story.new': 'ひなたとりんの物語（遊び方もここで）',
+  'menu.story.cont': 'つづきから（第{n}話）',
+  'title.continue': 'つづきから（第{n}話）',
+  'story.next': 'つぎへ',
+  'story.retry': 'もう一回',
+  'story.skip': 'この話をとばす',
+  'story.assist': '相手の攻撃を少し弱くしたよ',
+  'story.win': 'あなたの勝ち！',
+  'story.lose': '負けちゃった…',
+
   // 設定: 言語
   'opt.lang': '言語',
 

@@ -15,10 +15,14 @@ import { loadSettings, saveSettings, KEY_V2 } from './settings.js';
 import { createPractice } from './practice.js';
 import { mountControls } from './controls.js';
 import { loadRecords, saveRecords, recordResult } from './records.js';
-import { TUTORIALS, tutorialCfg } from './tutorial.js';
+import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, storyTutorialCfg } from './tutorial.js';
 import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t } from './i18n.js';
 import { createPlatform } from './platform.js';
+import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, nextStageId, isFresh, stageById } from './story.js';
+import { createShowcase } from './showcase.js';
+import { playScene } from './storyui.js';
+import { createHand } from './hand.js';
 
 // 場とのつなぎ。?pgmock=1 なら Bridge のまね役で Playgama の動きを確かめる（検証用）
 const query = new URLSearchParams(location.search);
@@ -39,8 +43,28 @@ unlockAudioOnGesture(audio);
 audio.setPlatformMute(!pf.audioEnabled());
 pf.onAudio(on => audio.setPlatformMute(!on));
 const phys = createFx();
+// 初めての人（物語の進みも設定も無い）は、題名画面を出さずに物語の 1 話へ。設定を保存する前に見る
+const freshStart = isFresh(store);
+let progress = loadStory(store);
 const settings = loadSettings(store);
 const firstVisit = !store.getItem(KEY_V2);
+
+// ---- 独自のイベント（どこで帰ったかを見る）: 起動・最初の入力・遊んだ分数 ----
+const T0 = performance.now();
+pf.ev('boot', { fresh: freshStart, lang: getLang(), kind: pf.kind });
+let firstInputSent = false;
+const onFirstInput = e => {
+  if (firstInputSent) return;
+  firstInputSent = true;
+  pf.ev('first_input', { dev: e.type === 'keydown' ? 'key' : e.pointerType || 'mouse' });
+};
+addEventListener('pointerdown', onFirstInput, { capture: true, passive: true });
+addEventListener('keydown', onFirstInput, { capture: true, passive: true });
+const PLAY_MIN = [1, 2, 5, 10, 15];
+let playMinNext = 0;
+setInterval(() => {
+  while (playMinNext < PLAY_MIN.length && performance.now() - T0 >= PLAY_MIN[playMinNext] * 60000) pf.ev('play_min', { m: PLAY_MIN[playMinNext++] });
+}, 5000);
 const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 600;
 if (firstVisit && matchMedia('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 if (mobile && settings.mode === '2p') settings.mode = 'cpu';
@@ -92,6 +116,10 @@ let ctrlBack = 'setup';                   // 操作の設定から戻る先
 let cancelRebind = null;                  // 操作の設定のキー割り当て待ちを取り消す（画面を出るとき）
 let tutTimer = 0;                         // あそびかたの「できた！」から次へ進むまでのタイマー
 let vsVoiceTimer = 0;                     // VS 画面の 2P の名乗り
+let story = null;                         // 物語の話の途中 {stage, phase: 'talk'|'tut'|'match'|'result', tries, busy, go}
+let stut = null;                          // 物語の遊び方の課題 {kind, steps, idx, done, events, locked, retryAt, lastInputAt, dev}
+let cpuMatchesDone = 0;                   // 物語の外で最後まで終えた試合（広告の区切りの判定）
+const hand = createHand($('hand'));
 
 // ---- 画面の切り替え ----
 const BACK = { menu: 'title', setup: 'menu', records: 'menu', options: 'menu', tutpick: 'menu' };
@@ -101,11 +129,13 @@ function show(id) {
   screen = id || 'play';
   document.body.dataset.screen = screen;
   // 曲: 試合以外はタイトル曲、試合中は対戦曲（ピンチで切り替え）、結果はジングルだけ
-  if (['title', 'menu', 'setup', 'records', 'options', 'tutpick', 'controls'].includes(screen)) audio.bgm('title');
+  if (['title', 'menu', 'setup', 'records', 'options', 'tutpick', 'controls', 'story'].includes(screen)) audio.bgm('title');
   else if (screen === 'play' && !audio.bgmName) { pinchUntil = 0; audio.bgm('battle'); }
-  // 画面のいちばん大事なボタンにフォーカス（キーボード・パッドですぐ選べる）
+  if (screen !== 'play') hand.stop();
+  // 画面のいちばん大事なボタンにフォーカス（キーボード・パッドですぐ選べる）。会話は Enter/Space で次へ進むので、とばすには当てない
   const el = id && $(id);
-  if (el && !mobile) {
+  if (id === 'story') { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+  else if (el && !mobile) {
     const primary = el.querySelector('.big, .mbtn, .ccard.sel, button');
     if (primary) setTimeout(() => primary.focus({ preventScroll: true }), 30);
   }
@@ -119,8 +149,17 @@ function openScreen(id) {
   if (id === 'setup') renderSetup();
   if (id === 'records') ui.renderRecords($('recBody'), records, LEVEL_NAMES);
   if (id === 'options') ui.renderOptions($('optBody'), settings);
-  if (id === 'title') ui.renderTitleCast($('titleCast'));
+  if (id === 'title') { ui.renderTitleCast($('titleCast')); renderContinue(); }
+  if (id === 'menu') renderContinue();
   show(id);
+}
+// 題名の「つづきから（第 N 話）」とメニューの「ストーリー」の一言
+function renderContinue() {
+  const started = !!store.getItem(STORY_KEY);
+  const n = Math.max(1, STORY.findIndex(s => s.id === progress.current) + 1);
+  $('btnContinue').hidden = !started;
+  $('btnContinue').textContent = t('title.continue', { n });
+  $('menuStorySub').textContent = started ? t('menu.story.cont', { n }) : t('menu.story.new');
 }
 
 // ---- 読み込み ----
@@ -134,7 +173,8 @@ async function boot() {
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(step),
   ]), timeout]);
   $('loadText').textContent = t('load.ready');
-  openScreen('title');
+  if (freshStart) startStory(STORY[0].id);
+  else { openScreen('title'); pf.ready(); }
 }
 
 // ---- キャラ選択 ----
@@ -183,6 +223,7 @@ for (const b of document.querySelectorAll('[data-menu]')) {
     audio.ensure(); audio.move();
     const m = b.dataset.menu;
     if (m === 'cpu' || m === '2p' || m === 'practice') { settings.mode = m; save(); openScreen('setup'); }
+    else if (m === 'story') startStory();
     else if (m === 'tutorial') openScreen('tutpick');
     else openScreen(m);
   };
@@ -227,12 +268,21 @@ function goMenu() {
   audio.loadVoices(CHARACTERS.filter(c => hasVoice(c.id)).map(c => c.id));
   openScreen('menu');
 }
+$('btnContinue').onclick = e => { e.stopPropagation(); audio.ensure(); startStory(); };
 $('btnGo').onclick = () => { audio.ensure(); startFlow(); };
-$('btnAgain').onclick = () => { if (tut) return; rollOpponent(); startMatch(); };
-$('btnSetup').onclick = () => openScreen('setup');
-$('btnMenu').onclick = () => { match = null; openScreen('menu'); };
+$('btnAgain').onclick = () => { if (tut) return; adBreak('again'); rollOpponent(); startMatch(); };
+$('btnSetup').onclick = () => { adBreak('setup'); openScreen('setup'); };
+$('btnMenu').onclick = () => { adBreak('menu'); quitToMenu(); };
+$('btnStoryNext').onclick = () => storyNext();
+$('btnStoryRetry').onclick = () => storyRetry();
+$('btnStorySkip').onclick = () => storySkip();
 $('btnResume').onclick = () => resume();
-$('btnRetry').onclick = () => { if (tut) startTutStep(); else startMatch(); };
+$('btnRetry').onclick = () => {
+  if (stut) startStoryStep();
+  else if (story && story.phase === 'match') runStoryMatch();
+  else if (tut) startTutStep();
+  else startMatch();
+};
 $('btnQuit').onclick = () => quitToMenu();
 $('btnMute').onclick = () => { audio.ensure(); $('btnMute').textContent = t(audio.toggle() ? 'bar.soundOff' : 'bar.soundOn'); };
 applyTexts();
@@ -247,10 +297,213 @@ $('btnTutSkip').onclick = () => tut && nextTutStep();
 $('btnTutQuit').onclick = () => quitToMenu();
 
 function quitToMenu() {
-  clearTimeout(tutTimer); clearTimeout(vsVoiceTimer); audio.stopVoices();
-  match = null; tut = null; starting = false;
+  clearTimeout(tutTimer); clearTimeout(vsVoiceTimer); clearTimeout(vsTimer); audio.stopVoices();
+  match = null; tut = null; starting = false; story = null; stut = null;
+  hand.stop(); $('tutLine').hidden = true;
   $('practiceBar').hidden = true; $('tutBar').hidden = true;
+  setResultMode(null);
   openScreen('menu');
+}
+
+// 広告の区切り: 結果のあとのボタンを押した瞬間だけ。物語の 1 話を勝ち終えるまで（物語の外では試合を 1 回終えるまで）は呼ばない。
+// 間隔と回数は Bridge が決める（自分で時計や回数を数えない）
+function adBreak(place) {
+  if (!progress.cleared.includes(STORY[0].id) && cpuMatchesDone === 0) return;
+  pf.interstitial(place);
+  pf.ev('ad', { place });
+}
+
+// ---- 物語 ----
+// 流れ: 会話（intro）→ 遊び方の課題（1 話だけ）→ 会話（preMatch）→ 試合 → 結果 →「つぎへ」で会話（outroWin）→ 次の話
+const storyLabels = st => [CHAR[st.hero].name, CHAR[st.opp].name];
+async function talk(lines, part) {
+  if (!story || !lines || !lines.length) return 'done';
+  const st = story.stage;
+  show('story');
+  const how = await playScene($('story'), lines, { left: st.hero, right: st.opp, onLine: () => pf.ready() });
+  if (how === 'skipped' && story && story.stage === st) pf.ev('talk_skip', { id: st.id, part });
+  return how;
+}
+async function startStory(id = progress.current) {
+  const st = stageById(id) || STORY[0];
+  clearTimeout(tutTimer); clearTimeout(vsTimer); hand.stop(); audio.stopVoices();
+  match = null; tut = null; stut = null; starting = false;
+  $('practiceBar').hidden = true; $('tutBar').hidden = true; $('tutLine').hidden = true;
+  progress = startStage(progress, st.id); saveStory(store, progress);
+  const me = { stage: st, phase: 'talk', tries: 0, busy: true, go: null };
+  story = me;
+  audio.loadVoices([st.hero, st.opp].filter(hasVoice));
+  await talk(st.intro, 'intro');
+  if (story !== me) return;   // 会話の途中でメニューへ戻った
+  if (st.tutorial) startStoryTutorial(); else afterTutorial();
+}
+async function afterTutorial() {
+  const me = story;
+  await talk(me.stage.preMatch, 'pre');
+  if (story !== me) return;
+  runStoryMatch();
+}
+
+// 遊び方の課題（遊びながら覚える）。盤の外に 1 行、あとは手本の手と落ちる場所の影
+function startStoryTutorial() {
+  story.phase = 'tut';
+  const kind = story.stage.tutorial;
+  stut = { kind, steps: STORY_TUTORIAL[kind], idx: 0 };
+  startStoryStep();
+}
+function startStoryStep() {
+  clearTimeout(tutTimer);
+  const st = stut.steps[stut.idx], sg = story.stage;
+  const cfg = storyTutorialCfg(CFG, st);
+  const seed = 11 + stut.idx;
+  match = st.showcase ? createShowcase({ cfg, kind: stut.kind, seed, setup: st.setup }) : createPractice({ cfg, kind: stut.kind, seed, setup: st.setup });
+  Object.assign(stut, { events: [], done: false, locked: false, retryAt: 0, lastInputAt: performance.now(), dev: null });
+  const ids = st.showcase ? [sg.hero, sg.opp] : [sg.hero, null];
+  ais = st.showcase ? [null, null] : [null];
+  labels = st.showcase ? storyLabels(sg) : [CHAR[sg.hero].name];
+  humans = [0]; playChars = ids;
+  const keep = stut;
+  beginPlay(ids, 0, false);
+  stut = keep;
+  $('practiceBar').hidden = true; $('tutBar').hidden = true;
+  refreshStoryHelp();
+  pf.ev('tut', { stage: sg.id, step: st.id, s: 'show' });
+}
+// 盤の外の 1 行と手本の手を、最後に触った入力（マウス・キー・指）に合わせて出し直す
+function refreshStoryHelp() {
+  if (!stut) return;
+  const st = stut.steps[stut.idx];
+  stut.dev = lastDevice;
+  $('tutLine').textContent = t(`${st.line}.${lastDevice}`);
+  $('tutLine').hidden = false;
+  if (!stut.done) hand.play(st.demo, lastDevice, handWhere);
+}
+function handWhere(col, row) {
+  const L = renderer.layout?.boards[0];
+  if (!L) return null;
+  const r = canvas.getBoundingClientRect();
+  return { x: r.left + L.X + (col + 0.5) * L.s, y: r.top + L.Y + (row - 0.5) * L.s };
+}
+function checkStoryTut(ev, humanInput) {
+  if (!stut || stut.done) return;
+  const now = performance.now();
+  if (humanInput) { stut.lastInputAt = now; if (hand.playing) hand.stop(); }
+  else if (!hand.playing && now - stut.lastInputAt > 6000) refreshStoryHelp();   // 6 秒さわらなければ、もう一度見せる
+  if (stut.dev !== lastDevice) refreshStoryHelp();
+  stut.events.push(...ev);
+  const st = stut.steps[stut.idx], b = match.players[0].board;
+  if (st.goal(b, stut.events)) { storyStepDone(st); return; }
+  // 置いたのに達成していない: 盤が落ち着いて次の組が出たら、何も言わずに同じ課題をやり直す（手本ももう一度）
+  if (ev.some(e => e.type === 'lock' && e.p === 0)) stut.locked = true;
+  if (stut.locked && !stut.retryAt && b.phase === 'fall' && b.piece) stut.retryAt = now + 450;
+  if (stut.retryAt && now >= stut.retryAt) startStoryStep();
+}
+function storyStepDone(st) {
+  stut.done = true;
+  hand.stop();
+  pf.ev('tut', { stage: story.stage.id, step: st.id, s: 'done' });
+  const f = $('okFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  audio.move();
+  const keep = stut;
+  // 大連鎖は、相手におじゃまが降り切るまで見せてから
+  tutTimer = setTimeout(() => {
+    if (stut !== keep) return;
+    stut.idx++;
+    if (stut.idx < stut.steps.length) { startStoryStep(); return; }
+    stut = null; $('tutLine').hidden = true; hand.stop();
+    match = null;
+    afterTutorial();
+  }, st.showcase ? 2800 : 900);
+}
+
+// 試合。2 回負けたら相手の攻撃を 1 段弱く（手加減）、s1 は VS を出さずに よーい だけ
+function runStoryMatch() {
+  const st = story.stage;
+  clearTimeout(vsTimer);
+  story.phase = 'match'; story.tries++; story.busy = false;
+  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+  const assist = assistFor(progress, st.id);
+  match = createMatch({ cfg: CFG, kinds: [st.heroKind, st.oppKind], seeds: [seed, seed + 7919], handicap: [0, -assist], cpuAtk: [1, cpuAtkOf(st.oppKind, st.level)], setups: [st.setup || null, null] });
+  ais = [null, makeAI(st.oppKind, st.level, seed)];
+  labels = storyLabels(st);
+  humans = [0]; playChars = [st.hero, st.opp];
+  story.matchAt = performance.now();
+  pf.ev('stage_start', { id: st.id, try: story.tries, assist });
+  const me = story;
+  let went = false;
+  const go = () => {
+    if (went || story !== me) return;
+    went = true; me.go = null; clearTimeout(vsTimer);
+    beginPlay(playChars, 1.6, false);
+    if (assist) ui.toast(t('story.assist'), 1800);
+  };
+  if (st.id === STORY[0].id) { go(); return; }
+  me.go = go;
+  ui.setupVS(playChars, storyLabels(st));
+  show('vs');
+  audio.voice(0, st.hero, 'select');
+  vsTimer = setTimeout(go, settings.reduceMotion ? 900 : 2300);
+}
+const vsGo = () => (story && story.go ? story.go() : startMatch());
+
+function finishStage(r) {
+  const st = story.stage;
+  const res = r.winner === 0 ? 'win' : r.winner === 1 ? 'lose' : 'draw';
+  const sec = Math.round(r.frames / 60);
+  progress = recordStage(progress, st.id, res); saveStory(store, progress);
+  pf.ev('stage_end', { id: st.id, res, sec, try: story.tries });
+  story.phase = 'result'; story.busy = false;
+  if (res === 'win') audio.win(); else audio.lose();
+  charas.finish(match, performance.now() / 1000);
+  const w = r.winner === -1 ? null : r.winner;
+  ui.renderResult({
+    title: t(res === 'win' ? 'story.win' : 'story.lose'), best: [], statsHtml: statsHtmlOf(r),
+    win: w === null ? { id: playChars[0], expr: 'normal' } : { id: playChars[w], expr: 'win' },
+    lose: w === null ? { id: playChars[1], expr: 'normal' } : { id: playChars[1 - w], expr: 'lose' },
+  });
+  setResultMode('story', res);
+  setTimeout(() => { if (story && story.phase === 'result') show('result'); }, 900);
+}
+// 結果の画面のボタン: 物語（勝ち→つぎへ、負け→コツ・もう一回・3 回負けたら とばす）と、ふつうの対戦
+function setResultMode(mode, res) {
+  const isStory = mode === 'story';
+  $('btnAgain').hidden = isStory; $('btnSetup').hidden = isStory;
+  $('btnStoryNext').hidden = !(isStory && res === 'win');
+  $('btnStoryRetry').hidden = !(isStory && res !== 'win');
+  $('btnStorySkip').hidden = !(isStory && res !== 'win' && canSkip(progress, story.stage.id));
+  $('resultTip').hidden = !(isStory && res !== 'win');
+  if (isStory && res !== 'win') $('resultTip').textContent = t(story.stage.tipsKey);
+}
+async function storyNext() {
+  if (!story || story.busy || story.phase !== 'result') return;
+  story.busy = true;
+  const me = story, st = me.stage;
+  adBreak('stage_next');
+  await talk(st.outroWin, 'win');
+  if (story !== me) return;
+  goNextStage(st.id);
+}
+function goNextStage(id) {
+  const next = nextStageId(id);
+  if (next) { startStory(next); return; }
+  // M1 はここまで（2 話のあと）
+  quitToMenu();
+  ui.toast(t('story.m1end'), 3200);
+}
+function storyRetry() {
+  if (!story || story.busy || story.phase !== 'result') return;
+  story.busy = true;
+  adBreak('stage_retry');
+  runStoryMatch();
+}
+function storySkip() {
+  if (!story || story.busy || story.phase !== 'result') return;
+  story.busy = true;
+  const id = story.stage.id;
+  progress = skipStage(progress, id); saveStory(store, progress);
+  pf.ev('stage_skip', { id });
+  adBreak('stage_skip');
+  goNextStage(id);
 }
 
 // CPU戦の相手が「おまかせ」なら、試合ごとに選び直す
@@ -275,7 +528,7 @@ function startFlow() {
   clearTimeout(vsTimer);
   vsTimer = setTimeout(() => startMatch(), settings.reduceMotion ? 900 : 2300);
 }
-$('vs').addEventListener('click', () => { if (screen === 'vs') startMatch(); });
+$('vs').addEventListener('click', () => { if (screen === 'vs') vsGo(); });
 
 function startMatch(demo = false, seedFix = null) {
   clearTimeout(vsTimer);
@@ -385,7 +638,7 @@ addEventListener('keydown', e => {
   if (screen === 'pause' && pauseKey) { resume(); return; }
   if (screen === 'loading') return;
   if (screen === 'title') { if (!/^(Shift|Control|Alt|Meta|Tab|CapsLock|F\d+$)/.test(e.code)) goMenu(); return; }
-  if (screen === 'vs') { if (['Enter', 'Space', 'Escape'].includes(e.code)) startMatch(); return; }
+  if (screen === 'vs') { if (['Enter', 'Space', 'Escape'].includes(e.code)) vsGo(); return; }
   if (screen === 'controls' && controls.waiting) return;
   // メニュー類: 矢印で選び、Enter/Space で決定（ボタンの標準動作）、Escape で戻る
   const root = $(screen);
@@ -409,7 +662,7 @@ function padMenu() {
   const pr = n => input.padPressed(0, n) || input.padPressed(1, n);
   const root = $(screen);
   if (screen === 'title' && (pr('a') || pr('pause'))) goMenu();
-  else if (screen === 'vs' && (pr('a') || pr('pause'))) startMatch();
+  else if (screen === 'vs' && (pr('a') || pr('pause'))) vsGo();
   else if (screen === 'pause' && pr('pause')) resume();
   else if (root) {
     const f0 = document.activeElement;
@@ -426,9 +679,21 @@ function padMenu() {
   input.endFrame();
 }
 
+// 結果の画面の成績（両方の盤）
+function statsHtmlOf(r) {
+  const sec = Math.round(r.frames / 60);
+  return match.players.map((p, i) => `
+    <div class="stat"><b>${t('stat.head', { label: labels[i], name: CHAR[playChars[i]].name, faction: kindName(p.kind) })}</b>
+    <span>${t('stat.chain', { n: stats[i].maxChain })}</span><span>${t('stat.sent', { n: Math.round(p.sent) })}</span><span>${t('stat.offsets', { n: stats[i].offsets || 0 })}</span></div>`).join('')
+    + `<div class="stat time">${t('stat.time', { m: Math.floor(sec / 60), s: sec % 60 })}</div>`;
+}
+
 function finish() {
+  if (story && story.phase === 'match') { finishStage(match.result); return; }
   const r = match.result;
   const cpu = settings.mode === 'cpu';
+  cpuMatchesDone++;
+  setResultMode(null);
   let title;
   if (r.winner === -1) title = t('result.draw');
   else if (cpu) title = t(r.winner === 0 ? 'result.youWin' : 'result.cpuWin');
@@ -449,11 +714,7 @@ function finish() {
   } else if (cpu && r.winner === 1) {
     badges.push(tipOf(match.players[0].kind));
   }
-  const sec = Math.round(r.frames / 60);
-  const statsHtml = match.players.map((p, i) => `
-    <div class="stat"><b>${t('stat.head', { label: labels[i], name: CHAR[playChars[i]].name, faction: kindName(p.kind) })}</b>
-    <span>${t('stat.chain', { n: stats[i].maxChain })}</span><span>${t('stat.sent', { n: Math.round(p.sent) })}</span><span>${t('stat.offsets', { n: stats[i].offsets || 0 })}</span></div>`).join('')
-    + `<div class="stat time">${t('stat.time', { m: Math.floor(sec / 60), s: sec % 60 })}</div>`;
+  const statsHtml = statsHtmlOf(r);
   const w = r.winner === -1 ? null : r.winner;
   ui.renderResult({
     title, best: badges, statsHtml,
@@ -584,7 +845,7 @@ canvas.addEventListener('pointercancel', endDrag);
 // 初めて予告が出たときの一言（最初の3試合ぶんだけ。チュートリアル中は出さない）
 let hintShownThisMatch = null;
 function hintOffset() {
-  if (tut || !match || hintShownThisMatch === match || !humans.length) return;
+  if (tut || stut || !match || hintShownThisMatch === match || !humans.length) return;
   const pl = match.players[humans[0]];
   if (!pl || pl.pending.D <= 0) return;
   hintShownThisMatch = match;
@@ -596,6 +857,8 @@ function hintOffset() {
 
 // あそびかたの説明の札が盤の上を隠さないように空ける高さ（スマホ・幅1300px未満のPCでは札が上に出る）
 function tutReserve() {
+  // 物語の遊び方: 盤の外の 1 行の下から盤を始める
+  if (stut && !$('tutLine').hidden) return Math.max(0, $('tutLine').getBoundingClientRect().bottom - 56 + 8);
   if (!tut) return 0;
   const bar = $('tutBar');
   if (mobile) return bar.offsetHeight + 6;
@@ -620,6 +883,7 @@ function simulate(n, t) {
       const m = mouse.next(match.players[0].board), o = inputs[0];
       for (const k2 of ['left', 'right', 'up', 'a', 'b']) o[k2] = o[k2] || m[k2];
     }
+    const humanInput = !ais[0] && Object.values(inputs[0]).some(Boolean);
     input.endFrame();
     const pre = phys.snapshot(match);
     const ev = match.step(inputs);
@@ -635,7 +899,8 @@ function simulate(n, t) {
     audio.onEvents(ev, humans, match);
     buzz(ev);
     checkTutorial(ev);
-    if (match.result) finish();
+    checkStoryTut(ev, humanInput);
+    if (match && match.result) finish();
   }
 }
 
@@ -663,7 +928,7 @@ function inDanger(pl) {
   return false;
 }
 function updatePinch(t) {
-  if (!match || match.result || tut) return;
+  if (!match || match.result || tut || stut) return;
   const watch = (humans.length ? humans : [0, 1]).filter(p => p < match.players.length);
   if (watch.some(p => inDanger(match.players[p]))) pinchUntil = t + 3;
   const name = t < pinchUntil ? 'pinch' : 'battle';
@@ -694,6 +959,15 @@ window.__tn = {
   // reserve: 盤の上に空ける高さ（紹介動画の字幕の置き場所）
   advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
   get lastDevice() { return lastDevice; }, mouse,
+  // 検証用: 物語の進みと、いまの話・場面・課題
+  get story() {
+    return {
+      progress: JSON.parse(JSON.stringify(progress)),
+      stage: story ? story.stage.id : null, phase: story ? story.phase : null, tries: story ? story.tries : 0,
+      stut: stut ? { idx: stut.idx, step: stut.steps[stut.idx].id, done: stut.done } : null,
+    };
+  },
+  startStory,
   // 検証用: 盤の位置（ページの座標。X・Y=左上、s=1 マス）
   boardBox(p = 0) { const L = renderer.layout?.boards[p]; if (!L) return null; const r = canvas.getBoundingClientRect(); return { X: r.left + L.X, Y: r.top + L.Y, s: L.s }; },
 };

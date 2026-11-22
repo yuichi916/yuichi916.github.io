@@ -3,7 +3,7 @@ const JP = /[぀-ヿ一-鿿]/;
 
 // 調べるゲームのファイル（assets/tsunagu-naraberu/ からの名前）
 export const SCAN_FILES = ['ui.js', 'controls.js', 'app.js', 'render.js', 'chara.js', 'characters.js', 'tutorial.js',
-  'audio.js', 'input.js', 'settings.js', 'records.js', 'practice.js'];
+  'audio.js', 'input.js', 'settings.js', 'records.js', 'practice.js', 'platform.js', 'story.js', 'showcase.js', 'storyui.js', 'hand.js'];
 
 // 画面に出さない内部の名前（CPU の段。表示は t('level.<名前>')）。これだけは文字列のまま使ってよい
 export const INTERNAL = new Set(['はじめて', 'かんたん', 'やさしい', 'ふつう', 'つよい', 'おに']);
