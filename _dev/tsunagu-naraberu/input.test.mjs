@@ -7,7 +7,7 @@ import { createNaraberu, fillFromRows, BOTTOM } from '../../assets/tsunagu-narab
 const listeners = {};
 globalThis.addEventListener = (t, f) => { (listeners[t] ||= []).push(f); };
 const fire = (t, code, repeat = false) => (listeners[t] || []).forEach(f => f({ code, repeat }));
-const { createInput, touchDragStep, createTsunaguMouse } = await import('../../assets/tsunagu-naraberu/input.js');
+const { createInput, touchDragStep, createTsunaguMouse, boundaryHit, createRaiseHold, startNaraberuPointer } = await import('../../assets/tsunagu-naraberu/input.js');
 
 test('レビュー7: reset() で、止まっている間に押したキーとタッチが捨てられる', () => {
   const inp = createInput();
@@ -249,4 +249,31 @@ test('pad: 振動（対応していれば dual-rumble、無ければ何もしな
   assert.deepEqual(calls, [['dual-rumble', 120]]);
   inp.pollPads(() => [pad()]);
   assert.doesNotThrow(() => inp.rumble(0, 120, 0.8));
+});
+
+// ---- ならべる派のマウス: 境目のクリック・右ボタンでせり上げ ----
+test('boundaryHit: 列の境目の近くだけ（左右のはしは境目ではない）', () => {
+  assert.equal(boundaryHit(40, 40), 0);
+  assert.equal(boundaryHit(40 * 2.5, 40), null);
+  assert.equal(boundaryHit(40 * 2.9, 40), 2);
+  assert.equal(boundaryHit(40 * 5 + 5, 40), 4);
+  assert.equal(boundaryHit(3, 40), null);
+  assert.equal(boundaryHit(40 * 6, 40), null);
+  assert.equal(boundaryHit(40 * 1.3, 40), null);
+});
+test('境目で押してドラッグしたら入れ替えは 1 回（境目なら入れ替えだけ、ほかはつかむだけ）', () => {
+  const a = startNaraberuPointer(80, 50, 40);
+  assert.deepEqual(a, { swapAt: { x: 1, row: 1 } });
+  const b = startNaraberuPointer(100, 50, 40);
+  assert.deepEqual(b, { drag: { x: 2, row: 1 } });
+  assert.equal(startNaraberuPointer(-30, 50, 40), null);
+  assert.equal(startNaraberuPointer(250, 50, 40), null);
+});
+test('naraberu mouse: 外で離しても止まる', () => {
+  const h = createRaiseHold();
+  assert.equal(h.held, false);
+  h.down('mouse'); h.down('button'); h.up('button');
+  assert.equal(h.held, true);
+  h.up('mouse'); assert.equal(h.held, false);
+  h.down('mouse'); h.clear(); assert.equal(h.held, false);
 });

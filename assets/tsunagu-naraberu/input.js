@@ -166,6 +166,34 @@ export function touchDragStep(b, drag) {
   return true;
 }
 
+// ならべる派のマウス: px（盤の左はしからの横の位置）が列 c と c+1 の境目から tol マス以内なら c（0〜4）。左右のはしは境目ではない
+export function boundaryHit(px, cell, tol = 0.22) {
+  const k = Math.round(px / cell);
+  if (k < 1 || k > COLS - 1) return null;
+  return Math.abs(px - k * cell) <= tol * cell ? k - 1 : null;
+}
+
+// 盤の上で押したとき: 境目なら「その 2 枚を入れ替える」、ほかは「そのパネルをつかむ」のどちらか一方だけ。盤の外なら null
+// px・py は盤の左上（せり上がりの分を足した位置）からの距離。row は見える盤の上から 0 段目
+export function startNaraberuPointer(px, py, cell) {
+  if (px < 0 || px >= COLS * cell) return null;
+  const row = Math.floor(py / cell);
+  const c = boundaryHit(px, cell);
+  return c !== null ? { swapAt: { x: c, row } } : { drag: { x: Math.floor(px / cell), row } };
+}
+
+// せり上げを押している間: 右ボタン（mouse）と盤の横のボタン（button）のどちらかが押されていれば held。
+// 盤の外で離した・窓が隠れた・試合が終わったときは clear で必ず離す
+export function createRaiseHold() {
+  const on = new Set();
+  return {
+    down(src) { on.add(src); },
+    up(src) { on.delete(src); },
+    clear() { on.clear(); },
+    get held() { return on.size > 0; },
+  };
+}
+
 // つなぐ派のマウス操作（パソコン）: 狙った列へ組を 1 刻み 1 列ずつ寄せ、着いたら落とす。回すのは寄せるより先。
 // aim(列)=マウスの横の位置、rotate('a'|'b')=右クリック・ホイール・組の上のクリック、drop()=左クリック、cancel()=キーを押した
 export function createTsunaguMouse() {

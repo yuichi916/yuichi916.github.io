@@ -172,13 +172,23 @@ function drawNextAndScore(ctx, b, sc, X, Y, s, side, now) {
 }
 
 // ---- 盤 ----
-function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false) {
+function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimCol = null) {
   const g = b.grid;
   const popping = new Set((b.popping || []).map(([x, y]) => y * 6 + x));
   const popGar = new Set((b.poppingGarbage || []).map(([x, y]) => y * 6 + x));
   const flash = !CALM && b.phase === 'pop' && Math.floor(b.timer / 4) % 2 === 0;
   const popU = b.phase === 'pop' ? 1 - b.timer / popFrames : 0;   // 消える動きの進み 0→1
   const vis = (x, y) => (fx && fx.tsunaguCell(p, x, y)) || null;
+  // マウスで狙っている列の薄い帯（どの列を狙っているか。落ちる場所は影で出す）
+  if (aimCol !== null && aimCol >= 0 && aimCol < 6) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,243,168,.07)';
+    ctx.fillRect(X + aimCol * s, Y, s, s * 12);
+    ctx.fillStyle = 'rgba(255,243,168,.28)';
+    ctx.fillRect(X + aimCol * s, Y, Math.max(1, s * 0.04), s * 12);
+    ctx.fillRect(X + (aimCol + 1) * s - Math.max(1, s * 0.04), Y, Math.max(1, s * 0.04), s * 12);
+    ctx.restore();
+  }
   // つながりの橋
   for (let y = 1; y <= 12; y++) for (let x = 0; x < 6; x++) {
     const c = g[y][x];
@@ -661,7 +671,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       if (pl.kind === 'tsunagu') {
         const dt = pl.board.isDead() && deadAt[p] ? now - deadAt[p] : 0;
         if (dt > 0.35 && !CALM) ctx.translate(0, Math.min(s * 14, (dt - 0.35) ** 2 * s * 26));
-        drawTsunagu(ctx, pl.board, X, Y, s, now, p, phys, Math.round(match.cfg.tsunaguPopSec * 60), !!(opts.ghost && opts.ghost.includes(p)));
+        drawTsunagu(ctx, pl.board, X, Y, s, now, p, phys, Math.round(match.cfg.tsunaguPopSec * 60), !!(opts.ghost && opts.ghost.includes(p)), p === 0 ? opts.aimCol ?? null : null);
       }
       else drawNaraberu(ctx, pl.board, X, Y, s, now, p, phys, match.cfg);
       ctx.restore();
