@@ -29,6 +29,8 @@ export function pickLang({ bridge = null, query = null, saved = null, nav = null
 export function applyDom(root = globalThis.document) {
   if (!root) return;
   for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  // 太字やキーの印を含む文。中身は辞書（自分で書いた固定の文）だけなので innerHTML でよい
+  for (const el of root.querySelectorAll('[data-i18n-html]')) el.innerHTML = t(el.dataset.i18nHtml);
   for (const el of root.querySelectorAll('[data-i18n-attr]')) {
     for (const pair of el.dataset.i18nAttr.split(';')) {
       const [attr, key] = pair.split(':').map((s) => s.trim());

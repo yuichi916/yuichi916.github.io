@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import JA from '../../assets/tsunagu-naraberu/text-ja.js';
 import EN from '../../assets/tsunagu-naraberu/text-en.js';
-import { LANGS, setLang, getLang, t, pickLang, hasKey } from '../../assets/tsunagu-naraberu/i18n.js';
+import { LANGS, setLang, getLang, t, pickLang, hasKey, applyDom } from '../../assets/tsunagu-naraberu/i18n.js';
 
 test('i18n: ja と en のキーが同じ', () => assert.deepEqual(Object.keys(JA).sort(), Object.keys(EN).sort()));
 
@@ -23,6 +23,16 @@ test('i18n: LANGS は en が先・getLang は今の言語・hasKey', () => {
   setLang('xx'); assert.equal(getLang(), 'en');
   assert.equal(hasKey('test.hello'), true);
   assert.equal(hasKey('no.such.key'), false);
+});
+
+test('applyDom: 文字・HTML・属性を辞書から入れる', () => {
+  const el = (dataset) => ({ dataset, textContent: '', innerHTML: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } });
+  const a = el({ i18n: 'test.hello' }), h = el({ i18nHtml: 'test.hello' }), at = el({ i18nAttr: 'alt:test.hello; title:test.hello' });
+  const root = { querySelectorAll: (s) => ({ '[data-i18n]': [a], '[data-i18n-html]': [h], '[data-i18n-attr]': [at] })[s] };
+  setLang('en'); applyDom(root);
+  assert.equal(a.textContent, 'Hello, {name}');
+  assert.equal(h.innerHTML, 'Hello, {name}');
+  assert.deepEqual(at.attrs, { alt: 'Hello, {name}', title: 'Hello, {name}' });
 });
 
 test('pickLang: Bridge があればそれだけで決める', () => {

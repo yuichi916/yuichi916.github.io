@@ -17,6 +17,7 @@ import { mountControls } from './controls.js';
 import { loadRecords, saveRecords, recordResult } from './records.js';
 import { TUTORIALS, tutorialCfg } from './tutorial.js';
 import * as ui from './ui.js';
+import { setLang, getLang, pickLang, applyDom } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('stage');
@@ -24,6 +25,10 @@ const input = createInput();
 const audio = createAudio();
 const phys = createFx();
 const store = (() => { try { return window.localStorage; } catch { return null; } })();
+// 言語: ?lang= → 保存 → ブラウザ → en（Bridge の言語は Task 4 で足す）
+setLang(pickLang({ query: new URLSearchParams(location.search).get('lang'), saved: (() => { try { return store && store.getItem('tn-lang'); } catch { return null; } })(), nav: navigator.language }));
+document.documentElement.lang = getLang();
+applyDom();
 const settings = loadSettings(store);
 const firstVisit = !(() => { try { return store && store.getItem(KEY_V2); } catch { return null; } })();
 const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 600;
