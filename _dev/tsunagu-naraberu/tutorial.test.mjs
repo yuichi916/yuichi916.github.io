@@ -108,3 +108,45 @@ test('物語の課題は 置く → つなげる → 大連鎖（大連鎖だけ
 test('物語の課題の盤: 勝手に落ちるのは遅い', () => {
   assert.ok(storyTutorialCfg(CFG, STORY_TUTORIAL.tsunagu[0]).tsunaguFallSec > CFG.tsunaguFallSec);
 });
+
+// ---- りんの 1 話の課題（ならべる派）: 手本（swap・raise）どおりに動かすと達成 ----
+const { TOP: NTOP } = await import('../../assets/tsunagu-naraberu/naraberu.js');
+const storyMakeN = (st) => (st.showcase
+  ? createShowcase({ cfg: storyTutorialCfg(CFG, st), kind: 'naraberu', oppKind: 'naraberu', seed: 1, setup: st.setup })
+  : createPractice({ cfg: storyTutorialCfg(CFG, st), kind: 'naraberu', seed: 1, setup: st.setup }));
+function storyRunN(m, demo, frames) {
+  const ev = [];
+  for (const d of demo || []) {
+    if (d.act === 'swap') { m.players[0].board.cursor = { x: d.x, y: NTOP + d.row - 1 }; ev.push(...m.step([{ ...NONE, a: true }])); }
+    else if (d.act === 'raise') for (let f = 0; f < d.frames; f++) ev.push(...m.step([{ ...NONE, bHeld: true }]));
+  }
+  for (let f = 0; f < frames; f++) ev.push(...m.step([NONE]));
+  return ev;
+}
+STORY_TUTORIAL.naraberu.forEach((st, i) => {
+  test(`物語の課題 naraberu ${i + 1} ${st.id}: 始めは未達、demo のとおりで達成`, () => {
+    assert.equal(st.goal(storyMakeN(st).players[0].board, []), false, '始めた直後は未達');
+    const idle = storyRunN(storyMakeN(st), [], 60);
+    assert.equal(st.goal(storyMakeN(st).players[0].board, idle), false, '何もしないで達成しない');
+    const m = storyMakeN(st);
+    const ev = storyRunN(m, st.demo, 400);
+    assert.equal(st.goal(m.players[0].board, ev), true, 'demo で達成');
+    for (const dev of ['mouse', 'key', 'touch', 'pad']) assert.ok(`${st.line}.${dev}` in JA && `${st.line}.${dev}` in EN, `${st.line}.${dev}`);
+  });
+});
+test('物語の課題 naraberu は 入れ替え → 3 つ並べる → 大連鎖（見せる相手つき）→ せり上げ', () => {
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => s.id), ['swap', 'line3', 'bigchain', 'raise']);
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => !!s.showcase), [false, false, true, false]);
+});
+test('つなぐ派の物語の課題にもコントローラーの文がある', () => {
+  for (const st of STORY_TUTORIAL.tsunagu) assert.ok(`${st.line}.pad` in JA && `${st.line}.pad` in EN, st.line);
+});
+test('メニューの「あそびかた」の全課題に、マウスとコントローラーの文がある（en に日本語なし）', () => {
+  for (const kind of ['tsunagu', 'naraberu']) TUTORIALS[kind].forEach((step, k) => {
+    for (const f of ['textMouse', 'textPad']) {
+      const key = `tut.${kind}.${k}.${f}`;
+      assert.ok(key in JA && key in EN, key);
+      assert.doesNotMatch(EN[key], /[぀-ヿ一-鿿]/, key);
+    }
+  });
+});

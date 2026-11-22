@@ -1,36 +1,49 @@
-// 手本の手: 遊び方の課題で、マウスの矢印・指・キーが「動かす → 押す」をやって見せる（文字は出さない）。
-// play(demo, device, where): demo=[{act:'aim', col}|{act:'drop'}|{act:'rotate'}]、device='mouse'|'key'|'touch'、
-// where(col, row) → 画面の座標 {x, y}（毎コマ呼ぶので、窓の大きさが変わっても盤についてくる）。くり返し見せ、stop() で止める
+// 手本の手: 遊び方の課題で、マウスの矢印・指・キー・コントローラーのボタンが「動かす → 押す」をやって見せる（文字の説明は出さない）。
+// play(demo, device, where, { padLabel }): demo=[{act:'aim', col}|{act:'drop'}|{act:'rotate'}（つなぐ派）
+//   | {act:'swap', x, row, grab}|{act:'raise', frames}（ならべる派）]、device='mouse'|'key'|'touch'|'pad'、
+// where(col, row) → 画面の座標 {x, y}（col は列の番号、row は見える盤の上から 1 段目＝1。毎コマ呼ぶので窓の大きさが変わってもついてくる）。
+// padLabel(name) → コントローラーのボタンの札の字（A・×など）。くり返し見せ、stop() で止める
 const SPAWN_COL = 2;   // 組が出てくる列
 const HOVER_ROW = 6;   // 手が動く高さ（盤の中ほど）
 const LEAD = 0.35, TAIL = 0.9;
-const DUR = { move: 1.0, key: 0.45, click: 0.5, flick: 0.55 };
+const DUR = { move: 1.0, key: 0.45, click: 0.5, flick: 0.55, drag: 1.1 };
 
 const ICON = {
   mouse: '<svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path d="M5 2.5l14.5 8.3-6.2 1.6-3.6 6.8z" fill="#fff" stroke="#140f26" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   touch: '<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M9 11V4.5a1.6 1.6 0 0 1 3.2 0V10l.1-1.3a1.5 1.5 0 0 1 3 .2v1.4l.1-.8a1.5 1.5 0 0 1 3 .3V15c0 3.6-2.4 6.5-6 6.5h-.6c-2 0-3.4-.9-4.5-2.5L4.4 14a1.5 1.5 0 0 1 2.4-1.8L9 14.5" fill="#fff" stroke="#140f26" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+  // 右ボタンを押しているマウス（せり上げ）
+  mouseR: '<svg viewBox="0 0 24 32" width="34" height="44" aria-hidden="true"><rect x="2" y="2" width="20" height="28" rx="10" fill="#fff" stroke="#140f26" stroke-width="1.8"/><path d="M12 2v11h10V12A10 10 0 0 0 12 2z" fill="#ffcf3f" stroke="#140f26" stroke-width="1.5"/><path d="M2 13h20" stroke="#140f26" stroke-width="1.5"/></svg>',
 };
 
-function build(demo, device) {
+function build(demo, device, padLabel) {
+  const keyLike = device === 'key' || device === 'pad';
+  const btn = (keyName, padName) => (device === 'pad' ? padLabel(padName) : keyName);
   const segs = [];
   let col = SPAWN_COL;
   for (const d of demo) {
     if (d.act === 'aim') {
-      if (device === 'key') {
+      if (keyLike) {
         const glyph = d.col < col ? '←' : '→';
         for (let i = 1; i <= Math.abs(d.col - col); i++) segs.push({ kind: 'key', glyph, col: col + Math.sign(d.col - col) * i });
       } else segs.push({ kind: 'move', from: col, to: d.col });
       col = d.col;
     } else if (d.act === 'drop') {
-      segs.push(device === 'key' ? { kind: 'key', glyph: '↑', col } : device === 'touch' ? { kind: 'flick', col } : { kind: 'click', col });
+      segs.push(keyLike ? { kind: 'key', glyph: '↑', col } : device === 'touch' ? { kind: 'flick', col } : { kind: 'click', col });
     } else if (d.act === 'rotate') {
-      segs.push(device === 'key' ? { kind: 'key', glyph: 'X', col } : { kind: 'click', col, row: 1.5 });
+      segs.push(keyLike ? { kind: 'key', glyph: btn('X', 'B'), col } : { kind: 'click', col, row: 1.5 });
+    } else if (d.act === 'swap') {
+      const from = d.grab === 'right' ? d.x + 1 : d.x, to = d.grab === 'right' ? d.x : d.x + 1;
+      segs.push(keyLike ? { kind: 'key', glyph: btn('F', 'A'), col: d.x + 0.5, row: d.row } : { kind: 'drag', from, to, row: d.row });
+    } else if (d.act === 'raise') {
+      const dur = Math.max(0.9, (d.frames || 40) / 60);
+      if (keyLike) segs.push({ kind: 'key', glyph: btn('G', 'RT'), col: 2.5, row: 12, dur });
+      else segs.push({ kind: 'hold', icon: device === 'touch' ? 'touch' : 'mouseR', col: 2.5, row: device === 'touch' ? 13.3 : 12.4, dur });
     }
   }
-  return segs.map(s => ({ ...s, dur: DUR[s.kind] }));
+  return segs.map(s => ({ ...s, dur: s.dur ?? DUR[s.kind] }));
 }
 
-// u 秒目の手の様子 {col, row, press(0〜1), glyph, ring}
+// u 秒目の手の様子 {col, row, press(0〜1), glyph, ring, icon}
 function poseAt(segs, u) {
   let t = 0, col = SPAWN_COL;
   for (const s of segs) {
@@ -38,14 +51,19 @@ function poseAt(segs, u) {
       const k = (u - t) / s.dur;
       if (s.kind === 'move') return { col: s.from + (s.to - s.from) * ease(k), row: HOVER_ROW, press: 0 };
       if (s.kind === 'flick') return { col: s.col, row: HOVER_ROW + 2.5 * ease(Math.min(1, k * 1.6)), press: k < 0.3 ? k / 0.3 : 1, ring: true };
-      if (s.kind === 'key') return { col: s.col, row: HOVER_ROW, press: Math.sin(Math.PI * k), glyph: s.glyph };
+      if (s.kind === 'key') return { col: s.col, row: s.row ?? HOVER_ROW, press: s.dur > 0.6 ? 1 : Math.sin(Math.PI * k), glyph: s.glyph };
+      if (s.kind === 'drag') {
+        const m = k < 0.2 ? 0 : k > 0.85 ? 1 : ease((k - 0.2) / 0.65);
+        return { col: s.from + (s.to - s.from) * m, row: s.row, press: k < 0.12 ? k / 0.12 : k > 0.9 ? (1 - k) / 0.1 : 1, ring: true, ringCol: s.from };
+      }
+      if (s.kind === 'hold') return { col: s.col, row: s.row, press: 1, ring: true, icon: s.icon };
       return { col: s.col, row: s.row ?? HOVER_ROW, press: Math.sin(Math.PI * k), ring: true };
     }
     t += s.dur;
-    col = s.kind === 'move' ? s.to : s.col;
+    col = s.kind === 'move' ? s.to : s.kind === 'drag' ? s.to : s.col;
   }
   const last = segs[segs.length - 1];
-  return { col, row: last && last.kind === 'flick' ? HOVER_ROW + 2.5 : (last && last.row) || HOVER_ROW, press: 0, glyph: last && last.glyph };
+  return { col, row: last && last.kind === 'flick' ? HOVER_ROW + 2.5 : (last && last.row) || HOVER_ROW, press: 0, glyph: last && last.glyph, icon: last && last.icon };
 }
 const ease = k => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
@@ -64,26 +82,29 @@ export function createHand(el) {
     const p = where(pose.col, pose.row);
     if (!p) return;
     const sc = 1 - 0.16 * (pose.press || 0);
-    if (device === 'key') {
-      icon.className = 'hand-icon key';
+    if (device === 'key' || device === 'pad') {
+      icon.className = `hand-icon key${device === 'pad' ? ' pad' : ''}`;
       icon.textContent = pose.glyph || '';
+      icon.dataset.dev = '';
       const top = where(2.5, 0.2) || p;
       icon.style.transform = `translate(${top.x}px, ${top.y}px) translate(-50%, -100%) scale(${sc})`;
     } else {
+      const name = pose.icon || device;
       icon.className = `hand-icon ${device}`;
-      if (icon.dataset.dev !== device) { icon.innerHTML = ICON[device]; icon.dataset.dev = device; }
-      icon.style.transform = `translate(${p.x}px, ${p.y}px) translate(${device === 'touch' ? '-35%, -10%' : '-12%, -8%'}) scale(${sc})`;
+      if (icon.dataset.dev !== name) { icon.innerHTML = ICON[name] || ICON.mouse; icon.dataset.dev = name; }
+      const off = name === 'touch' ? '-35%, -10%' : name === 'mouseR' ? '-50%, -30%' : '-12%, -8%';
+      icon.style.transform = `translate(${p.x}px, ${p.y}px) translate(${off}) scale(${sc})`;
     }
-    const r = where(pose.col, device === 'key' ? HOVER_ROW : pose.row);
-    ring.style.opacity = pose.ring || device === 'key' ? String(0.35 + 0.65 * (pose.press || 0)) : '0';
+    const r = where(pose.ringCol ?? pose.col, pose.row);
+    ring.style.opacity = pose.ring || device === 'key' || device === 'pad' ? String(0.35 + 0.65 * (pose.press || 0)) : '0';
     if (r) ring.style.transform = `translate(${r.x}px, ${r.y}px) translate(-50%, -50%) scale(${0.7 + 0.5 * (pose.press || 0)})`;
   }
 
   return {
-    play(demo, dev, whereFn) {
+    play(demo, dev, whereFn, { padLabel = n => n } = {}) {
       cancelAnimationFrame(raf);
-      device = dev === 'touch' || dev === 'key' ? dev : 'mouse';
-      segs = build(demo, device);
+      device = ['touch', 'key', 'pad'].includes(dev) ? dev : 'mouse';
+      segs = build(demo, device, padLabel);
       total = segs.reduce((s, x) => s + x.dur, 0);
       where = whereFn;
       icon.dataset.dev = '';

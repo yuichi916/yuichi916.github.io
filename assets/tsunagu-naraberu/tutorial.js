@@ -79,6 +79,9 @@ for (const [kind, steps] of Object.entries(TUTORIALS)) {
       title: { get: () => t(`${k}.title`), enumerable: true },
       text: { get: () => t(`${k}.text`), enumerable: true },
       textMobile: { get: () => (hasKey(`${k}.textMobile`) ? t(`${k}.textMobile`) : undefined), enumerable: true },
+      // マウス用・コントローラー用の文（コントローラーの文は {A} などの印を含む。札にするのは app）
+      textMouse: { get: () => t(`${k}.textMouse`), enumerable: true },
+      textPad: { get: () => t(`${k}.textPad`), enumerable: true },
     });
   });
 }
@@ -111,6 +114,34 @@ export const STORY_TUTORIAL = {
       setup(b) { b.grid = tsGrid(['.BYRG.', 'RGBYRG', 'RGBYRG', 'RGBYRG']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
       goal: (b, ev) => has(ev, 'pop', e => e.chain >= 5),
       demo: [{ act: 'aim', col: 0 }, { act: 'drop' }],
+    },
+  ],
+  // ならべる派（りんの 1 話）。swap: 見える盤の上から row 段目（1〜12）の x と x+1 を入れ替える（grab: 手本でつかむ側）。raise: frames 刻み押し続ける
+  naraberu: [
+    {
+      id: 'swap', line: 'stut.nswap',
+      setup(b) { fillFromRows(b, ['GB....', 'YPGBYP']); b.cursor = { x: 0, y: BOTTOM - 1 }; },
+      goal: (b, ev) => has(ev, 'swap'),
+      demo: [{ act: 'swap', x: 0, row: 11, grab: 'left' }],
+    },
+    {
+      id: 'line3', line: 'stut.nline3',
+      setup(b) { fillFromRows(b, ['RR.R..', 'GBYGBY']); b.cursor = { x: 2, y: BOTTOM - 1 }; },
+      goal: (b, ev) => has(ev, 'pop'),
+      demo: [{ act: 'swap', x: 2, row: 11, grab: 'right' }],
+    },
+    {
+      // 左の 2 枚（緑と赤）を入れ替えるだけで、赤→黄→青と緑の 3 連鎖が続く階段
+      id: 'bigchain', line: 'stut.nbigchain', showcase: true,
+      setup(b) { fillFromRows(b, ['Y.....', 'GRG...', 'RBBG..', 'RYYBRP']); b.cursor = { x: 0, y: BOTTOM - 2 }; },
+      goal: (b, ev) => has(ev, 'pop', e => e.chain >= 3),
+      demo: [{ act: 'swap', x: 0, row: 10, grab: 'right' }],
+    },
+    {
+      id: 'raise', line: 'stut.nraise',
+      setup(b) { fillFromRows(b, ['GBYGBY']); b.cursor = { x: 2, y: BOTTOM - 1 }; b.__tutRc = b.riseCount; },
+      goal: b => b.riseCount - (b.__tutRc ?? 0) >= 2,
+      demo: [{ act: 'raise', frames: 40 }],
     },
   ],
 };
