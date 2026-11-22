@@ -683,7 +683,7 @@ function padMenu() {
 function statsHtmlOf(r) {
   const sec = Math.round(r.frames / 60);
   return match.players.map((p, i) => `
-    <div class="stat"><b>${t('stat.head', { label: labels[i], name: CHAR[playChars[i]].name, faction: kindName(p.kind) })}</b>
+    <div class="stat"><b>${labels[i] === CHAR[playChars[i]].name ? t('stat.headSolo', { name: labels[i], faction: kindName(p.kind) }) : t('stat.head', { label: labels[i], name: CHAR[playChars[i]].name, faction: kindName(p.kind) })}</b>
     <span>${t('stat.chain', { n: stats[i].maxChain })}</span><span>${t('stat.sent', { n: Math.round(p.sent) })}</span><span>${t('stat.offsets', { n: stats[i].offsets || 0 })}</span></div>`).join('')
     + `<div class="stat time">${t('stat.time', { m: Math.floor(sec / 60), s: sec % 60 })}</div>`;
 }
@@ -867,13 +867,20 @@ function tutReserve() {
 }
 
 // ---- ループ ----
+// 検証用: 自分の側を CPU が動かす（__tn.autopilot(true)。通しの確認で試合を勝ち切るため）
+let autopilot = false, autoAI = null, autoFor = null;
+function autoInput(p) {
+  if (!autopilot || p !== 0 || ais[0]) return null;
+  if (autoFor !== match) { autoFor = match; autoAI = makeAI(match.players[0].kind, 'つよい', 4242); }
+  return { ...autoAI.next(match.players[0].board, match.players[0].pending.D) };   // CPU の入力は書き換えられない物なので写す（マウスの入力を足すため）
+}
 function simulate(n, t) {
   for (let k = 0; k < n && match && !match.result; k++) {
     if (drag && match.players[0].kind === 'naraberu' && touchDragStep(match.players[0].board, drag)) input.tap(0, 'a');
     if (input.pollPads(() => (navigator.getGamepads ? navigator.getGamepads() : [])).pause && !match.result) { pause(); return; }
     const inputs = match.players.map((pl, p) => (ais[p]
       ? ais[p].next(match.players[p].board, match.players[p].pending.D)
-      : input.poll(p, REPEAT[match.players[p].kind])));
+      : autoInput(p) || input.poll(p, REPEAT[match.players[p].kind])));
     if (gesture && humans.includes(0)) {
       const g = gesture.next(), o = inputs[0];
       for (const k2 of ['left', 'right', 'up', 'a', 'b']) o[k2] = o[k2] || g[k2];
@@ -968,6 +975,7 @@ window.__tn = {
     };
   },
   startStory,
+  autopilot(on) { autopilot = !!on; autoFor = null; },
   // 検証用: 盤の位置（ページの座標。X・Y=左上、s=1 マス）
   boardBox(p = 0) { const L = renderer.layout?.boards[p]; if (!L) return null; const r = canvas.getBoundingClientRect(); return { X: r.left + L.X, Y: r.top + L.Y, s: L.s }; },
 };

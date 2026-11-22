@@ -311,7 +311,10 @@ body:not([data-screen="play"]) .tutline{display:none}
 @keyframes okflash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
 .mbtn.story{grid-column:1/-1;background:linear-gradient(90deg,rgba(255,138,101,.16),rgba(77,208,225,.16));border-color:rgba(255,243,168,.5)}
 .mbtn.story b{font-size:20px;color:var(--gold)}
-#btnContinue{margin:12px auto 0}
+.titlebtns{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
+.titlebtns .big{margin:0}
+/* 背の低い画面（1280x720 など）: 題名の絵とロゴを小さくして、ボタンまで 1 画面に収める */
+@media (max-height:900px) and (min-width:621px){ .cast{height:min(36vh,300px)} .logoimg{width:min(420px,60vw)} .lead{margin:8px auto 14px} }
 #resultTip{margin:0 0 12px;text-align:center;color:var(--gold);font-weight:800;font-size:15px}
 @media (max-width:620px){
   .stp{height:min(52%,420px);max-width:56%}
@@ -365,8 +368,7 @@ body:not([data-screen="play"]) .tutline{display:none}
     <div class="cast" id="titleCast"></div>
     <h1 class="logo"><img class="logoimg" src="assets/tsunagu-naraberu/brand/logo.webp" width="1000" height="408" alt="ツナラベ！ つなぐ×ならべる 異種対戦パズル" data-i18n-attr="alt:title.logoAlt"></h1>
     <p class="lead" data-i18n-html="title.lead"><b class="ls-t">ぷよぷよ風</b> vs <b class="ls-n">パネルでポン風</b>。ルールのちがう2つの盤で、直接戦う。</p>
-    <button class="big pulse" id="btnStart" type="button" data-i18n="title.start">はじめる</button>
-    <button class="btn2" id="btnContinue" type="button" hidden></button>
+    <div class="titlebtns"><button class="big pulse" id="btnStart" type="button" data-i18n="title.start">はじめる</button><button class="btn2" id="btnContinue" type="button" hidden></button></div>
     <p class="note" id="titleNote" data-i18n="title.note">どのキーでも はじまります</p>
   </div>
 </section>

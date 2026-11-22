@@ -174,6 +174,7 @@ export default {
   'badge.attack': '最大攻撃 更新！ {n}',
   'badge.next': '次は「{level}」に挑戦してみよう',
   'stat.head': '{label}・{name}（{faction}）',
+  'stat.headSolo': '{name}（{faction}）',
   'stat.chain': '最大 {n} れんさ',
   'stat.sent': '送った攻撃 {n}',
   'stat.offsets': 'そうさい {n} 回',

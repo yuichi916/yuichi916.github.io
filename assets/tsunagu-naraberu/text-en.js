@@ -174,6 +174,7 @@ export default {
   'badge.attack': 'New best attack! {n}',
   'badge.next': 'Next, try {level}',
   'stat.head': '{label} · {name} ({faction})',
+  'stat.headSolo': '{name} ({faction})',
   'stat.chain': 'Best chain: {n}',
   'stat.sent': 'Attack sent: {n}',
   'stat.offsets': 'Counters: {n}',
