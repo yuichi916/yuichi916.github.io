@@ -404,6 +404,20 @@ export default {
   'ctrl.pad.note': 'つないだ順に 1P・2P。十字キー・左スティックで移動、Start で一時停止、B でもどる。押して割り当てを変えられます（B と Start は割り当てられません）。',
   'pad.connected': 'コントローラーをつないだよ',
 
+  // 主人公を選ぶ・盤の下の操作の絵
+  'pick.title': '主人公をえらぶ',
+  'pick.rule.tsunagu': '同じ色を4つつなげて消す',
+  'pick.rule.naraberu': '同じ色を3つ並べて消す',
+  'pick.new': 'はじめから',
+  'pick.cont': '第{n}話から',
+  'pick.done': 'クリア',
+  'pick.devices': 'マウス・キーボード・コントローラー・指、どれでも遊べます',
+  'pick.menu': 'メニュー',
+  'ctl.mouse.tsunagu': 'マウス: 動かす＝組がついてくる／左クリック＝落とす／右クリック・ホイール＝回す',
+  'ctl.mouse.naraberu': 'マウス: ドラッグか境目のクリック＝入れ替え／右ボタン＝せり上げ',
+  'ctl.pad.tsunagu': '{DPAD} 移動・↑ すぐ落とす・↓ 速く／{A}{B} 回す／{START} 一時停止',
+  'ctl.pad.naraberu': '{DPAD} カーソル／{A} 入れ替え／{RT} せり上げ／{START} 一時停止',
+
   // 設定: 言語
   'opt.lang': '言語',
 

@@ -5,7 +5,7 @@ import { createMatch } from './match.js';
 import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
 import { createRenderer } from './render.js';
-import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse } from './input.js';
+import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, startNaraberuPointer } from './input.js';
 import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
 import { createCharas, loadCharacter } from './chara.js';
@@ -123,7 +123,7 @@ let cpuMatchesDone = 0;                   // 物語の外で最後まで終え�
 const hand = createHand($('hand'));
 
 // ---- 画面の切り替え ----
-const BACK = { menu: 'title', setup: 'menu', records: 'menu', options: 'menu', tutpick: 'menu' };
+const BACK = { menu: 'title', setup: 'menu', records: 'menu', options: 'menu', tutpick: 'menu', heroPick: 'menu' };
 function show(id) {
   if (id !== 'controls' && cancelRebind) cancelRebind();
   for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('on', el.id === id);
@@ -157,10 +157,81 @@ function openScreen(id) {
   if (id === 'menu') renderContinue();
   show(id);
 }
+// ---- 主人公を選ぶ（物語の入口。初めての人もここから）----
+function heroInfo() {
+  const out = {};
+  for (const r of ['hinata', 'rin']) {
+    const rp = progress.routes[r];
+    const n = Math.max(1, STORY[r].findIndex(s => s.id === rp.current) + 1);
+    out[r] = { n, done: rp.done, started: rp.cleared.length > 0 || n > 1 || progress.last === r };
+  }
+  return out;
+}
+function openHeroPick() {
+  clearTimeout(tutTimer); hand.stop();
+  ui.renderHeroPick($('heroCards'), heroInfo());
+  show('heroPick');
+  pf.ready();
+}
+$('heroCards').addEventListener('click', e => {
+  const c = e.target.closest('[data-hero]');
+  if (!c) return;
+  audio.ensure();
+  pf.ev('hero_pick', { hero: c.dataset.hero });
+  startStory(c.dataset.hero);
+});
+$('btnPickMenu').onclick = () => { audio.move(); openScreen('menu'); };
+
+// ---- 最後に触った入力（マウス・キー・指・コントローラー）: 遊び方の 1 行・手本・盤の下の操作の絵を合わせる ----
+let talkCtl = null;   // 会話の画面の「次へ・とばす」（コントローラーから押す）
+const curPadKind = () => padKind(input.pads[0] && input.pads[0].id);
+function setDevice(dev) {
+  if (lastDevice === dev) return;
+  lastDevice = dev;
+  if (dev !== 'mouse') mouse.cancel();
+  if (tut && screen === 'play') renderTutText();
+  updateCursor();
+}
+// メニューの「あそびかた」の文（課題ごと）
+function renderTutText() {
+  if (!tut) return;
+  const step = TUTORIALS[tut.kind][tut.idx];
+  const el = $('tutText');
+  if (lastDevice === 'pad') el.innerHTML = glyphHtml(step.textPad, curPadKind());
+  else el.textContent = lastDevice === 'mouse' ? step.textMouse : lastDevice === 'touch' && step.textMobile ? step.textMobile : step.text;
+}
+// 盤の上のマウスの形: つなぐ派は指し示す、ならべる派はつかむ（つかんでいる間はにぎる）
+function updateCursor() {
+  const play = !mobile && match && screen === 'play' && humans.length === 1 && lastDevice === 'mouse';
+  canvas.style.cursor = !play ? '' : match.players[0].kind === 'tsunagu' ? 'pointer' : drag && drag.active ? 'grabbing' : 'grab';
+}
+// 盤の外の下に、使っている入力の操作の絵（マウス・コントローラーのときだけ。盤の上には何も足さない）
+const ctlBarWanted = () => !mobile && screen === 'play' && !!match && humans.length === 1 && (lastDevice === 'mouse' || lastDevice === 'pad');
+function placeCtlBar() {
+  const bar = $('ctlBar');
+  const L = renderer.layout?.boards[0];
+  const show = ctlBarWanted() && L;
+  if (!show) { if (!bar.hidden) bar.hidden = true; return; }
+  const kind = match.players[0].kind;
+  const key = `ctl.${lastDevice}.${kind}`;
+  if (bar.dataset.key !== `${key}:${getLang()}:${curPadKind()}`) {
+    bar.dataset.key = `${key}:${getLang()}:${curPadKind()}`;
+    $('ctlHint').innerHTML = glyphHtml(t(key), curPadKind());
+  }
+  $('raiseBtn').hidden = !(kind === 'naraberu' && lastDevice === 'mouse');
+  bar.hidden = false;
+  // 自分の盤の真下（盤の下に空けた場所）に 1 行で。画面からはみ出さないように左右を寄せる
+  const r = canvas.getBoundingClientRect(), w = bar.offsetWidth;
+  const cx = r.left + L.X + L.s * 3;
+  bar.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)))}px`;
+  bar.style.top = `${Math.round(r.top + L.Y + L.s * 12 + 8)}px`;
+}
+addEventListener('gamepadconnected', () => { ui.toast(t('pad.connected'), 1400); setDevice('pad'); });
+
 // 題名の「つづきから（第 N 話）」とメニューの「ストーリー」の一言
 function renderContinue() {
-  const started = !!store.getItem(STORY_KEY);
   const r = progress.last || 'hinata';
+  const started = !!store.getItem(STORY_KEY) && !!progress.last && !progress.routes[r].done;
   const n = Math.max(1, STORY[r].findIndex(s => s.id === progress.routes[r].current) + 1);
   $('btnContinue').hidden = !started;
   $('btnContinue').textContent = t('title.continue', { n });
@@ -178,7 +249,7 @@ async function boot() {
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(step),
   ]), timeout]);
   $('loadText').textContent = t('load.ready');
-  if (freshStart) startStory('hinata');
+  if (freshStart) openHeroPick();
   else { openScreen('title'); pf.ready(); }
 }
 
@@ -228,7 +299,7 @@ for (const b of document.querySelectorAll('[data-menu]')) {
     audio.ensure(); audio.move();
     const m = b.dataset.menu;
     if (m === 'cpu' || m === '2p' || m === 'practice') { settings.mode = m; save(); openScreen('setup'); }
-    else if (m === 'story') startStory();
+    else if (m === 'story') openHeroPick();
     else if (m === 'tutorial') openScreen('tutpick');
     else openScreen(m);
   };
@@ -328,7 +399,10 @@ async function talk(lines, part) {
   if (!story || !lines || !lines.length) return 'done';
   const st = story.stage;
   show('story');
-  const how = await playScene($('story'), lines, { left: st.hero, right: st.opp, onLine: () => pf.ready() });
+  const skipBtn = $('story').querySelector('.stskip');
+  if (lastDevice === 'pad') skipBtn.innerHTML = glyphHtml(`{Y} ${t('common.skip')}`, curPadKind());
+  else skipBtn.textContent = t('common.skip');
+  const how = await playScene($('story'), lines, { left: st.hero, right: st.opp, onLine: () => pf.ready(), bind: c => { talkCtl = c; }, onKey: () => setDevice('key') });
   if (how === 'skipped' && story && story.stage === st) pf.ev('talk_skip', { id: st.id, part });
   return how;
 }
@@ -364,8 +438,8 @@ function startStoryStep() {
   const st = stut.steps[stut.idx], sg = story.stage;
   const cfg = storyTutorialCfg(CFG, st);
   const seed = 11 + stut.idx;
-  match = st.showcase ? createShowcase({ cfg, kind: stut.kind, seed, setup: st.setup }) : createPractice({ cfg, kind: stut.kind, seed, setup: st.setup });
-  Object.assign(stut, { events: [], done: false, locked: false, retryAt: 0, lastInputAt: performance.now(), dev: null });
+  match = st.showcase ? createShowcase({ cfg, kind: stut.kind, oppKind: sg.oppKind, seed, setup: st.setup }) : createPractice({ cfg, kind: stut.kind, seed, setup: st.setup });
+  Object.assign(stut, { events: [], done: false, locked: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), dev: null });
   const ids = st.showcase ? [sg.hero, sg.opp] : [sg.hero, null];
   ais = st.showcase ? [null, null] : [null];
   labels = st.showcase ? storyLabels(sg) : [CHAR[sg.hero].name];
@@ -382,15 +456,18 @@ function refreshStoryHelp() {
   if (!stut) return;
   const st = stut.steps[stut.idx];
   stut.dev = lastDevice;
-  $('tutLine').textContent = t(`${st.line}.${lastDevice}`);
+  if (lastDevice === 'pad') $('tutLine').innerHTML = glyphHtml(t(`${st.line}.pad`), curPadKind());
+  else $('tutLine').textContent = t(`${st.line}.${lastDevice}`);
   $('tutLine').hidden = false;
-  if (!stut.done) hand.play(st.demo, lastDevice, handWhere);
+  if (!stut.done) hand.play(st.demo, lastDevice, handWhere, { padLabel: n => glyphText(n, curPadKind()) });
 }
 function handWhere(col, row) {
   const L = renderer.layout?.boards[0];
   if (!L) return null;
   const r = canvas.getBoundingClientRect();
-  return { x: r.left + L.X + (col + 0.5) * L.s, y: r.top + L.Y + (row - 0.5) * L.s };
+  // ならべる派の盤はせり上がった分だけ上に描かれる
+  const rise = match && match.players[0].kind === 'naraberu' ? match.players[0].board.rise || 0 : 0;
+  return { x: r.left + L.X + (col + 0.5) * L.s, y: r.top + L.Y + (row - 0.5 - rise) * L.s };
 }
 function checkStoryTut(ev, humanInput) {
   if (!stut || stut.done) return;
@@ -404,6 +481,8 @@ function checkStoryTut(ev, humanInput) {
   // 置いたのに達成していない: 盤が落ち着いて次の組が出たら、何も言わずに同じ課題をやり直す（手本ももう一度）
   if (ev.some(e => e.type === 'lock' && e.p === 0)) stut.locked = true;
   if (stut.locked && !stut.retryAt && b.phase === 'fall' && b.piece) stut.retryAt = now + 450;
+  if (stut.kind === 'naraberu' && ev.some(e => e.type === 'swap' && e.p === 0)) stut.lastSwapAt = now;
+  if (stut.kind === 'naraberu' && stut.lastSwapAt && !stut.retryAt && now - stut.lastSwapAt > 2000 && !b.S.some(v => v)) stut.retryAt = now;
   if (stut.retryAt && now >= stut.retryAt) startStoryStep();
 }
 function storyStepDone(st) {
@@ -495,9 +574,10 @@ async function storyNext() {
 function goNextStage(id) {
   const route = routeOf(id), next = nextStageId(route, id);
   if (next) { startStory(route, next); return; }
-  // M1 はここまで（2 話のあと）
+  // M2a はここまで（3 話のあと。終章は M2c）。主人公を選ぶ画面へ戻り、もう一人の物語を勧める
   quitToMenu();
-  ui.toast(t('story.m1end'), 3200);
+  openHeroPick();
+  ui.toast(t('story.m2end'), 3600);
 }
 async function storyRetry() {
   if (!story || story.busy || story.phase !== 'result') return;
@@ -575,7 +655,7 @@ function beginPlay(ids, cd, twoP) {
   input.setMode(twoP);
   stats = [{ maxChain: 0 }, { maxChain: 0 }];
   countdown = cd;
-  drag = null; gesture = null; mouse.cancel();
+  drag = null; gesture = null; mouse.cancel(); raiseHold.clear();
   input.reset();
   acc = 0; last = performance.now();
   phys.reset(); charas.reset(); charas.setChars(ids); audio.loadVoices(ids.filter(id => id && hasVoice(id)));
@@ -612,7 +692,7 @@ function startTutStep() {
   $('practiceBar').hidden = true;
   $('tutBar').hidden = false;
   $('tutStep').textContent = t('tut.step', { faction: kindName(tut.kind), n: tut.idx + 1, total: TUTORIALS[tut.kind].length, title: step.title });
-  $('tutText').textContent = mobile && step.textMobile ? step.textMobile : step.text;
+  renderTutText();
 }
 function nextTutStep() {
   tut.idx++;
@@ -644,7 +724,7 @@ addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Quote', 'Semicolon'].includes(e.code) && screen === 'play') e.preventDefault();
   audio.ensure();
   // キーを押したら、マウスの狙いは捨てる（最後に触った入力が勝つ）
-  mouse.cancel(); lastDevice = 'key';
+  mouse.cancel(); setDevice('key');
   const pauseKey = e.code === 'Escape' || (e.code === 'KeyP' && !keyBound('KeyP'));
   if (screen === 'play') { if (pauseKey) pause(); return; }
   if (screen === 'pause' && pauseKey) { resume(); return; }
@@ -673,6 +753,12 @@ function padMenu() {
   input.pollPads(() => (navigator.getGamepads ? navigator.getGamepads() : []));
   const pr = n => input.padPressed(0, n) || input.padPressed(1, n);
   const root = $(screen);
+  if (screen === 'story') {
+    if (talkCtl && input.padRawPressed(0)) talkCtl.next();
+    else if (talkCtl && input.padRawPressed(3)) talkCtl.skip();
+    input.endFrame();
+    return;
+  }
   if (screen === 'title' && (pr('a') || pr('pause'))) goMenu();
   else if (screen === 'vs' && (pr('a') || pr('pause'))) vsGo();
   else if (screen === 'pause' && pr('pause')) resume();
@@ -770,10 +856,10 @@ function tsunaguCellAt(e) {
 canvas.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse' || !mouseOn()) return;
   const c = tsunaguCellAt(e);
-  if (c) { mouse.aim(c.x); lastDevice = 'mouse'; }
+  if (c) { mouse.aim(c.x); setDevice('mouse'); }
 });
 canvas.addEventListener('pointerdown', e => {
-  if (e.pointerType !== 'mouse') { lastDevice = 'touch'; return; }
+  if (e.pointerType !== 'mouse') { setDevice(mobile ? 'touch' : 'mouse'); return; }
   lastDevice = 'mouse';
   if (!mouseOn()) return;
   const c = tsunaguCellAt(e);
@@ -799,15 +885,17 @@ canvas.addEventListener('wheel', e => {
 }, { passive: false });
 // 振動（設定でオフ可）: 入れ替え・消去・おじゃま着地で短く
 function buzz(ev) {
-  if (!settings.vibrate || !navigator.vibrate || !mobile) return;
-  let ms = 0;
+  if (!settings.vibrate) return;
+  let ms = 0, pad = 0;
   for (const e of ev) {
     if (!humans.includes(e.p)) continue;
-    if (e.type === 'garbage') ms = Math.max(ms, 30);
-    else if (e.type === 'pop') ms = Math.max(ms, 15);
+    if (e.type === 'garbage') { ms = Math.max(ms, 30); pad = Math.max(pad, 0.7); }
+    else if (e.type === 'pop') { ms = Math.max(ms, 15); if (e.chain >= 3) pad = Math.max(pad, 0.45); }
     else if (e.type === 'swap') ms = Math.max(ms, 8);
   }
-  if (ms) try { navigator.vibrate(ms); } catch { /* 振動できない端末 */ }
+  if (ms && mobile && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* 振動できない端末 */ }
+  // コントローラー: 大きな連鎖とおじゃまが降ったときだけ（コントローラーで遊んでいるとき）
+  if (pad && lastDevice === 'pad') input.rumble(0, pad > 0.6 ? 160 : 90, pad);
 }
 function cellAt(e) {
   const L = renderer.layout?.boards[0];
@@ -835,6 +923,18 @@ canvas.addEventListener('pointerup', e => { if (gesture) { const r = canvas.getB
 canvas.addEventListener('pointercancel', () => gesture && gesture.cancel());
 canvas.addEventListener('pointerdown', e => {
   if (!match || screen !== 'play' || match.players[0].kind !== 'naraberu') return;
+  if (e.pointerType === 'mouse' && humans.length === 1) {
+    if (e.button === 2) { raiseHold.down('mouse'); e.preventDefault(); return; }
+    if (e.button !== 0) return;
+    const L = renderer.layout?.boards[0];
+    const r = canvas.getBoundingClientRect(), bd = match.players[0].board;
+    const hit = L && startNaraberuPointer(e.clientX - r.left - L.X, e.clientY - r.top - L.Y + bd.rise * L.s, L.s);
+    if (hit && hit.swapAt) {
+      const y = TOP + hit.swapAt.row;
+      if (y >= TOP && y <= BOTTOM) { audio.ensure(); bd.cursor = { x: hit.swapAt.x, y }; input.tap(0, 'a'); }
+      return;
+    }
+  }
   const c = cellAt(e);
   if (!c) return;
   audio.ensure();
@@ -850,7 +950,14 @@ canvas.addEventListener('pointermove', e => {
   if (c) drag.target = c.x;
 });
 // 指（マウス）を離したら、それ以上は追わない。なぞった列までは進める
-const endDrag = () => { if (drag) drag.active = false; };
+const endDrag = () => { if (drag) drag.active = false; updateCursor(); };
+// せり上げ: 右ボタン・盤の横のボタンを離したら止める（盤の外で離しても・窓を離れても）
+const raiseHold = createRaiseHold();
+addEventListener('pointerup', e => { if (e.button === 2) raiseHold.up('mouse'); }, true);
+addEventListener('blur', () => raiseHold.clear());
+$('raiseBtn').addEventListener('pointerdown', e => { e.preventDefault(); audio.ensure(); raiseHold.down('button'); $('raiseBtn').classList.add('down'); });
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('raiseBtn').addEventListener(type, () => { raiseHold.up('button'); $('raiseBtn').classList.remove('down'); });
+$('raiseBtn').addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 
@@ -902,6 +1009,7 @@ function simulate(n, t) {
       const m = mouse.next(match.players[0].board), o = inputs[0];
       for (const k2 of ['left', 'right', 'up', 'a', 'b']) o[k2] = o[k2] || m[k2];
     }
+    if (raiseHold.held && humans.length === 1 && match.players[0].kind === 'naraberu') inputs[0].bHeld = true;
     const humanInput = !ais[0] && Object.values(inputs[0]).some(Boolean);
     input.endFrame();
     const pre = phys.snapshot(match);
@@ -937,7 +1045,10 @@ function frame(now) {
     simulate(steps, t);
     updatePinch(t);
   } else { last = now; padMenu(); }
-  renderer.draw(match, labels, t, { mobile, paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans });
+  if (input.padActive && lastDevice !== 'pad') setDevice('pad');
+  const aimCol = lastDevice === 'mouse' && mouseOn() ? mouse.aimCol : null;
+  renderer.draw(match, labels, t, { mobile, paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, aimCol, bottomReserve: ctlBarWanted() ? 46 : 0 });
+  placeCtlBar();
   if (screen === 'play' && countdown > 0) drawCountdown();
 }
 // ピンチの曲: 自分の盤が上まで迫ったら切り替え、3秒落ち着いたら戻す

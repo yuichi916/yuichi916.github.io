@@ -546,7 +546,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
   }
 
   // reserve: 盤の上に空ける高さ（スマホのチュートリアルの説明など）
-  function computeLayout(W, H, mobile, n = 2, reserve = 0) {
+  function computeLayout(W, H, mobile, n = 2, reserve = 0, under = 0) {
     if (mobile) {
       const ctrlH = 100;
       const miniW = Math.floor(W * 0.24);
@@ -563,7 +563,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
         ], hud: { x: X0 + bw + 14, y: n === 1 ? 370 : Y0 + ms * 12 + 16 }, // 練習（1人）は右の列の上にツールバーがあるので、その下から
       };
     }
-    const bottomReserve = n === 1 ? 64 : 0; // 練習のボタン列の分
+    const bottomReserve = Math.max(n === 1 ? 64 : 0, under); // 練習のボタン列・盤の下の操作の絵の分
     const s = Math.max(6, Math.floor(Math.min((H - 56 - 100 - bottomReserve - reserve) / 13.4, (W - 40) / 17.5)));
     const bw = s * 6, gap = s * 4.2;
     // 練習（1人）: 盤を中央より少し右に置き、左に立ち絵、右に時計
@@ -641,7 +641,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    layout = computeLayout(W, H, opts.mobile, match ? match.players.length : 2, opts.topReserve || 0);
+    layout = computeLayout(W, H, opts.mobile, match ? match.players.length : 2, opts.topReserve || 0, opts.bottomReserve || 0);
     if (!match) return;
     let sx = 0, sy = 0;
     if (shake[1] > 0 && now - shake[0] < shake[1]) { const k = (1 - (now - shake[0]) / shake[1]) * 6; sx = (Math.random() - 0.5) * k; sy = (Math.random() - 0.5) * k; }

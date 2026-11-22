@@ -404,6 +404,20 @@ export default {
   'ctrl.pad.note': 'Controllers become 1P and 2P in the order you connect them. D-pad or left stick to move, Start to pause, B to go back. Click a button above to remap it (B and Start cannot be remapped).',
   'pad.connected': 'Controller connected',
 
+  // hero select & control hints under the board
+  'pick.title': 'Choose your hero',
+  'pick.rule.tsunagu': 'Link 4 of a color to clear',
+  'pick.rule.naraberu': 'Line up 3 of a color to clear',
+  'pick.new': 'New',
+  'pick.cont': 'From chapter {n}',
+  'pick.done': 'Cleared',
+  'pick.devices': 'Play with a mouse, keyboard, controller or touch',
+  'pick.menu': 'Menu',
+  'ctl.mouse.tsunagu': 'Mouse: move = the pair follows / left-click = drop / right-click or wheel = rotate',
+  'ctl.mouse.naraberu': 'Mouse: drag or click a border = swap / hold right button = raise',
+  'ctl.pad.tsunagu': '{DPAD} move, ↑ hard drop, ↓ soft drop / {A}{B} rotate / {START} pause',
+  'ctl.pad.naraberu': '{DPAD} cursor / {A} swap / {RT} raise / {START} pause',
+
   // settings: language
   'opt.lang': 'Language',
 

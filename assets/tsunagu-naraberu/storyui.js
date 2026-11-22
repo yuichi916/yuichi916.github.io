@@ -22,9 +22,21 @@ export function createScene(lines) {
   };
 }
 
+// 次へ・とばすの約束（クリック・キー・コントローラーで同じ）。終わったあとは何もしない
+export function sceneControls(scene, finish, render) {
+  let ended = false;
+  const end = how => { if (ended) return; ended = true; finish(how); };
+  return {
+    next() { if (ended) return; if (scene.advance()) render(); else end('done'); },
+    skip() { if (ended) return; scene.skip(); end('skipped'); },
+    get ended() { return ended; },
+  };
+}
+
 // root: #story。left / right: 左右に立つキャラ（主人公が左）。onLine(line, index): 行が出るたび（声・記録）
+// bind({ next, skip }): コントローラー（A で次・Y でとばす）につなぐ口。onKey(): Enter・Space で進めた（キーボードの人と分かる）
 // 返り値: 'done'（最後まで読んだ）か 'skipped'（とばした）
-export function playScene(root, lines, { left, right, onLine } = {}) {
+export function playScene(root, lines, { left, right, onLine, bind, onKey: onKeyUsed } = {}) {
   return new Promise(resolve => {
     const s = createScene(lines);
     if (s.done) { resolve('done'); return; }
@@ -56,22 +68,26 @@ export function playScene(root, lines, { left, right, onLine } = {}) {
       root.removeEventListener('click', onClick);
       removeEventListener('keydown', onKey, true);
       skipBtn.onclick = null;
+      if (bind) bind(null);
       resolve(how);
     };
+    const ctl = sceneControls(s, finish, render);
     // 出た直後（0.15 秒）の連打で読み飛ばさない
-    const next = () => {
-      if (performance.now() - shownAt < 150) return;
-      if (s.advance()) render(); else finish('done');
-    };
+    const next = () => { if (performance.now() - shownAt >= 150) ctl.next(); };
     const onClick = e => { if (e.target.closest('.stskip')) return; next(); };
     const onKey = e => {
       if (e.repeat) return;
-      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopImmediatePropagation(); next(); }
+      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (onKeyUsed) onKeyUsed();
+        next();
+      }
     };
-    skipBtn.onclick = e => { e.stopPropagation(); s.skip(); finish('skipped'); };
+    skipBtn.onclick = e => { e.stopPropagation(); ctl.skip(); };
     root.addEventListener('click', onClick);
     addEventListener('keydown', onKey, true);
     imgL.dataset.id = ''; imgR.dataset.id = '';
     render();
+    if (bind) bind({ next, skip: () => ctl.skip() });
   });
 }
