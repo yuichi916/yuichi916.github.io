@@ -79,12 +79,12 @@ export const AI_T = {
   col3: 300, // 出現列が9段以上
   urgentCol3: 8, // 出現列がこの高さ以上なら、考える間を置かず横移動を先にする
   // 段の設定（LEVELS の act・think・depth・lookahead）を、つなぐ派CPUだけ上書きする（人が相手のときの難しさを派ごとに合わせる）
-  speed: { かんたん: {}, やさしい: {}, ふつう: { act: 12, think: 31 }, つよい: {}, おに: {} },
+  speed: { はじめて: {}, かんたん: {}, やさしい: {}, ふつう: { act: 12, think: 31 }, つよい: {}, おに: {} },
   garbage: 0.5,
-  noise: { かんたん: 4, やさしい: 1, ふつう: 2, つよい: 2, おに: 2 },
-  minChain: { かんたん: 1, やさしい: 2, ふつう: 2, つよい: 3, おに: 3 },
+  noise: { はじめて: 6, かんたん: 4, やさしい: 1, ふつう: 2, つよい: 2, おに: 2 },
+  minChain: { はじめて: 1, かんたん: 1, やさしい: 2, ふつう: 2, つよい: 3, おに: 3 },
   // CPUの攻撃補正（人が操作する側にはかからない）。段ごとに両派のCPUの強さを揃える
-  atk: { かんたん: 1.15, やさしい: 1.45, ふつう: 1, つよい: 1.2, おに: 1.05 },
+  atk: { はじめて: 0.4, かんたん: 1.15, やさしい: 1.45, ふつう: 1, つよい: 1.2, おに: 1.05 },
 };
 export const AI_N = {
   D: 20,
@@ -100,15 +100,15 @@ export const AI_N = {
   second: 0.7, // 2手目の重み
   dangerHeight: 9,
   dangerPending: 6,
-  raiseBelow: { かんたん: 4, やさしい: 5, ふつう: 6, つよい: 7, おに: 7 },
+  raiseBelow: { はじめて: 3, かんたん: 4, やさしい: 5, ふつう: 6, つよい: 7, おに: 7 },
   raiseIdle: 8, // 良い入れ替えがないときは、この高さ未満までせり上げて材料を出す
   // 段の速さ（LEVELS の act・think）を、ならべる派CPUだけ上書きする（弱い段ほど手が遅い）
-  speed: { かんたん: { act: 36, think: 50 }, やさしい: { act: 22, think: 56 }, ふつう: { act: 20, think: 50, lookahead: false }, つよい: { act: 8, think: 22 }, おに: { act: 6, think: 15 } },
+  speed: { はじめて: { act: 42, think: 52 }, かんたん: { act: 36, think: 50 }, やさしい: { act: 22, think: 56 }, ふつう: { act: 20, think: 50, lookahead: false }, つよい: { act: 8, think: 22 }, おに: { act: 6, think: 15 } },
   prepTol: 2, // それ以上せり上げられないときは、評価がこれ以上は下がらない入れ替え（形を整える手）を打つ
-  noise: { かんたん: 20, やさしい: 12, ふつう: 14, つよい: 6, おに: 2 },
-  minChain: { かんたん: 1, やさしい: 1, ふつう: 2, つよい: 2, おに: 2 },
+  noise: { はじめて: 26, かんたん: 20, やさしい: 12, ふつう: 14, つよい: 6, おに: 2 },
+  minChain: { はじめて: 1, かんたん: 1, やさしい: 1, ふつう: 2, つよい: 2, おに: 2 },
   // CPUの攻撃補正（人が操作する側にはかからない）。段ごとに両派のCPUの強さを揃える
-  atk: { かんたん: 0.6, やさしい: 1.1, ふつう: 1, つよい: 1, おに: 1 },
+  atk: { はじめて: 0.4, かんたん: 0.6, やさしい: 1.1, ふつう: 1, つよい: 1, おに: 1 },
 };
 
 // CPUの攻撃補正（その派・その段）
@@ -117,10 +117,15 @@ export function cpuAtkOf(kind, level) {
 }
 
 // CPUの段。act=1操作ごとの待ち刻み、think=考え始めるまでの刻み
+// はじめて: 物語の 1 話（遊び方のすぐあと）だけの段。メニューには出さない（MENU_LEVELS）
 export const LEVELS = {
+  はじめて: { depth: 1, act: 30, think: 80, lookahead: false },
   かんたん: { depth: 1, act: 22, think: 50, lookahead: false },
   やさしい: { depth: 1, act: 14, think: 36, lookahead: false },
   ふつう: { depth: 1, act: 8, think: 20, lookahead: true },
   つよい: { depth: 2, act: 6, think: 16, lookahead: true },
   おに: { depth: 2, act: 4, think: 10, lookahead: true },
 };
+
+// メニューで選べる段（はじめて は物語だけ）
+export const MENU_LEVELS = ['かんたん', 'やさしい', 'ふつう', 'つよい', 'おに'];

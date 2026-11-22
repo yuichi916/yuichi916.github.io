@@ -1,6 +1,6 @@
 // 画面遷移とゲームループ。ゲームの中身は match.js、見た目は render.js、画面の中身は ui.js。
 // 流れ: 読み込み → タイトル → モード選択 → キャラ選択 → VS → 対戦 → 結果（ほかに 練習・あそびかた・戦績・設定）
-import { CFG, LEVELS, cpuAtkOf } from './config.js';
+import { CFG, LEVELS, MENU_LEVELS, cpuAtkOf } from './config.js';
 import { createMatch } from './match.js';
 import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
@@ -60,7 +60,7 @@ const kindName = k => t(`faction.${k}`);
 const TIP_COUNT = 4;
 const tipOf = kind => t(`tip.${kind}.${Math.floor(Math.random() * TIP_COUNT)}`);
 const REPEAT = { tsunagu: ['left', 'right'], naraberu: ['left', 'right', 'up', 'down'] };
-const LEVEL_NAMES = Object.keys(LEVELS);
+const LEVEL_NAMES = MENU_LEVELS;
 const levelName = n => t(`level.${n}`);
 // 段の説明（人の代わりで測った難しさに合わせる。docs/tsunagu-naraberu-balance.md の「人対CPU」）
 const levelDesc = n => t(`level.desc.${n}`);

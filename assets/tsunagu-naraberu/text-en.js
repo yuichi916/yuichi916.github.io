@@ -276,6 +276,26 @@ export default {
   'tut.naraberu.5.title': 'Counter',
   'tut.naraberu.5.text': 'The gray squares above your board are a warning: junk about to fall on you. Attacking with a chain or a 4+ combo cancels your own warning first (a counter). Line up the reds for a 2-chain and shrink the warning.',
 
+  // story (story.js)
+  'level.はじめて': 'First steps',
+  'level.desc.はじめて': 'The opponent in chapter 1',
+  'tip.story.s1': 'Tip: link 4 of a color to clear them and send junk to your opponent',
+  'tip.story.s2': 'Tip: junk clears when you clear something right next to it',
+  'story.s1.intro.0': 'The plaza is buried in square panels! This has to be the Liners!',
+  'story.s1.intro.1': 'Before that~ wanna practice linking four~?',
+  'story.s1.pre.0': "Okay~ let's try one real match~",
+  'story.s1.pre.1': "Alright, I'm not holding back!",
+  'story.s1.win.0': "Hinata, you're so strong~",
+  'story.s1.win.1': "Hehe. Now let's go catch the culprit!",
+  'story.s2.intro.0': "Huh~? What's a Linker doing here~?",
+  'story.s2.intro.1': "You buried our plaza in panels, didn't you, Suzu!",
+  'story.s2.intro.2': "Heh-heh. Then let's settle it with a match♪",
+  'story.s2.pre.0': 'Oh, I left a little present on your board~',
+  'story.s2.pre.1': 'That is NOT a little!',
+  'story.s2.win.0': "Wasn't me~? Our library got buried in round blobs too, you know.",
+  'story.s2.win.1': '...Huh?',
+  'story.m1end': 'To be continued in the next update. Thanks for playing!',
+
   // settings: language
   'opt.lang': 'Language',
 

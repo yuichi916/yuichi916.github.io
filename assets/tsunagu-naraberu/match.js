@@ -4,7 +4,8 @@ import { createNaraberu } from './naraberu.js';
 import { sendAttack, landTsunagu, landNaraberu } from './damage.js';
 
 // cpuAtk: CPUの攻撃補正（AI_T.atk / AI_N.atk の段の値）。人が操作する側は1
-export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1, 1] }) {
+// setups: 盤を作った直後に呼ぶ仕込み（物語の「いたずら」など）。無いときは今と同じ
+export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1, 1], setups = [null, null] }) {
   const M = {
     cfg,
     frame: 0,
@@ -20,7 +21,9 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
     const pending = { D: 0, age: 0, kind: kinds[p] };
     const make = kinds[p] === 'tsunagu' ? createTsunagu : createNaraberu;
     const take = kinds[p] === 'tsunagu' ? () => landTsunagu(pending, cfg) : () => landNaraberu(pending, cfg);
-    M.players.push({ kind: kinds[p], pending, sent: 0, board: make({ cfg, seed: seeds[p], takeGarbage: take }) });
+    const board = make({ cfg, seed: seeds[p], takeGarbage: take });
+    if (setups && setups[p]) setups[p](board);
+    M.players.push({ kind: kinds[p], pending, sent: 0, board });
   }
 
   function feverMul() {
