@@ -23,7 +23,15 @@ function watchVisibility(cb) {
   d.addEventListener('visibilitychange', () => cb(d.visibilityState === 'hidden'));
 }
 
-export async function createPlatform({ bridge = globalThis.bridge ?? null, local = safeLocal(), now = () => performance.now() } = {}) {
+// 時間内に終われば値、過ぎた・失敗したら予備の値（起動時に Bridge が返事をしないと読み込み画面のまま止まるのを防ぐ）
+export function withTimeout(promise, ms, fallback) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(fallback), ms);
+    Promise.resolve(promise).then(v => { clearTimeout(timer); resolve(v); }, () => { clearTimeout(timer); resolve(fallback); });
+  });
+}
+
+export async function createPlatform({ bridge = globalThis.bridge ?? null, local = safeLocal(), now = () => performance.now(), bootTimeoutMs = 4000 } = {}) {
   const audio = listeners(), pause = listeners();
   const stamp = data => ({ ...data, build: BUILD, t: Math.round(now() / 1000) });
   // 一時停止は「場（広告など）」と「タブを隠した」の 2 つの元を別に持ち、どちらかが止めている間は止まっている
@@ -38,9 +46,16 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
 
   if (!bridge) {
     const mem = new Map();
+    const unsaved = new Set(); // 書き込みに失敗したキー（その回のあいだはメモリの値を読む）
     const store = {
-      getItem(k) { try { if (local) return local.getItem(k); } catch { /* 読めない環境 */ } return mem.has(k) ? mem.get(k) : null; },
-      setItem(k, v) { mem.set(k, String(v)); try { local && local.setItem(k, String(v)); } catch { /* 保存できない環境 */ } },
+      getItem(k) {
+        if (!unsaved.has(k)) { try { if (local) return local.getItem(k); } catch { /* 読めない環境 */ } }
+        return mem.has(k) ? mem.get(k) : null;
+      },
+      setItem(k, v) {
+        mem.set(k, String(v));
+        try { if (local) { local.setItem(k, String(v)); unsaved.delete(k); } } catch { unsaved.add(k); }
+      },
       removeItem(k) { mem.delete(k); try { local && local.removeItem(k); } catch { /* 保存できない環境 */ } },
     };
     // 保存できない環境では、その回のあいだだけ覚える
@@ -48,13 +63,13 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
     return {
       kind: 'site', language: null, store,
       ready() {}, audioEnabled: () => true, onAudio: audio.add, onPause: pause.add, paused: isPaused,
-      interstitial: () => Promise.resolve(), ev() {}, externalLinks: true,
+      interstitial: () => Promise.resolve({ shown: false }), ev() {}, externalLinks: true,
     };
   }
 
   const copy = new Map();
   try {
-    const vals = await bridge.storage.get(STORE_KEYS);
+    const vals = await withTimeout(bridge.storage.get(STORE_KEYS), bootTimeoutMs, null);
     if (Array.isArray(vals)) STORE_KEYS.forEach((k, i) => { const v = asText(vals[i]); if (v !== null) copy.set(k, v); });
   } catch { /* 読めないときは既定値で始める */ }
 
@@ -108,14 +123,14 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
     interstitial(placement) {
       return new Promise(resolve => {
         const ad = bridge.advertisement;
-        let done = false, poll = 0, safety = 0;
-        const busy = () => { const s = ad && ad.interstitialState; return s === 'loading' || s === 'opened'; };
-        const onState = s => { if (s === 'closed' || s === 'failed') fin(); };
+        let done = false, poll = 0, safety = 0, shown = false;   // shown: 広告が本当に開いた（記録はこのときだけ）
+        const busy = () => { const s = ad && ad.interstitialState; if (s === 'opened') shown = true; return s === 'loading' || s === 'opened'; };
+        const onState = s => { if (s === 'opened') shown = true; if (s === 'closed' || s === 'failed') fin(); };
         const fin = () => {
           if (done) return;
           done = true; clearInterval(poll); clearTimeout(safety);
           try { ad.off?.(E.INTERSTITIAL_STATE_CHANGED, onState); } catch { /* */ }
-          resolve();
+          resolve({ shown });
         };
         try { ad.on?.(E.INTERSTITIAL_STATE_CHANGED, onState); ad.showInterstitial(placement); } catch { fin(); return; }
         poll = setInterval(() => { if (!busy()) fin(); }, 150);

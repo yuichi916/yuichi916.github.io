@@ -18,7 +18,7 @@ import { loadRecords, saveRecords, recordResult } from './records.js';
 import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, storyTutorialCfg } from './tutorial.js';
 import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t } from './i18n.js';
-import { createPlatform } from './platform.js';
+import { createPlatform, withTimeout } from './platform.js';
 import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, nextStageId, isFresh, stageById, routeOf, firstStageCleared } from './story.js';
 import { createShowcase } from './showcase.js';
 import { playScene } from './storyui.js';
@@ -28,7 +28,7 @@ import { padKind, glyphHtml, glyphText } from './padglyph.js';
 // 場とのつなぎ。?pgmock=1 なら Bridge のまね役で Playgama の動きを確かめる（検証用）
 const query = new URLSearchParams(location.search);
 if (query.has('pgmock')) await import('../../_dev/tsunagu-naraberu/bridge_mock.js');
-if (globalThis.bridge && globalThis.bridge.initialize) { try { await globalThis.bridge.initialize(); } catch (e) { console.warn('bridge', e); } }
+if (globalThis.bridge && globalThis.bridge.initialize) { try { await withTimeout(globalThis.bridge.initialize(), 4000, null); } catch (e) { console.warn('bridge', e); } }
 const pf = await createPlatform();
 const store = pf.store;
 // 言語: Playgama は場の言語だけ。サイトは ?lang= → 保存 → ブラウザ → en
@@ -314,8 +314,9 @@ $('optBody').addEventListener('input', e => {
   if (!r) return;
   settings.volume[r.dataset.vol] = +r.value;
   r.nextElementSibling.textContent = r.value;
-  save(); applyLook();
+  applyLook();
 });
+$('optBody').addEventListener('change', e => { if (e.target.closest('[data-vol]')) save(); });
 $('optBody').addEventListener('click', e => {
   const lg = e.target.closest('[data-lang]');
   if (lg) {
@@ -386,10 +387,16 @@ function quitToMenu() {
 let adWaiting = false;
 async function adBreak(place) {
   if (!firstStageCleared(progress) && cpuMatchesDone === 0) return;
+  if (story) {
+    const st = story.stage, first = STORY[st.route][0];
+    if (st.id === first.id && !progress.routes[st.route].cleared.includes(first.id)) return;
+  }
   if (adWaiting) return;
   adWaiting = true;
-  pf.ev('ad', { place });
-  try { await pf.interstitial(place); } finally { adWaiting = false; }
+  try {
+    const r = await pf.interstitial(place);
+    if (r && r.shown) pf.ev('ad', { place });
+  } finally { adWaiting = false; }
 }
 
 // ---- 物語 ----
@@ -445,7 +452,7 @@ function startStoryStep() {
   labels = st.showcase ? storyLabels(sg) : [CHAR[sg.hero].name];
   humans = [0]; playChars = ids;
   const keep = stut;
-  beginPlay(ids, 0, false);
+  beginPlay(ids, 0, false, { keepScene: screen === 'play' });
   stut = keep;
   $('practiceBar').hidden = true; $('tutBar').hidden = true;
   refreshStoryHelp();
@@ -526,7 +533,7 @@ function runStoryMatch() {
   };
   if (st.id === STORY[st.route][0].id) { go(); return; }
   me.go = go;
-  ui.setupVS(playChars, storyLabels(st));
+  ui.setupVS(playChars, [t('setup.you'), 'CPU']);
   show('vs');
   audio.voice(0, st.hero, 'select');
   vsTimer = setTimeout(go, settings.reduceMotion ? 900 : 2300);
@@ -544,7 +551,7 @@ function finishStage(r) {
   charas.finish(match, performance.now() / 1000);
   const w = r.winner === -1 ? null : r.winner;
   ui.renderResult({
-    title: t(res === 'win' ? 'story.win' : 'story.lose'), best: [], statsHtml: statsHtmlOf(r),
+    title: t(res === 'win' ? 'story.win' : res === 'draw' ? 'result.draw' : 'story.lose'), best: [], statsHtml: statsHtmlOf(r),
     win: w === null ? { id: playChars[0], expr: 'normal' } : { id: playChars[w], expr: 'win' },
     lose: w === null ? { id: playChars[1], expr: 'normal' } : { id: playChars[1 - w], expr: 'lose' },
   });
@@ -649,7 +656,7 @@ function startMatch(demo = false, seedFix = null) {
   $('practiceBar').hidden = !practice;
 }
 
-function beginPlay(ids, cd, twoP) {
+function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
   clearTimeout(vsVoiceTimer); audio.stopVoices();
   applyInputSettings();
   input.setMode(twoP);
@@ -659,8 +666,11 @@ function beginPlay(ids, cd, twoP) {
   input.reset();
   acc = 0; last = performance.now();
   phys.reset(); charas.reset(); charas.setChars(ids); audio.loadVoices(ids.filter(id => id && hasVoice(id)));
-  charas.start(performance.now() / 1000 + 0.4);
-  audio.bgm(null); audio.bgm('battle'); pinchUntil = 0;
+  if (!keepScene) {
+    charas.start(performance.now() / 1000 + 0.4);
+    audio.bgm(null); audio.bgm('battle');
+  } else if (!audio.bgmName) audio.bgm('battle');
+  pinchUntil = 0;
   show(null);
   setupTouch();
 }

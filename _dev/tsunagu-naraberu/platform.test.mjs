@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { createPlatform, STORE_KEYS } from '../../assets/tsunagu-naraberu/platform.js';
+import { createPlatform, STORE_KEYS, withTimeout } from '../../assets/tsunagu-naraberu/platform.js';
 
 const dir = new URL('../../assets/tsunagu-naraberu/', import.meta.url);
 const read = (f) => readFileSync(new URL(f, dir), 'utf8');
@@ -164,4 +164,36 @@ test('platform: site で保存できなくても、その回のあいだは覚�
 test('localStorage に直接触れるのは platform.js だけ', () => {
   const hits = gameFiles().filter((f) => f !== 'platform.js' && /localStorage/.test(stripComments(read(f))));
   assert.deepEqual(hits, []);
+});
+
+// ---- M1 の点検で残した軽い指摘 ----
+test('platform: get が返らなくても決めた時間で始まる（既定値）', async () => {
+  const b = fakeBridge({}); b.storage.get = () => new Promise(() => {});
+  const t0 = Date.now();
+  const pf = await createPlatform({ bridge: b, bootTimeoutMs: 80 });
+  assert.ok(Date.now() - t0 < 1500);
+  assert.equal(pf.kind, 'bridge'); assert.equal(pf.store.getItem('tn-lang'), null);
+});
+test('platform: withTimeout は時間内なら値、過ぎたら予備の値', async () => {
+  assert.equal(await withTimeout(Promise.resolve(5), 50, 0), 5);
+  assert.equal(await withTimeout(new Promise(() => {}), 30, 'late'), 'late');
+  assert.equal(await withTimeout(Promise.reject(new Error('x')), 30, 'err'), 'err');
+});
+test('platform: site で setItem だけ失敗しても、書いた値を読む', async () => {
+  const local = { m: new Map(), getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }, setItem() { throw new Error('quota'); }, removeItem() {} };
+  const pf = await createPlatform({ bridge: null, local });
+  pf.store.setItem('tn-lang', 'ja');
+  assert.equal(pf.store.getItem('tn-lang'), 'ja');
+});
+test('platform: 広告が出たかを返す（出なかった広告は shown:false）', async () => {
+  const b = fakeBridge({}); b.advertisement.opens = false;
+  const pf = await createPlatform({ bridge: b });
+  assert.deepEqual(await pf.interstitial('x'), { shown: false });
+  const b2 = fakeBridge({}); const pf2 = await createPlatform({ bridge: b2 });
+  const p = pf2.interstitial('y'); await tick(20);
+  b2.advertisement.interstitialState = 'opened'; b2.emit('interstitial_state_changed', 'opened');
+  b2.advertisement.interstitialState = 'closed'; b2.emit('interstitial_state_changed', 'closed');
+  assert.deepEqual(await p, { shown: true });
+  const site = await createPlatform({ bridge: null, local: memStorage() });
+  assert.deepEqual(await site.interstitial('z'), { shown: false });
 });

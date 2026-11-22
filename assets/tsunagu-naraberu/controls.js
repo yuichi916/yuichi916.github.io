@@ -90,9 +90,11 @@ export function mountControls({ root, settings, save, onChange, mobile, padKindN
     const r = e.target.closest('[data-range]');
     if (!r) return;
     settings[r.dataset.range] = +r.value;
-    save(); onChange();
+    onChange();
     r.nextElementSibling.textContent = sec(+r.value, r.dataset.range === 'das' ? 2 : 3);
   });
+  // 保存は離したときだけ（動かすたびに保存しない。Bridge の保存の回数を増やさない）
+  root.addEventListener('change', e => { if (e.target.closest('[data-range]')) save(); });
   // 割り当て待ちのときに押したキーを取る（Esc で取り消し）
   addEventListener('keydown', e => {
     if (!waiting) return;
