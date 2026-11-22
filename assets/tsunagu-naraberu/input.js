@@ -5,19 +5,22 @@ import { DEFAULTS, soloKeys } from './settings.js';
 
 const NAMES = ['left', 'right', 'up', 'down', 'a', 'b'];
 
-// ゲームパッド（standard mapping）→ 操作名の集合
+// ゲームパッド（standard mapping）→ 操作名の集合。a・b・up（すぐ落とす）は割り当ての表 padMap（設定で変えられる）、
+// 十字キーの左右下・スティック・Start は固定。トリガー（6・7）は浅く握っても押した扱い
 const STICK = 0.5;
-export function padButtons(gp) {
+const padOn = (gp, i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > (i === 6 || i === 7 ? 0.35 : 0.5)));
+export function padButtons(gp, padMap = DEFAULTS.pad) {
   const out = new Set();
   if (!gp || !gp.buttons) return out;
-  const on = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5));
+  const on = i => padOn(gp, i);
+  const any = list => (list || []).some(on);
   const ax = gp.axes || [];
-  if (on(12) || ax[1] < -STICK) out.add('up');
+  if (any(padMap.up) || ax[1] < -STICK) out.add('up');
   if (on(13) || ax[1] > STICK) out.add('down');
   if (on(14) || ax[0] < -STICK) out.add('left');
   if (on(15) || ax[0] > STICK) out.add('right');
-  if (on(0) || on(3)) out.add('a');
-  if (on(1) || on(2)) out.add('b');
+  if (any(padMap.a)) out.add('a');
+  if (any(padMap.b)) out.add('b');
   if (on(9)) out.add('pause');
   return out;
 }
@@ -32,6 +35,9 @@ export function createInput() {
   let keys = DEFAULTS.keys, twoP = false;
   let maps = [soloKeys(keys), keys.p2];
   let DAS = DEFAULTS.das, ARR = DEFAULTS.arr;
+  let padMap = DEFAULTS.pad;
+  // 生のボタン（どのコントローラーでも）: 押した刻みを知る（会話の A／Y、割り当て直しの「ボタンを押して…」）
+  let rawNow = new Set(), rawPrev = new Set(), axisSig = '', active = false, lastPads = [];
 
   addEventListener('keydown', e => {
     if (e.repeat) return;
@@ -50,16 +56,38 @@ export function createInput() {
     let pads = [];
     try { pads = Array.from(getPads() || []).filter(g => g && g.connected !== false); } catch { pads = []; }
     pads.sort((x, y) => x.index - y.index);
+    lastPads = pads;
     let pause = false;
     for (let p = 0; p < 2; p++) {
       padPrev[p] = padHeld[p];
       const list = twoP ? (pads[p] ? [pads[p]] : []) : (p === 0 ? pads : []);
       const now = new Set();
-      for (const g of list) for (const n of padButtons(g)) now.add(n);
+      for (const g of list) for (const n of padButtons(g, padMap)) now.add(n);
       padHeld[p] = now;
       if (now.has('pause') && !padPrev[p].has('pause')) pause = true;
     }
+    // 生のボタンと、スティックの向き（この刻みに何か動いたか）
+    rawPrev = rawNow; rawNow = new Set();
+    let sig = '';
+    for (const g of pads) {
+      if (!g.buttons) continue;
+      g.buttons.forEach((_, i) => { if (padOn(g, i)) rawNow.add(i); });
+      const ax = g.axes || [];
+      sig += `${Math.sign(Math.trunc((ax[0] || 0) / STICK))},${Math.sign(Math.trunc((ax[1] || 0) / STICK))};`;
+    }
+    active = [...rawNow].some(i => !rawPrev.has(i)) || (sig !== axisSig && /[-1]/.test(sig.replace(/0/g, '')));
+    axisSig = sig;
     return { pause };
+  }
+
+  // 振動（対応しているコントローラーだけ）。ひとりで遊ぶときは、つないでいる全部を震わせる
+  function rumble(p, ms, strength = 0.6) {
+    const list = twoP ? (lastPads[p] ? [lastPads[p]] : []) : lastPads;
+    for (const g of list) {
+      const act = g && g.vibrationActuator;
+      if (!act || !act.playEffect) continue;
+      try { act.playEffect('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength * 0.6 })?.catch?.(() => {}); } catch { /* 震えなくても遊べる */ }
+    }
   }
 
   const isHeld = (p, n) => maps[p][n].some(c => held.has(c)) || virt[p].has(n) || padHeld[p].has(n);
@@ -100,7 +128,12 @@ export function createInput() {
     setMode,
     setKeys,
     setTiming,
+    setPadMap(m) { padMap = m || DEFAULTS.pad; },
     pollPads,
+    padRawPressed: i => rawNow.has(i) && !rawPrev.has(i),
+    get padActive() { return active; },
+    get pads() { return lastPads; },
+    rumble,
     // メニュー操作用: パッドでこの刻みに押された操作か
     padPressed: (p, n) => padHeld[p].has(n) && !padPrev[p].has(n),
     reset,

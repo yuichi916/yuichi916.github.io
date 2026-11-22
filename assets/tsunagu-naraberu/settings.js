@@ -18,6 +18,9 @@ export const DEFAULTS = Object.freeze({
     p1: { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], a: ['KeyF', 'KeyZ'], b: ['KeyG', 'KeyX'] },
     p2: { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'], a: ['Semicolon'], b: ['Quote'] },
   },
+  // コントローラーのボタン番号（standard mapping）: a=回す左・入れ替え、b=回す右・せり上げ、up=すぐ落とす。
+  // 0=A/×, 1=B/○, 2=X/□, 3=Y/△, 4=LB, 5=RB, 7=RT, 12=十字上。十字キーの左右下・スティック・Start(9) は固定
+  pad: { a: [0, 3, 4], b: [1, 2, 5, 7], up: [12] },
   das: 10, // 押しっぱなしで連続移動が始まるまで（刻み）
   arr: 2, // 連続移動の間隔（刻み）
   touch: 'gesture', // スマホのつなぐ派: gesture（指でなぞる）/ buttons
@@ -68,6 +71,11 @@ function fixChars(s) {
   for (const p of ['p1', 'p2']) for (const a of ACTIONS) {
     const v = Array.isArray(s.keys[p][a]) ? s.keys[p][a].filter(c => typeof c === 'string' && c) : [];
     s.keys[p][a] = v.length || Array.isArray(s.keys[p][a]) ? v : DEFAULTS.keys[p][a].slice();
+  }
+  // コントローラー: 0〜16 の整数のボタン番号だけ。1 つも残らなければ既定
+  for (const a of Object.keys(DEFAULTS.pad)) {
+    const v = Array.isArray(s.pad[a]) ? s.pad[a].filter(n => Number.isInteger(n) && n >= 0 && n <= 16) : [];
+    s.pad[a] = v.length ? [...new Set(v)] : DEFAULTS.pad[a].slice();
   }
   return s;
 }

@@ -206,3 +206,47 @@ test('mouse: 組が無いあいだの落とすは次の組に持ち越さない'
   assert.equal(m.next({ piece: null }).up, false);
   assert.equal(m.next(boardWithPiece({ x: 2 })).up, false);
 });
+
+// ---- コントローラー: 割り当ての表・生のボタン・動いたか・振動 ----
+test('pad: 割り当ての表どおり（LB=a、RB=b、RT を押すと b、表を変えると変わる）', () => {
+  assert.deepEqual([...padButtons(pad({ buttons: [4] }))], ['a']);
+  assert.deepEqual([...padButtons(pad({ buttons: [5] }))], ['b']);
+  const rt = pad(); rt.buttons[7] = { pressed: false, value: 0.6 };
+  assert.deepEqual([...padButtons(rt)], ['b']);
+  const rtLight = pad(); rtLight.buttons[7] = { pressed: false, value: 0.2 };
+  assert.equal(padButtons(rtLight).size, 0, 'RT は少し触れただけでは押さない');
+  const map = { a: [2], b: [0], up: [3] };
+  assert.deepEqual([...padButtons(pad({ buttons: [2] }), map)], ['a']);
+  assert.deepEqual([...padButtons(pad({ buttons: [3] }), map)], ['up']);
+  assert.deepEqual([...padButtons(pad({ buttons: [12] }), map)], [], '十字キー上はすぐ落とすの表から外すと効かない');
+  assert.deepEqual([...padButtons(pad({ buttons: [14] }), map)], ['left'], '十字キーの左右・スティックは固定');
+});
+test('pad: setPadMap で 1P の入力が変わる', () => {
+  const inp = createInput();
+  inp.setPadMap({ a: [2], b: [0], up: [12] });
+  const pads = [pad({ buttons: [2] })];
+  inp.pollPads(() => pads);
+  assert.equal(inp.poll(0, []).a, true);
+  inp.endFrame();
+});
+test('pad: padRawPressed は押した刻みだけ、padActive は何か動いた刻みだけ', () => {
+  const inp = createInput();
+  let pads = [pad({ buttons: [3] })];
+  inp.pollPads(() => pads);
+  assert.equal(inp.padRawPressed(3), true); assert.equal(inp.padActive, true);
+  inp.pollPads(() => pads);
+  assert.equal(inp.padRawPressed(3), false); assert.equal(inp.padActive, false);
+  pads = [pad({ axes: [0.9, 0] })];
+  inp.pollPads(() => pads);
+  assert.equal(inp.padActive, true);
+});
+test('pad: 振動（対応していれば dual-rumble、無ければ何もしない）', () => {
+  const inp = createInput();
+  const calls = [];
+  const p0 = pad(); p0.vibrationActuator = { playEffect: (type, o) => { calls.push([type, o.duration]); return Promise.resolve(); } };
+  inp.pollPads(() => [p0]);
+  inp.rumble(0, 120, 0.8);
+  assert.deepEqual(calls, [['dual-rumble', 120]]);
+  inp.pollPads(() => [pad()]);
+  assert.doesNotThrow(() => inp.rumble(0, 120, 0.8));
+});

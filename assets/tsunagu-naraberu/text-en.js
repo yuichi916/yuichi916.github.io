@@ -395,6 +395,15 @@ export default {
   'tut.naraberu.5.textMouse': 'The gray squares are a warning. Drag the reds into a 2-chain to cancel it (a counter).',
   'tut.naraberu.5.textPad': 'The gray squares are a warning. Press {A} to make a 2-chain and cancel it (a counter).',
 
+  // controller
+  'ctrl.pad': 'Controller',
+  'ctrl.pad.a': 'Rotate left / Swap',
+  'ctrl.pad.b': 'Rotate right / Raise',
+  'ctrl.pad.up': 'Hard drop',
+  'ctrl.pad.wait': 'Press a button…',
+  'ctrl.pad.note': 'Controllers become 1P and 2P in the order you connect them. D-pad or left stick to move, Start to pause, B to go back. Click a button above to remap it (B and Start cannot be remapped).',
+  'pad.connected': 'Controller connected',
+
   // settings: language
   'opt.lang': 'Language',
 

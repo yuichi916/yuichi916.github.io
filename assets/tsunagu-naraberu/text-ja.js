@@ -395,6 +395,15 @@ export default {
   'tut.naraberu.5.textMouse': '灰色の四角は「予告」。赤をドラッグしてそろえ、2連鎖させると予告を打ち消せる（相殺）。',
   'tut.naraberu.5.textPad': '灰色の四角は「予告」。{A}で入れ替えて2連鎖させると、予告を打ち消せる（相殺）。',
 
+  // コントローラー
+  'ctrl.pad': 'コントローラー',
+  'ctrl.pad.a': '回す左・入れ替え',
+  'ctrl.pad.b': '回す右・せり上げ',
+  'ctrl.pad.up': 'すぐ落とす',
+  'ctrl.pad.wait': 'ボタンを押して…',
+  'ctrl.pad.note': 'つないだ順に 1P・2P。十字キー・左スティックで移動、Start で一時停止、B でもどる。押して割り当てを変えられます（B と Start は割り当てられません）。',
+  'pad.connected': 'コントローラーをつないだよ',
+
   // 設定: 言語
   'opt.lang': '言語',
 

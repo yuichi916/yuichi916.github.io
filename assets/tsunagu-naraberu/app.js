@@ -23,6 +23,7 @@ import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipSt
 import { createShowcase } from './showcase.js';
 import { playScene } from './storyui.js';
 import { createHand } from './hand.js';
+import { padKind, glyphHtml, glyphText } from './padglyph.js';
 
 // 場とのつなぎ。?pgmock=1 なら Bridge のまね役で Playgama の動きを確かめる（検証用）
 const query = new URLSearchParams(location.search);
@@ -95,7 +96,7 @@ function applyTexts() {
   $('btnMute').textContent = t(audio.muted ? 'bar.soundOff' : 'bar.soundOn');
 }
 
-function applyInputSettings() { input.setKeys(settings.keys); input.setTiming(settings.das, settings.arr); }
+function applyInputSettings() { input.setKeys(settings.keys); input.setTiming(settings.das, settings.arr); input.setPadMap(settings.pad); }
 function applyLook() {
   renderer.setCalm(settings.reduceMotion);
   charas.setCalm(settings.reduceMotion);
@@ -257,7 +258,7 @@ $('optBody').addEventListener('click', e => {
   settings[key] = val === 'true' ? true : val === 'false' ? false : val;
   save(); applyLook(); audio.move(); ui.renderOptions($('optBody'), settings);
 });
-const controls = mountControls({ root: $('ctrlBody'), settings, save, onChange: applyInputSettings, mobile });
+const controls = mountControls({ root: $('ctrlBody'), settings, save, onChange: applyInputSettings, mobile, padKindNow: () => padKind(input.pads[0] && input.pads[0].id) });
 cancelRebind = () => controls.cancel();
 $('btnCtrl').onclick = () => { ctrlBack = 'setup'; controls.render(); show('controls'); };
 $('btnOptCtrl').onclick = () => { ctrlBack = 'options'; controls.render(); show('controls'); };
