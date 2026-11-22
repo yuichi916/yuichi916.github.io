@@ -150,7 +150,7 @@ test('match: setups が無いときの結果は今と同じ', () => {
   for (const seed of [3, 11]) assert.deepEqual(playCpu(seed, [null, null]), playCpu(seed));
 });
 test('match: s2 の setup で人の盤におじゃま 6', () => {
-  const m = createMatch({ cfg: CFG, kinds: ['tsunagu', 'naraberu'], seeds: [1, 2], setups: [STORY[1].setup, null] });
+  const m = createMatch({ cfg: CFG, kinds: ['tsunagu', 'naraberu'], seeds: [1, 2], setups: [STORY.hinata[1].setup, null] });
   assert.equal(m.players[0].board.grid.flat().filter(v => v === GARBAGE).length, 6);
   assert.equal(m.players[1].board.C.filter(v => v === GARB).length, 0);
 });

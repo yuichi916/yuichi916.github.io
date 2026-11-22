@@ -148,7 +148,7 @@ async function runJobs(jobs, profiles, aiSet, threads = Math.max(1, os.cpus().le
 
 function parseArgs() {
   const a = process.argv.slice(3);
-  const o = { profiles: HERE + 'profiles.json', games: 200, sessions: 60, secs: 180, ai: {}, json: null, who: WHO, levels: CPU_LEVELS, factions: ['tsunagu', 'naraberu'], stages: STORY.map(s => s.id) };
+  const o = { profiles: HERE + 'profiles.json', games: 200, sessions: 60, secs: 180, ai: {}, json: null, who: WHO, levels: CPU_LEVELS, factions: ['tsunagu', 'naraberu'], stages: Object.values(STORY).flat().map(s => s.id) };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--profiles') o.profiles = a[++i];
     else if (a[i] === '--games') o.games = +a[++i];

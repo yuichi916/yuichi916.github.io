@@ -19,7 +19,7 @@ import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, storyTutorialCfg } from './tuto
 import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t } from './i18n.js';
 import { createPlatform } from './platform.js';
-import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, nextStageId, isFresh, stageById } from './story.js';
+import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, nextStageId, isFresh, stageById, routeOf, firstStageCleared } from './story.js';
 import { createShowcase } from './showcase.js';
 import { playScene } from './storyui.js';
 import { createHand } from './hand.js';
@@ -159,7 +159,8 @@ function openScreen(id) {
 // 題名の「つづきから（第 N 話）」とメニューの「ストーリー」の一言
 function renderContinue() {
   const started = !!store.getItem(STORY_KEY);
-  const n = Math.max(1, STORY.findIndex(s => s.id === progress.current) + 1);
+  const r = progress.last || 'hinata';
+  const n = Math.max(1, STORY[r].findIndex(s => s.id === progress.routes[r].current) + 1);
   $('btnContinue').hidden = !started;
   $('btnContinue').textContent = t('title.continue', { n });
   $('menuStorySub').textContent = started ? t('menu.story.cont', { n }) : t('menu.story.new');
@@ -176,7 +177,7 @@ async function boot() {
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(step),
   ]), timeout]);
   $('loadText').textContent = t('load.ready');
-  if (freshStart) startStory(STORY[0].id);
+  if (freshStart) startStory('hinata');
   else { openScreen('title'); pf.ready(); }
 }
 
@@ -312,7 +313,7 @@ function quitToMenu() {
 // 間隔と回数は Bridge が決める（自分で時計や回数を数えない）。広告が閉じるまで待ってから次の場面へ（広告の裏で試合を始めない）
 let adWaiting = false;
 async function adBreak(place) {
-  if (!progress.cleared.includes(STORY[0].id) && cpuMatchesDone === 0) return;
+  if (!firstStageCleared(progress) && cpuMatchesDone === 0) return;
   if (adWaiting) return;
   adWaiting = true;
   pf.ev('ad', { place });
@@ -330,12 +331,12 @@ async function talk(lines, part) {
   if (how === 'skipped' && story && story.stage === st) pf.ev('talk_skip', { id: st.id, part });
   return how;
 }
-async function startStory(id = progress.current) {
-  const st = stageById(id) || STORY[0];
+async function startStory(route = progress.last || 'hinata', id = progress.routes[route].current) {
+  const st = stageById(id) || STORY[route][0];
   clearTimeout(tutTimer); clearTimeout(vsTimer); hand.stop(); audio.stopVoices();
   match = null; tut = null; stut = null; starting = false;
   $('practiceBar').hidden = true; $('tutBar').hidden = true; $('tutLine').hidden = true;
-  progress = startStage(progress, st.id); saveStory(store, progress);
+  progress = startStage(progress, st.route, st.id); saveStory(store, progress);
   const me = { stage: st, phase: 'talk', tries: 0, busy: true, go: null };
   story = me;
   audio.loadVoices([st.hero, st.opp].filter(hasVoice));
@@ -428,7 +429,7 @@ function runStoryMatch() {
   clearTimeout(vsTimer);
   story.phase = 'match'; story.tries++; story.busy = false;
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-  const assist = assistFor(progress, st.id);
+  const assist = assistFor(progress, st.route, st.id);
   match = createMatch({ cfg: CFG, kinds: [st.heroKind, st.oppKind], seeds: [seed, seed + 7919], handicap: [0, -assist], cpuAtk: [1, cpuAtkOf(st.oppKind, st.level)], setups: [st.setup || null, null] });
   ais = [null, makeAI(st.oppKind, st.level, seed)];
   labels = storyLabels(st);
@@ -443,7 +444,7 @@ function runStoryMatch() {
     beginPlay(playChars, 1.6, false);
     if (assist) ui.toast(t('story.assist'), 1800);
   };
-  if (st.id === STORY[0].id) { go(); return; }
+  if (st.id === STORY[st.route][0].id) { go(); return; }
   me.go = go;
   ui.setupVS(playChars, storyLabels(st));
   show('vs');
@@ -456,7 +457,7 @@ function finishStage(r) {
   const st = story.stage;
   const res = r.winner === 0 ? 'win' : r.winner === 1 ? 'lose' : 'draw';
   const sec = Math.round(r.frames / 60);
-  progress = recordStage(progress, st.id, res); saveStory(store, progress);
+  progress = recordStage(progress, st.route, st.id, res); saveStory(store, progress);
   pf.ev('stage_end', { id: st.id, res, sec, try: story.tries });
   story.phase = 'result'; story.busy = false;
   if (res === 'win') audio.win(); else audio.lose();
@@ -476,7 +477,7 @@ function setResultMode(mode, res) {
   $('btnAgain').hidden = isStory; $('btnSetup').hidden = isStory;
   $('btnStoryNext').hidden = !(isStory && res === 'win');
   $('btnStoryRetry').hidden = !(isStory && res !== 'win');
-  $('btnStorySkip').hidden = !(isStory && res !== 'win' && canSkip(progress, story.stage.id));
+  $('btnStorySkip').hidden = !(isStory && res !== 'win' && canSkip(progress, story.stage.route, story.stage.id));
   $('resultTip').hidden = !(isStory && res !== 'win');
   if (isStory && res !== 'win') $('resultTip').textContent = t(story.stage.tipsKey);
 }
@@ -491,8 +492,8 @@ async function storyNext() {
   goNextStage(st.id);
 }
 function goNextStage(id) {
-  const next = nextStageId(id);
-  if (next) { startStory(next); return; }
+  const route = routeOf(id), next = nextStageId(route, id);
+  if (next) { startStory(route, next); return; }
   // M1 はここまで（2 話のあと）
   quitToMenu();
   ui.toast(t('story.m1end'), 3200);
@@ -509,7 +510,7 @@ async function storySkip() {
   if (!story || story.busy || story.phase !== 'result') return;
   story.busy = true;
   const me = story, id = story.stage.id;
-  progress = skipStage(progress, id); saveStory(store, progress);
+  progress = skipStage(progress, story.stage.route, id); saveStory(store, progress);
   pf.ev('stage_skip', { id });
   await adBreak('stage_skip');
   if (story !== me) return;

@@ -133,6 +133,11 @@ test('platform: 場の一時停止の状態を持つ（広告・タブ）', asyn
   b.emit('pause_state_changed', false); assert.equal(pf.paused(), false);
 });
 
+test('platform: 物語の保存（v2 と読み替え前の v1）を起動時に読む', () => {
+  assert.ok(STORE_KEYS.includes('tn-story-v2'));
+  assert.ok(STORE_KEYS.includes('tn-story-v1'));
+});
+
 test('platform: 記録の送り先が壊れていても止まらない', async () => {
   const b = fakeBridge({}); b.analytics.send = () => { throw new Error('x'); };
   const pf = await createPlatform({ bridge: b });

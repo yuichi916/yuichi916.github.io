@@ -267,7 +267,7 @@ def run_combo(browser, size, lang, mode, out):
         talk_through(20)
         if screen() == 'vs':
             pg.wait_for_function('window.__tn.screen === "play"', timeout=6000)
-        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.phase === "match" && window.__tn.story.stage === "s2"', timeout=10000)
+        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.phase === "match" && window.__tn.story.stage === "h2"', timeout=10000)
         st = story()
         if st['tries'] != 1:
             fail(f'3 s2 started {st["tries"]} times')
@@ -332,7 +332,7 @@ def run_combo(browser, size, lang, mode, out):
             pg.tap('#btnContinue')
         else:
             pg.click('#btnContinue')
-        pg.wait_for_function('window.__tn.screen === "story" && window.__tn.story.stage === "s2"', timeout=8000)
+        pg.wait_for_function('window.__tn.screen === "story" && window.__tn.story.stage === "h2"', timeout=8000)
         talk_through(20)
         pg.wait_for_timeout(300)
         # 6: メニュー（とじて開く）

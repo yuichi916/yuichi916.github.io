@@ -1,6 +1,6 @@
-// 物語モード: 話のデータと、進み（どこまで勝ったか・何回負けたか）の読み書き。DOM は使わない。
+// 物語モード: 主人公ごとの道すじ（ひなた＝つなぐ派／りん＝ならべる派）の話のデータと、進みの読み書き。DOM は使わない。
 // 会話の文は辞書（text-*.js の story.<話>.<場面>.<番号>）。Line = { who: キャラ, expr: 表情, key: 辞書のキー }
-// M1 は 1 話・2 話だけ（設計書 5.2・5.3。残りは M2）
+// 各道すじは 3 話（1 話目に遊び方）→ 終章（ユイと 2 戦。M2c）。設計: docs/superpowers/specs/2026-11-23-tsunarabe-hero-controller-mouse-design.md
 import { GARBAGE } from './tsunagu.js';
 
 const line = (who, expr, key) => ({ who, expr, key });
@@ -12,63 +12,146 @@ function suzuPrank(board) {
   for (const [x, y] of [[0, 12], [1, 12], [4, 12], [5, 12], [0, 11], [5, 11]]) g[y][x] = GARBAGE;
 }
 
-export const STORY = [
-  {
-    id: 's1', hero: 'hinata', opp: 'momo', heroKind: 'tsunagu', oppKind: 'tsunagu', level: 'はじめて',
-    intro: lines('s1', 'intro', [['hinata', 'attack'], ['momo', 'happy']]),
-    tutorial: 'tsunagu',
-    preMatch: lines('s1', 'pre', [['momo', 'happy'], ['hinata', 'attack']]),
-    outroWin: lines('s1', 'win', [['momo', 'happy'], ['hinata', 'win']]),
-    tipsKey: 'tip.story.s1',
-  },
-  {
-    id: 's2', hero: 'hinata', opp: 'suzu', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'かんたん',
-    intro: lines('s2', 'intro', [['suzu', 'happy'], ['hinata', 'attack'], ['suzu', 'win']]),
-    preMatch: lines('s2', 'pre', [['suzu', 'happy'], ['hinata', 'ouch']]),
-    outroWin: lines('s2', 'win', [['suzu', 'lose'], ['hinata', 'pinch']]),
-    tipsKey: 'tip.story.s2',
-    setup: suzuPrank,
-  },
-];
+export const ROUTES = ['hinata', 'rin'];
 
-export const STORY_KEY = 'tn-story-v1';
-const IDS = STORY.map(s => s.id);
-const fresh = () => ({ v: 1, current: IDS[0], cleared: [], losses: {}, skipped: [] });
+export const STORY = {
+  hinata: [
+    {
+      id: 'h1', route: 'hinata', hero: 'hinata', opp: 'momo', heroKind: 'tsunagu', oppKind: 'tsunagu', level: 'はじめて',
+      intro: lines('h1', 'intro', [['hinata', 'attack'], ['momo', 'happy']]),
+      tutorial: 'tsunagu',
+      preMatch: lines('h1', 'pre', [['momo', 'happy'], ['hinata', 'attack']]),
+      outroWin: lines('h1', 'win', [['momo', 'happy'], ['hinata', 'win']]),
+      tipsKey: 'tip.story.h1',
+    },
+    {
+      id: 'h2', route: 'hinata', hero: 'hinata', opp: 'suzu', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'かんたん',
+      intro: lines('h2', 'intro', [['suzu', 'happy'], ['hinata', 'attack'], ['suzu', 'win']]),
+      preMatch: lines('h2', 'pre', [['suzu', 'happy'], ['hinata', 'ouch']]),
+      outroWin: lines('h2', 'win', [['suzu', 'lose'], ['hinata', 'pinch']]),
+      tipsKey: 'tip.story.h2',
+      setup: suzuPrank,
+    },
+    {
+      id: 'h3', route: 'hinata', hero: 'hinata', opp: 'rin', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'やさしい',
+      intro: lines('h3', 'intro', [['rin', 'normal'], ['hinata', 'attack'], ['rin', 'attack']]),
+      outroWin: lines('h3', 'win', [['rin', 'lose'], ['hinata', 'normal'], ['rin', 'pinch']]),
+      tipsKey: 'tip.story.h3',
+    },
+  ],
+  rin: [
+    {
+      id: 'r1', route: 'rin', hero: 'rin', opp: 'suzu', heroKind: 'naraberu', oppKind: 'naraberu', level: 'はじめて',
+      intro: lines('r1', 'intro', [['rin', 'pinch'], ['suzu', 'happy']]),
+      tutorial: 'naraberu',
+      preMatch: lines('r1', 'pre', [['suzu', 'happy'], ['rin', 'normal']]),
+      outroWin: lines('r1', 'win', [['suzu', 'happy'], ['rin', 'win']]),
+      tipsKey: 'tip.story.r1',
+    },
+    {
+      id: 'r2', route: 'rin', hero: 'rin', opp: 'momo', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'かんたん',
+      intro: lines('r2', 'intro', [['rin', 'normal'], ['momo', 'happy'], ['rin', 'pinch']]),
+      outroWin: lines('r2', 'win', [['momo', 'normal'], ['rin', 'attack']]),
+      tipsKey: 'tip.story.r2',
+    },
+    {
+      id: 'r3', route: 'rin', hero: 'rin', opp: 'hinata', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'やさしい',
+      intro: lines('r3', 'intro', [['hinata', 'attack'], ['rin', 'normal'], ['hinata', 'attack']]),
+      outroWin: lines('r3', 'win', [['hinata', 'lose'], ['rin', 'normal'], ['hinata', 'happy']]),
+      tipsKey: 'tip.story.r3',
+    },
+  ],
+};
 
-// 壊れた値・無い・知らない話 → 新しい進み
-export function loadStory(store) {
-  let p = null;
-  try { p = JSON.parse(store.getItem(STORY_KEY) || 'null'); } catch { p = null; }
-  if (!p || typeof p !== 'object' || p.v !== 1 || !IDS.includes(p.current)) return fresh();
-  const ids = a => (Array.isArray(a) ? a.filter(id => IDS.includes(id)) : []);
+export const STORY_KEY = 'tn-story-v2';
+const OLD_KEY = 'tn-story-v1';
+const ALL = ROUTES.flatMap(r => STORY[r]);
+const IDS = Object.fromEntries(ROUTES.map(r => [r, STORY[r].map(s => s.id)]));
+
+export const stageById = id => ALL.find(s => s.id === id) || null;
+export const routeOf = id => (stageById(id) ? stageById(id).route : null);
+export const nextStageId = (route, id) => IDS[route][IDS[route].indexOf(id) + 1] ?? null;
+
+const freshRoute = route => ({ current: IDS[route][0], cleared: [], losses: {}, skipped: [], done: false });
+const fresh = () => ({ v: 2, last: null, routes: Object.fromEntries(ROUTES.map(r => [r, freshRoute(r)])) });
+
+// 道すじ 1 つ分の保存を確かめて直す（知らない話・壊れた値は捨てる）
+function cleanRoute(route, o) {
+  if (!o || typeof o !== 'object' || !IDS[route].includes(o.current)) return null;
+  const ids = a => (Array.isArray(a) ? [...new Set(a.filter(id => IDS[route].includes(id)))] : []);
   const losses = {};
-  if (p.losses && typeof p.losses === 'object') for (const id of IDS) if (Number.isFinite(p.losses[id])) losses[id] = p.losses[id];
-  return { v: 1, current: p.current, cleared: ids(p.cleared), losses, skipped: ids(p.skipped) };
+  if (o.losses && typeof o.losses === 'object') for (const id of IDS[route]) if (Number.isFinite(o.losses[id])) losses[id] = o.losses[id];
+  return { current: o.current, cleared: ids(o.cleared), losses, skipped: ids(o.skipped), done: o.done === true };
+}
+
+const parse = (store, key) => { try { return JSON.parse(store.getItem(key) || 'null'); } catch { return null; } };
+
+// v2 が無く M1 の v1（s1・s2）があれば、ひなたの道すじの h1・h2 として読み替える
+function fromV1(o) {
+  if (!o || typeof o !== 'object' || o.v !== 1) return null;
+  const map = id => ({ s1: 'h1', s2: 'h2' }[id] || null);
+  const losses = {};
+  if (o.losses && typeof o.losses === 'object') for (const [k, v] of Object.entries(o.losses)) if (map(k) && Number.isFinite(v)) losses[map(k)] = v;
+  const hin = cleanRoute('hinata', {
+    current: map(o.current) || 'h1',
+    cleared: (Array.isArray(o.cleared) ? o.cleared : []).map(map),
+    skipped: (Array.isArray(o.skipped) ? o.skipped : []).map(map),
+    losses,
+  });
+  return { ...fresh(), last: 'hinata', routes: { ...fresh().routes, hinata: hin } };
+}
+
+export function loadStory(store) {
+  const o = parse(store, STORY_KEY);
+  if (o && typeof o === 'object' && o.v === 2 && o.routes && typeof o.routes === 'object') {
+    const routes = {};
+    for (const r of ROUTES) {
+      const c = cleanRoute(r, o.routes[r]);
+      if (!c) return fresh();
+      routes[r] = c;
+    }
+    return { v: 2, last: ROUTES.includes(o.last) ? o.last : null, routes };
+  }
+  if (o) return fresh();
+  return fromV1(parse(store, OLD_KEY)) || fresh();
 }
 
 export function saveStory(store, p) {
   try { store.setItem(STORY_KEY, JSON.stringify(p)); } catch { /* 保存できなくても遊べる */ }
 }
 
-export const nextStageId = id => IDS[IDS.indexOf(id) + 1] ?? null;
+const withRoute = (p, route, f) => ({ ...p, last: route, routes: { ...p.routes, [route]: f(p.routes[route]) } });
 const addOnce = (list, id) => (list.includes(id) ? list.slice() : [...list, id]);
 
-export function startStage(p, id) { return { ...p, current: id }; }
+export function startStage(p, route, id) { return withRoute(p, route, r => ({ ...r, current: id })); }
 
-export function recordStage(p, id, result) {
-  if (result === 'win') return { ...p, cleared: addOnce(p.cleared, id), current: nextStageId(id) ?? id };
-  return { ...p, losses: { ...p.losses, [id]: (p.losses[id] || 0) + 1 } };
+// 勝ち → 次の話へ（3 話目なら done）。負け → 負けの回数。引き分けは数えない（もう一回）
+export function recordStage(p, route, id, result) {
+  if (result === 'win') {
+    return withRoute(p, route, r => {
+      const next = nextStageId(route, id);
+      return { ...r, cleared: addOnce(r.cleared, id), current: next ?? id, done: r.done || next === null };
+    });
+  }
+  if (result === 'draw') return withRoute(p, route, r => ({ ...r }));
+  return withRoute(p, route, r => ({ ...r, losses: { ...r.losses, [id]: (r.losses[id] || 0) + 1 } }));
 }
 
-export function skipStage(p, id) { return { ...p, skipped: addOnce(p.skipped, id), current: nextStageId(id) ?? id }; }
+export function skipStage(p, route, id) {
+  return withRoute(p, route, r => {
+    const next = nextStageId(route, id);
+    return { ...r, skipped: addOnce(r.skipped, id), current: next ?? id, done: r.done || next === null };
+  });
+}
 
-// 同じ話で 2 回負けたら手加減 1 段、3 回でとばせる（設計書 5.4）
-export const assistFor = (p, id) => ((p.losses[id] || 0) >= 2 ? 1 : 0);
-export const canSkip = (p, id) => (p.losses[id] || 0) >= 3;
+// 同じ話で 2 回負けたら手加減 1 段、3 回でとばせる（元の設計 5.4）
+export const assistFor = (p, route, id) => ((p.routes[route].losses[id] || 0) >= 2 ? 1 : 0);
+export const canSkip = (p, route, id) => (p.routes[route].losses[id] || 0) >= 3;
 
-// 初めての人（物語の進みも設定も無い）は題名画面を出さずに 1 話へ
+// 広告の解禁: どちらかの道すじの 1 話を勝ち終えている
+export const firstStageCleared = p => ROUTES.some(r => p.routes[r].cleared.includes(IDS[r][0]));
+
+// 初めての人（物語の進みも設定も無い）は、主人公を選ぶ画面から
 export function isFresh(store) {
-  try { return !store.getItem(STORY_KEY) && !store.getItem('tn-settings-v2'); } catch { return true; }
+  try { return !store.getItem(STORY_KEY) && !store.getItem(OLD_KEY) && !store.getItem('tn-settings-v2'); } catch { return true; }
 }
-
-export const stageById = id => STORY.find(s => s.id === id) || null;
