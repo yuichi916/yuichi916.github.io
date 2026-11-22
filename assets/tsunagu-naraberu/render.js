@@ -1,5 +1,6 @@
 // 描画: 盤の状態を読むだけで、ゲームの中身は変えない。
 import { TOP, BOTTOM, COLS as NC, GARB } from './naraberu.js';
+import { t as tr } from './i18n.js';
 
 export const PAL = [
   null,
@@ -10,8 +11,8 @@ export const PAL = [
   { fill: '#b57bff', dark: '#6d3dc4', shape: 'star' },
 ];
 const FACTION = {
-  tsunagu: { name: 'つなぐ派', accent: '#ff8a65' },
-  naraberu: { name: 'ならべる派', accent: '#4dd0e1' },
+  tsunagu: { get name() { return tr('faction.tsunagu'); }, accent: '#ff8a65' },
+  naraberu: { get name() { return tr('faction.naraberu'); }, accent: '#4dd0e1' },
 };
 
 function shapePath(ctx, shape, cx, cy, r) {
@@ -432,7 +433,7 @@ function drawPending(ctx, units, X, Y, s, w, kind, ready = false, now = 0, bump 
   ctx.save();
   ctx.font = `900 ${Math.round(Math.max(11, s * 0.34))}px "M PLUS Rounded 1c",sans-serif`;
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const label = kind === 'tsunagu' ? `×${total}` : `${total}マス`;
+  const label = kind === 'tsunagu' ? `×${total}` : tr('render.cells', { n: total });
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,8,26,.9)'; ctx.strokeText(label, endX + s * 0.08, Y + 1);
   ctx.fillStyle = ready ? '#ff8a8a' : '#e9ecff'; ctx.fillText(label, endX + s * 0.08, Y + 1);
   const lw = ctx.measureText(label).width;
@@ -498,10 +499,10 @@ function drawCeiling(ctx, b, X, Y, s, small, now) {
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(label, X + s * 3, ty + th / 2 + 1);
   };
-  if (b.stop > 0) bar(Math.min(1, b.stop / 180), '#7fdcff', `せり上がり停止 ${(b.stop / 60).toFixed(1)}秒`);
+  if (b.stop > 0) bar(Math.min(1, b.stop / 180), '#7fdcff', tr('render.stop', { s: (b.stop / 60).toFixed(1) }));
   else if (b.grace < b.graceMax) {
     const a = CALM ? 1 : 0.7 + 0.3 * Math.sin(now * 14);
-    bar(b.grace / b.graceMax, `rgba(255,90,90,${a})`, `天井まで あと${(b.grace / 60).toFixed(1)}秒`);
+    bar(b.grace / b.graceMax, `rgba(255,90,90,${a})`, tr('render.grace', { s: (b.grace / 60).toFixed(1) }));
   }
 }
 
@@ -583,14 +584,14 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
           cx = pts.reduce((a, q) => a + q[0], 0) / pts.length;
           cy = Math.min(...pts.map(q => q[1])) - 0.6;
         }
-        const text = `${e.chain}れんさ！`, size = L.s * (0.8 + Math.min(0.6, e.chain * 0.08));
+        const text = tr('render.chain', { n: e.chain }), size = L.s * (0.8 + Math.min(0.6, e.chain * 0.08));
         const half = Math.min(3, text.length * size * 0.98 / L.s / 2); // 文字の幅の半分（マス）。盤からはみ出さない
         cx = Math.max(half, Math.min(6 - half, cx)); cy = Math.max(0.8, Math.min(11, cy));
         fx.push({ chainOf: e.p, kind: 'text', text, x: L.X + L.s * cx, y: L.Y + L.s * cy, t0: now, dur: 0.9, size: Math.min(size, L.s * 6 / text.length), color: '#fff3a8' });
       }
       if (e.type === 'dead') deadAt[e.p] = now;
       if (e.type === 'pop' && e.n >= 4 && match.players[e.p].kind === 'naraberu') {
-        fx.push({ kind: 'text', text: `${e.n}どうじ`, x: L.X + L.s * 3, y: L.Y + L.s * 5.2, t0: now, dur: 0.8, size: L.s * 0.6, color: '#bdf6ff' });
+        fx.push({ kind: 'text', text: tr('render.combo', { n: e.n }), x: L.X + L.s * 3, y: L.Y + L.s * 5.2, t0: now, dur: 0.8, size: L.s * 0.6, color: '#bdf6ff' });
       }
       const offset = e.type === 'attack' ? (e.offset ?? e.D - (e.sent ?? e.D)) : 0;
       let delay = 0;
@@ -743,7 +744,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     if (Math.abs(fever - 1) > 1e-6) {
       ctx.fillStyle = fever > 1 ? `rgba(255,${180 - (fever - 1) * 120},80,1)` : '#9fe3ff';
       const gapW = layout.mobile || match.players.length < 2 ? 999 : layout.boards[1].X - (layout.boards[0].X + layout.boards[0].s * 6) - 16;
-      const label = layout.mobile ? `攻撃×${fever.toFixed(1)}` : `${fever > 1 ? '攻撃' : '準備中 攻撃'} ×${fever.toFixed(1)}`;
+      const label = tr(layout.mobile ? 'render.atkShort' : fever > 1 ? 'render.atk' : 'render.warmup', { x: fever.toFixed(1) });
       let fs = layout.mobile ? 13 : 18;
       ctx.font = `800 ${fs}px "M PLUS Rounded 1c",sans-serif`;
       const tw = ctx.measureText(label).width;

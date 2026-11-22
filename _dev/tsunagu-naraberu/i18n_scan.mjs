@@ -2,7 +2,11 @@
 const JP = /[぀-ヿ一-鿿]/;
 
 // 調べるゲームのファイル（assets/tsunagu-naraberu/ からの名前）
-export const SCAN_FILES = ['ui.js', 'controls.js'];
+export const SCAN_FILES = ['ui.js', 'controls.js', 'app.js', 'render.js', 'chara.js', 'characters.js', 'tutorial.js',
+  'audio.js', 'input.js', 'settings.js', 'records.js', 'practice.js'];
+
+// 画面に出さない内部の名前（CPU の段。表示は t('level.<名前>')）。これだけは文字列のまま使ってよい
+export const INTERNAL = new Set(['はじめて', 'かんたん', 'やさしい', 'ふつう', 'つよい', 'おに']);
 
 const KEYWORDS_BEFORE_REGEX = /^(return|typeof|case|do|else|in|of|new|delete|void|throw|yield|await)$/;
 
@@ -95,7 +99,7 @@ function jsStrings(src) {
 }
 
 export function jsLeaks(src) {
-  return jsStrings(src).filter((s) => JP.test(s));
+  return jsStrings(src).filter((s) => JP.test(s) && !INTERNAL.has(s));
 }
 
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
@@ -138,9 +142,9 @@ export function htmlLeaks(html) {
   return out;
 }
 
-// t('…') / t("…") の固定のキー
+// t('…') / t("…") の固定のキー（render.js は時刻の t と分けるため tr と呼ぶ）
 export function usedKeys(src) {
-  return [...src.matchAll(/(?<![\w$])t\(\s*(['"])([^'"\n]+)\1/g)].map((m) => m[2]);
+  return [...src.matchAll(/(?<![\w$])tr?\(\s*(['"])([^'"\n]+)\1/g)].map((m) => m[2]);
 }
 
 // data-i18n・data-i18n-html・data-i18n-attr のキー（書いてある順）

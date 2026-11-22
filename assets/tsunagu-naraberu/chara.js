@@ -2,10 +2,11 @@
 // ゲームの出来事（連鎖・おじゃま・ピンチ・勝ち負け）で表情と動きが変わり、吹き出しでしゃべる。4連鎖以上でカットイン。
 // 見た目だけで、ゲームの中身は変えない。キャラ定義は characters.js。
 import { CHAR, EXPRESSIONS, spritePath } from './characters.js';
+import { t } from './i18n.js';
 
 const BASE = new URL('./', import.meta.url).href;
-const PARTNER = { tsunagu: { name: 'ぷにまる', body: '#ff9a76', dark: '#e0603e', light: '#ffd2bf' },
-  naraberu: { name: 'カクたん', body: '#5fd6e8', dark: '#1fa3bb', light: '#c9f6fd' } };
+const PARTNER = { tsunagu: { get name() { return t('partner.tsunagu'); }, body: '#ff9a76', dark: '#e0603e', light: '#ffd2bf' },
+  naraberu: { get name() { return t('partner.naraberu'); }, body: '#5fd6e8', dark: '#1fa3bb', light: '#c9f6fd' } };
 const MOOD_EXPR = { idle: 'normal', happy: 'happy', super: 'attack', ouch: 'ouch', panic: 'pinch', win: 'win', lose: 'lose' };
 
 // ---- 立ち絵の読み込み（キャラごとに1回） ----
@@ -160,7 +161,7 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     if (c) {
       const fs = Math.round(Math.max(12, size * 0.055));
       ctx.font = `900 ${fs}px "M PLUS Rounded 1c",sans-serif`;
-      const label = dup ? `${c.name}（${dupTag}）` : c.name;
+      const label = dup ? t('chara.dup', { name: c.name, tag: dupTag }) : c.name;
       const tw = ctx.measureText(label).width + fs * 1.4, th = fs * 1.6;
       ctx.fillStyle = 'rgba(10,8,26,.82)'; rr(ctx, cx - tw / 2, baseY + 6, tw, th, th / 2); ctx.fill();
       ctx.strokeStyle = c.color.main; ctx.lineWidth = 2; ctx.stroke();

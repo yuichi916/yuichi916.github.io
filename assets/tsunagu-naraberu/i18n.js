@@ -3,6 +3,8 @@ import JA from './text-ja.js';
 import EN from './text-en.js';
 
 export const LANGS = ['en', 'ja'];
+// 言語の切り替えに出す名前は、その言語での書き方（要件 3.4.4）。辞書には入れない（英語の辞書に日本語を入れない）
+export const LANG_NAMES = { en: 'English', ja: '日本語' };
 const DICT = { ja: JA, en: EN };
 let lang = 'en';
 

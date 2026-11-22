@@ -26,7 +26,7 @@ test('scan: htmlLeaks は data-i18n の外の日本語と属性を拾う', () =>
 });
 
 test('scan: usedKeys と htmlKeys', () => {
-  assert.deepEqual(usedKeys("t('a.b'); t(\"c\", { n }); toast('x'); x.t('d')"), ['a.b', 'c', 'd']);
+  assert.deepEqual(usedKeys("t('a.b'); t(\"c\", { n }); toast('x'); x.t('d'); tr('e'); str('f')"), ['a.b', 'c', 'd', 'e']);
   assert.deepEqual(htmlKeys('<p data-i18n="k1"></p><i data-i18n-attr="alt:k2;title:k3"></i><b data-i18n-html="k4"></b>'), ['k1', 'k2', 'k3', 'k4']);
 });
 

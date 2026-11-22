@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import {
   CHARACTERS, CHAR, charsOf, EXPRESSIONS, LINE_KEYS, spritePath, voicePath,
 } from '../../assets/tsunagu-naraberu/characters.js';
+import { setLang } from '../../assets/tsunagu-naraberu/i18n.js';
 
 const assetDir = fileURLToPath(new URL('../../assets/tsunagu-naraberu/', import.meta.url));
 
@@ -37,4 +38,19 @@ test('表情7種＋選択用＋カットインの絵が実在する', () => {
 
 test('声のパスの形', () => {
   assert.equal(voicePath('rin', 'c3'), 'voice/rin_c3.mp3');
+});
+
+test('キャラ名は言語で変わる', () => {
+  setLang('en'); assert.equal(CHAR.hinata.name, 'Hinata'); assert.equal(CHAR.suzu.name, 'Suzu');
+  setLang('ja'); assert.equal(CHAR.hinata.name, 'ひなた');
+});
+
+test('台詞と性格も言語で変わり、英語に日本語の文字がない', () => {
+  setLang('en');
+  for (const c of CHARACTERS) {
+    for (const k of LINE_KEYS) assert.doesNotMatch(c.lines[k], /[぀-ヿ一-鿿]/, `${c.id}.${k}`);
+    assert.doesNotMatch(c.trait, /[぀-ヿ一-鿿]/);
+  }
+  setLang('ja');
+  assert.equal(CHAR.rin.lines.win, '当然の結果ね');
 });

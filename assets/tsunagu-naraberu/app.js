@@ -17,7 +17,7 @@ import { mountControls } from './controls.js';
 import { loadRecords, saveRecords, recordResult } from './records.js';
 import { TUTORIALS, tutorialCfg } from './tutorial.js';
 import * as ui from './ui.js';
-import { setLang, getLang, pickLang, applyDom } from './i18n.js';
+import { setLang, getLang, pickLang, applyDom, t } from './i18n.js';
 import { createPlatform } from './platform.js';
 
 // 場とのつなぎ。?pgmock=1 なら Bridge のまね役で Playgama の動きを確かめる（検証用）
@@ -53,34 +53,23 @@ const charas = createCharas({
 });
 const renderer = createRenderer(canvas, { phys, charas });
 document.body.classList.toggle('mobile', mobile);
-if (mobile) $('titleNote').textContent = 'タップで はじまります';
+if (mobile) $('titleNote').dataset.i18n = 'title.noteTouch';
 
-const KIND_NAME = { tsunagu: 'つなぐ派', naraberu: 'ならべる派' };
-// 負けたときのひとこと（派ごと）
-const TIPS = {
-  tsunagu: [
-    'コツ: 予告が出たら、消して攻撃すると打ち消せる（相殺）',
-    'コツ: 3列目（組が出てくる列）は低く。ここが埋まると負け',
-    'コツ: 同じ色を縦に3つ置いてから、横に1つ足すと2連鎖を作りやすい',
-    'コツ: 予告が出ても3秒は降らない。その間に連鎖で打ち返そう',
-  ],
-  naraberu: [
-    'コツ: 予告が出たら、連鎖や4つ以上の同時消しで打ち消せる（相殺）',
-    'コツ: 消えたあと浮いている間に下へ差し込むと、連鎖がつながる',
-    'コツ: 天井に着いても3秒は持ちこたえる。あわてず消そう',
-    'コツ: 材料が少ないときは、せり上げてパネルを増やそう',
-  ],
-};
+const kindName = k => t(`faction.${k}`);
+// 負けたときのひとこと（派ごとに 4 つ。辞書の tip.<派>.0〜3）
+const TIP_COUNT = 4;
+const tipOf = kind => t(`tip.${kind}.${Math.floor(Math.random() * TIP_COUNT)}`);
 const REPEAT = { tsunagu: ['left', 'right'], naraberu: ['left', 'right', 'up', 'down'] };
 const LEVEL_NAMES = Object.keys(LEVELS);
+const levelName = n => t(`level.${n}`);
 // 段の説明（人の代わりで測った難しさに合わせる。docs/tsunagu-naraberu-balance.md の「人対CPU」）
-const LEVEL_DESC = {
-  かんたん: 'はじめての人に。ゆっくり考えるCPU',
-  やさしい: 'ルールに慣れてきたら',
-  ふつう: '連鎖が組めるようになったら',
-  つよい: '上級者向け。連鎖でしっかり攻めてくる',
-  おに: '腕に自信のある人に',
-};
+const levelDesc = n => t(`level.desc.${n}`);
+// 言語を変えたとき・起動時に、HTML の固定の文字と、app が書く文字を入れ直す
+function applyTexts() {
+  document.documentElement.lang = getLang();
+  applyDom();
+  $('btnMute').textContent = t(audio.muted ? 'bar.soundOff' : 'bar.soundOn');
+}
 
 function applyInputSettings() { input.setKeys(settings.keys); input.setTiming(settings.das, settings.arr); }
 function applyLook() {
@@ -94,7 +83,7 @@ applyInputSettings();
 applyLook();
 
 let screen = 'loading';
-let match = null, ais = [null, null], humans = [0], labels = ['あなた', 'CPU'];
+let match = null, ais = [null, null], humans = [0], labels = [t('setup.you'), 'CPU'];
 let acc = 0, last = 0, countdown = 0, stats = null, pinchUntil = 0;
 let playChars = settings.chars.slice();   // 試合中のキャラ（おまかせを決めたあと）
 let starting = false;                     // VS 演出中・開始処理中（二重に始めない）
@@ -144,29 +133,29 @@ async function boot() {
     ...ids.map(id => loadCharacter(id).then(step)),
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(step),
   ]), timeout]);
-  $('loadText').textContent = 'じゅんび完了';
+  $('loadText').textContent = t('load.ready');
   openScreen('title');
 }
 
 // ---- キャラ選択 ----
 function renderSetup() {
   const practice = settings.mode === 'practice', cpu = settings.mode === 'cpu';
-  $('selTitle').textContent = practice ? 'れんしゅうするキャラ' : 'キャラをえらぶ';
+  $('selTitle').textContent = t(practice ? 'setup.titlePractice' : 'setup.title');
   ui.renderCards(document.querySelector('.cards[data-player="0"]'), { player: 0, selected: settings.chars[0] });
   ui.renderCards(document.querySelector('.cards[data-player="1"]'), { player: 1, selected: settings.chars[1], random: cpu && settings.oppRandom, showRandom: cpu });
-  $('levelChips').innerHTML = LEVEL_NAMES.map(n => `<button class="chip" data-set="level:0:${n}" type="button">${n}</button>`).join('');
+  $('levelChips').innerHTML = LEVEL_NAMES.map(n => `<button class="chip" data-set="level:0:${n}" type="button">${levelName(n)}</button>`).join('');
   for (const btn of document.querySelectorAll('#setup [data-set]')) {
     const [key, idx, val] = btn.dataset.set.split(':');
     if (key === 'level') btn.classList.toggle('sel', settings.level === val);
     if (key === 'hc') btn.classList.toggle('sel', String(settings.handicap[+idx]) === val);
   }
   $('levelRow').hidden = !cpu;
-  $('levelDesc').textContent = LEVEL_DESC[settings.level] || '';
+  $('levelDesc').textContent = LEVELS[settings.level] ? levelDesc(settings.level) : '';
   $('p2row').hidden = practice;
   $('hcRow').hidden = practice;
-  $('btnGo').textContent = practice ? 'れんしゅうスタート' : '対戦スタート';
-  $('p1label').textContent = cpu || practice ? 'あなた' : '1P';
-  $('p2label').textContent = cpu ? 'あいて' : '2P';
+  $('btnGo').textContent = t(practice ? 'setup.goPractice' : 'setup.go');
+  $('p1label').textContent = cpu || practice ? t('setup.you') : '1P';
+  $('p2label').textContent = cpu ? t('setup.opp') : '2P';
   $('keys2p').hidden = settings.mode !== '2p';
   $('keys1').hidden = mobile;
   $('keysTouch').hidden = !mobile;
@@ -211,6 +200,12 @@ $('optBody').addEventListener('input', e => {
   save(); applyLook();
 });
 $('optBody').addEventListener('click', e => {
+  const lg = e.target.closest('[data-lang]');
+  if (lg) {
+    setLang(lg.dataset.lang); store.setItem('tn-lang', getLang());
+    applyTexts(); audio.move(); ui.renderOptions($('optBody'), settings);
+    return;
+  }
   const o = e.target.closest('[data-opt]');
   if (!o) return;
   const [key, val] = o.dataset.opt.split(':');
@@ -239,8 +234,8 @@ $('btnMenu').onclick = () => { match = null; openScreen('menu'); };
 $('btnResume').onclick = () => resume();
 $('btnRetry').onclick = () => { if (tut) startTutStep(); else startMatch(); };
 $('btnQuit').onclick = () => quitToMenu();
-$('btnMute').onclick = () => { audio.ensure(); $('btnMute').textContent = audio.toggle() ? '音 OFF' : '音 ON'; };
-$('btnMute').textContent = audio.muted ? '音 OFF' : '音 ON';
+$('btnMute').onclick = () => { audio.ensure(); $('btnMute').textContent = t(audio.toggle() ? 'bar.soundOff' : 'bar.soundOn'); };
+applyTexts();
 $('btnPause').onclick = () => { if (screen === 'play') pause(); else if (screen === 'pause') resume(); };
 $('btnHelp').onclick = () => { if (screen === 'play') pause(); $('help').classList.toggle('on'); };
 $('help').onclick = () => $('help').classList.remove('on');
@@ -272,7 +267,7 @@ function startFlow() {
   playChars = settings.chars.slice();
   rollOpponent();
   const cpu = settings.mode === 'cpu';
-  ui.setupVS(playChars, cpu ? ['あなた', 'CPU'] : ['1P', '2P']);
+  ui.setupVS(playChars, cpu ? [t('setup.you'), 'CPU'] : ['1P', '2P']);
   show('vs');
   audio.voice(0, playChars[0], 'select');
   clearTimeout(vsVoiceTimer);
@@ -297,11 +292,11 @@ function startMatch(demo = false, seedFix = null) {
   if (practice) {
     match = createPractice({ cfg: CFG, kind: kinds[0], seed });
     ais = [null];
-    labels = ['あなた'];
+    labels = [t('setup.you')];
   } else {
     const cpuAtk = [demo ? cpuAtkOf(kinds[0], settings.level) : 1, cpu ? cpuAtkOf(kinds[1], settings.level) : 1];
     match = createMatch({ cfg: CFG, kinds, seeds: [seed, seed + 7919], handicap: settings.handicap.slice(), cpuAtk });
-    labels = demo ? ['CPU', 'CPU'] : cpu ? ['あなた', 'CPU'] : ['1P', '2P'];
+    labels = demo ? ['CPU', 'CPU'] : cpu ? [t('setup.you'), 'CPU'] : ['1P', '2P'];
     ais = [demo ? makeAI(kinds[0], settings.level, seed + 1) : null, cpu ? makeAI(kinds[1], settings.level, seed) : null];
   }
   humans = demo ? [] : cpu ? [0] : [0, 1];
@@ -344,20 +339,20 @@ function startTutStep() {
   const step = TUTORIALS[tut.kind][tut.idx];
   tut.events = []; tut.done = false;
   match = createPractice({ cfg: tutorialCfg(CFG, tut.kind, step), kind: tut.kind, seed: 7 + tut.idx, setup: step.setup, pending: step.pending || 0 });
-  ais = [null]; labels = ['あなた']; humans = [0];
+  ais = [null]; labels = [t('setup.you')]; humans = [0];
   playChars = [tut.id, null];
-  const t = tut;
+  const keep = tut;
   beginPlay([tut.id, null], 0, false);
-  tut = t;
+  tut = keep;
   $('practiceBar').hidden = true;
   $('tutBar').hidden = false;
-  $('tutStep').textContent = `あそびかた（${KIND_NAME[tut.kind]}）${tut.idx + 1} / ${TUTORIALS[tut.kind].length}：${step.title}`;
+  $('tutStep').textContent = t('tut.step', { faction: kindName(tut.kind), n: tut.idx + 1, total: TUTORIALS[tut.kind].length, title: step.title });
   $('tutText').textContent = mobile && step.textMobile ? step.textMobile : step.text;
 }
 function nextTutStep() {
   tut.idx++;
   if (tut.idx >= TUTORIALS[tut.kind].length) {
-    ui.toast('あそびかた クリア！', 1600);
+    ui.toast(t('tut.clear'), 1600);
     audio.win();
     clearTimeout(tutTimer);
     tutTimer = setTimeout(() => quitToMenu(), 1700);
@@ -372,7 +367,7 @@ function checkTutorial(ev) {
   const step = TUTORIALS[tut.kind][tut.idx];
   if (step.goal(match.players[0].board, tut.events)) {
     tut.done = true;
-    ui.toast('できた！');
+    ui.toast(t('tut.done'));
     audio.move();
     clearTimeout(tutTimer);
     tutTimer = setTimeout(() => { if (tut) nextTutStep(); }, 1400);
@@ -433,9 +428,9 @@ function finish() {
   const r = match.result;
   const cpu = settings.mode === 'cpu';
   let title;
-  if (r.winner === -1) title = '引き分け';
-  else if (cpu) title = r.winner === 0 ? 'あなたの勝ち！' : 'CPUの勝ち…';
-  else title = `${labels[r.winner]}（${CHAR[playChars[r.winner]].name}）の勝ち！`;
+  if (r.winner === -1) title = t('result.draw');
+  else if (cpu) title = t(r.winner === 0 ? 'result.youWin' : 'result.cpuWin');
+  else title = t('result.pWin', { label: labels[r.winner], name: CHAR[playChars[r.winner]].name });
   if (cpu && r.winner === 0) audio.win(); else if (cpu && r.winner === 1) audio.lose(); else audio.win();
   charas.finish(match, performance.now() / 1000);
   // 戦績
@@ -443,20 +438,20 @@ function finish() {
   const best = recordResult(records, { mode: settings.mode, level: settings.level, chars: playChars, result, maxChain: stats[0].maxChain, attack: match.players[0].sent });
   saveRecords(store, records);
   const badges = [];
-  if (best.newBestChain) badges.push(`最大連鎖 更新！ ${stats[0].maxChain}れんさ`);
-  if (best.newBestAttack) badges.push(`最大攻撃 更新！ ${Math.round(match.players[0].sent)}`);
+  if (best.newBestChain) badges.push(t('badge.chain', { n: stats[0].maxChain }));
+  if (best.newBestAttack) badges.push(t('badge.attack', { n: Math.round(match.players[0].sent) }));
   // CPU戦: 勝ったら次の段へ、負けたらひとことのコツ
   if (cpu && r.winner === 0) {
     const next = LEVEL_NAMES[LEVEL_NAMES.indexOf(settings.level) + 1];
-    if (next) badges.push(`次は「${next}」に挑戦してみよう`);
+    if (next) badges.push(t('badge.next', { level: levelName(next) }));
   } else if (cpu && r.winner === 1) {
-    badges.push(TIPS[match.players[0].kind][Math.floor(Math.random() * TIPS[match.players[0].kind].length)]);
+    badges.push(tipOf(match.players[0].kind));
   }
   const sec = Math.round(r.frames / 60);
   const statsHtml = match.players.map((p, i) => `
-    <div class="stat"><b>${labels[i]}・${CHAR[playChars[i]].name}（${KIND_NAME[p.kind]}）</b>
-    <span>最大 ${stats[i].maxChain} れんさ</span><span>送った攻撃 ${Math.round(p.sent)}</span><span>そうさい ${stats[i].offsets || 0} 回</span></div>`).join('')
-    + `<div class="stat time">試合時間 ${Math.floor(sec / 60)}分${sec % 60}秒</div>`;
+    <div class="stat"><b>${t('stat.head', { label: labels[i], name: CHAR[playChars[i]].name, faction: kindName(p.kind) })}</b>
+    <span>${t('stat.chain', { n: stats[i].maxChain })}</span><span>${t('stat.sent', { n: Math.round(p.sent) })}</span><span>${t('stat.offsets', { n: stats[i].offsets || 0 })}</span></div>`).join('')
+    + `<div class="stat time">${t('stat.time', { m: Math.floor(sec / 60), s: sec % 60 })}</div>`;
   const w = r.winner === -1 ? null : r.winner;
   ui.renderResult({
     title, best: badges, statsHtml,
@@ -551,7 +546,7 @@ function hintOffset() {
   const n = +(store.getItem('tn-hint-offset') || 0);
   if (n >= 3) return;
   store.setItem('tn-hint-offset', String(n + 1));
-  ui.toast('予告が出た！ 3秒のうちに消して攻撃すると、打ち消せる（相殺）', 2600);
+  ui.toast(t('hint.offset'), 2600);
 }
 
 // あそびかたの説明の札が盤の上を隠さないように空ける高さ（スマホ・幅1300px未満のPCでは札が上に出る）
@@ -632,7 +627,7 @@ function drawCountdown() {
   ctx.font = '900 64px "M PLUS Rounded 1c",sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,8,30,.9)';
-  const txt = countdown > 0.6 ? 'よーい' : 'スタート！';
+  const txt = t(countdown > 0.6 ? 'count.ready' : 'count.go');
   ctx.strokeText(txt, canvas.clientWidth / 2, canvas.clientHeight / 2);
   ctx.fillStyle = '#fff3a8';
   ctx.fillText(txt, canvas.clientWidth / 2, canvas.clientHeight / 2);
