@@ -18,7 +18,7 @@ function fakeBridge(data, { getRejects = false, language = 'en' } = {}) {
   const handlers = {};
   const b = {
     calls: { get: 0, set: 0 }, lastGetKeys: null, lastSet: null, messages: [], shown: [], sent: [],
-    EVENT_NAME: { AUDIO_STATE_CHANGED: 'audio_state_changed', PAUSE_STATE_CHANGED: 'pause_state_changed' },
+    EVENT_NAME: { AUDIO_STATE_CHANGED: 'audio_state_changed', PAUSE_STATE_CHANGED: 'pause_state_changed', INTERSTITIAL_STATE_CHANGED: 'interstitial_state_changed' },
     platform: {
       language, isAudioEnabled: true,
       sendMessage(m) { b.messages.push(m); return Promise.resolve(); },
@@ -32,7 +32,12 @@ function fakeBridge(data, { getRejects = false, language = 'en' } = {}) {
       },
       set(keys, values) { b.calls.set++; b.lastSet = [keys, values]; return Promise.resolve(); },
     },
-    advertisement: { showInterstitial(p) { b.shown.push(p); } },
+    advertisement: {
+      interstitialState: 'closed', opens: true,
+      showInterstitial(p) { b.shown.push(p); if (b.advertisement.opens) b.advertisement.interstitialState = 'loading'; },
+      on(name, cb) { (handlers[name] ||= []).push(cb); },
+      off(name, cb) { handlers[name] = (handlers[name] || []).filter((f) => f !== cb); },
+    },
     analytics: { send(name, data) { b.sent.push([name, data]); } },
     emit(name, v) { for (const cb of handlers[name] || []) cb(v); },
   };
@@ -94,6 +99,38 @@ test('platform: 言語・広告・記録・音と一時停止の知らせ', asyn
   b.emit('audio_state_changed', false); b.emit('pause_state_changed', true);
   assert.deepEqual(audio, [false]); assert.deepEqual(pause, [true]);
   assert.equal(pf.audioEnabled(), false);
+});
+
+const tick = (ms) => new Promise((r) => setTimeout(r, ms));
+test('platform: 広告が出たら、閉じるまで interstitial は終わらない', async () => {
+  const b = fakeBridge({}); const pf = await createPlatform({ bridge: b });
+  let done = false;
+  const p = pf.interstitial('stage_retry').then(() => { done = true; });
+  await tick(400);
+  assert.equal(done, false, '広告が開いている間は待つ');
+  b.advertisement.interstitialState = 'opened'; b.emit('interstitial_state_changed', 'opened');
+  await tick(50); assert.equal(done, false);
+  b.advertisement.interstitialState = 'closed'; b.emit('interstitial_state_changed', 'closed');
+  await p; assert.equal(done, true);
+});
+test('platform: Bridge が広告を出さなかったら、すぐ終わる', async () => {
+  const b = fakeBridge({}); b.advertisement.opens = false;
+  const pf = await createPlatform({ bridge: b });
+  const t0 = Date.now(); await pf.interstitial('menu');
+  assert.ok(Date.now() - t0 < 1000);
+});
+test('platform: 広告が失敗しても終わる・site はすぐ終わる', async () => {
+  const b = fakeBridge({}); const pf = await createPlatform({ bridge: b });
+  const p = pf.interstitial('x'); await tick(10);
+  b.emit('interstitial_state_changed', 'failed'); await p;
+  const site = await createPlatform({ bridge: null, local: memStorage() });
+  await site.interstitial('x');
+});
+test('platform: 場の一時停止の状態を持つ（広告・タブ）', async () => {
+  const b = fakeBridge({}); const pf = await createPlatform({ bridge: b });
+  assert.equal(pf.paused(), false);
+  b.emit('pause_state_changed', true); assert.equal(pf.paused(), true);
+  b.emit('pause_state_changed', false); assert.equal(pf.paused(), false);
 });
 
 test('platform: 記録の送り先が壊れていても止まらない', async () => {

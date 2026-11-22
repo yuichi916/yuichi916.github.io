@@ -19,18 +19,26 @@ const ad = {
   isRewardedSupported: false,
   minimumDelayBetweenInterstitial: 60,
   on,
-  showInterstitial(placement) {
+  off(name, cb) { handlers[name] = (handlers[name] || []).filter((f) => f !== cb); },
+  // 本物と同じく、呼んだすぐあとは loading、少し遅れて開き（一時停止・音を止める知らせ）、しばらくして閉じる
+  showInterstitial(placement, closeMs = 2000) {   // closeMs: 検証用の広告の長さ
     log.push({ type: 'interstitial', placement, at: Math.round(performance.now()) });
-    ad.interstitialState = 'opened';
-    emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'opened');
-    emit(EVENT_NAME.PAUSE_STATE_CHANGED, true);
-    emit(EVENT_NAME.AUDIO_STATE_CHANGED, false);
+    if (ad.interstitialState !== 'closed') return;
+    ad.interstitialState = 'loading';
+    emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'loading');
+    setTimeout(() => {
+      ad.interstitialState = 'opened';
+      emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'opened');
+      emit(EVENT_NAME.PAUSE_STATE_CHANGED, true);
+      emit(EVENT_NAME.AUDIO_STATE_CHANGED, false);
+    }, 400);
     setTimeout(() => {
       ad.interstitialState = 'closed';
+      log.push({ type: 'ad_closed', at: Math.round(performance.now()) });
       emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'closed');
       emit(EVENT_NAME.PAUSE_STATE_CHANGED, false);
       emit(EVENT_NAME.AUDIO_STATE_CHANGED, true);
-    }, 800);
+    }, closeMs);
   },
 };
 

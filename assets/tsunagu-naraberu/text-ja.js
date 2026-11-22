@@ -12,6 +12,7 @@ export default {
   'load.loading': 'よみこみ中…',
   'title.logoAlt': 'ツナラベ！ つなぐ×ならべる 異種対戦パズル',
   'title.lead': '<b class="ls-t">ぷよぷよ風</b> vs <b class="ls-n">パネルでポン風</b>。ルールのちがう2つの盤で、直接戦う。',
+  'title.sub': 'つなぐ×ならべる 異種対戦パズル',
   'title.start': 'はじめる',
   'title.note': 'どのキーでも はじまります',
 

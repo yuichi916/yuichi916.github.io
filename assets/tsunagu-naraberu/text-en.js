@@ -12,6 +12,7 @@ export default {
   'load.loading': 'Loading…',
   'title.logoAlt': 'Tsunarabe! Link vs. Line puzzle battle',
   'title.lead': '<b class="ls-t">Linkers</b> vs <b class="ls-n">Liners</b>. Two boards with different rules, fighting head to head.',
+  'title.sub': 'Link vs. Line puzzle battle',
   'title.start': 'Play',
   'title.note': 'Press any key to start',
 

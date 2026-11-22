@@ -242,8 +242,27 @@ def run_combo(browser, size, lang, mode, out):
             if len(parts) > 1 and parts[0].strip() == parts[1].split('(')[0].split('\uff08')[0].strip():
                 fail(f'6 result: name shown twice: {h}')
         log_before = pg.evaluate('(window.__pgLog || []).filter(e => e.type === "interstitial").length') if mode == 'pgmock' else 0
-        pg.evaluate("() => { const b = document.getElementById('btnStoryNext'); b.click(); b.click(); }")
-        pg.wait_for_timeout(300)
+        if touch:
+            pg.evaluate("() => { const b = document.getElementById('btnStoryNext'); b.click(); b.click(); }")
+        else:
+            # キーボードだけで進める: 結果の画面で Enter（2 回続けて押しても 1 回だけ進む）
+            pg.keyboard.press('Enter')
+            pg.keyboard.press('Enter')
+        # 広告（まね役は 0.4 秒で開き 2 秒で閉じる）が開いている間に、次の場面が始まらない
+        behind = False
+        for _ in range(40):
+            s = pg.evaluate("(() => ({ sc: window.__tn.screen, ad: window.bridge && window.bridge.advertisement ? window.bridge.advertisement.interstitialState : 'none' }))()")
+            if s['ad'] in ('loading', 'opened') and s['sc'] != 'result':
+                behind = True
+            if s['sc'] == 'story':
+                break
+            pg.wait_for_timeout(100)
+        if behind:
+            fail('1/ads: next scene started while the ad was open')
+        if screen() != 'story':
+            fail('kbd: Enter on story result did not go to the next scene')
+            pg.evaluate("() => document.getElementById('btnStoryNext').click()")
+        pg.wait_for_timeout(200)
         pg.evaluate("() => document.getElementById('btnStoryNext').click()")
         talk_through(20)
         if screen() == 'vs':
@@ -272,6 +291,28 @@ def run_combo(browser, size, lang, mode, out):
         jp_check('s2 match')
         if junk != 6:
             fail(f'4 s2 own junk {junk} != 6')
+        # 広告の間は試合が進まない（Bridge が区切りの外で広告を出しても）
+        if mode == 'pgmock':
+            pg.wait_for_function('window.__tn.match && window.__tn.match.frame > 30', timeout=6000)
+            pg.evaluate("window.bridge.advertisement.showInterstitial('probe')")
+            pg.wait_for_function("window.bridge.advertisement.interstitialState === 'opened'", timeout=3000)
+            f0 = pg.evaluate('window.__tn.match.frame')
+            pg.wait_for_timeout(800)
+            f1 = pg.evaluate('window.__tn.match.frame')
+            if f1 != f0:
+                fail(f'1/ads: match ran during the ad ({f0} -> {f1} frames)')
+            pg.wait_for_function("window.bridge.advertisement.interstitialState === 'closed'", timeout=8000)
+            # 広告が開いている最中に新しい試合が始まっても（VS のタイマーなど）、広告が閉じるまでは進まない
+            pg.evaluate("window.bridge.advertisement.showInterstitial('probe2', 6000)")
+            pg.wait_for_function("window.bridge.advertisement.interstitialState === 'opened'", timeout=3000)
+            pg.evaluate("() => { window.__tn.startMatch(); }")
+            pg.wait_for_timeout(2400)
+            g0 = pg.evaluate('window.__tn.match ? window.__tn.match.frame : -1')
+            pg.wait_for_timeout(1000)
+            g1 = pg.evaluate('window.__tn.match ? window.__tn.match.frame : -1')
+            if g1 != g0:
+                fail(f'1/ads: a match started behind the ad ran ({g0} -> {g1} frames)')
+            pg.wait_for_function("window.bridge.advertisement.interstitialState === 'closed'", timeout=8000)
         pg.reload()
         pg.wait_for_function('window.__tn && window.__tn.screen === "title"', timeout=15000)
         pg.wait_for_timeout(500)
@@ -279,6 +320,12 @@ def run_combo(browser, size, lang, mode, out):
         shot('6_title')
         jp_check('title')
         boxes('title', [['#btnStart', '#btnContinue']])
+        if lang == 'en':
+            logo = pg.evaluate("(() => { const i = document.querySelector('#title .logoimg'); const r = i.getBoundingClientRect(); return { imgShown: getComputedStyle(i).display !== 'none' && r.width > 0, text: document.querySelector('#title .logo').innerText }; })()")
+            if logo['imgShown']:
+                fail('5 en title shows the Japanese logo image')
+            if 'Tsuna' not in logo['text']:
+                fail(f'5 en title has no text logo: {logo["text"]!r}')
         if cont['hidden'] or '2' not in cont['text']:
             fail(f'4 continue button {cont}')
         if touch:

@@ -17,16 +17,24 @@ function listeners() {
   return { add: cb => list.push(cb), fire: v => { for (const cb of list) { try { cb(v); } catch (e) { console.error(e); } } } };
 }
 
-function watchVisibility(pause) {
+function watchVisibility(cb) {
   const d = globalThis.document;
   if (!d || !d.addEventListener) return;
-  d.addEventListener('visibilitychange', () => pause.fire(d.visibilityState === 'hidden'));
+  d.addEventListener('visibilitychange', () => cb(d.visibilityState === 'hidden'));
 }
 
 export async function createPlatform({ bridge = globalThis.bridge ?? null, local = safeLocal(), now = () => performance.now() } = {}) {
   const audio = listeners(), pause = listeners();
   const stamp = data => ({ ...data, build: BUILD, t: Math.round(now() / 1000) });
-  watchVisibility(pause);
+  // 一時停止は「場（広告など）」と「タブを隠した」の 2 つの元を別に持ち、どちらかが止めている間は止まっている
+  const held = { bridge: bridge?.platform?.isPaused === true, hidden: false };
+  const isPaused = () => held.bridge || held.hidden;
+  const setPause = (src, v) => {
+    const was = isPaused();
+    held[src] = !!v;
+    if (isPaused() !== was) pause.fire(isPaused());
+  };
+  watchVisibility(h => setPause('hidden', h));
 
   if (!bridge) {
     const mem = new Map();
@@ -39,8 +47,8 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
     if (local) { try { local.getItem('tn-lang'); } catch { local = null; } }
     return {
       kind: 'site', language: null, store,
-      ready() {}, audioEnabled: () => true, onAudio: audio.add, onPause: pause.add,
-      interstitial() {}, ev() {}, externalLinks: true,
+      ready() {}, audioEnabled: () => true, onAudio: audio.add, onPause: pause.add, paused: isPaused,
+      interstitial: () => Promise.resolve(), ev() {}, externalLinks: true,
     };
   }
 
@@ -78,7 +86,7 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
   let audioOn = bridge.platform?.isAudioEnabled !== false;
   try {
     bridge.platform.on?.(E.AUDIO_STATE_CHANGED, on => { audioOn = !!on; audio.fire(audioOn); });
-    bridge.platform.on?.(E.PAUSE_STATE_CHANGED, p => pause.fire(!!p));
+    bridge.platform.on?.(E.PAUSE_STATE_CHANGED, p => setPause('bridge', p));
   } catch { /* 知らせが無い版でも遊べる */ }
 
   let readySent = false;
@@ -94,7 +102,26 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
     audioEnabled: () => audioOn,
     onAudio: audio.add,
     onPause: pause.add,
-    interstitial(placement) { try { bridge.advertisement.showInterstitial(placement); } catch { /* 出せなくても遊べる */ } },
+    paused: isPaused,
+    // 区切りの広告。広告が閉じる（失敗する）まで待つ Promise を返す。Bridge が出さなかった（間隔が足りない・対応していない）ときはすぐ終わる。
+    // 次の場面（試合など）は、これを待ってから始める（広告の裏で試合が進まないように）
+    interstitial(placement) {
+      return new Promise(resolve => {
+        const ad = bridge.advertisement;
+        let done = false, poll = 0, safety = 0;
+        const busy = () => { const s = ad && ad.interstitialState; return s === 'loading' || s === 'opened'; };
+        const onState = s => { if (s === 'closed' || s === 'failed') fin(); };
+        const fin = () => {
+          if (done) return;
+          done = true; clearInterval(poll); clearTimeout(safety);
+          try { ad.off?.(E.INTERSTITIAL_STATE_CHANGED, onState); } catch { /* */ }
+          resolve();
+        };
+        try { ad.on?.(E.INTERSTITIAL_STATE_CHANGED, onState); ad.showInterstitial(placement); } catch { fin(); return; }
+        poll = setInterval(() => { if (!busy()) fin(); }, 150);
+        safety = setTimeout(fin, 60000);
+      });
+    },
     ev(name, data = {}) { try { bridge.analytics?.send?.(name, stamp(data)); } catch { /* 送れなくても遊べる */ } },
     externalLinks: bridge.platform?.isExternalLinksAllowed === true,
   };

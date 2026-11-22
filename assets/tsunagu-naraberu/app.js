@@ -136,8 +136,11 @@ function show(id) {
   const el = id && $(id);
   if (id === 'story') { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
   else if (el && !mobile) {
-    const primary = el.querySelector('.big, .mbtn, .ccard.sel, button');
-    if (primary) setTimeout(() => primary.focus({ preventScroll: true }), 30);
+    // 隠れているボタン（物語の結果の「もう一回」など）は飛ばし、見えている最初のボタンに当てる
+    setTimeout(() => {
+      const primary = [...el.querySelectorAll('.big, .mbtn, .ccard.sel, button')].find(b => !b.hidden && b.offsetParent !== null);
+      if (primary) primary.focus({ preventScroll: true });
+    }, 30);
   }
 }
 function back() {
@@ -270,9 +273,9 @@ function goMenu() {
 }
 $('btnContinue').onclick = e => { e.stopPropagation(); audio.ensure(); startStory(); };
 $('btnGo').onclick = () => { audio.ensure(); startFlow(); };
-$('btnAgain').onclick = () => { if (tut) return; adBreak('again'); rollOpponent(); startMatch(); };
-$('btnSetup').onclick = () => { adBreak('setup'); openScreen('setup'); };
-$('btnMenu').onclick = () => { adBreak('menu'); quitToMenu(); };
+$('btnAgain').onclick = async () => { if (tut || adWaiting) return; await adBreak('again'); rollOpponent(); startMatch(); };
+$('btnSetup').onclick = async () => { if (adWaiting) return; await adBreak('setup'); openScreen('setup'); };
+$('btnMenu').onclick = async () => { if (adWaiting) return; await adBreak('menu'); quitToMenu(); };
 $('btnStoryNext').onclick = () => storyNext();
 $('btnStoryRetry').onclick = () => storyRetry();
 $('btnStorySkip').onclick = () => storySkip();
@@ -306,11 +309,14 @@ function quitToMenu() {
 }
 
 // 広告の区切り: 結果のあとのボタンを押した瞬間だけ。物語の 1 話を勝ち終えるまで（物語の外では試合を 1 回終えるまで）は呼ばない。
-// 間隔と回数は Bridge が決める（自分で時計や回数を数えない）
-function adBreak(place) {
+// 間隔と回数は Bridge が決める（自分で時計や回数を数えない）。広告が閉じるまで待ってから次の場面へ（広告の裏で試合を始めない）
+let adWaiting = false;
+async function adBreak(place) {
   if (!progress.cleared.includes(STORY[0].id) && cpuMatchesDone === 0) return;
-  pf.interstitial(place);
+  if (adWaiting) return;
+  adWaiting = true;
   pf.ev('ad', { place });
+  try { await pf.interstitial(place); } finally { adWaiting = false; }
 }
 
 // ---- 物語 ----
@@ -478,7 +484,8 @@ async function storyNext() {
   if (!story || story.busy || story.phase !== 'result') return;
   story.busy = true;
   const me = story, st = me.stage;
-  adBreak('stage_next');
+  await adBreak('stage_next');
+  if (story !== me) return;
   await talk(st.outroWin, 'win');
   if (story !== me) return;
   goNextStage(st.id);
@@ -490,19 +497,22 @@ function goNextStage(id) {
   quitToMenu();
   ui.toast(t('story.m1end'), 3200);
 }
-function storyRetry() {
+async function storyRetry() {
   if (!story || story.busy || story.phase !== 'result') return;
   story.busy = true;
-  adBreak('stage_retry');
+  const me = story;
+  await adBreak('stage_retry');
+  if (story !== me) return;
   runStoryMatch();
 }
-function storySkip() {
+async function storySkip() {
   if (!story || story.busy || story.phase !== 'result') return;
   story.busy = true;
-  const id = story.stage.id;
+  const me = story, id = story.stage.id;
   progress = skipStage(progress, id); saveStory(store, progress);
   pf.ev('stage_skip', { id });
-  adBreak('stage_skip');
+  await adBreak('stage_skip');
+  if (story !== me) return;
   goNextStage(id);
 }
 
@@ -914,7 +924,8 @@ function simulate(n, t) {
 function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000;
-  if (screen === 'play' && match && !match.result) {
+  // 場が止めている間（広告・タブを隠した）は試合を進めない（広告の裏で始まった試合も）
+  if (screen === 'play' && match && !match.result && !pf.paused()) {
     let dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (countdown > 0) { countdown -= dt; dt = 0; input.endFrame(); } // よーい中に押したキーは始まりに持ち越さない
