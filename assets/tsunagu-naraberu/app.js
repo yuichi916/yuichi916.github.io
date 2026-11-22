@@ -6,7 +6,7 @@ import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
 import { createRenderer } from './render.js';
 import { createInput, touchDragStep, createTsunaguGesture } from './input.js';
-import { createAudio } from './audio.js';
+import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
 import { createCharas, loadCharacter } from './chara.js';
 import { CHAR, CHARACTERS, hasVoice, charsOf } from './characters.js';
@@ -18,19 +18,29 @@ import { loadRecords, saveRecords, recordResult } from './records.js';
 import { TUTORIALS, tutorialCfg } from './tutorial.js';
 import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom } from './i18n.js';
+import { createPlatform } from './platform.js';
+
+// 場とのつなぎ。?pgmock=1 なら Bridge のまね役で Playgama の動きを確かめる（検証用）
+const query = new URLSearchParams(location.search);
+if (query.has('pgmock')) await import('../../_dev/tsunagu-naraberu/bridge_mock.js');
+if (globalThis.bridge && globalThis.bridge.initialize) { try { await globalThis.bridge.initialize(); } catch (e) { console.warn('bridge', e); } }
+const pf = await createPlatform();
+const store = pf.store;
+// 言語: Playgama は場の言語だけ。サイトは ?lang= → 保存 → ブラウザ → en
+setLang(pickLang({ bridge: pf.kind === 'bridge' ? pf.language : null, query: query.get('lang'), saved: store.getItem('tn-lang'), nav: navigator.language }));
+document.documentElement.lang = getLang();
+applyDom();
 
 const $ = id => document.getElementById(id);
 const canvas = $('stage');
 const input = createInput();
-const audio = createAudio();
+const audio = createAudio({ store });
+unlockAudioOnGesture(audio);
+audio.setPlatformMute(!pf.audioEnabled());
+pf.onAudio(on => audio.setPlatformMute(!on));
 const phys = createFx();
-const store = (() => { try { return window.localStorage; } catch { return null; } })();
-// 言語: ?lang= → 保存 → ブラウザ → en（Bridge の言語は Task 4 で足す）
-setLang(pickLang({ query: new URLSearchParams(location.search).get('lang'), saved: (() => { try { return store && store.getItem('tn-lang'); } catch { return null; } })(), nav: navigator.language }));
-document.documentElement.lang = getLang();
-applyDom();
 const settings = loadSettings(store);
-const firstVisit = !(() => { try { return store && store.getItem(KEY_V2); } catch { return null; } })();
+const firstVisit = !store.getItem(KEY_V2);
 const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 600;
 if (firstVisit && matchMedia('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 if (mobile && settings.mode === '2p') settings.mode = 'cpu';
@@ -388,6 +398,10 @@ addEventListener('keydown', e => {
   if (dir && !(document.activeElement && document.activeElement.type === 'range' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight'))) { e.preventDefault(); ui.moveFocus(root, dir); }
 });
 addEventListener('blur', () => { if (screen === 'play') pause(); });
+// 場の一時停止（広告・タブを隠した）: 試合中なら止め、音も止める。戻ったら音だけ再開（試合は「つづける」で）
+pf.onPause(paused => {
+  if (paused) { if (screen === 'play') pause(); audio.suspend(); } else audio.resumeCtx();
+});
 // そのキーが操作に割り当てられているか（割り当てたキーは一時停止に使わない）
 function keyBound(code) { return ['p1', 'p2'].some(p => Object.values(settings.keys[p]).some(list => list.includes(code))); }
 
@@ -534,10 +548,9 @@ function hintOffset() {
   const pl = match.players[humans[0]];
   if (!pl || pl.pending.D <= 0) return;
   hintShownThisMatch = match;
-  let n = 0;
-  try { n = +(localStorage.getItem('tn-hint-offset') || 0); } catch { /* 保存できない環境 */ }
+  const n = +(store.getItem('tn-hint-offset') || 0);
   if (n >= 3) return;
-  try { localStorage.setItem('tn-hint-offset', String(n + 1)); } catch { /* 保存できない環境 */ }
+  store.setItem('tn-hint-offset', String(n + 1));
   ui.toast('予告が出た！ 3秒のうちに消して攻撃すると、打ち消せる（相殺）', 2600);
 }
 

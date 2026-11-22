@@ -5,9 +5,14 @@ const BGM = { title: 'sound/bgm_title.mp3', battle: 'sound/bgm_battle.mp3', pinc
 const SE = ['pop', 'clear', 'chain', 'land', 'swap', 'garbage', 'attack', 'win', 'lose'];
 const VOL = { master: 1, bgm: 0.34, se: 0.7, voice: 0.75, synth: 0.32 }; // 声は -15 LUFS にそろえてある（norm_voice.py）
 
-export function createAudio() {
+// store: { getItem, setItem }（platform.store）。'tn-muted' を読み書きする
+export function createAudio({ store = null } = {}) {
   let ac = null, master = null, bgmBus = null, seBus = null, voiceBus = null, synthBus = null, muted = false;
-  try { muted = localStorage.getItem('tn-muted') === '1'; } catch { /* 保存できない環境 */ }
+  let pfMuted = false;   // 場（Playgama）が音を止めている
+  let held = false;      // 広告・一時停止・タブを隠したとき。戻るまでは操作で鳴らし直さない
+  try { muted = !!store && store.getItem('tn-muted') === '1'; } catch { /* 保存できない環境 */ }
+  const silent = () => muted || pfMuted;
+  const applyMaster = () => { if (master) master.gain.value = silent() ? 0 : VOL.master; };
   const buf = new Map();          // 名前 → AudioBuffer
   let want = null, cur = null;    // 鳴らしたい曲／鳴っている曲 {name, src, g}
   const lastSe = new Map(), voiceEnd = [0, 0], pendingLoad = new Set();
@@ -15,11 +20,11 @@ export function createAudio() {
   const applyVols = () => { if (!ac) return; bgmBus.gain.value = VOL.bgm * vols.bgm / 70; seBus.gain.value = VOL.se * vols.se / 80; synthBus.gain.value = VOL.synth * vols.se / 80; voiceBus.gain.value = VOL.voice * vols.voice / 90; };
 
   function ensure() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    if (ac) { if (ac.state === 'suspended' && !held) ac.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ac = new AC();
-    master = ac.createGain(); master.gain.value = muted ? 0 : VOL.master; master.connect(ac.destination);
+    master = ac.createGain(); master.gain.value = silent() ? 0 : VOL.master; master.connect(ac.destination);
     const bus = v => { const g = ac.createGain(); g.gain.value = v; g.connect(master); return g; };
     bgmBus = bus(VOL.bgm); seBus = bus(VOL.se); voiceBus = bus(VOL.voice); synthBus = bus(VOL.synth);
     applyVols();
@@ -203,9 +208,24 @@ export function createAudio() {
     get muted() { return muted; },
     toggle() {
       muted = !muted;
-      try { localStorage.setItem('tn-muted', muted ? '1' : '0'); } catch { /* 保存できない環境 */ }
-      if (master) master.gain.value = muted ? 0 : VOL.master;
+      try { store && store.setItem('tn-muted', muted ? '1' : '0'); } catch { /* 保存できない環境 */ }
+      applyMaster();
       return muted;
     },
+    // 場が音を止める・許す（Playgama の isAudioEnabled と知らせ）。自分の「音 OFF」とは別に持つ
+    setPlatformMute(on) { pfMuted = !!on; applyMaster(); },
+    get platformMuted() { return pfMuted; },
+    // 広告・一時停止・タブを隠したときに止め、戻ったら再開する
+    suspend() { held = true; if (ac && ac.state === 'running') ac.suspend().catch(() => {}); },
+    resumeCtx() { held = false; if (ac && ac.state === 'suspended') ac.resume().catch(() => {}); },
+    get state() { return ac ? ac.state : 'none'; },
   };
+}
+
+// 最初の操作で音を起こす。pointerdown は操作に数えられないことがある（一筆花火2: タッチで音が鳴らないままになった）ので、
+// 離した・クリック・キーで起こす。2回目からは、止まっていれば鳴らし直す
+export function unlockAudioOnGesture(audio, target = globalThis) {
+  if (!target || !target.addEventListener) return;
+  const wake = () => audio.ensure();
+  for (const type of ['pointerup', 'touchend', 'click', 'keydown']) target.addEventListener(type, wake, { capture: true, passive: true });
 }

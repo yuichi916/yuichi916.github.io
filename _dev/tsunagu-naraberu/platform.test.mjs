@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { createPlatform, STORE_KEYS } from '../../assets/tsunagu-naraberu/platform.js';
+
+const dir = new URL('../../assets/tsunagu-naraberu/', import.meta.url);
+const read = (f) => readFileSync(new URL(f, dir), 'utf8');
+const gameFiles = () => readdirSync(dir).filter((f) => f.endsWith('.js'));
+const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
+
+function memStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+
+// 物で値を返す Bridge のまね（本物の storage.get は JSON の文字列を物に直して返す）
+function fakeBridge(data, { getRejects = false, language = 'en' } = {}) {
+  const handlers = {};
+  const b = {
+    calls: { get: 0, set: 0 }, lastGetKeys: null, lastSet: null, messages: [], shown: [], sent: [],
+    EVENT_NAME: { AUDIO_STATE_CHANGED: 'audio_state_changed', PAUSE_STATE_CHANGED: 'pause_state_changed' },
+    platform: {
+      language, isAudioEnabled: true,
+      sendMessage(m) { b.messages.push(m); return Promise.resolve(); },
+      on(name, cb) { (handlers[name] ||= []).push(cb); },
+    },
+    storage: {
+      get(keys) {
+        b.calls.get++; b.lastGetKeys = keys;
+        if (getRejects) return Promise.reject(new Error('no storage'));
+        return Promise.resolve(keys.map((k) => (data && k in data ? data[k] : null)));
+      },
+      set(keys, values) { b.calls.set++; b.lastSet = [keys, values]; return Promise.resolve(); },
+    },
+    advertisement: { showInterstitial(p) { b.shown.push(p); } },
+    analytics: { send(name, data) { b.sent.push([name, data]); } },
+    emit(name, v) { for (const cb of handlers[name] || []) cb(v); },
+  };
+  return b;
+}
+
+test('platform: get は 1 回、物は文字に直す', async () => {
+  const b = fakeBridge({ 'tn-settings-v2': { mode: 'cpu' } });
+  const pf = await createPlatform({ bridge: b });
+  assert.equal(b.calls.get, 1); assert.deepEqual(b.lastGetKeys, STORE_KEYS);
+  assert.equal(pf.kind, 'bridge'); assert.equal(pf.store.getItem('tn-settings-v2'), '{"mode":"cpu"}');
+});
+
+test('platform: 文字のまま返る値と数はそのまま文字で持つ', async () => {
+  const pf = await createPlatform({ bridge: fakeBridge({ 'tn-lang': 'ja', 'tn-hint-offset': 2, 'tn-muted': '' }) });
+  assert.equal(pf.store.getItem('tn-lang'), 'ja');
+  assert.equal(pf.store.getItem('tn-hint-offset'), '2');
+  assert.equal(pf.store.getItem('tn-muted'), null);
+});
+
+test('platform: 同じ刻みの書き込みは set 1 回', async () => {
+  const b = fakeBridge({}); const pf = await createPlatform({ bridge: b });
+  pf.store.setItem('tn-muted', '1'); pf.store.setItem('tn-lang', 'en'); await Promise.resolve();
+  assert.equal(b.calls.set, 1); assert.deepEqual(b.lastSet, [['tn-muted', 'tn-lang'], ['1', 'en']]);
+  assert.equal(pf.store.getItem('tn-muted'), '1');
+});
+
+test('platform: 同じ値の書き込みは送らない', async () => {
+  const b = fakeBridge({ 'tn-lang': 'en' }); const pf = await createPlatform({ bridge: b });
+  pf.store.setItem('tn-lang', 'en'); await Promise.resolve();
+  assert.equal(b.calls.set, 0);
+});
+
+test('platform: get rejects → empty store, still bridge', async () => {
+  const pf = await createPlatform({ bridge: fakeBridge(null, { getRejects: true }) });
+  assert.equal(pf.kind, 'bridge'); assert.equal(pf.store.getItem('tn-settings-v2'), null);
+});
+
+test('platform: get が配列でない値を返しても既定値で起動する', async () => {
+  const b = fakeBridge({}); b.storage.get = () => Promise.resolve(null);
+  const pf = await createPlatform({ bridge: b });
+  assert.equal(pf.store.getItem('tn-settings-v2'), null);
+});
+
+test('platform: game_ready は 1 回だけ', async () => {
+  const b = fakeBridge({}); const pf = await createPlatform({ bridge: b }); pf.ready(); pf.ready();
+  assert.equal(b.messages.filter((m) => m === 'game_ready').length, 1);
+});
+
+test('platform: 言語・広告・記録・音と一時停止の知らせ', async () => {
+  const b = fakeBridge({}, { language: 'ja' });
+  const pf = await createPlatform({ bridge: b, now: () => 12345 });
+  assert.equal(pf.language, 'ja');
+  pf.interstitial('stage_next'); assert.deepEqual(b.shown, ['stage_next']);
+  pf.ev('boot', { a: 1 });
+  assert.equal(b.sent[0][0], 'boot'); assert.equal(b.sent[0][1].a, 1); assert.equal(typeof b.sent[0][1].build, 'string'); assert.equal(b.sent[0][1].t, 12);
+  const audio = [], pause = [];
+  pf.onAudio((on) => audio.push(on)); pf.onPause((p) => pause.push(p));
+  b.emit('audio_state_changed', false); b.emit('pause_state_changed', true);
+  assert.deepEqual(audio, [false]); assert.deepEqual(pause, [true]);
+  assert.equal(pf.audioEnabled(), false);
+});
+
+test('platform: 記録の送り先が壊れていても止まらない', async () => {
+  const b = fakeBridge({}); b.analytics.send = () => { throw new Error('x'); };
+  const pf = await createPlatform({ bridge: b });
+  assert.doesNotThrow(() => pf.ev('boot'));
+});
+
+test('platform: site は localStorage の写し', async () => {
+  const local = memStorage(); const pf = await createPlatform({ bridge: null, local });
+  pf.store.setItem('tn-lang', 'ja'); assert.equal(local.getItem('tn-lang'), 'ja'); assert.equal(pf.kind, 'site');
+  assert.equal(pf.externalLinks, true);
+  assert.doesNotThrow(() => { pf.ready(); pf.interstitial('x'); pf.ev('boot'); });
+});
+
+test('platform: site で保存できなくても、その回のあいだは覚えている', async () => {
+  const pf = await createPlatform({ bridge: null, local: null });
+  pf.store.setItem('tn-lang', 'ja');
+  assert.equal(pf.store.getItem('tn-lang'), 'ja');
+  const broken = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
+  const pf2 = await createPlatform({ bridge: null, local: broken });
+  assert.doesNotThrow(() => pf2.store.setItem('tn-lang', 'en'));
+  assert.equal(pf2.store.getItem('tn-lang'), 'en');
+});
+
+test('localStorage に直接触れるのは platform.js だけ', () => {
+  const hits = gameFiles().filter((f) => f !== 'platform.js' && /localStorage/.test(stripComments(read(f))));
+  assert.deepEqual(hits, []);
+});
