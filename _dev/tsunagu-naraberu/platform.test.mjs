@@ -197,3 +197,22 @@ test('platform: 広告が出たかを返す（出なかった広告は shown:fal
   const site = await createPlatform({ bridge: null, local: memStorage() });
   assert.deepEqual(await site.interstitial('z'), { shown: false });
 });
+
+test('platform: get が遅れても保存を消さない（遅れて届いた保存を優先し、届くまで書かない）', async () => {
+  let resolveGet;
+  const b = fakeBridge({});
+  b.storage.get = (keys) => { b.calls.get++; return new Promise((r) => { resolveGet = () => r(keys.map((k) => ({ 'tn-story-v2': '{"remote":1}', 'tn-lang': 'ja' }[k] ?? null))); }); };
+  const late = [];
+  const pf = await createPlatform({ bridge: b, bootTimeoutMs: 40 });
+  pf.onLateLoad(() => late.push(1));
+  pf.store.setItem('tn-story-v2', '{"fresh":1}');
+  pf.store.setItem('tn-muted', '1');
+  await tick(30);
+  assert.equal(b.calls.set, 0, '遅れている間は書かない');
+  resolveGet(); await tick(30);
+  assert.equal(pf.store.getItem('tn-story-v2'), '{"remote":1}', '遅れて届いた保存が勝つ');
+  assert.equal(pf.store.getItem('tn-lang'), 'ja');
+  assert.equal(b.calls.set, 1);
+  assert.deepEqual(b.lastSet, [['tn-muted'], ['1']], '届いた保存と重なるキーは書かず、ほかは書く');
+  assert.deepEqual(late, [1]);
+});

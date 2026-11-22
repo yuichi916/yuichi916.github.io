@@ -77,9 +77,16 @@ test('rebind: 同じキーの古い割り当てを、ほかの操作・プレイ
 });
 
 test('コントローラーの割り当て: 既定と、壊れた値は既定へ', () => {
-  assert.deepEqual(DEFAULTS.pad, { a: [0, 3, 4], b: [1, 2, 5, 7], up: [12] });
+  assert.deepEqual(DEFAULTS.pad, { a: [0, 3, 4], b: [1, 2, 5, 7], up: [] });
   const s = loadSettings(store({ [KEY_V2]: JSON.stringify({ pad: { a: ['x', -1, 99, 2.5], b: [6], up: 'no' } }) }));
   assert.deepEqual(s.pad.a, DEFAULTS.pad.a);
   assert.deepEqual(s.pad.b, [6]);
   assert.deepEqual(s.pad.up, DEFAULTS.pad.up);
+});
+
+test('コントローラーの割り当て: 十字キー・Start は表に入れない、同じボタンは 2 つの操作に入れない', () => {
+  const s = loadSettings(store({ [KEY_V2]: JSON.stringify({ pad: { a: [0, 12, 5], b: [5, 1, 9, 14], up: [3, 0] } }) }));
+  assert.deepEqual(s.pad.a, [0, 5]);
+  assert.deepEqual(s.pad.b, [1]);
+  assert.deepEqual(s.pad.up, [3]);
 });

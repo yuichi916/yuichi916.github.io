@@ -150,3 +150,9 @@ test('メニューの「あそびかた」の全課題に、マウスとコン�
     }
   });
 });
+
+test('せり上げのボタンは盤の下にある（マウスの文がそう言う）', () => {
+  assert.match(EN['tut.naraberu.4.textMouse'], /below/); assert.doesNotMatch(EN['tut.naraberu.4.textMouse'], /beside/);
+  assert.match(JA['tut.naraberu.4.textMouse'], /盤の下/);
+  assert.match(EN['stut.nraise.mouse'], /below/);
+});

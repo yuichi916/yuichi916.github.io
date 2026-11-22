@@ -63,20 +63,39 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
     return {
       kind: 'site', language: null, store,
       ready() {}, audioEnabled: () => true, onAudio: audio.add, onPause: pause.add, paused: isPaused,
-      interstitial: () => Promise.resolve({ shown: false }), ev() {}, externalLinks: true,
+      interstitial: () => Promise.resolve({ shown: false }), ev() {}, externalLinks: true, onLateLoad() {},
     };
   }
 
   const copy = new Map();
-  try {
-    const vals = await withTimeout(bridge.storage.get(STORE_KEYS), bootTimeoutMs, null);
-    if (Array.isArray(vals)) STORE_KEYS.forEach((k, i) => { const v = asText(vals[i]); if (v !== null) copy.set(k, v); });
-  } catch { /* 読めないときは既定値で始める */ }
-
   const dirty = new Set();
+  const late = listeners();
+  // 起動時の読み込みが遅れたら既定値で始めるが、届くまでは書かない（届く前に書くと、前の保存を既定値で上書きして消してしまう）。
+  // 遅れて届いた保存は、そのあいだに変えたキーより優先する。30 秒たっても届かなければあきらめて書く
+  let pending = false;
+  const SLOW = {};
+  let getP = null;
+  try { getP = Promise.resolve(bridge.storage.get(STORE_KEYS)); } catch { getP = null; }
+  const vals = getP ? await withTimeout(getP, bootTimeoutMs, SLOW) : null;
+  if (Array.isArray(vals)) STORE_KEYS.forEach((k, i) => { const v = asText(vals[i]); if (v !== null) copy.set(k, v); });
+  if (vals === SLOW) {
+    pending = true;
+    const settle = () => { if (!pending) return false; pending = false; return true; };
+    const cap = setTimeout(() => { if (settle()) flush(); }, 30000);
+    cap.unref?.();
+    getP.then(v => {
+      if (!settle()) return;
+      clearTimeout(cap);
+      if (Array.isArray(v)) STORE_KEYS.forEach((k, i) => { const t = asText(v[i]); if (t !== null) { copy.set(k, t); dirty.delete(k); } });
+      late.fire();
+      flush();
+    }, () => { if (settle()) { clearTimeout(cap); flush(); } });
+  }
+
   let queued = false;
   const flush = () => {
     queued = false;
+    if (pending) return;   // 届くまで dirty に残しておく
     const keys = [...dirty];
     dirty.clear();
     if (!keys.length) return;
@@ -118,6 +137,7 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
     onAudio: audio.add,
     onPause: pause.add,
     paused: isPaused,
+    onLateLoad: late.add,   // 起動時に遅れていた保存が届いたとき（進み・設定を読み直す）
     // 区切りの広告。広告が閉じる（失敗する）まで待つ Promise を返す。Bridge が出さなかった（間隔が足りない・対応していない）ときはすぐ終わる。
     // 次の場面（試合など）は、これを待ってから始める（広告の裏で試合が進まないように）
     interstitial(placement) {

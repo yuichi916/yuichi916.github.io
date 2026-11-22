@@ -6,6 +6,8 @@ import { LEVELS } from './config.js';
 export const KEY_V2 = 'tn-settings-v2';
 export const KEY_V1 = 'tn-settings';
 export const ACTIONS = ['left', 'right', 'up', 'down', 'a', 'b'];
+// コントローラーで割り当てられないボタン（十字キー・Start は固定）
+export const PAD_FIXED = new Set([9, 12, 13, 14, 15]);
 
 export const DEFAULTS = Object.freeze({
   mode: 'cpu',
@@ -20,7 +22,7 @@ export const DEFAULTS = Object.freeze({
   },
   // コントローラーのボタン番号（standard mapping）: a=回す左・入れ替え、b=回す右・せり上げ、up=すぐ落とす。
   // 0=A/×, 1=B/○, 2=X/□, 3=Y/△, 4=LB, 5=RB, 7=RT, 12=十字上。十字キーの左右下・スティック・Start(9) は固定
-  pad: { a: [0, 3, 4], b: [1, 2, 5, 7], up: [12] },
+  pad: { a: [0, 3, 4], b: [1, 2, 5, 7], up: [] },   // up は十字キー上に足すボタン（十字キー上はいつでも up）
   das: 10, // 押しっぱなしで連続移動が始まるまで（刻み）
   arr: 2, // 連続移動の間隔（刻み）
   touch: 'gesture', // スマホのつなぐ派: gesture（指でなぞる）/ buttons
@@ -72,10 +74,15 @@ function fixChars(s) {
     const v = Array.isArray(s.keys[p][a]) ? s.keys[p][a].filter(c => typeof c === 'string' && c) : [];
     s.keys[p][a] = v.length || Array.isArray(s.keys[p][a]) ? v : DEFAULTS.keys[p][a].slice();
   }
-  // コントローラー: 0〜16 の整数のボタン番号だけ。1 つも残らなければ既定
+  // コントローラー: 0〜16 の整数のボタン番号だけ。十字キー（12〜15）と Start（9）は固定なので入れない。
+  // 同じボタンは先の操作（a → b → up）だけに残す。1 つも残らなければ既定（ほかの操作が使っているボタンは除く）
+  const used = new Set();
   for (const a of Object.keys(DEFAULTS.pad)) {
-    const v = Array.isArray(s.pad[a]) ? s.pad[a].filter(n => Number.isInteger(n) && n >= 0 && n <= 16) : [];
-    s.pad[a] = v.length ? [...new Set(v)] : DEFAULTS.pad[a].slice();
+    const ok = n => Number.isInteger(n) && n >= 0 && n <= 16 && !PAD_FIXED.has(n);
+    let v = Array.isArray(s.pad[a]) ? [...new Set(s.pad[a].filter(ok))].filter(n => !used.has(n)) : [];
+    if (!v.length && (!Array.isArray(s.pad[a]) || s.pad[a].some(n => !ok(n)) || DEFAULTS.pad[a].length)) v = DEFAULTS.pad[a].filter(n => !used.has(n));
+    v.forEach(n => used.add(n));
+    s.pad[a] = v;
   }
   return s;
 }

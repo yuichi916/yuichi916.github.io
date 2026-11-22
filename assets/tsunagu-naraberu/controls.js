@@ -1,6 +1,6 @@
 // 操作の設定画面: キーの割り当て（1P・2P）、連続移動の調整（DAS/ARR）、スマホの操作方式、振動。
 // 変えたらすぐ settings に入れて保存し、onChange で入力に反映する。
-import { ACTIONS, DEFAULTS, rebind } from './settings.js';
+import { ACTIONS, DEFAULTS, PAD_FIXED, rebind } from './settings.js';
 import { t } from './i18n.js';
 import { glyphText } from './padglyph.js';
 
@@ -17,8 +17,8 @@ const keyName = code => {
 // コントローラーのボタン番号 → 札の名前（standard mapping）
 const PAD_NAME = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'BACK', 'START', 'LS', 'RS', '↑', '↓', '←', '→', 'HOME'];
 const PAD_ACTIONS = ['a', 'b', 'up'];
-// 割り当て待ちで受けないボタン: B（もどる）と Start（一時停止）
-const PAD_RESERVED = new Set([1, 9]);
+// 割り当て待ちで受けないボタン: B（もどる）と、固定の Start（一時停止）・十字キー（メニューの移動）
+const PAD_RESERVED = new Set([1, ...PAD_FIXED]);
 
 export function mountControls({ root, settings, save, onChange, mobile, padKindNow = () => 'xbox', getPads = () => (navigator.getGamepads ? [...navigator.getGamepads()] : []) }) {
   let waiting = null; // {player, action}
@@ -35,7 +35,9 @@ export function mountControls({ root, settings, save, onChange, mobile, padKindN
     }).join('')}</tr>`).join('');
     const padRows = PAD_ACTIONS.map(a => {
       const w = padWaiting === a;
-      return `<tr><th>${t(`ctrl.pad.${a}`)}</th><td><button type="button" data-padbind="${a}" class="${w ? 'wait' : ''}">${w ? t('ctrl.pad.wait') : settings.pad[a].map(padLabel).join(' / ')}</button></td></tr>`;
+      // すぐ落とすは十字キー上がいつでも効くので、↑ のあとに足したボタンを並べる
+      const list = (a === 'up' ? [12, ...settings.pad.up] : settings.pad[a]).map(padLabel).join(' / ');
+      return `<tr><th>${t(`ctrl.pad.${a}`)}</th><td><button type="button" data-padbind="${a}" class="${w ? 'wait' : ''}">${w ? t('ctrl.pad.wait') : list}</button></td></tr>`;
     }).join('');
     const chip = (key, val, text) => `<button class="chip${settings[key] === val ? ' sel' : ''}" type="button" data-opt="${key}:${val}">${text}</button>`;
     root.innerHTML = `
@@ -64,7 +66,11 @@ export function mountControls({ root, settings, save, onChange, mobile, padKindN
           if (padSeen.has(i) || PAD_RESERVED.has(i)) continue;
           for (const a of PAD_ACTIONS) settings.pad[a] = settings.pad[a].filter(n => n !== i);
           settings.pad[padWaiting] = [i];
-          for (const a of PAD_ACTIONS) if (!settings.pad[a].length) settings.pad[a] = DEFAULTS.pad[a].filter(n => n !== i);
+          // 空になった操作は既定に戻す（ほかの操作が使っているボタンは除く）
+          for (const a of PAD_ACTIONS) if (!settings.pad[a].length) {
+            const used = new Set(PAD_ACTIONS.filter(x => x !== a).flatMap(x => settings.pad[x]));
+            settings.pad[a] = DEFAULTS.pad[a].filter(n => !used.has(n));
+          }
           padWaiting = null; save(); onChange(); render();
           return;
         }

@@ -5,7 +5,7 @@ import { createMatch } from './match.js';
 import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
 import { createRenderer } from './render.js';
-import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, startNaraberuPointer } from './input.js';
+import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, startNaraberuPointer, mouseButtonsChange, borderPressResult } from './input.js';
 import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
 import { createCharas, loadCharacter } from './chara.js';
@@ -71,6 +71,16 @@ if (firstVisit && matchMedia('(prefers-reduced-motion: reduce)').matches) settin
 if (mobile && settings.mode === '2p') settings.mode = 'cpu';
 const save = () => saveSettings(store, settings);
 const records = loadRecords(store);
+// 起動時に遅れていた保存（Playgama）があとから届いたら、進み・設定・戦績を読み直す（手元の既定値のまま次に保存して、前の保存を消さないように）
+pf.onLateLoad(() => {
+  progress = loadStory(store);
+  Object.assign(settings, loadSettings(store));
+  const rec = loadRecords(store);
+  for (const k of Object.keys(records)) delete records[k];
+  Object.assign(records, rec);
+  applyInputSettings();
+  if (screen === 'title' || screen === 'menu') renderContinue();
+});
 const calmOrLow = () => settings.reduceMotion || settings.effects === 'low';
 const charas = createCharas({
   onSay: (p, key, id) => match && audio.voice(p, id, key, humans.length === 0 || humans.includes(p)),
@@ -673,6 +683,7 @@ function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
   pinchUntil = 0;
   show(null);
   setupTouch();
+  updateCursor();   // 盤の上のマウスの形（つなぐ派は指す・ならべる派はつかむ）を、始まった時点で合わせる
 }
 
 function makeAI(kind, level, seed) {
@@ -757,11 +768,12 @@ pf.onPause(paused => {
 // そのキーが操作に割り当てられているか（割り当てたキーは一時停止に使わない）
 function keyBound(code) { return ['p1', 'p2'].some(p => Object.values(settings.keys[p]).some(list => list.includes(code))); }
 
-// ゲームパッドでメニューを操作する（十字キーで選ぶ・A で決定・B で戻る・Start で決定）
+// ゲームパッドでメニューを操作する（十字キー・スティックで選ぶ・A か Start で決定・B で戻る）。
+// メニューのボタンは割り当てに関係なく固定（割り当てを変えてもメニューから出られなくならないように）
 function padMenu() {
   if (screen === 'play' || screen === 'loading') return;
   input.pollPads(() => (navigator.getGamepads ? navigator.getGamepads() : []));
-  const pr = n => input.padPressed(0, n) || input.padPressed(1, n);
+  const m = n => input.padMenu(n);
   const root = $(screen);
   if (screen === 'story') {
     if (talkCtl && input.padRawPressed(0)) talkCtl.next();
@@ -769,20 +781,23 @@ function padMenu() {
     input.endFrame();
     return;
   }
-  if (screen === 'title' && (pr('a') || pr('pause'))) goMenu();
-  else if (screen === 'vs' && (pr('a') || pr('pause'))) vsGo();
-  else if (screen === 'pause' && pr('pause')) resume();
+  // 割り当て待ちの間は、押したボタンを割り当てに使う（メニューは動かさない）
+  if (screen === 'controls' && controls.waiting) { input.endFrame(); return; }
+  if (screen === 'title' && m('ok')) goMenu();
+  else if (screen === 'vs' && m('ok')) vsGo();
+  else if (screen === 'pause' && input.padRawPressed(9)) resume();
   else if (root) {
     const f0 = document.activeElement;
-    if (f0 && f0.type === 'range' && root.contains(f0) && (pr('left') || pr('right'))) {
-      f0.value = String(+f0.value + (pr('right') ? 1 : -1) * (+f0.step || 1));
+    if (f0 && f0.type === 'range' && root.contains(f0) && (m('left') || m('right'))) {
+      f0.value = String(+f0.value + (m('right') ? 1 : -1) * (+f0.step || 1));
       f0.dispatchEvent(new Event('input', { bubbles: true }));
+      f0.dispatchEvent(new Event('change', { bubbles: true }));
     } else {
-      if (pr('up') || pr('left')) ui.moveFocus(root, -1);
-      if (pr('down') || pr('right')) ui.moveFocus(root, 1);
+      if (m('up') || m('left')) ui.moveFocus(root, -1);
+      if (m('down') || m('right')) ui.moveFocus(root, 1);
     }
-    if (pr('a') || pr('pause')) { const f = document.activeElement; if (f && root.contains(f)) f.click(); }
-    if (pr('b')) back();
+    if (m('ok')) { const f = document.activeElement; if (f && root.contains(f)) f.click(); }
+    if (m('back')) back();
   }
   input.endFrame();
 }
@@ -870,7 +885,7 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'mouse') { setDevice(mobile ? 'touch' : 'mouse'); return; }
-  lastDevice = 'mouse';
+  setDevice('mouse');
   if (!mouseOn()) return;
   const c = tsunaguCellAt(e);
   if (!c) return;
@@ -891,7 +906,7 @@ canvas.addEventListener('wheel', e => {
   if (e.timeStamp - wheelAt < 120 || !e.deltaY) return; // トラックパッドの細かい回転で回りすぎない
   wheelAt = e.timeStamp;
   mouse.rotate(e.deltaY < 0 ? 'a' : 'b');
-  lastDevice = 'mouse';
+  setDevice('mouse');
 }, { passive: false });
 // 振動（設定でオフ可）: 入れ替え・消去・おじゃま着地で短く
 function buzz(ev) {
@@ -933,26 +948,74 @@ canvas.addEventListener('pointerup', e => { if (gesture) { const r = canvas.getB
 canvas.addEventListener('pointercancel', () => gesture && gesture.cancel());
 canvas.addEventListener('pointerdown', e => {
   if (!match || screen !== 'play' || match.players[0].kind !== 'naraberu') return;
-  if (e.pointerType === 'mouse' && humans.length === 1) {
-    if (e.button === 2) { raiseHold.down('mouse'); e.preventDefault(); return; }
-    if (e.button !== 0) return;
-    const L = renderer.layout?.boards[0];
-    const r = canvas.getBoundingClientRect(), bd = match.players[0].board;
-    const hit = L && startNaraberuPointer(e.clientX - r.left - L.X, e.clientY - r.top - L.Y + bd.rise * L.s, L.s);
-    if (hit && hit.swapAt) {
-      const y = TOP + hit.swapAt.row;
-      if (y >= TOP && y <= BOTTOM) { audio.ensure(); bd.cursor = { x: hit.swapAt.x, y }; input.tap(0, 'a'); }
-      return;
-    }
-  }
+  if (e.pointerType === 'mouse' && humans.length === 1) return;   // 1 人で遊ぶときのマウスは下の onMouseButtons で
   const c = cellAt(e);
   if (!c) return;
   audio.ensure();
+  grabAt(c, e.pointerId);
+});
+// ブロックをつかむ（つかんだまま動かした列まで運ぶ）
+function grabAt(c, pointerId) {
   const b = match.players[0].board;
   b.cursor = { x: Math.min(4, c.x), y: c.y };
   drag = { col: c.x, y: c.y, rc: b.riseCount, c: b.C[c.y * 6 + c.x], target: c.x, pending: null, active: true };
-  try { canvas.setPointerCapture(e.pointerId); } catch { /* 指を追えない環境でも操作は続ける */ }
-});
+  try { canvas.setPointerCapture(pointerId); } catch { /* 指を追えない環境でも操作は続ける */ }
+  updateCursor();
+}
+// ならべる派のマウス（1 人で遊ぶとき）: 左で境目を押して離すと入れ替え、境目から動かすとつかんで運ぶ、ブロックの上で押すとつかむ、右を押している間せり上げ。
+// 2 つ目に押した・離したボタン（左を押したまま右など）は pointerdown/up ではなく pointermove で来るので、buttons の変化で見る
+const naraberuMouseOn = () => !mobile && match && screen === 'play' && humans.length === 1 && humans[0] === 0 && match.players[0].kind === 'naraberu';
+let mouseBtns = 0, borderPress = null;   // borderPress: 境目で押して、入れ替えかつかむかをまだ決めていない
+function naraberuLeftDown(e) {
+  const L = renderer.layout?.boards[0];
+  if (!L) return;
+  const r = canvas.getBoundingClientRect(), bd = match.players[0].board;
+  const hit = startNaraberuPointer(e.clientX - r.left - L.X, e.clientY - r.top - L.Y + bd.rise * L.s, L.s);
+  if (!hit) return;
+  audio.ensure();
+  if (hit.swapAt) { borderPress = { x0: e.clientX, x: hit.swapAt.x, row: hit.swapAt.row, rc: bd.riseCount }; return; }
+  const c = cellAt(e);
+  if (c) grabAt(c, e.pointerId);
+}
+// 境目から動かした: 動かした向きと反対側のブロックをつかむ（右へ動かしたら左のブロックを右へ運ぶ）
+function borderToDrag(e) {
+  const bp = borderPress, b = match.players[0].board;
+  borderPress = null;
+  const y = TOP + bp.row - (b.riseCount - bp.rc);
+  if (y < TOP || y > BOTTOM) return;
+  const col = e.clientX > bp.x0 ? bp.x : bp.x + 1;
+  b.cursor = { x: bp.x, y };
+  drag = { col, y, rc: b.riseCount, c: b.C[y * 6 + col], target: col, pending: null, active: true };
+  const now = cellAt(e);
+  if (now) drag.target = now.x;
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* 追えなくても操作は続ける */ }
+  updateCursor();
+}
+function naraberuLeftUp() {
+  if (borderPress) {
+    const bp = borderPress, b = match && match.players[0].board;
+    borderPress = null;
+    const y = b ? TOP + bp.row - (b.riseCount - bp.rc) : -1;
+    if (b && y >= TOP && y <= BOTTOM) { b.cursor = { x: bp.x, y }; input.tap(0, 'a'); }
+  }
+  endDrag();
+}
+function onMouseButtons(e) {
+  if (e.pointerType !== 'mouse') return;
+  const ch = mouseButtonsChange(mouseBtns, e.buttons);
+  mouseBtns = e.buttons;
+  if (ch.rightUp) raiseHold.up('mouse');
+  if (!naraberuMouseOn()) { borderPress = null; return; }
+  if (ch.leftUp) naraberuLeftUp();
+  const onCanvas = e.target === canvas;
+  if (ch.rightDown && onCanvas) { setDevice('mouse'); audio.ensure(); raiseHold.down('mouse'); }
+  if (ch.leftDown && onCanvas) { setDevice('mouse'); naraberuLeftDown(e); }
+  else if (borderPress && (e.buttons & 1)) {
+    const L = renderer.layout?.boards[0];
+    if (L && borderPressResult(borderPress.x0, e.clientX, L.s) === 'drag') borderToDrag(e);
+  }
+}
+for (const type of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(type, onMouseButtons, true);
 // 指の列だけ覚え、実際の入れ替えは simulate で1刻み1列ずつ進める
 canvas.addEventListener('pointermove', e => {
   if (!drag || !drag.active || !match) return;
@@ -963,8 +1026,7 @@ canvas.addEventListener('pointermove', e => {
 const endDrag = () => { if (drag) drag.active = false; updateCursor(); };
 // せり上げ: 右ボタン・盤の横のボタンを離したら止める（盤の外で離しても・窓を離れても）
 const raiseHold = createRaiseHold();
-addEventListener('pointerup', e => { if (e.button === 2) raiseHold.up('mouse'); }, true);
-addEventListener('blur', () => raiseHold.clear());
+addEventListener('blur', () => { raiseHold.clear(); mouseBtns = 0; borderPress = null; });
 $('raiseBtn').addEventListener('pointerdown', e => { e.preventDefault(); audio.ensure(); raiseHold.down('button'); $('raiseBtn').classList.add('down'); });
 for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('raiseBtn').addEventListener(type, () => { raiseHold.up('button'); $('raiseBtn').classList.remove('down'); });
 $('raiseBtn').addEventListener('contextmenu', e => e.preventDefault());
@@ -1099,7 +1161,7 @@ window.__tn = {
   // 検証用: 描画ループが止まる環境でも n 刻み進めて描く
   // reserve: 盤の上に空ける高さ（紹介動画の字幕の置き場所）
   advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
-  get lastDevice() { return lastDevice; }, mouse,
+  get lastDevice() { return lastDevice; }, mouse, get raiseHeld() { return raiseHold.held; },
   // 検証用: 物語の進みと、いまの話・場面・課題
   get story() {
     return {

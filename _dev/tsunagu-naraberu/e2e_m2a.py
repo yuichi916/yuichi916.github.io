@@ -477,6 +477,9 @@ def run_mouse_only(browser, out):
         pg.click('[data-hero="rin"]')
         click_talk_mouse(pg)
         pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.stut', timeout=10000)
+        cur = pg.evaluate("document.getElementById('stage').style.cursor")
+        if cur != 'grab':
+            fail(f'mouse: cursor on the Liners board is {cur!r} (want grab)')
         B = pg.evaluate('window.__tn.boardBox(0)'); s = B['s']
         rise = lambda: pg.evaluate('(window.__tn.match && window.__tn.match.players[0].board.rise) || 0')
         pg.wait_for_timeout(600)
@@ -486,7 +489,14 @@ def run_mouse_only(browser, out):
             B = pg.evaluate('window.__tn.boardBox(0)'); s = B['s']   # 課題ごとに盤の位置が変わる（相手の盤が出る）ので毎回測る
             y = B['Y'] + (row - 0.5 - rise()) * s
             pg.mouse.move(B['X'] + (x0 + 0.5) * s, y); pg.mouse.down(); pg.mouse.move(B['X'] + (x1 + 0.5) * s, y, steps=6); pg.wait_for_timeout(120); pg.mouse.up()
-        drag(3, 2, 11)
+        # 境目（2 と 3 の間）で押して左へ動かす: 押した瞬間に入れ替えず、つかんで運ぶ（にぎる形になる）
+        B = pg.evaluate('window.__tn.boardBox(0)'); s = B['s']
+        y = B['Y'] + (11 - 0.5 - rise()) * s
+        pg.mouse.move(B['X'] + 3.0 * s, y); pg.mouse.down(); pg.mouse.move(B['X'] + 2.4 * s, y, steps=5); pg.wait_for_timeout(80)
+        cur = pg.evaluate("document.getElementById('stage').style.cursor")
+        pg.wait_for_timeout(80); pg.mouse.up()
+        if cur != 'grabbing':
+            fail(f'mouse: border press then move did not turn into a drag (cursor {cur!r})')
         pg.wait_for_function('window.__tn.story.stut.step === "bigchain"', timeout=12000)
         drag(1, 0, 10)
         pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "raise"', timeout=12000)
@@ -510,7 +520,18 @@ def run_mouse_only(browser, out):
         bb = pg.evaluate("(() => { const r = document.getElementById('raiseBtn').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
         pg.mouse.move(*bb); pg.mouse.down(); pg.wait_for_timeout(150); pg.mouse.up()
         rc2 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
-        rep['notes'].append(f'riseCount {rc0} -> {rc1} (right) -> {rc2} (button)')
+        # 左でつかんだまま右を押す（2 つ目のボタンは pointermove で来る）: せり上がり、右を離すと止まる
+        B = pg.evaluate('window.__tn.boardBox(0)'); s = B['s']
+        pg.mouse.move(B['X'] + 2.5 * s, B['Y'] + (11.5 - rise()) * s); pg.mouse.down(); pg.wait_for_timeout(60)
+        pg.mouse.down(button='right'); pg.wait_for_timeout(150); pg.mouse.up(button='right')
+        held_after = pg.evaluate('window.__tn.raiseHeld')
+        rc3 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
+        pg.mouse.up()
+        rep['notes'].append(f'riseCount {rc0} -> {rc1} (right) -> {rc2} (button) -> {rc3} (left+right)')
+        if rc3 <= rc2:
+            fail('mouse: right button while holding left did not raise')
+        if held_after:
+            fail('mouse: raise still held after releasing the right button (chord)')
         if rc1 <= rc0:
             fail('mouse: right button did not raise')
         if rc2 <= rc1:
@@ -583,6 +604,15 @@ def run_pad_only(browser, out, ps=False):
             fail(f'tutLine has no controller badge: {line[:120]}')
         if ps and '\u00d7' not in line and '×' not in line and 'pg-dpad' not in line:
             fail(f'ps badge missing: {line[:160]}')
+        # コントローラーのあと、マウスを動かさずにホイールだけ回しても「マウスで遊んでいる」に切り替わる（盤の上の形が指す形に）。
+        # 右回し→左回しで向きを元に戻す（左の壁ぎわなので、先に左へ回すと壁で 1 列ずれる）
+        wheel = "(d) => { const c = document.getElementById('stage'), B = window.__tn.boardBox(0); c.dispatchEvent(new WheelEvent('wheel', { deltaY: d, clientX: B.X + B.s * 3, clientY: B.Y + B.s * 6, bubbles: true, cancelable: true })); }"
+        pg.evaluate(wheel, 100); pg.wait_for_timeout(200)
+        cur = pg.evaluate("document.getElementById('stage').style.cursor")
+        dev2 = pg.evaluate('window.__tn.lastDevice')
+        pg.evaluate(wheel, -100); pg.wait_for_timeout(200)
+        if dev2 != 'mouse' or cur != 'pointer':
+            fail(f'wheel after pad: lastDevice {dev2}, cursor {cur!r} (want mouse / pointer)')
         tap(12)
         pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "connect"', timeout=10000)
         pg.wait_for_timeout(300)
@@ -607,6 +637,57 @@ def run_pad_only(browser, out, ps=False):
         if str(e) != 'stop':
             fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
             pg.screenshot(path=os.path.join(out, f'{key}_zz_error.png'))
+    real = [e for e in errs if 'favicon' not in e]
+    if real:
+        fail(f'console errors: {real[:5]}')
+    ctx.close()
+    return rep
+
+
+# コントローラーの割り当てを変えても、メニューは固定のボタンで動く: a を RB にする → 画面に残る → B で戻る → A で決める・十字キーで選ぶ
+def run_pad_remap(browser, out):
+    rep = {'key': 'pad_remap', 'fails': [], 'notes': [], 'shots': []}
+    fail = rep['fails'].append
+    with open(FAKEPAD, encoding='utf-8') as f:
+        init = f.read()
+    init += "\ntry { if (!sessionStorage.getItem('e2e')) { sessionStorage.setItem('e2e', '1'); localStorage.setItem('tn-settings-v2', '{}'); } } catch (e) {}"
+    ctx, pg, errs = new_page(browser, ('pc', 1280, 720, False), init)
+    def tap(i, hold=90):
+        pg.evaluate(f'window.__fakePad.press({i})'); pg.wait_for_timeout(hold); pg.evaluate(f'window.__fakePad.release({i})'); pg.wait_for_timeout(140)
+    try:
+        pg.goto(f'{BASE}?lang=en')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "title"', timeout=15000)
+        pg.evaluate("document.getElementById('btnOptCtrl').click()")
+        pg.wait_for_function('window.__tn.screen === "controls"', timeout=5000)
+        pg.wait_for_timeout(200)   # 画面を出したあとの自動のフォーカス（30ms 後）が終わってから当てる
+        pg.evaluate("document.querySelector('[data-padbind=a]').focus()")
+        tap(0)   # A で割り当て待ちに
+        pg.wait_for_function("document.querySelector('[data-padbind=a]').classList.contains('wait')", timeout=3000)
+        tap(5)   # RB を a に（RB はもとは b。押しても画面から出ない）
+        pg.wait_for_timeout(300)
+        pad = pg.evaluate('JSON.parse(JSON.stringify(window.__tn.settings.pad))')
+        scr = pg.evaluate('window.__tn.screen')
+        rep['notes'].append(f'pad {pad}')
+        if pad['a'] != [5] or 5 in pad['b']:
+            fail(f'remap result {pad}')
+        if scr != 'controls':
+            fail(f'left the controls screen after assigning RB: {scr}')
+        # 十字キーで選ぶ（割り当てに関係なく）
+        before = pg.evaluate("document.activeElement && document.activeElement.dataset.padbind")
+        tap(13)
+        after = pg.evaluate("document.activeElement && (document.activeElement.dataset.padbind || document.activeElement.textContent)")
+        if after == before:
+            fail(f'D-pad down did not move focus on the controls screen ({before!r} -> {after!r})')
+        tap(1)   # B で戻る
+        pg.wait_for_function('window.__tn.screen === "options"', timeout=3000)
+        pg.wait_for_timeout(200)
+        pg.evaluate("document.getElementById('btnOptCtrl').focus()")
+        tap(0)   # A はいまも決定
+        pg.wait_for_function('window.__tn.screen === "controls"', timeout=3000)
+        pg.screenshot(path=os.path.join(out, 'pad_remap.png'))
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'pad_remap_zz_error.png'))
     real = [e for e in errs if 'favicon' not in e]
     if real:
         fail(f'console errors: {real[:5]}')
@@ -660,7 +741,8 @@ def main():
                     for f in rep['fails']:
                         print('   - ' + f, flush=True)
         for fn, key in [(lambda: run_mouse_only(browser, OUT), 'mouse_only_rin'), (lambda: run_pad_only(browser, OUT), 'pad_only'),
-                        (lambda: run_pad_only(browser, OUT, ps=True), 'pad_only_ps'), (lambda: run_v1(browser, OUT), 'v1_migration')]:
+                        (lambda: run_pad_only(browser, OUT, ps=True), 'pad_only_ps'), (lambda: run_pad_remap(browser, OUT), 'pad_remap'),
+                        (lambda: run_v1(browser, OUT), 'v1_migration')]:
             if ONLY and ONLY not in key:
                 continue
             t0 = time.time()

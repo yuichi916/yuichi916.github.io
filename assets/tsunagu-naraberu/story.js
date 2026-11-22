@@ -92,12 +92,11 @@ function fromV1(o) {
   const map = id => ({ s1: 'h1', s2: 'h2' }[id] || null);
   const losses = {};
   if (o.losses && typeof o.losses === 'object') for (const [k, v] of Object.entries(o.losses)) if (map(k) && Number.isFinite(v)) losses[map(k)] = v;
-  const hin = cleanRoute('hinata', {
-    current: map(o.current) || 'h1',
-    cleared: (Array.isArray(o.cleared) ? o.cleared : []).map(map),
-    skipped: (Array.isArray(o.skipped) ? o.skipped : []).map(map),
-    losses,
-  });
+  const cleared = (Array.isArray(o.cleared) ? o.cleared : []).map(map), skipped = (Array.isArray(o.skipped) ? o.skipped : []).map(map);
+  // M1 は 2 話までだったので、勝ち終えた・とばした話にいたら次の話から（2 話まで終えた人は 3 話から）
+  let current = map(o.current) || 'h1';
+  while ((cleared.includes(current) || skipped.includes(current)) && nextStageId('hinata', current)) current = nextStageId('hinata', current);
+  const hin = cleanRoute('hinata', { current, cleared, skipped, losses });
   return { ...fresh(), last: 'hinata', routes: { ...fresh().routes, hinata: hin } };
 }
 

@@ -5,8 +5,8 @@ import { DEFAULTS, soloKeys } from './settings.js';
 
 const NAMES = ['left', 'right', 'up', 'down', 'a', 'b'];
 
-// ゲームパッド（standard mapping）→ 操作名の集合。a・b・up（すぐ落とす）は割り当ての表 padMap（設定で変えられる）、
-// 十字キーの左右下・スティック・Start は固定。トリガー（6・7）は浅く握っても押した扱い
+// ゲームパッド（standard mapping）→ 操作名の集合。a・b は割り当ての表 padMap（設定で変えられる）、up は十字キー上に表のボタンを足したもの。
+// 十字キー・スティック・Start は固定（ならべる派のカーソルの上は、いつでも十字キー上）。トリガー（6・7）は浅く握っても押した扱い
 const STICK = 0.5;
 const padOn = (gp, i) => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > (i === 6 || i === 7 ? 0.35 : 0.5)));
 export function padButtons(gp, padMap = DEFAULTS.pad) {
@@ -15,7 +15,7 @@ export function padButtons(gp, padMap = DEFAULTS.pad) {
   const on = i => padOn(gp, i);
   const any = list => (list || []).some(on);
   const ax = gp.axes || [];
-  if (any(padMap.up) || ax[1] < -STICK) out.add('up');
+  if (on(12) || any(padMap.up) || ax[1] < -STICK) out.add('up');
   if (on(13) || ax[1] > STICK) out.add('down');
   if (on(14) || ax[0] < -STICK) out.add('left');
   if (on(15) || ax[0] > STICK) out.add('right');
@@ -38,6 +38,7 @@ export function createInput() {
   let padMap = DEFAULTS.pad;
   // 生のボタン（どのコントローラーでも）: 押した刻みを知る（会話の A／Y、割り当て直しの「ボタンを押して…」）
   let rawNow = new Set(), rawPrev = new Set(), axisSig = '', active = false, lastPads = [];
+  let stick = { x: 0, y: 0 }, stickPrev = { x: 0, y: 0 };   // 最初に倒れているスティックの向き（メニューは倒した刻みだけ）
 
   addEventListener('keydown', e => {
     if (e.repeat) return;
@@ -77,6 +78,12 @@ export function createInput() {
     }
     active = [...rawNow].some(i => !rawPrev.has(i)) || (sig !== axisSig && /[-1]/.test(sig.replace(/0/g, '')));
     axisSig = sig;
+    stickPrev = stick; stick = { x: 0, y: 0 };
+    for (const g of pads) {
+      const ax = g.axes || [];
+      const x = Math.abs(ax[0] || 0) > STICK ? Math.sign(ax[0]) : 0, y = Math.abs(ax[1] || 0) > STICK ? Math.sign(ax[1]) : 0;
+      if (x || y) { stick = { x, y }; break; }
+    }
     return { pause };
   }
 
@@ -131,6 +138,18 @@ export function createInput() {
     setPadMap(m) { padMap = m || DEFAULTS.pad; },
     pollPads,
     padRawPressed: i => rawNow.has(i) && !rawPrev.has(i),
+    // メニューの動き（割り当てに左右されない）: ok=A か Start、back=B、up/down/left/right=十字キーかスティックを倒した刻み
+    padMenu(name) {
+      const raw = i => rawNow.has(i) && !rawPrev.has(i);
+      const st = (k, v) => stick[k] === v && stickPrev[k] !== v;
+      if (name === 'ok') return raw(0) || raw(9);
+      if (name === 'back') return raw(1);
+      if (name === 'up') return raw(12) || st('y', -1);
+      if (name === 'down') return raw(13) || st('y', 1);
+      if (name === 'left') return raw(14) || st('x', -1);
+      if (name === 'right') return raw(15) || st('x', 1);
+      return false;
+    },
     get padActive() { return active; },
     get pads() { return lastPads; },
     rumble,
@@ -184,6 +203,17 @@ export function startNaraberuPointer(px, py, cell) {
 
 // せり上げを押している間: 右ボタン（mouse）と盤の横のボタン（button）のどちらかが押されていれば held。
 // 盤の外で離した・窓が隠れた・試合が終わったときは clear で必ず離す
+// マウスのボタンの変化（buttons のビット: 1=左、2=右）。2 つ目のボタンの押す・離すは pointerdown/up ではなく pointermove で来るので、どれでも同じに見る
+export function mouseButtonsChange(prev, cur) {
+  const was = b => (prev & b) !== 0, is = b => (cur & b) !== 0;
+  return { leftDown: !was(1) && is(1), leftUp: was(1) && !is(1), rightDown: !was(2) && is(2), rightUp: was(2) && !is(2) };
+}
+
+// 境目で押したあと: 0.3 マス未満しか動かさずに離したら入れ替え、それ以上動かしたらつかんで動かす（押した瞬間には決めない）
+export function borderPressResult(x0, x1, cell, tol = 0.3) {
+  return Math.abs(x1 - x0) < tol * cell ? 'swap' : 'drag';
+}
+
 export function createRaiseHold() {
   const on = new Set();
   return {

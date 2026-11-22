@@ -133,3 +133,9 @@ test('MENU_LEVELS に はじめて は入らない', () => {
   for (const tbl of [AI_T.noise, AI_T.minChain, AI_T.atk, AI_N.speed, AI_N.noise, AI_N.minChain, AI_N.raiseBelow, AI_N.atk]) assert.ok('はじめて' in tbl);
   assert.ok('level.はじめて' in JA && 'level.はじめて' in EN);
 });
+
+test('story v2: M1 で 2 話まで勝った人は 3 話から', () => {
+  const s = mem(); s.setItem('tn-story-v1', JSON.stringify({ v: 1, current: 's2', cleared: ['s1', 's2'], losses: {}, skipped: [] }));
+  const p = loadStory(s);
+  assert.equal(p.routes.hinata.current, 'h3'); assert.deepEqual(p.routes.hinata.cleared, ['h1', 'h2']);
+});
