@@ -26,6 +26,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 128   # 既定の 5 では、モジュールと絵を同時に読むときに接続を断ることがある（ERR_CONNECTION_REFUSED）
 
 
 if __name__ == '__main__':

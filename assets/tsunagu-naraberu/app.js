@@ -231,7 +231,7 @@ addEventListener('gamepadconnected', () => { ui.toast(t('pad.connected'), 1400);
 // 題名の「つづきから（第 N 話）」とメニューの「ストーリー」の一言
 function renderContinue() {
   const r = progress.last || 'hinata';
-  const started = !!store.getItem(STORY_KEY) && !!progress.last && !progress.routes[r].done;
+  const started = !!progress.last && !progress.routes[r].done;   // M1 の保存（v1）から読み替えた人も last がある
   const n = Math.max(1, STORY[r].findIndex(s => s.id === progress.routes[r].current) + 1);
   $('btnContinue').hidden = !started;
   $('btnContinue').textContent = t('title.continue', { n });
@@ -1057,7 +1057,7 @@ function frame(now) {
   } else { last = now; padMenu(); }
   if (input.padActive && lastDevice !== 'pad') setDevice('pad');
   const aimCol = lastDevice === 'mouse' && mouseOn() ? mouse.aimCol : null;
-  renderer.draw(match, labels, t, { mobile, paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, aimCol, bottomReserve: ctlBarWanted() ? 46 : 0 });
+  renderer.draw(match, labels, t, { mobile, paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, aimCol, bottomReserve: !mobile && screen === 'play' && humans.length === 1 ? 46 : 0 });   // 盤の下の操作の絵の場所は、出ていなくても空けておく（出たときに盤が動かないように）
   placeCtlBar();
   if (screen === 'play' && countdown > 0) drawCountdown();
 }
