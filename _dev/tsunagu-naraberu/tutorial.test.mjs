@@ -69,3 +69,42 @@ test('チュートリアルは つなぐ派5課題・ならべる派6課題（�
   assert.equal(TUTORIALS.naraberu.length, 6);
   for (const kind of ['tsunagu', 'naraberu']) assert.ok(TUTORIALS[kind].at(-1).pending > 0, `${kind}: 最後は予告つきの相殺の課題`);
 });
+
+// ---- 物語の 1 話の課題（遊びながら覚える）: 手本の手（aim・drop・rotate）どおりにマウスで動かすと達成 ----
+const { STORY_TUTORIAL, storyTutorialCfg } = await import('../../assets/tsunagu-naraberu/tutorial.js');
+const { createShowcase } = await import('../../assets/tsunagu-naraberu/showcase.js');
+globalThis.addEventListener ??= () => {};
+const { createTsunaguMouse } = await import('../../assets/tsunagu-naraberu/input.js');
+const JA = (await import('../../assets/tsunagu-naraberu/text-ja.js')).default;
+const EN = (await import('../../assets/tsunagu-naraberu/text-en.js')).default;
+const storyMake = (st) => (st.showcase
+  ? createShowcase({ cfg: storyTutorialCfg(CFG, st), kind: 'tsunagu', seed: 1, setup: st.setup })
+  : createPractice({ cfg: storyTutorialCfg(CFG, st), kind: 'tsunagu', seed: 1, setup: st.setup }));
+function storyRun(m, demo, frames) {
+  const mouse = createTsunaguMouse();
+  for (const d of demo || []) {
+    if (d.act === 'aim') mouse.aim(d.col); else if (d.act === 'drop') mouse.drop(); else if (d.act === 'rotate') mouse.rotate('b');
+  }
+  const ev = [];
+  for (let f = 0; f < frames; f++) ev.push(...m.step([{ ...NONE, ...mouse.next(m.players[0].board) }]));
+  return ev;
+}
+STORY_TUTORIAL.tsunagu.forEach((st, i) => {
+  test(`物語の課題 ${i + 1} ${st.id}: 始めは未達、demo のとおりに動かすと達成`, () => {
+    const m0 = storyMake(st);
+    assert.equal(st.goal(m0.players[0].board, []), false, '始めた直後は未達');
+    const idle = storyRun(storyMake(st), [], 30);
+    assert.equal(st.goal(storyMake(st).players[0].board, idle), false, '何もしないで達成しない');
+    const m = storyMake(st);
+    const ev = storyRun(m, st.demo, 600);
+    assert.equal(st.goal(m.players[0].board, ev), true, 'demo で達成');
+    for (const dev of ['mouse', 'key', 'touch']) assert.ok(`${st.line}.${dev}` in JA && `${st.line}.${dev}` in EN, `${st.line}.${dev}`);
+  });
+});
+test('物語の課題は 置く → つなげる → 大連鎖（大連鎖だけ見せる相手つき）', () => {
+  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => s.id), ['place', 'connect', 'bigchain']);
+  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => !!s.showcase), [false, false, true]);
+});
+test('物語の課題の盤: 勝手に落ちるのは遅い', () => {
+  assert.ok(storyTutorialCfg(CFG, STORY_TUTORIAL.tsunagu[0]).tsunaguFallSec > CFG.tsunaguFallSec);
+});

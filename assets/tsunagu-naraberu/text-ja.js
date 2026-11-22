@@ -296,6 +296,17 @@ export default {
   'story.s2.win.1': '……え？',
   'story.m1end': 'つづきは次の更新で。遊んでくれて、ありがとう！',
 
+  // 物語の遊び方（盤の外の 1 行）
+  'stut.place.mouse': 'マウスを左はしへ動かして、クリックで落とそう',
+  'stut.place.key': '←で左はしへ動かして、↑で落とそう',
+  'stut.place.touch': '指で左はしへなぞって、下へはらって落とそう',
+  'stut.connect.mouse': '赤い組を右へ1つ。4つつなげると消えるよ',
+  'stut.connect.key': '→で右へ1つ動かして、↑で落とそう。4つつなげると消えるよ',
+  'stut.connect.touch': '右へ1マスなぞって、下へはらおう。4つつなげると消えるよ',
+  'stut.bigchain.mouse': 'いちばん左に落としてみて。どうなるかな？',
+  'stut.bigchain.key': '←で左はしへ、↑で落としてみて。どうなるかな？',
+  'stut.bigchain.touch': '左はしへなぞって、はらってみて。どうなるかな？',
+
   // 設定: 言語
   'opt.lang': '言語',
 

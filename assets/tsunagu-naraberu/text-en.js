@@ -296,6 +296,17 @@ export default {
   'story.s2.win.1': '...Huh?',
   'story.m1end': 'To be continued in the next update. Thanks for playing!',
 
+  // story tutorial (one line outside the board)
+  'stut.place.mouse': 'Move the mouse to the left edge and click to drop',
+  'stut.place.key': 'Press ← to move to the left edge, then ↑ to drop',
+  'stut.place.touch': 'Swipe to the left edge, then flick down to drop',
+  'stut.connect.mouse': 'Move the red pair one to the right. Link 4 and they clear',
+  'stut.connect.key': 'Press → once, then ↑ to drop. Link 4 and they clear',
+  'stut.connect.touch': 'Swipe one to the right, then flick down. Link 4 and they clear',
+  'stut.bigchain.mouse': 'Drop it in the leftmost column. What will happen?',
+  'stut.bigchain.key': 'Press ← to the left edge, then ↑ to drop. What will happen?',
+  'stut.bigchain.touch': 'Swipe to the left edge and flick down. What will happen?',
+
   // settings: language
   'opt.lang': 'Language',
 

@@ -88,4 +88,36 @@ export function tutorialCfg(cfg, kind, step) {
   return { ...cfg, naraberuRiseStartSec: 1e6, naraberuRiseEndSec: 1e6, ...(step && step.cfg) };
 }
 
+// ---- 物語の 1 話の遊び方（遊びながら覚える。文は盤の外に 1 行だけ、あとは手本の手と影）----
+// 各課題: {id, line: 辞書のキーの頭（.mouse / .key / .touch を足す）, setup(board), goal(board, events),
+//          demo: 手本の手 [{act:'aim', col} | {act:'drop'} | {act:'rotate'}], showcase?: 見せるだけの相手の盤を置く}
+export const STORY_TUTORIAL = {
+  tsunagu: [
+    {
+      id: 'place', line: 'stut.place',
+      setup(b) { b.grid = emptyGrid(); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
+      goal: (b, ev) => has(ev, 'lock') && b.grid.some((r, y) => y >= 1 && r[0] !== 0),
+      demo: [{ act: 'aim', col: 0 }, { act: 'drop' }],
+    },
+    {
+      id: 'connect', line: 'stut.connect',
+      setup(b) { b.grid = tsGrid(['RRR...']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: R }; },
+      goal: (b, ev) => has(ev, 'pop'),
+      demo: [{ act: 'aim', col: 3 }, { act: 'drop' }],
+    },
+    {
+      // 左はしに赤緑の組を落とすだけで、赤→緑→青→黄→赤→緑の 6 連鎖が順に崩れる階段
+      id: 'bigchain', line: 'stut.bigchain', showcase: true,
+      setup(b) { b.grid = tsGrid(['.BYRG.', 'RGBYRG', 'RGBYRG', 'RGBYRG']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
+      goal: (b, ev) => has(ev, 'pop', e => e.chain >= 5),
+      demo: [{ act: 'aim', col: 0 }, { act: 'drop' }],
+    },
+  ],
+};
+
+// 物語の課題の盤: 勝手にせり上がらず、つなぐ派の組はゆっくり落ちる（手本を見てから動かせるように）
+export function storyTutorialCfg(cfg, step) {
+  return { ...tutorialCfg(cfg, 'tsunagu', step), tsunaguFallSec: 1.2 };
+}
+
 export { COLS };
