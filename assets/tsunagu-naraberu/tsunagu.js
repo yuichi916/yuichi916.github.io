@@ -111,6 +111,22 @@ export function dropPiece(g, x, rot, a, b) {
   return true;
 }
 
+// 今の組をすぐ落としたときに、2 つのつぶが止まる場所（組が割れて片方が下まで落ちるのも含む）。盤は変えない。置けなければ null
+export function landingOf(g, piece) {
+  const p = { ...piece };
+  if (!pieceFits(g, p)) return null;
+  while (pieceFits(g, { ...p, y: p.y + 1 })) p.y++;
+  const c = childPos(p);
+  const cells = [{ x: p.x, y: p.y, c: p.a }, { x: c.x, y: c.y, c: p.b }].filter(q => q.y >= 0);
+  const h = cloneGrid(g);
+  cells.sort((q, r) => r.y - q.y); // 下のつぶから落とす
+  for (const q of cells) {
+    while (q.y + 1 < ROWS && h[q.y + 1][q.x] === 0) q.y++;
+    h[q.y][q.x] = q.c;
+  }
+  return { cells };
+}
+
 function placePiece(g, p) {
   const c = childPos(p);
   if (p.y >= 0) g[p.y][p.x] = p.a;

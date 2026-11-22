@@ -133,6 +133,35 @@ export function touchDragStep(b, drag) {
   return true;
 }
 
+// つなぐ派のマウス操作（パソコン）: 狙った列へ組を 1 刻み 1 列ずつ寄せ、着いたら落とす。回すのは寄せるより先。
+// aim(列)=マウスの横の位置、rotate('a'|'b')=右クリック・ホイール・組の上のクリック、drop()=左クリック、cancel()=キーを押した
+export function createTsunaguMouse() {
+  let target = null, dropWanted = false, sentFrom = null;
+  const rots = [];
+  return {
+    aim(col) { target = col == null ? null : Math.max(0, Math.min(COLS - 1, Math.round(col))); },
+    rotate(dir) { rots.push(dir === 'a' ? 'a' : 'b'); },
+    drop() { dropWanted = true; },
+    cancel() { target = null; dropWanted = false; rots.length = 0; sentFrom = null; },
+    get aimCol() { return target; },
+    next(board) {
+      const o = { left: false, right: false, up: false, a: false, b: false };
+      if (rots.length) { o[rots.shift()] = true; sentFrom = null; return o; }
+      const p = board && board.piece;
+      if (!p) { dropWanted = false; sentFrom = null; return o; } // 組が無いあいだの「落とす」は次の組に持ち越さない
+      const blocked = sentFrom !== null && sentFrom === p.x; // 前の刻みで寄せたのに動けなかった（壁・つぶ）
+      sentFrom = null;
+      if (target !== null && p.x !== target && !blocked) {
+        o[target < p.x ? 'left' : 'right'] = true;
+        sentFrom = p.x;
+        return o;
+      }
+      if (dropWanted) { o.up = true; dropWanted = false; }
+      return o;
+    },
+  };
+}
+
 // つなぐ派のスマホ操作: 盤の上で指を動かした様子 → 1刻みぶんの入力に足すもの。
 // 横に1マス分すべるごとに1列（1刻みに1列ずつ出す）／半マス未満の動きで離したらタップ（左半分=左回転・右半分=右回転）
 // ／下へ速くはじく=すぐ落とす／ゆっくり下へ1マス以上=離すまで速く落とす

@@ -5,7 +5,7 @@ import { createMatch } from './match.js';
 import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
 import { createRenderer } from './render.js';
-import { createInput, touchDragStep, createTsunaguGesture } from './input.js';
+import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse } from './input.js';
 import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
 import { createCharas, loadCharacter } from './chara.js';
@@ -310,7 +310,7 @@ function beginPlay(ids, cd, twoP) {
   input.setMode(twoP);
   stats = [{ maxChain: 0 }, { maxChain: 0 }];
   countdown = cd;
-  drag = null; gesture = null;
+  drag = null; gesture = null; mouse.cancel();
   input.reset();
   acc = 0; last = performance.now();
   phys.reset(); charas.reset(); charas.setChars(ids); audio.loadVoices(ids.filter(id => id && hasVoice(id)));
@@ -378,6 +378,8 @@ addEventListener('keydown', e => {
   if (e.repeat && ['Escape', 'KeyP', 'Enter'].includes(e.code)) return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Quote', 'Semicolon'].includes(e.code) && screen === 'play') e.preventDefault();
   audio.ensure();
+  // キーを押したら、マウスの狙いは捨てる（最後に触った入力が勝つ）
+  mouse.cancel(); lastDevice = 'key';
   const pauseKey = e.code === 'Escape' || (e.code === 'KeyP' && !keyBound('KeyP'));
   if (screen === 'play') { if (pauseKey) pause(); return; }
   if (screen === 'pause' && pauseKey) { resume(); return; }
@@ -479,6 +481,49 @@ for (const btn of document.querySelectorAll('[data-pad]')) {
   btn.addEventListener('pointerleave', up);
 }
 let drag = null, gesture = null;
+// ---- マウス（パソコン）: つなぐ派は、マウスの横の位置で組が列を追い、左クリックで落とす。右クリック・ホイール・組の上のクリックで回す ----
+const mouse = createTsunaguMouse();
+let lastDevice = mobile ? 'touch' : 'mouse';   // 最後に触った入力（遊び方の 1 行と手本の手を合わせる）
+const mouseOn = () => !mobile && match && screen === 'play' && humans.length === 1 && humans[0] === 0 && match.players[0].kind === 'tsunagu';
+// マウスの位置 → 自分の盤のマス（x: 列、y: 行。盤の外なら null）
+function tsunaguCellAt(e) {
+  const L = renderer.layout?.boards[0];
+  if (!L) return null;
+  const r = canvas.getBoundingClientRect();
+  const px = e.clientX - r.left - L.X, py = e.clientY - r.top - L.Y;
+  if (px < -L.s * 0.5 || px > L.s * 6.5 || py < -L.s * 1.5 || py > L.s * 12) return null;
+  return { x: Math.floor(px / L.s), y: Math.floor(py / L.s) + 1 };
+}
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || !mouseOn()) return;
+  const c = tsunaguCellAt(e);
+  if (c) { mouse.aim(c.x); lastDevice = 'mouse'; }
+});
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse') { lastDevice = 'touch'; return; }
+  lastDevice = 'mouse';
+  if (!mouseOn()) return;
+  const c = tsunaguCellAt(e);
+  if (!c) return;
+  audio.ensure();
+  e.preventDefault();
+  if (e.button === 2) { mouse.rotate('b'); return; }
+  if (e.button !== 0) return;
+  const p = match.players[0].board.piece;
+  const onPiece = p && [[p.x, p.y], [p.x + [0, 1, 0, -1][p.rot], p.y + [-1, 0, 1, 0][p.rot]]].some(([x, y]) => x === c.x && y === c.y);
+  if (onPiece) mouse.rotate('b');
+  else { mouse.aim(c.x); mouse.drop(); }
+});
+canvas.addEventListener('contextmenu', e => { if (match && screen === 'play') e.preventDefault(); });
+let wheelAt = 0;
+canvas.addEventListener('wheel', e => {
+  if (!mouseOn()) return;
+  e.preventDefault();
+  if (e.timeStamp - wheelAt < 120 || !e.deltaY) return; // トラックパッドの細かい回転で回りすぎない
+  wheelAt = e.timeStamp;
+  mouse.rotate(e.deltaY < 0 ? 'a' : 'b');
+  lastDevice = 'mouse';
+}, { passive: false });
 // 振動（設定でオフ可）: 入れ替え・消去・おじゃま着地で短く
 function buzz(ev) {
   if (!settings.vibrate || !navigator.vibrate || !mobile) return;
@@ -571,6 +616,10 @@ function simulate(n, t) {
       for (const k2 of ['left', 'right', 'up', 'a', 'b']) o[k2] = o[k2] || g[k2];
       o.downHeld = o.downHeld || g.downHeld;
     }
+    if (humans.length === 1 && humans[0] === 0 && match.players[0].kind === 'tsunagu') {
+      const m = mouse.next(match.players[0].board), o = inputs[0];
+      for (const k2 of ['left', 'right', 'up', 'a', 'b']) o[k2] = o[k2] || m[k2];
+    }
     input.endFrame();
     const pre = phys.snapshot(match);
     const ev = match.step(inputs);
@@ -603,7 +652,7 @@ function frame(now) {
     simulate(steps, t);
     updatePinch(t);
   } else { last = now; padMenu(); }
-  renderer.draw(match, labels, t, { mobile, paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0 });
+  renderer.draw(match, labels, t, { mobile, paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans });
   if (screen === 'play' && countdown > 0) drawCountdown();
 }
 // ピンチの曲: 自分の盤が上まで迫ったら切り替え、3秒落ち着いたら戻す
@@ -643,5 +692,8 @@ window.__tn = {
   phys, charas, audio, settings, records, startMatch, startFlow, startTutorial, openScreen, demo: seed => startMatch(true, seed ?? null), LEVELS,
   // 検証用: 描画ループが止まる環境でも n 刻み進めて描く
   // reserve: 盤の上に空ける高さ（紹介動画の字幕の置き場所）
-  advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, topReserve: reserve ?? tutReserve() }); return match && match.frame; },
+  advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
+  get lastDevice() { return lastDevice; }, mouse,
+  // 検証用: 盤の位置（ページの座標。X・Y=左上、s=1 マス）
+  boardBox(p = 0) { const L = renderer.layout?.boards[p]; if (!L) return null; const r = canvas.getBoundingClientRect(); return { X: r.left + L.X, Y: r.top + L.Y, s: L.s }; },
 };

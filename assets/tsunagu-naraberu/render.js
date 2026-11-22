@@ -1,5 +1,6 @@
 // 描画: 盤の状態を読むだけで、ゲームの中身は変えない。
 import { TOP, BOTTOM, COLS as NC, GARB } from './naraberu.js';
+import { landingOf } from './tsunagu.js';
 import { t as tr } from './i18n.js';
 
 export const PAL = [
@@ -171,7 +172,7 @@ function drawNextAndScore(ctx, b, sc, X, Y, s, side, now) {
 }
 
 // ---- 盤 ----
-function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames) {
+function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false) {
   const g = b.grid;
   const popping = new Set((b.popping || []).map(([x, y]) => y * 6 + x));
   const popGar = new Set((b.poppingGarbage || []).map(([x, y]) => y * 6 + x));
@@ -215,18 +216,21 @@ function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames) {
   if (b.piece) {
     const pIdx = p, p2 = b.piece;
     { const p = p2;
-    const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
-    // 落下予測
-    let gy = p.y;
-    const fits = yy => {
-      const cy2 = yy + DY[p.rot], cx2 = p.x + DX[p.rot];
-      const ok = (x, y) => x >= 0 && x < 6 && y >= 0 && y < 13 && g[y][x] === 0;
-      return ok(p.x, yy) && ok(cx2, cy2);
-    };
-    while (fits(gy + 1)) gy++;
-    ctx.save(); ctx.globalAlpha = 0.25;
-    for (const [x, y, c] of [[p.x, gy, p.a], [p.x + DX[p.rot], gy + DY[p.rot], p.b]]) if (y >= 1) drawBlob(ctx, c, X + x * s, Y + (y - 1) * s, s);
-    ctx.restore();
+    // 落ちる場所: すぐ落としたときに 2 つのつぶが止まる場所（割れて片方が下まで落ちるのも含む）。
+    // 人が動かす盤は、その色の細い輪郭も足して、マウスで狙っている列を分かりやすくする（文字は出さない）
+    const land = landingOf(g, p);
+    if (land) {
+      ctx.save();
+      for (const q of land.cells) {
+        if (q.y < 1) continue;
+        ctx.globalAlpha = 0.25; drawBlob(ctx, q.c, X + q.x * s, Y + (q.y - 1) * s, s);
+        if (outline && PAL[q.c]) {
+          ctx.globalAlpha = 0.9; ctx.strokeStyle = PAL[q.c].fill; ctx.lineWidth = Math.max(2, s * 0.07);
+          ctx.beginPath(); ctx.arc(X + q.x * s + s / 2, Y + (q.y - 1) * s + s / 2, s * 0.44, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
     const q = (fx && fx.piece(pIdx)) || { x: p.x, y: p.y, ang: p.rot * Math.PI / 2 };
     const ax = q.x, ay = q.y, chx = q.x + Math.sin(q.ang), chy = q.y - Math.cos(q.ang);
     for (const [x, y, c] of [[ax, ay, p.a], [chx, chy, p.b]]) {
@@ -657,7 +661,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       if (pl.kind === 'tsunagu') {
         const dt = pl.board.isDead() && deadAt[p] ? now - deadAt[p] : 0;
         if (dt > 0.35 && !CALM) ctx.translate(0, Math.min(s * 14, (dt - 0.35) ** 2 * s * 26));
-        drawTsunagu(ctx, pl.board, X, Y, s, now, p, phys, Math.round(match.cfg.tsunaguPopSec * 60));
+        drawTsunagu(ctx, pl.board, X, Y, s, now, p, phys, Math.round(match.cfg.tsunaguPopSec * 60), !!(opts.ghost && opts.ghost.includes(p)));
       }
       else drawNaraberu(ctx, pl.board, X, Y, s, now, p, phys, match.cfg);
       ctx.restore();

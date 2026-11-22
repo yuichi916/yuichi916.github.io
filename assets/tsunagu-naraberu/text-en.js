@@ -59,7 +59,7 @@ export default {
   'card.title': '{name} ({faction}, {trait})',
   'card.random': '? Random (new pick every match)',
   'keys.touch': '<b>Linkers</b>: slide a finger sideways on the board to move, tap to rotate (the left half rotates left), flick down to drop (or use the buttons below)<br><b>Liners</b>: swipe a panel left or right to swap, hold the button below to raise',
-  'keys.kb': '<b>Linkers</b>: <kbd>A</kbd><kbd>D</kbd> (<kbd>←</kbd><kbd>→</kbd>) move · <kbd>S</kbd> soft drop · <kbd>W</kbd> hard drop · <kbd>F</kbd>/<kbd>G</kbd> (<kbd>Z</kbd>/<kbd>X</kbd>) rotate<br><b>Liners</b>: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> (arrows) cursor · <kbd>F</kbd> (<kbd>Z</kbd>) swap · <kbd>G</kbd> (<kbd>X</kbd>) hold to raise',
+  'keys.kb': '<b>Linkers</b>: <kbd>A</kbd><kbd>D</kbd> (<kbd>←</kbd><kbd>→</kbd>) move · <kbd>S</kbd> soft drop · <kbd>W</kbd> hard drop · <kbd>F</kbd>/<kbd>G</kbd> (<kbd>Z</kbd>/<kbd>X</kbd>) rotate<br><b>Liners</b>: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> (arrows) cursor · <kbd>F</kbd> (<kbd>Z</kbd>) swap · <kbd>G</kbd> (<kbd>X</kbd>) hold to raise<br><b>Mouse</b>: Linkers, move over the board and the pair follows, click to drop, right-click or scroll to rotate · Liners, drag a panel left or right to swap',
   'keys.kb2p': '<b>2 Players</b>: left uses <kbd>WASD</kbd> + <kbd>F</kbd><kbd>G</kbd>, right uses the arrows + <kbd>;</kbd><kbd>\'</kbd> (change them in Controls)',
 
   // pause & result

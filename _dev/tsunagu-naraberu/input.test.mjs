@@ -7,7 +7,7 @@ import { createNaraberu, fillFromRows, BOTTOM } from '../../assets/tsunagu-narab
 const listeners = {};
 globalThis.addEventListener = (t, f) => { (listeners[t] ||= []).push(f); };
 const fire = (t, code, repeat = false) => (listeners[t] || []).forEach(f => f({ code, repeat }));
-const { createInput, touchDragStep } = await import('../../assets/tsunagu-naraberu/input.js');
+const { createInput, touchDragStep, createTsunaguMouse } = await import('../../assets/tsunagu-naraberu/input.js');
 
 test('レビュー7: reset() で、止まっている間に押したキーとタッチが捨てられる', () => {
   const inp = createInput();
@@ -160,4 +160,49 @@ test('ジェスチャー: ゆっくり下へ1マス以上なら、離すまで�
   const o = g.next();
   assert.equal(o.downHeld, false);
   assert.equal(o.up, false, 'ゆっくりならすぐ落とさない');
+});
+
+// ---- マウスでつなぐ派（createTsunaguMouse）----
+const boardWithPiece = (piece) => ({ piece: { x: 2, y: 1, rot: 0, a: 1, b: 2, ...piece } });
+const pick = (o) => ({ left: o.left, up: o.up });
+
+test('mouse: aim の列まで 1 刻み 1 列で寄せ、着いてから落とす', () => {
+  const m = createTsunaguMouse(), b = boardWithPiece({ x: 2 });
+  m.aim(0); m.drop();
+  assert.deepEqual(pick(m.next(b)), { left: true, up: false }); b.piece.x = 1;
+  assert.deepEqual(pick(m.next(b)), { left: true, up: false }); b.piece.x = 0;
+  assert.deepEqual(pick(m.next(b)), { left: false, up: true });
+  assert.equal(m.next(b).up, false, '落とすのは 1 回だけ');
+});
+
+test('mouse: 壁で動けなければその列で落とす', () => {
+  const m = createTsunaguMouse(), b = boardWithPiece({ x: 2, rot: 1 });
+  m.aim(9); m.drop();
+  assert.equal(m.next(b).right, true); b.piece.x = 3;
+  assert.equal(m.next(b).right, true); b.piece.x = 4;
+  assert.equal(m.next(b).right, true); // 右に子がいるので 4 より右へは動けない
+  const o = m.next(b);
+  assert.equal(o.right, false); assert.equal(o.up, true);
+});
+
+test('mouse: 回すのは寄せるより先に出す', () => {
+  const m = createTsunaguMouse(), b = boardWithPiece({ x: 2 });
+  m.aim(4); m.rotate('b'); m.rotate('a');
+  let o = m.next(b); assert.equal(o.b, true); assert.equal(o.right, false);
+  o = m.next(b); assert.equal(o.a, true);
+  o = m.next(b); assert.equal(o.right, true);
+});
+
+test('mouse: key input clears aim', () => {
+  const m = createTsunaguMouse(), b = boardWithPiece({ x: 2 });
+  m.aim(5); m.drop(); m.cancel();
+  const o = m.next(b);
+  assert.equal(o.right, false); assert.equal(o.up, false);
+});
+
+test('mouse: 組が無いあいだの落とすは次の組に持ち越さない', () => {
+  const m = createTsunaguMouse();
+  m.aim(2); m.drop();
+  assert.equal(m.next({ piece: null }).up, false);
+  assert.equal(m.next(boardWithPiece({ x: 2 })).up, false);
 });

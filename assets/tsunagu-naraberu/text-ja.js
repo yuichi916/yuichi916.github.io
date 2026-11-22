@@ -59,7 +59,7 @@ export default {
   'card.title': '{name}（{faction}・{trait}）',
   'card.random': '？ おまかせ（試合ごとにランダム）',
   'keys.touch': '<b>つなぐ派</b>：盤の上で指を横にすべらせて移動・タップで回転（左半分は左回転）・下へはじいてすぐ落とす（画面下のボタンも使えます）<br><b>ならべる派</b>：パネルを左右になぞって入れ替え・下のボタンを押してる間せり上げ',
-  'keys.kb': '<b>つなぐ派</b>：<kbd>A</kbd><kbd>D</kbd>(<kbd>←</kbd><kbd>→</kbd>) 移動・<kbd>S</kbd> 速く落とす・<kbd>W</kbd> すぐ落とす・<kbd>F</kbd>/<kbd>G</kbd>(<kbd>Z</kbd>/<kbd>X</kbd>) 回転<br><b>ならべる派</b>：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>(矢印) カーソル・<kbd>F</kbd>(<kbd>Z</kbd>) 入れ替え・<kbd>G</kbd>(<kbd>X</kbd>) 押してる間せり上げ',
+  'keys.kb': '<b>つなぐ派</b>：<kbd>A</kbd><kbd>D</kbd>(<kbd>←</kbd><kbd>→</kbd>) 移動・<kbd>S</kbd> 速く落とす・<kbd>W</kbd> すぐ落とす・<kbd>F</kbd>/<kbd>G</kbd>(<kbd>Z</kbd>/<kbd>X</kbd>) 回転<br><b>ならべる派</b>：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>(矢印) カーソル・<kbd>F</kbd>(<kbd>Z</kbd>) 入れ替え・<kbd>G</kbd>(<kbd>X</kbd>) 押してる間せり上げ<br><b>マウス</b>：つなぐ派は盤の上で動かすと組が付いてくる・クリックで落とす・右クリックかホイールで回す／ならべる派はパネルを押したまま左右に動かして入れ替え',
   'keys.kb2p': '<b>ふたりで対戦</b>：左は <kbd>WASD</kbd>＋<kbd>F</kbd><kbd>G</kbd>、右は 矢印＋<kbd>;</kbd><kbd>\'</kbd>（「操作の設定」で変えられます）',
 
   // 一時停止・結果
