@@ -63,8 +63,31 @@ def covers(page):
         print("wrote", p)
 
 
+# Playgama の表紙 3 枚（大きさは決まり: 正方形 800・縦 1080x1920・横 1920x1080）。英字のロゴと英語の一言で、どの言語の人にも読める
+PLAYGAMA = [("square", 800, 800), ("portrait", 1080, 1920), ("landscape", 1920, 1080)]
+
+
+def playgama(page):
+    for name, w, h in PLAYGAMA:
+        page.set_viewport_size({"width": w, "height": h})
+        page.goto((HERE / "cover.html").as_uri() + f"?w={w}&h={h}&kind=full&lang=en&word=latin")
+        page.wait_for_load_state("networkidle")
+        page.evaluate("document.fonts.ready")
+        page.wait_for_timeout(600)
+        p = OUT / f"cover_playgama_{name}.png"
+        page.screenshot(path=str(p))
+        print("wrote", p, (w, h))
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "logo"
+    if what == "playgama":
+        with sync_playwright() as pw:
+            b = pw.chromium.launch(channel="chrome")
+            page = b.new_page(viewport={"width": 800, "height": 800}, device_scale_factor=1)
+            playgama(page)
+            b.close()
+        sys.exit(0)
     with sync_playwright() as pw:
         b = pw.chromium.launch(channel="chrome")
         page = b.new_page(viewport={"width": 1400, "height": 620}, device_scale_factor=1)
