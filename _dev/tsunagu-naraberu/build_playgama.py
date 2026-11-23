@@ -30,16 +30,8 @@ CONFIG = {"platforms": {}, "advertisement": {"interstitial": {"placements": [{"i
 FONTS = [("M PLUS Rounded 1c", [500, 800, 900], "all"), ("JetBrains Mono", [500, 600], "ascii")]
 FONT_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
            "Chrome/124.0 Safari/537.36")
-LOADER = """<script>
-/* Bridge を初期化してからゲームを読む（Playgama SDK の必須手順 2）。4 秒で返事が無ければ、そのまま始める */
-window.__tnBridgeInit = Promise.race([
-  (window.bridge && window.bridge.initialize ? window.bridge.initialize() : Promise.resolve()),
-  new Promise(function (r) { setTimeout(r, 4000); })
-]).catch(function (e) { console.warn('bridge', e); });
-window.__tnBridgeInit.then(function () {
-  var s = document.createElement('script'); s.type = 'module'; s.src = 'assets/tsunagu-naraberu/app.js'; document.body.appendChild(s);
-});
-</script>"""
+# 読み込み係（index.html に inline で入れる。中身は pg_loader.js、pg_loader.test.mjs が確かめる）
+LOADER = "<script>\n" + Path(__file__).with_name("pg_loader.js").read_text(encoding="utf-8") + "</script>"
 
 
 def fetch(url, cache, binary=False):
