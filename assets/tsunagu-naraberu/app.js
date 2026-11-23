@@ -458,7 +458,7 @@ function startStoryStep() {
   const cfg = storyTutorialCfg(CFG, st);
   const seed = 11 + stut.idx;
   match = st.showcase ? createShowcase({ cfg, kind: stut.kind, oppKind: sg.oppKind, seed, setup: st.setup }) : createPractice({ cfg, kind: stut.kind, seed, setup: st.setup });
-  Object.assign(stut, { events: [], done: false, locked: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), dev: null, holdUntil: 0 });
+  Object.assign(stut, { events: [], done: false, locked: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), dev: null, holdUntil: 0, raiseLatch: true });
   const ids = st.showcase ? [sg.hero, sg.opp] : [sg.hero, null];
   ais = st.showcase ? [null, null] : [null];
   labels = st.showcase ? storyLabels(sg) : [CHAR[sg.hero].name];
@@ -485,7 +485,8 @@ function refreshStoryHelp() {
   if (lastDevice === 'pad') $('tutLine').innerHTML = glyphHtml(t(`${st.line}.pad`), curPadKind());
   else $('tutLine').textContent = t(`${st.line}.${lastDevice}`);
   $('tutLine').hidden = false;
-  if (!stut.done && !(performance.now() < stut.holdUntil)) hand.play(st.demo, lastDevice, handWhere, { padLabel: n => glyphText(n, curPadKind()) });
+  // 手本の手は、盤が動いている間と一時停止の画面の上には出さない
+  if (!stut.done && screen === 'play' && !(performance.now() < stut.holdUntil)) hand.play(st.demo, lastDevice, handWhere, { padLabel: n => glyphText(n, curPadKind()) });
 }
 function handWhere(col, row) {
   const L = renderer.layout?.boards[0];
@@ -700,7 +701,7 @@ function makeAI(kind, level, seed) {
 }
 
 function pause() { if (!match || match.result) return; show('pause'); }
-function resume() { show(null); input.reset(); last = performance.now(); acc = 0; }
+function resume() { show(null); input.reset(); last = performance.now(); acc = 0; if (stut && !stut.done) refreshStoryHelp(); }
 
 // ---- チュートリアル ----
 function startTutorial(kind) {
@@ -1078,6 +1079,8 @@ function simulate(n, t) {
       for (const k2 of ['left', 'right', 'up', 'a', 'b']) o[k2] = o[k2] || m[k2];
     }
     if (raiseHold.held && humans.length === 1 && match.players[0].kind === 'naraberu') inputs[0].bHeld = true;
+    // 遊び方の課題が変わった時点で押していたせり上げは、一度離すまで効かせない（前の課題から押しっぱなしで次の盤が崩れないように）
+    if (stut && stut.raiseLatch) { if (inputs[0].bHeld) inputs[0].bHeld = false; else stut.raiseLatch = false; }
     const humanInput = !ais[0] && Object.values(inputs[0]).some(Boolean);
     input.endFrame();
     const pre = phys.snapshot(match);
