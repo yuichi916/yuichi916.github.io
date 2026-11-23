@@ -251,8 +251,98 @@ def run_pg_text(browser, out):
     return rep
 
 
+def cpu_result(pg):
+    """CPU 戦を 1 試合、自動で決着まで進める（結果の画面まで）"""
+    pg.evaluate("window.__tn.settings.mode = 'cpu'; window.__tn.startMatch()")
+    pg.wait_for_function('window.__tn.screen === "play" && window.__tn.match && window.__tn.match.frame > 5', timeout=10000)
+    pg.evaluate('window.__tn.autopilot(true)')
+    pg.evaluate("() => { for (let i = 0; i < 800 && window.__tn.match && !window.__tn.match.result; i++) window.__tn.advance(60); }")
+    pg.wait_for_function('window.__tn.screen === "result"', timeout=8000)
+    pg.evaluate('window.__tn.autopilot(false)')
+    pg.wait_for_timeout(600)
+
+
+# 場（Bridge のまね役）の知らせに合わせて動く（要件 2.1.6・2.1.7・3.3.4・3.3.5、SDK 5）:
+#  ① 場が音を止めて始まる → 音は止まったまま、再読み込みのあとも ② 一時停止の知らせ → 試合が止まり音の文脈も止まる、戻ると音は再開
+#  ③ 広告の間は音が止まり、閉じると次の試合が始まる ④ 広告が失敗しても次の試合が始まる
+def run_pg_states(browser, out):
+    rep = report('pg_states')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        # ① 音を止めた場
+        pg.goto(BASE + '?pgmock=1&pgaudio=0')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        pg.mouse.click(5, 300)
+        if not pg.evaluate('window.__tn.audio.platformMuted'):
+            fail('platform muted at start, but the game is not muted')
+        pg.reload()
+        pg.wait_for_function('window.__tn && ["heroPick","title"].includes(window.__tn.screen)', timeout=15000)
+        if not pg.evaluate('window.__tn.audio.platformMuted'):
+            fail('platform muted, but the game is not muted after a reload')
+        pg.evaluate("window.__pgEmit('audio_state_changed', true)")
+        if pg.evaluate('window.__tn.audio.platformMuted'):
+            fail('platform allowed audio, but the game stays muted')
+        # ② 一時停止の知らせ
+        pg.mouse.click(5, 300)
+        pg.evaluate("window.__tn.settings.mode = 'cpu'; window.__tn.startMatch()")
+        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.match && window.__tn.match.frame > 5', timeout=10000)
+        pg.evaluate("window.__pgEmit('pause_state_changed', true)")
+        pg.wait_for_timeout(300)
+        st = pg.evaluate('[window.__tn.screen, window.__tn.audio.state, window.__tn.match.frame]')
+        pg.wait_for_timeout(500)
+        f2 = pg.evaluate('window.__tn.match.frame')
+        rep['notes'].append(f'paused: {st} frame after 0.5s {f2}')
+        if st[0] != 'pause' or st[1] == 'running' or f2 != st[2]:
+            fail(f'pause event did not stop the match and sound: {st} -> frame {f2}')
+        pg.evaluate("window.__pgEmit('pause_state_changed', false)")
+        pg.wait_for_timeout(300)
+        if pg.evaluate('window.__tn.audio.state') not in ('running', 'none'):
+            fail(f"sound did not come back after the pause ended: {pg.evaluate('window.__tn.audio.state')}")
+        pg.keyboard.press('p')
+        pg.wait_for_function('window.__tn.screen === "play"', timeout=3000)
+        # ③ 広告: 1 試合終えて「もう一回」→ 広告の間は音が止まる → 閉じると次の試合
+        pg.evaluate('window.__tn.autopilot(true)')
+        pg.evaluate("() => { for (let i = 0; i < 800 && window.__tn.match && !window.__tn.match.result; i++) window.__tn.advance(60); }")
+        pg.wait_for_function('window.__tn.screen === "result"', timeout=8000)
+        pg.evaluate('window.__tn.autopilot(false)')
+        pg.wait_for_timeout(600)
+        pg.click('#btnAgain')
+        pg.wait_for_function("window.__pgLog.some(e => e.type === 'interstitial')", timeout=5000)
+        pg.wait_for_timeout(700)
+        during = pg.evaluate('[window.__tn.screen, window.__tn.audio.state]')
+        pg.wait_for_function("window.__pgLog.some(e => e.type === 'ad_closed')", timeout=6000)
+        pg.wait_for_function('window.__tn.screen === "play"', timeout=6000)
+        pg.wait_for_timeout(400)
+        after = pg.evaluate('[window.__tn.screen, window.__tn.audio.state]')
+        rep['notes'].append(f'ad during {during} after {after}')
+        if during[1] == 'running':
+            fail(f'sound kept playing during the ad: {during}')
+        if after[1] not in ('running', 'none'):
+            fail(f'sound did not come back after the ad: {after}')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+    finish(rep, pg, errs, out)
+    ctx.close()
+    # ④ 広告が失敗しても次の試合
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        pg.goto(BASE + '?pgmock=1&pgadfail=1')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        cpu_result(pg)
+        pg.click('#btnAgain')
+        pg.wait_for_function("window.__pgLog.some(e => e.type === 'ad_failed')", timeout=5000)
+        pg.wait_for_function('window.__tn.screen === "play"', timeout=5000)
+        rep['notes'].append('ad failed -> next match started')
+    except Exception as e:  # noqa: BLE001
+        fail('ad failure: exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+    finish(rep, pg, errs, out)
+    ctx.close()
+    return rep
+
+
 SCENARIOS = [('esc_free', run_esc_free), ('icons', run_icons), ('nolinks', run_nolinks), ('logo_en', run_logo_en),
-             ('pg_text', run_pg_text)]
+             ('pg_text', run_pg_text), ('pg_states', run_pg_states)]
 
 
 def main():

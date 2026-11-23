@@ -1,5 +1,6 @@
 // Playgama Bridge のまね役（検証用）。?pgmock=1 で app.js が読み込む。?pglang= で場の言語（既定 en）。?pglinks=1 で外のリンクを許す場。
 // 保存は localStorage の 'pgmock:' 付きのキー（再読み込みで残る）。本物と同じく、JSON の文字列は物に直して返す。
+// ?pgaudio=0 で場が音を止めた状態で始まる。?pgadfail=1 で広告が失敗する。window.__pgEmit(名前, 値) で場の知らせを送る（検証用）。
 // 呼ばれたことは window.__pgLog に積む: {type: 'init'|'get'|'set'|'game_ready'|'message'|'interstitial'|'ev', ...}
 const q = new URLSearchParams(location.search);
 const log = (globalThis.__pgLog = []);
@@ -7,6 +8,11 @@ const PREFIX = 'pgmock:';
 const handlers = {};
 const on = (name, cb) => { (handlers[name] ||= []).push(cb); };
 const emit = (name, v) => { for (const cb of handlers[name] || []) cb(v); };
+globalThis.__pgEmit = (name, v) => {
+  if (name === EVENT_NAME.AUDIO_STATE_CHANGED) globalThis.bridge.platform.isAudioEnabled = !!v;
+  if (name === EVENT_NAME.PAUSE_STATE_CHANGED) globalThis.bridge.platform.isPaused = !!v;
+  emit(name, v);
+};
 const EVENT_NAME = {
   AUDIO_STATE_CHANGED: 'audio_state_changed',
   PAUSE_STATE_CHANGED: 'pause_state_changed',
@@ -23,9 +29,13 @@ const ad = {
   // 本物と同じく、呼んだすぐあとは loading、少し遅れて開き（一時停止・音を止める知らせ）、しばらくして閉じる
   showInterstitial(placement, closeMs = 2000) {   // closeMs: 検証用の広告の長さ
     log.push({ type: 'interstitial', placement, at: Math.round(performance.now()) });
-    if (ad.interstitialState !== 'closed') return;
+    if (ad.interstitialState !== 'closed' && ad.interstitialState !== 'failed') return;
     ad.interstitialState = 'loading';
     emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'loading');
+    if (q.get('pgadfail') === '1') {
+      setTimeout(() => { ad.interstitialState = 'failed'; log.push({ type: 'ad_failed' }); emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'failed'); }, 300);
+      return;
+    }
     setTimeout(() => {
       ad.interstitialState = 'opened';
       emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'opened');
@@ -48,7 +58,7 @@ globalThis.bridge = {
   platform: {
     id: 'mock',
     language: q.get('pglang') || 'en',
-    isAudioEnabled: true,
+    isAudioEnabled: q.get('pgaudio') !== '0',
     isPaused: false,
     isExternalLinksAllowed: q.get('pglinks') === '1',
     sendMessage(message, data) {
