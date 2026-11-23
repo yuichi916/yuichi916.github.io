@@ -7,6 +7,7 @@ export default {
   'logo.t': 'ツナ',
   'logo.n': 'ラベ',
   'logo.x': '！',
+  'logo.img': 'assets/tsunagu-naraberu/brand/logo.webp',
   'bar.help': 'あそびかた',
   'bar.pause': '一時停止',
   'bar.soundOn': '音 ON',

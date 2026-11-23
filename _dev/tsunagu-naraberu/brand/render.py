@@ -33,7 +33,7 @@ def crop_alpha(path):
 
 
 def logo(page):
-    for name, query in [("logo", ""), ("logo_nosub", "?sub=0"), ("logo_en", "?lang=en")]:
+    for name, query in [("logo", ""), ("logo_nosub", "?sub=0"), ("logo_en", "?lang=en"), ("logo_latin", "?word=latin")]:
         page.goto((HERE / "logo.html").as_uri() + query)
         page.wait_for_load_state("networkidle")
         page.evaluate("document.fonts.ready")
@@ -42,6 +42,13 @@ def logo(page):
         page.locator("#logo").screenshot(path=str(p), omit_background=True)
         crop_alpha(p)
         print("wrote", p)
+    # ゲームの題名の絵（英語の題名は英字のロゴ。要件 3.5.1: 題名を英語の申請名「Tsunarabe!」と合わせる）。幅 1000 の webp
+    game = HERE.parents[2] / "assets" / "tsunagu-naraberu" / "brand"
+    for src, dst in [("logo", "logo.webp"), ("logo_latin", "logo_en.webp")]:
+        im = Image.open(OUT / f"{src}.png")
+        im = im.resize((1000, round(im.height * 1000 / im.width)), Image.LANCZOS)
+        im.save(game / dst, "WEBP", quality=90)
+        print("wrote", game / dst, im.size)
 
 
 def covers(page):

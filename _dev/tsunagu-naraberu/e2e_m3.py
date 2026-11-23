@@ -193,7 +193,32 @@ def run_nolinks(browser, out):
     return rep
 
 
-SCENARIOS = [('esc_free', run_esc_free), ('icons', run_icons), ('nolinks', run_nolinks)]
+# 英語の題名は英字のロゴ（申請の題名「Tsunarabe!」と合わせる：要件 3.5.1）。日本語はカタカナのロゴ
+def run_logo_en(browser, out):
+    rep = report('logo_en')
+    fail = rep['fails'].append
+    for lang, want in [('en', 'logo_en.webp'), ('ja', 'logo.webp')]:
+        ctx, pg, errs = new_page(browser, PC)
+        try:
+            pg.goto(f'{BASE}?lang={lang}')
+            pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+            pg.evaluate("window.__tn.openScreen('title')")
+            pg.wait_for_function('window.__tn.screen === "title"', timeout=3000)
+            pg.wait_for_function("document.querySelector('.logoimg').complete", timeout=5000)
+            img = pg.evaluate("(() => { const i = document.querySelector('.logoimg'); return { src: i.getAttribute('src'), w: i.naturalWidth, shown: Math.round(i.getBoundingClientRect().width) }; })()")
+            rep['notes'].append(f'{lang}: {img}')
+            if not img['src'].endswith(want) or img['w'] <= 0 or img['shown'] < 200:
+                fail(f'{lang}: title logo {img}, want {want}')
+            if lang == 'en':
+                pg.screenshot(path=os.path.join(out, 'logo_en_title.png'))
+        except Exception as e:  # noqa: BLE001
+            fail(f'{lang}: exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        finish(rep, pg, errs, out)
+        ctx.close()
+    return rep
+
+
+SCENARIOS = [('esc_free', run_esc_free), ('icons', run_icons), ('nolinks', run_nolinks), ('logo_en', run_logo_en)]
 
 
 def main():

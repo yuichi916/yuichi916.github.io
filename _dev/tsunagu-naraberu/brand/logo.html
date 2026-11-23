@@ -60,5 +60,13 @@ svg{overflow:visible}
 const q = new URLSearchParams(location.search);
 if (q.get('sub') === '0') document.getElementById('sub').remove();
 if (q.get('lang') === 'en') document.getElementById('subText').innerHTML = '<tspan fill="#ffb08a">CONNECT</tspan> × <tspan fill="#8ff0ff">LINE UP</tspan>  PUZZLE DUEL';
+// ?word=latin: 英語の題名「Tsunarabe!」（Tsuna=オレンジ、rabe=水色。縁取りとつやはカタカナと同じ）。副題はゲームの中の呼び名に合わせる
+if (q.get('word') === 'latin') {
+  const piece = (x, y, rot, text, grad) => `<g transform="translate(${x} ${y}) rotate(${rot})"><text stroke="#1b1640" stroke-width="40" stroke-linejoin="round" paint-order="stroke">${text}</text><text stroke="#fff" stroke-width="18" stroke-linejoin="round" fill="url(#${grad})" paint-order="stroke">${text}</text></g>`;
+  const w = document.getElementById('word');
+  w.setAttribute('font-size', q.get('fs') || '192');
+  w.innerHTML = piece(+(q.get('x1') || 312), 318, -5, 'Tsuna', 'gT') + piece(+(q.get('x2') || 826), 322, 4, 'rabe', 'gN');
+  document.getElementById('subText').innerHTML = '<tspan fill="#ffb08a">LINKERS</tspan> × <tspan fill="#8ff0ff">LINERS</tspan>  PUZZLE DUEL';
+}
 </script>
 </body></html>

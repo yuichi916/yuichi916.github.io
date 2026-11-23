@@ -7,6 +7,7 @@ export default {
   'logo.t': 'Tsuna',
   'logo.n': 'rabe',
   'logo.x': '!',
+  'logo.img': 'assets/tsunagu-naraberu/brand/logo_en.webp',
   'bar.help': 'How to play',
   'bar.pause': 'Pause',
   'bar.soundOn': 'Sound ON',

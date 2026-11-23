@@ -46,3 +46,16 @@ test('pickLang: サイトは ?lang → 保存 → ブラウザ → en', () => {
   assert.equal(pickLang({ nav: 'ja-JP' }), 'ja');
   assert.equal(pickLang({}), 'en');
 });
+
+test('ロゴの絵は言語ごとにあり、ファイルがある（英語は英字のロゴ）', async () => {
+  const { existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const was = getLang();
+  setLang('ja'); const ja = t('logo.img');
+  setLang('en'); const en = t('logo.img');
+  setLang(was);
+  assert.notEqual(ja, en);
+  assert.ok(en.endsWith('logo_en.webp'), en);
+  for (const p of [ja, en]) assert.ok(existsSync(root + p), `無い: ${p}`);
+});
