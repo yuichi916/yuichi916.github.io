@@ -41,3 +41,9 @@ test('Esc キーを使わない（要件 1.5.2）', async () => {
   const esc = [...Object.entries(JA), ...Object.entries(EN)].filter(([, v]) => /\bEsc\b/.test(v)).map(([k]) => k);
   assert.deepEqual(esc, [], `Esc を案内している文: ${esc.join(', ')}`);
 });
+
+test('キーの割り当てに使えるキーは決めた一覧だけ（Esc・P・Backspace・Tab・F キーは割り当てない）', async () => {
+  const { bindableKey } = await import('../../assets/tsunagu-naraberu/controls.js');
+  for (const c of ['Escape', 'KeyP', 'Backspace', 'Tab', 'F5', 'F11', 'MetaLeft', 'Enter', 'CapsLock', 'ContextMenu']) assert.equal(bindableKey(c), false, c);
+  for (const c of ['KeyA', 'KeyZ', 'ArrowLeft', 'ArrowDown', 'Semicolon', 'Quote', 'Space', 'Digit1', 'Numpad4', 'ShiftLeft', 'Comma', 'Slash']) assert.equal(bindableKey(c), true, c);
+});

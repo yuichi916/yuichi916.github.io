@@ -83,6 +83,15 @@ def run_esc_free(browser, out):
         before = pg.evaluate('JSON.stringify(window.__tn.settings.keys)')
         pg.click('[data-bind]')
         pg.wait_for_selector('[data-bind].wait', timeout=3000)
+        # 割り当てられないキー（Escape・P）は無視して待ち続ける（Esc を操作に割り当てない：要件 1.5.2）
+        for k in ['Escape', 'p']:
+            pg.keyboard.press(k)
+            pg.wait_for_timeout(200)
+            if pg.evaluate('JSON.stringify(window.__tn.settings.keys)') != before:
+                fail(f'{k} was bound as a game key')
+            if not pg.evaluate("!!document.querySelector('[data-bind].wait')"):
+                fail(f'{k} ended the key wait')
+                break
         pg.keyboard.press('Backspace')
         pg.wait_for_timeout(300)
         after = pg.evaluate('JSON.stringify(window.__tn.settings.keys)')
