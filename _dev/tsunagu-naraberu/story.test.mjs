@@ -139,3 +139,12 @@ test('story v2: M1 で 2 話まで勝った人は 3 話から', () => {
   const p = loadStory(s);
   assert.equal(p.routes.hinata.current, 'h3'); assert.deepEqual(p.routes.hinata.cleared, ['h1', 'h2']);
 });
+
+test('話ごとの CPU の攻撃: 段の補正に、話の倍率（atk、無ければ 1）をかける', async () => {
+  const { stageCpuAtk, STORY } = await import('../../assets/tsunagu-naraberu/story.js');
+  const { cpuAtkOf } = await import('../../assets/tsunagu-naraberu/config.js');
+  const st = { oppKind: 'tsunagu', level: 'かんたん' };
+  assert.equal(stageCpuAtk(st), cpuAtkOf('tsunagu', 'かんたん'));
+  assert.equal(stageCpuAtk({ ...st, atk: 0.5 }), cpuAtkOf('tsunagu', 'かんたん') * 0.5);
+  for (const s of Object.values(STORY).flat()) assert.ok(stageCpuAtk(s) > 0 && stageCpuAtk(s) <= 2, s.id);
+});

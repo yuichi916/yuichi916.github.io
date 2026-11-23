@@ -18,7 +18,7 @@ const { createTsunagu } = await import(BASE + 'tsunagu.js');
 const { createNaraberu } = await import(BASE + 'naraberu.js');
 const { createTsunaguAI } = await import(BASE + 'ai-tsunagu.js');
 const { createNaraberuAI } = await import(BASE + 'ai-naraberu.js');
-const { STORY, stageById } = await import(BASE + 'story.js');
+const { STORY, stageById, stageCpuAtk } = await import(BASE + 'story.js');
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const CPU_LEVELS = ['かんたん', 'やさしい', 'ふつう', 'つよい', 'おに'];
@@ -89,9 +89,9 @@ function solo({ kind, lv, seed, secs, raiseIdle }) {
 // 対戦。levels[p] の段で、human 側には攻撃補正をかけない
 function match({ kinds, levels, seed, human, raiseIdle, stage }) {
   AI_N.raiseIdle = (human >= 0 && kinds[human] === 'naraberu' && raiseIdle != null) ? raiseIdle : baseRaiseIdle;
-  const cpuAtk = kinds.map((k, p) => (p === human ? 1 : cpuAtkOf(k, levels[p])));
-  // 物語の話: 初期盤の仕込み（すずのいたずら）は人の盤に当てる
+  // 物語の話: CPU の攻撃は話の倍率込み（ゲームと同じ stageCpuAtk）。初期盤の仕込み（すずのいたずら）は人の盤に当てる
   const st = stage ? stageById(stage) : null;
+  const cpuAtk = kinds.map((k, p) => (p === human ? 1 : st ? stageCpuAtk(st) : cpuAtkOf(k, levels[p])));
   const setups = [null, null];
   if (st && st.setup && human >= 0) setups[human] = st.setup;
   const m = createMatch({ cfg: CFG, kinds, seeds: [seed * 2 + 1, seed * 2 + 2], handicap: [0, 0], cpuAtk, setups });

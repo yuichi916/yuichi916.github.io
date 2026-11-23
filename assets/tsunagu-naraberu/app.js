@@ -20,7 +20,7 @@ import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
-import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, nextStageId, isFresh, stageById, routeOf, firstStageCleared } from './story.js';
+import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createShowcase } from './showcase.js';
 import { playScene } from './storyui.js';
 import { createHand } from './hand.js';
@@ -549,7 +549,7 @@ function runStoryMatch() {
   story.phase = 'match'; story.tries++; story.busy = false;
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
   const assist = assistFor(progress, st.route, st.id);
-  match = createMatch({ cfg: CFG, kinds: [st.heroKind, st.oppKind], seeds: [seed, seed + 7919], handicap: [0, -assist], cpuAtk: [1, cpuAtkOf(st.oppKind, st.level)], setups: [st.setup || null, null] });
+  match = createMatch({ cfg: CFG, kinds: [st.heroKind, st.oppKind], seeds: [seed, seed + 7919], handicap: [0, -assist], cpuAtk: [1, stageCpuAtk(st)], setups: [st.setup || null, null] });
   ais = [null, makeAI(st.oppKind, st.level, seed)];
   labels = storyLabels(st);
   humans = [0]; playChars = [st.hero, st.opp];

@@ -2,8 +2,13 @@
 // 会話の文は辞書（text-*.js の story.<話>.<場面>.<番号>）。Line = { who: キャラ, expr: 表情, key: 辞書のキー }
 // 各道すじは 3 話（1 話目に遊び方）→ 終章（ユイと 2 戦。M2c）。設計: docs/superpowers/specs/2026-11-23-tsunarabe-hero-controller-mouse-design.md
 import { GARBAGE } from './tsunagu.js';
+import { cpuAtkOf } from './config.js';
 
 const line = (who, expr, key) => ({ who, expr, key });
+
+// 話の CPU の攻撃: 段の補正（config の atk）に、話ごとの倍率 atk（無ければ 1）をかける。
+// 段そのもの（CPU 戦・CPU どうしの釣り合い）は変えずに、その話だけを人の代わりの勝率に合わせるつまみ
+export function stageCpuAtk(st) { return cpuAtkOf(st.oppKind, st.level) * (st.atk ?? 1); }
 const lines = (id, part, specs) => specs.map(([who, expr], i) => line(who, expr, `story.${id}.${part}.${i}`));
 
 // すずの「いたずら」: 人の盤の下 2 段におじゃまを 6 つ（組が出てくる 3 列目・4 列目は空ける）
@@ -33,7 +38,7 @@ export const STORY = {
       setup: suzuPrank,
     },
     {
-      id: 'h3', route: 'hinata', hero: 'hinata', opp: 'rin', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'やさしい',
+      id: 'h3', route: 'hinata', hero: 'hinata', opp: 'rin', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'やさしい', atk: 0.8,
       intro: lines('h3', 'intro', [['hinata', 'attack'], ['rin', 'normal'], ['hinata', 'attack'], ['rin', 'pinch']]),
       // 相殺はここで教える（盤の上の一言は出さない）
       preMatch: lines('h3', 'pre', [['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
@@ -51,14 +56,14 @@ export const STORY = {
       tipsKey: 'tip.story.r1',
     },
     {
-      id: 'r2', route: 'rin', hero: 'rin', opp: 'momo', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'かんたん',
+      id: 'r2', route: 'rin', hero: 'rin', opp: 'momo', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'かんたん', atk: 0.75,
       intro: lines('r2', 'intro', [['rin', 'pinch'], ['rin', 'normal'], ['momo', 'happy'], ['rin', 'pinch']]),
       preMatch: lines('r2', 'pre', [['momo', 'happy'], ['rin', 'normal']]),
       outroWin: lines('r2', 'win', [['momo', 'normal'], ['rin', 'attack'], ['momo', 'happy']]),
       tipsKey: 'tip.story.r2',
     },
     {
-      id: 'r3', route: 'rin', hero: 'rin', opp: 'hinata', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'やさしい',
+      id: 'r3', route: 'rin', hero: 'rin', opp: 'hinata', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'やさしい', atk: 0.8,
       // 出会いと試合の前は、ひなたの 3 話（同じ場面の反対側）と同じ文
       intro: lines('r3', 'intro', [['hinata', 'attack'], ['rin', 'normal'], ['hinata', 'attack'], ['rin', 'pinch']]),
       preMatch: lines('r3', 'pre', [['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),

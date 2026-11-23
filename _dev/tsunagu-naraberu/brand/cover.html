@@ -48,7 +48,8 @@ deco.innerHTML = svg;
 
 // ロゴ
 const logo = document.getElementById('logo');
-logo.src = kind === 'logo' ? 'out/logo_nosub.png' : lang === 'en' ? 'out/logo_en.png' : 'out/logo.png';
+// ?word=latin: 英字のロゴ「Tsunarabe!」（Playgama の表紙。render.py playgama）
+logo.src = kind === 'logo' ? 'out/logo_nosub.png' : q.get('word') === 'latin' ? 'out/logo_latin.png' : lang === 'en' ? 'out/logo_en.png' : 'out/logo.png';
 
 // 立ち絵と配置（横長・正方形・縦長・横に細長い帯）
 const cast = document.getElementById('cast');
