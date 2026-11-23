@@ -1,0 +1,130 @@
+# ツナラベ！ M3「Playgama の仕上げ」の通しの確認（実画面・Python Playwright、channel="chrome"）。
+# 使い方: python _dev/tsunagu-naraberu/serve.py & python _dev/tsunagu-naraberu/e2e_m3.py <出力の場所> [名前の絞り込み]
+# 確かめること:
+#  esc_free  Esc を使わない（要件 1.5.2）: 試合中 P で止まり P で戻る・一時停止で Backspace は「つづける」・メニューで Backspace は戻る・
+#            割り当て待ちで Backspace は取り消し・Escape を押しても何も変わらない
+import json
+import os
+import sys
+import time
+import traceback
+
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from e2e_m2a import BASE, new_page  # noqa: E402
+
+OUT = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else 'e2e_m3_out'
+ONLY = sys.argv[2] if len(sys.argv) > 2 else ''
+PC = ('pc', 1280, 720, False)
+
+
+def report(key):
+    return {'key': key, 'fails': [], 'notes': [], 'shots': []}
+
+
+def finish(rep, pg, errs, out):
+    real = [e for e in errs if 'favicon' not in e]
+    if real:
+        rep['fails'].append(f'console errors: {real[:5]}')
+    if rep['fails']:
+        try:
+            pg.screenshot(path=os.path.join(out, f"{rep['key']}_zz_fail.png"))
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def screen(pg):
+    return pg.evaluate('window.__tn.screen')
+
+
+def run_esc_free(browser, out):
+    rep = report('esc_free')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        pg.goto(f'{BASE}?lang=ja')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        # 試合: P で止まる・P で戻る・Escape は何もしない・一時停止中の Backspace は「つづける」
+        pg.evaluate("window.__tn.settings.mode = 'cpu'; window.__tn.startMatch()")
+        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.match && window.__tn.match.frame > 10', timeout=10000)
+        pg.keyboard.press('p')
+        pg.wait_for_function('window.__tn.screen === "pause"', timeout=3000)
+        pg.keyboard.press('p')
+        pg.wait_for_function('window.__tn.screen === "play"', timeout=3000)
+        pg.keyboard.press('Escape')
+        pg.wait_for_timeout(500)
+        if screen(pg) != 'play':
+            fail(f'Escape changed the screen during a match: {screen(pg)}')
+        pg.keyboard.press('p')
+        pg.wait_for_function('window.__tn.screen === "pause"', timeout=3000)
+        pg.keyboard.press('Escape')
+        pg.wait_for_timeout(400)
+        if screen(pg) != 'pause':
+            fail(f'Escape changed the pause screen: {screen(pg)}')
+        pg.keyboard.press('Backspace')
+        pg.wait_for_function('window.__tn.screen === "play"', timeout=3000)
+        # メニュー: Backspace で戻る・Escape は何もしない
+        pg.evaluate("window.__tn.openScreen('menu')")
+        pg.wait_for_function('window.__tn.screen === "menu"', timeout=3000)
+        pg.click('[data-menu="options"]')
+        pg.wait_for_function('window.__tn.screen === "options"', timeout=3000)
+        pg.keyboard.press('Escape')
+        pg.wait_for_timeout(400)
+        if screen(pg) != 'options':
+            fail(f'Escape left the options screen: {screen(pg)}')
+        pg.keyboard.press('Backspace')
+        pg.wait_for_function('window.__tn.screen === "menu"', timeout=3000)
+        # 割り当て待ち: Backspace で取り消し（割り当ては変わらない）
+        pg.click('[data-menu="options"]')
+        pg.wait_for_function('window.__tn.screen === "options"', timeout=3000)
+        pg.click('#btnOptCtrl')
+        pg.wait_for_function('window.__tn.screen === "controls"', timeout=3000)
+        before = pg.evaluate('JSON.stringify(window.__tn.settings.keys)')
+        pg.click('[data-bind]')
+        pg.wait_for_selector('[data-bind].wait', timeout=3000)
+        pg.keyboard.press('Backspace')
+        pg.wait_for_timeout(300)
+        after = pg.evaluate('JSON.stringify(window.__tn.settings.keys)')
+        waiting = pg.evaluate("!!document.querySelector('[data-bind].wait')")
+        if before != after:
+            fail('Backspace was bound as a key instead of cancelling')
+        if waiting:
+            fail('still waiting for a key after Backspace')
+        if screen(pg) != 'controls':
+            fail(f'Backspace while waiting left the controls screen: {screen(pg)}')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+    finish(rep, pg, errs, out)
+    ctx.close()
+    return rep
+
+
+SCENARIOS = [('esc_free', run_esc_free)]
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    reports = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel='chrome', headless=True)
+        for key, fn in SCENARIOS:
+            if ONLY and ONLY not in key:
+                continue
+            t0 = time.time()
+            rep = fn(browser, OUT)
+            rep['sec'] = round(time.time() - t0, 1)
+            reports.append(rep)
+            print(f"{key}: {'PASS' if not rep['fails'] else 'FAIL'} ({rep['sec']}s) {rep['notes']}", flush=True)
+            for f in rep['fails']:
+                print('   - ' + f, flush=True)
+        browser.close()
+    with open(os.path.join(OUT, 'report.json'), 'w', encoding='utf-8') as f:
+        json.dump(reports, f, ensure_ascii=False, indent=1)
+    bad = [r for r in reports if r['fails']]
+    print('ALL PASS' if not bad and reports else f'FAILED: {[r["key"] for r in bad]}', flush=True)
+    sys.exit(0 if not bad and reports else 1)
+
+
+if __name__ == '__main__':
+    main()

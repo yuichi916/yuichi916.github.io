@@ -101,11 +101,11 @@ export function mountControls({ root, settings, save, onChange, mobile, padKindN
   });
   // 保存は離したときだけ（動かすたびに保存しない。Bridge の保存の回数を増やさない）
   root.addEventListener('change', e => { if (e.target.closest('[data-range]')) save(); });
-  // 割り当て待ちのときに押したキーを取る（Esc で取り消し）
+  // 割り当て待ちのときに押したキーを取る（Backspace で取り消し。Esc は使わない）
   addEventListener('keydown', e => {
     if (!waiting) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (e.code !== 'Escape') { rebind(settings.keys, waiting.player, waiting.action, e.code); save(); onChange(); }
+    if (e.code !== 'Backspace') { rebind(settings.keys, waiting.player, waiting.action, e.code); save(); onChange(); }
     waiting = null; render();
   }, true);
 

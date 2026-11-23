@@ -751,22 +751,23 @@ function checkTutorial(ev) {
 }
 
 addEventListener('keydown', e => {
-  if (e.repeat && ['Escape', 'KeyP', 'Enter'].includes(e.code)) return;
+  if (e.repeat && ['KeyP', 'Enter', 'Backspace'].includes(e.code)) return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Quote', 'Semicolon'].includes(e.code) && screen === 'play') e.preventDefault();
   audio.ensure();
   // キーを押したら、マウスの狙いは捨てる（最後に触った入力が勝つ）
   mouse.cancel(); setDevice('key');
-  const pauseKey = e.code === 'Escape' || (e.code === 'KeyP' && !keyBound('KeyP'));
+  // Esc はブラウザが全画面の解除に使うので使わない（Playgama の要件 1.5.2）。一時停止は P
+  const pauseKey = e.code === 'KeyP' && !keyBound('KeyP');
   if (screen === 'play') { if (pauseKey) pause(); return; }
-  if (screen === 'pause' && pauseKey) { resume(); return; }
+  if (screen === 'pause' && (pauseKey || e.code === 'Backspace')) { e.preventDefault(); resume(); return; }
   if (screen === 'loading') return;
   if (screen === 'title') { if (!/^(Shift|Control|Alt|Meta|Tab|CapsLock|F\d+$)/.test(e.code)) goMenu(); return; }
-  if (screen === 'vs') { if (['Enter', 'Space', 'Escape'].includes(e.code)) vsGo(); return; }
+  if (screen === 'vs') { if (['Enter', 'Space'].includes(e.code)) vsGo(); return; }
   if (screen === 'controls' && controls.waiting) return;
-  // メニュー類: 矢印で選び、Enter/Space で決定（ボタンの標準動作）、Escape で戻る
+  // メニュー類: 矢印で選び、Enter/Space で決定（ボタンの標準動作）、Backspace で戻る
   const root = $(screen);
   if (!root) return;
-  if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); back(); return; }
+  if (e.code === 'Backspace') { e.preventDefault(); back(); return; }
   const dir = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.code];
   if (dir && !(document.activeElement && document.activeElement.type === 'range' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight'))) { e.preventDefault(); ui.moveFocus(root, dir); }
 });

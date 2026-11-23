@@ -782,14 +782,14 @@ def run_pause_slide(browser, out):
         pg.wait_for_timeout(300)
         keys('ArrowRight', 'ArrowUp')
         pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && window.__tn.story.stut.hold', timeout=12000)
-        pg.keyboard.press('Escape')
+        pg.keyboard.press('p')
         pg.wait_for_function('window.__tn.screen === "pause"', timeout=3000)
         pg.wait_for_timeout(1400)   # すべり終わりの時刻を過ぎても
         shown = pg.evaluate(hand_shown)
         pg.screenshot(path=os.path.join(out, 'pause_slide.png'))
         if shown:
             fail('demo hand is playing over the pause menu')
-        pg.keyboard.press('Escape')
+        pg.keyboard.press('p')
         pg.wait_for_function('window.__tn.screen === "play"', timeout=3000)
         pg.wait_for_timeout(400)
         if not pg.evaluate(hand_shown):
