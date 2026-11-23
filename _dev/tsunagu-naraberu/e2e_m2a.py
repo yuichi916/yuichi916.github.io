@@ -398,11 +398,10 @@ def run_combo(browser, size, lang, mode, out, hero='hinata'):
         jp_check('title')
         boxes('title', [['#btnStart', '#btnContinue']])
         if lang == 'en':
-            logo = pg.evaluate("(() => { const i = document.querySelector('#title .logoimg'); const r = i.getBoundingClientRect(); return { imgShown: getComputedStyle(i).display !== 'none' && r.width > 0, text: document.querySelector('#title .logo').innerText }; })()")
-            if logo['imgShown']:
-                fail('5 en title shows the Japanese logo image')
-            if 'Tsuna' not in logo['text']:
-                fail(f'5 en title has no text logo: {logo["text"]!r}')
+            # 英語の題名は英字のロゴの絵（M3 で文字の題名から替えた）
+            logo = pg.evaluate("(() => { const i = document.querySelector('#title .logoimg'); const r = i.getBoundingClientRect(); return { imgShown: getComputedStyle(i).display !== 'none' && r.width > 0, src: i.getAttribute('src') }; })()")
+            if not logo['imgShown'] or not logo['src'].endswith('logo_en.webp'):
+                fail(f'5 en title does not show the Latin logo image: {logo}')
         if cont['hidden'] or '2' not in cont['text']:
             fail(f'4 continue button {cont}')
         if touch:
