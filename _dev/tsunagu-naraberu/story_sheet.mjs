@@ -10,6 +10,11 @@ const EXPR = { normal: 'ふつう', happy: 'にこにこ', attack: 'やる気', 
 const ROUTE = { hinata: 'ひなたの道すじ', rin: 'りんの道すじ' };
 
 const cell = s => String(s).replace(/\|/g, '\\|');
+// 同じ場面を反対側から描いた所は同じ文（テストでそろえている）。直すときは両方
+const LINKED = {
+  r3: '> r3 の「はじめ」と「試合の前」は h3 と同じ文です（同じ場面の反対側）。直すときは両方そろえます。',
+  rf1: '> rf1 の「はじめ」の 1〜3 行は hf1 と同じ文です（同じ夜）。直すときは両方そろえます。',
+};
 
 function table(title, lines, JA, EN) {
   if (!lines || !lines.length) return [];
@@ -32,6 +37,7 @@ export function buildSheet({ STORY, FINALE, ENDINGS, JA, EN }) {
     out.push(`## ${ROUTE[r]}`, '');
     STORY[r].forEach((st, i) => {
       out.push(`### ${i + 1} 話 vs ${NAME[st.opp]}（${FACTION[st.oppKind]}）${st.tutorial ? '— 遊び方つき' : ''}`, '');
+      if (LINKED[st.id]) out.push(LINKED[st.id], '');
       out.push(...table('はじめ', st.intro, JA, EN));
       out.push(...table(st.tutorial ? '遊び方のあと・試合の前' : '試合の前', st.preMatch, JA, EN));
       out.push(...table('勝ったあと', st.outroWin, JA, EN));
@@ -41,6 +47,7 @@ export function buildSheet({ STORY, FINALE, ENDINGS, JA, EN }) {
     out.push(`## 終章（${NAME[r]}版）`, '');
     FINALE[r].forEach((f, i) => {
       out.push(`### 終章 ${i + 1} vs ユイ（${FACTION[f.oppKind]}）`, '');
+      if (LINKED[f.id]) out.push(LINKED[f.id], '');
       out.push(...table('はじめ', f.intro, JA, EN));
       out.push(...table('試合の前', f.preMatch, JA, EN));
       out.push(...table('試合の途中（一度だけの「本気」）', f.honki, JA, EN));

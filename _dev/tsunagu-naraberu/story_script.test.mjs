@@ -76,3 +76,12 @@ test('台本: 本当の結末では、題名「ツナラベ」をユイが言い
   assert.equal(first.who, 'yui');
   assert.equal(lines.at(-1).who, 'yui');
 });
+test('台本の英語: 派のルールは Linker・Liner の呼び名で言い、"~." のような二重の句読点がない', () => {
+  for (const k of Object.keys(EN)) if (k.startsWith('story.')) {
+    assert.doesNotMatch(EN[k], /\b(Linking|Lining) rules\b/, k);
+    assert.doesNotMatch(EN[k], /~\./, k);
+  }
+});
+test('台本: りんの 3 話で負けたひなたの最初の台詞は「じゃあ」で受けない（りんは否定する前に話を切られている）', () => {
+  assert.doesNotMatch(JA[S.stageById('r3').outroWin[0].key], /^くぅ〜……じゃあ/);
+});

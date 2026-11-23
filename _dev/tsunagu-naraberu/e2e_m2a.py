@@ -714,6 +714,96 @@ def run_tut_slide(browser, out):
     return rep
 
 
+# りんの遊び方: せり上げの課題で G を押したまま大連鎖の課題へ進んでも、離すまではせり上がらない（大連鎖の階段が崩れない）
+def run_raise_carry(browser, out):
+    rep = {'key': 'raise_carry', 'fails': [], 'notes': [], 'shots': []}
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, ('pc', 1280, 720, False))
+    rise = lambda: pg.evaluate('(window.__tn.match && window.__tn.match.players[0].board.rise) || 0')
+    def drag(x0, x1, row):
+        B = pg.evaluate('window.__tn.boardBox(0)'); s = B['s']
+        y = B['Y'] + (row - 0.5 - rise()) * s
+        pg.mouse.move(B['X'] + (x0 + 0.5) * s, y); pg.mouse.down(); pg.mouse.move(B['X'] + (x1 + 0.5) * s, y, steps=6); pg.wait_for_timeout(120); pg.mouse.up()
+    try:
+        pg.goto(f'{BASE}?lang=ja')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        pg.click('[data-hero="rin"]')
+        click_talk_mouse(pg)
+        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.stut && window.__tn.story.stut.step === "swap"', timeout=10000)
+        pg.wait_for_timeout(600)
+        drag(0, 1, 11)
+        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "line3"', timeout=12000)
+        pg.wait_for_timeout(300)
+        drag(3, 2, 11)
+        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "raise"', timeout=12000)
+        pg.wait_for_timeout(300)
+        pg.keyboard.down('g')   # 押したまま次の課題へ
+        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && !window.__tn.story.stut.hold', timeout=12000)
+        r0 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
+        pg.wait_for_timeout(700)
+        r1 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
+        pg.keyboard.up('g')
+        pg.wait_for_timeout(200)
+        pg.keyboard.down('g'); pg.wait_for_timeout(400); pg.keyboard.up('g')   # 押し直せば、せり上がる
+        r2 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
+        rep['notes'].append(f'riseCount {r0} -> {r1} (held from the raise step) -> {r2} (pressed again)')
+        if r1 > r0:
+            fail(f'raise held from the raise step lifted the bigchain board ({r0} -> {r1})')
+        if r2 <= r1:
+            fail(f'pressing G again did not raise ({r1} -> {r2})')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'raise_carry_zz_error.png'))
+    real = [e for e in errs if 'favicon' not in e]
+    if real:
+        fail(f'console errors: {real[:5]}')
+    ctx.close()
+    return rep
+
+
+# 相手の盤が入ってくる間に一時停止しても、手本の手は一時停止の画面の上に出ない。戻ると手本が出る
+def run_pause_slide(browser, out):
+    rep = {'key': 'pause_slide', 'fails': [], 'notes': [], 'shots': []}
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, ('pc', 1280, 720, False))
+    def keys(*ks):
+        for k in ks:
+            pg.keyboard.press(k); pg.wait_for_timeout(120)
+    hand_shown = "!document.getElementById('hand').hidden"
+    try:
+        pg.goto(f'{BASE}?lang=ja')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        pg.click('[data-hero="hinata"]')
+        click_talk_mouse(pg)
+        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.stut && window.__tn.story.stut.step === "place"', timeout=10000)
+        pg.wait_for_timeout(300)
+        keys('ArrowLeft', 'ArrowLeft', 'ArrowUp')
+        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "connect"', timeout=12000)
+        pg.wait_for_timeout(300)
+        keys('ArrowRight', 'ArrowUp')
+        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && window.__tn.story.stut.hold', timeout=12000)
+        pg.keyboard.press('Escape')
+        pg.wait_for_function('window.__tn.screen === "pause"', timeout=3000)
+        pg.wait_for_timeout(1400)   # すべり終わりの時刻を過ぎても
+        shown = pg.evaluate(hand_shown)
+        pg.screenshot(path=os.path.join(out, 'pause_slide.png'))
+        if shown:
+            fail('demo hand is playing over the pause menu')
+        pg.keyboard.press('Escape')
+        pg.wait_for_function('window.__tn.screen === "play"', timeout=3000)
+        pg.wait_for_timeout(400)
+        if not pg.evaluate(hand_shown):
+            fail('demo hand did not come back after resuming')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'pause_slide_zz_error.png'))
+    real = [e for e in errs if 'favicon' not in e]
+    if real:
+        fail(f'console errors: {real[:5]}')
+    ctx.close()
+    return rep
+
+
 # 試合中に予告が出ても、相殺の説明（画面のまん中の大きな文字）は出さない
 def run_no_offset_hint(browser, out):
     rep = {'key': 'no_offset_hint', 'fails': [], 'notes': [], 'shots': []}
@@ -845,7 +935,8 @@ def main():
         for fn, key in [(lambda: run_mouse_only(browser, OUT), 'mouse_only_rin'), (lambda: run_pad_only(browser, OUT), 'pad_only'),
                         (lambda: run_pad_only(browser, OUT, ps=True), 'pad_only_ps'), (lambda: run_pad_remap(browser, OUT), 'pad_remap'),
                         (lambda: run_v1(browser, OUT), 'v1_migration'), (lambda: run_tut_slide(browser, OUT), 'tut_slide'),
-                        (lambda: run_no_offset_hint(browser, OUT), 'no_offset_hint')]:
+                        (lambda: run_no_offset_hint(browser, OUT), 'no_offset_hint'), (lambda: run_raise_carry(browser, OUT), 'raise_carry'),
+                        (lambda: run_pause_slide(browser, OUT), 'pause_slide')]:
             if ONLY and ONLY not in key:
                 continue
             t0 = time.time()

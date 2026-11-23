@@ -71,7 +71,7 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| h3.pre.0 | りん | ふつう | 盤の上の灰色は予告。3秒のうちに消して攻撃すれば、打ち消せるわ | Gray above your board is junk on the way. Attack within 3 seconds and you'll cancel it. |
+| h3.pre.0 | りん | ふつう | 盤の上の灰色は予告。3秒のうちに消して攻撃すれば、打ち消せるわ | The gray icons above your board are incoming junk. Attack within 3 seconds to cancel it. |
 | h3.pre.1 | ひなた | こまり | ……なんで教えてくれるの？ | ...Why are you telling me that? |
 | h3.pre.2 | りん | やる気 | 相殺も知らない相手に勝っても、うれしくないもの | Beating someone who can't even counter wouldn't feel like winning. |
 
@@ -133,11 +133,13 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| r2.win.0 | もも | ふつう | あ、思い出した〜。ゆうべね〜、つぶとパネルを両方抱えた子を見たよ〜 | Oh, I remember now~. Last night, I saw a girl carrying both blobs and panels~ |
+| r2.win.0 | もも | ふつう | あ、思い出した〜。ゆうべね〜、つぶとパネルを両方抱えた子を見たよ〜 | Oh, I remember now~ Last night, I saw a girl carrying both blobs and panels~ |
 | r2.win.1 | りん | やる気 | 両方……？ それを先に言って | Both...? You should have said that first. |
-| r2.win.2 | もも | にこにこ | お月見してたら、見えたの〜。きれいだったよ〜 | I was moon-gazing, and there she was~. It was pretty~ |
+| r2.win.2 | もも | にこにこ | お月見してたら、見えたの〜。きれいだったよ〜 | I was moon-gazing, and there she was~ It was pretty~ |
 
 ### 3 話 vs ひなた（つなぐ派）
+
+> r3 の「はじめ」と「試合の前」は h3 と同じ文です（同じ場面の反対側）。直すときは両方そろえます。
 
 **はじめ**
 
@@ -152,7 +154,7 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| r3.pre.0 | りん | ふつう | 盤の上の灰色は予告。3秒のうちに消して攻撃すれば、打ち消せるわ | Gray above your board is junk on the way. Attack within 3 seconds and you'll cancel it. |
+| r3.pre.0 | りん | ふつう | 盤の上の灰色は予告。3秒のうちに消して攻撃すれば、打ち消せるわ | The gray icons above your board are incoming junk. Attack within 3 seconds to cancel it. |
 | r3.pre.1 | ひなた | こまり | ……なんで教えてくれるの？ | ...Why are you telling me that? |
 | r3.pre.2 | りん | やる気 | 相殺も知らない相手に勝っても、うれしくないもの | Beating someone who can't even counter wouldn't feel like winning. |
 
@@ -160,7 +162,7 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| r3.win.0 | ひなた | まけ | くぅ〜……じゃあ、犯人はだれなの？ | Grr... then who's the culprit? |
+| r3.win.0 | ひなた | まけ | くぅ〜……負けたから、話は聞くよ。犯人はだれなの？ | Grr... I lost, so I'll listen. Who's the culprit? |
 | r3.win.1 | りん | ふつう | つぶとパネルを両方抱えた子。ももさんが、夜中に見たそうよ | A girl carrying both blobs and panels. Momo saw her in the middle of the night. |
 | r3.win.2 | ひなた | こまり | もも、なんでそれ先に言わないの〜！ | Why didn't Momo say that first?! |
 | r3.win.3 | りん | やる気 | わたしも同じことを言ったわ。……一緒に探しましょう | That's what I said. ...Let's find her together. |
@@ -199,7 +201,7 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| hf2.intro.0 | ひなた | やる気 | 次はつなぐルール？ ひなたのいちばん得意なやつだよ！ | Linking rules next? That's what I'm best at! |
+| hf2.intro.0 | ひなた | やる気 | 次はつなぐルール？ ひなたのいちばん得意なやつだよ！ | Linker rules next? That's what I'm best at! |
 | hf2.intro.1 | ユイ | ふつう | 知ってる。毎晩、橋の上から見てたから | I know. I watched you from the bridge every night. |
 | hf2.intro.2 | りん | こまり | ……毎晩？ ひとりで？ | ...Every night? Alone? |
 
@@ -228,6 +230,8 @@
 ## 終章（りん版）
 
 ### 終章 1 vs ユイ（つなぐ派）
+
+> rf1 の「はじめ」の 1〜3 行は hf1 と同じ文です（同じ夜）。直すときは両方そろえます。
 
 **はじめ**
 
@@ -259,7 +263,7 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| rf2.intro.0 | りん | ふつう | 次はならべるルール……わたしの得意なほうね | Lining rules next... My specialty. |
+| rf2.intro.0 | りん | ふつう | 次はならべるルール……わたしの得意なほうね | Liner rules next... My specialty. |
 | rf2.intro.1 | ユイ | ふつう | 知ってる。毎晩、橋の上から見てたから | I know. I watched you from the bridge every night. |
 | rf2.intro.2 | ひなた | こまり | ……毎晩？ ひとりで？ | ...Every night? Alone? |
 

@@ -31,3 +31,8 @@ test('台本: 見出しは ひなたの道すじ → りんの道すじ → 終�
   const heads = md.split('\n').filter(r => r.startsWith('## ')).map(r => r.slice(3));
   assert.deepEqual(heads, ['ひなたの道すじ', 'りんの道すじ', '終章（ひなた版）', '終章（りん版）', '結末']);
 });
+test('台本: 同じ文でつながっている場面（3 話の出会いと試合の前、終章の始まり）には、両方直す注意書きがある', () => {
+  const md = buildSheet({ STORY: S.STORY, FINALE: S.FINALE, ENDINGS: S.ENDINGS, JA, EN });
+  assert.match(md, /r3 の「はじめ」と「試合の前」は h3 と同じ文/);
+  assert.match(md, /rf1 の「はじめ」の 1〜3 行は hf1 と同じ文/);
+});
