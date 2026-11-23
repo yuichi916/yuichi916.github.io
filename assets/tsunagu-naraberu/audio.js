@@ -1,13 +1,14 @@
 // 音。BGM（タイトル／対戦／ピンチ）と効果音は Suno で作った曲・音、キャラの声は ElevenLabs。
-// どれも WebAudio のバッファで鳴らす。読み込めない・まだ読み込み中の音は、合成音で代わりに鳴らす。最初の操作のあとで有効になる。
+// どれも WebAudio のバッファで鳴らす。読み込めない・まだ読み込み中の音は鳴らさない（コードで合成した音は使わない：
+// Playgama の要件 3.3.2。glint〜ui の 7 つは Kenney の CC0 素材から make_se_kenney.py で作った）。最初の操作のあとで有効になる。
 const BASE = new URL('./', import.meta.url).href;
 const BGM = { title: 'sound/bgm_title.mp3', battle: 'sound/bgm_battle.mp3', pinch: 'sound/bgm_pinch.mp3' };
-const SE = ['pop', 'clear', 'chain', 'land', 'swap', 'garbage', 'attack', 'win', 'lose'];
-const VOL = { master: 1, bgm: 0.34, se: 0.7, voice: 0.75, synth: 0.32 }; // 声は -15 LUFS にそろえてある（norm_voice.py）
+const SE = ['pop', 'clear', 'chain', 'land', 'swap', 'garbage', 'attack', 'win', 'lose', 'glint', 'reveal', 'thaw', 'break', 'sparkle', 'clash', 'ui'];
+const VOL = { master: 1, bgm: 0.34, se: 0.7, voice: 0.75 }; // 声は -15 LUFS にそろえてある（norm_voice.py）
 
 // store: { getItem, setItem }（platform.store）。'tn-muted' を読み書きする
 export function createAudio({ store = null } = {}) {
-  let ac = null, master = null, bgmBus = null, seBus = null, voiceBus = null, synthBus = null, muted = false;
+  let ac = null, master = null, bgmBus = null, seBus = null, voiceBus = null, muted = false;
   let pfMuted = false;   // 場（Playgama）が音を止めている
   let held = false;      // 広告・一時停止・タブを隠したとき。戻るまでは操作で鳴らし直さない
   try { muted = !!store && store.getItem('tn-muted') === '1'; } catch { /* 保存できない環境 */ }
@@ -17,7 +18,7 @@ export function createAudio({ store = null } = {}) {
   let want = null, cur = null;    // 鳴らしたい曲／鳴っている曲 {name, src, g}
   const lastSe = new Map(), voiceEnd = [0, 0], pendingLoad = new Set();
   let vols = { bgm: 70, se: 80, voice: 90 }; // 設定画面の音量（0〜100）
-  const applyVols = () => { if (!ac) return; bgmBus.gain.value = VOL.bgm * vols.bgm / 70; seBus.gain.value = VOL.se * vols.se / 80; synthBus.gain.value = VOL.synth * vols.se / 80; voiceBus.gain.value = VOL.voice * vols.voice / 90; };
+  const applyVols = () => { if (!ac) return; bgmBus.gain.value = VOL.bgm * vols.bgm / 70; seBus.gain.value = VOL.se * vols.se / 80; voiceBus.gain.value = VOL.voice * vols.voice / 90; };
 
   function ensure() {
     if (ac) { if (ac.state === 'suspended' && !held) ac.resume(); return; }
@@ -26,7 +27,7 @@ export function createAudio({ store = null } = {}) {
     ac = new AC();
     master = ac.createGain(); master.gain.value = silent() ? 0 : VOL.master; master.connect(ac.destination);
     const bus = v => { const g = ac.createGain(); g.gain.value = v; g.connect(master); return g; };
-    bgmBus = bus(VOL.bgm); seBus = bus(VOL.se); voiceBus = bus(VOL.voice); synthBus = bus(VOL.synth);
+    bgmBus = bus(VOL.bgm); seBus = bus(VOL.se); voiceBus = bus(VOL.voice);
     applyVols();
     // 曲を先に読み、効果音・かけ声はそのあと
     const jobs = [['bgm_title', BGM.title], ['bgm_battle', BGM.battle], ['bgm_pinch', BGM.pinch],
@@ -40,7 +41,7 @@ export function createAudio({ store = null } = {}) {
       if (!r.ok) return;
       buf.set(name, await ac.decodeAudioData(await r.arrayBuffer()));
       if (want && `bgm_${want}` === name) bgm(want);
-    } catch { /* 読めない音は合成音で代わりに鳴らす */ }
+    } catch { /* 読めない音は鳴らさない */ }
   }
 
   // ---- BGM: 曲をつなぎ目なくループし、切り替えは 0.7 秒で重ねる ----
@@ -60,11 +61,11 @@ export function createAudio({ store = null } = {}) {
   }
 
   // ---- 効果音 ----
-  function play(name, bus, { vol = 1, rate = 1, gap = 0.04 } = {}) {
+  function play(name, bus, { vol = 1, rate = 1, gap = 0.04, when = 0 } = {}) {
     if (!ac || muted) return true;
     const b = buf.get(name);
     if (!b) return false;
-    const t = ac.currentTime;
+    const t = ac.currentTime + when;
     if (t - (lastSe.get(name) || -1) < gap) return true;   // 同じ音の重ねすぎを防ぐ
     lastSe.set(name, t);
     const src = ac.createBufferSource(), g = ac.createGain();
@@ -73,37 +74,6 @@ export function createAudio({ store = null } = {}) {
     return true;
   }
 
-  function tone(freq, dur, type = 'sine', vol = 0.5, slide = 0, when = 0) {
-    if (!ac || muted) return;
-    const t = ac.currentTime + when;
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, t);
-    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(synthBus);
-    o.start(t); o.stop(t + dur + 0.02);
-  }
-
-  // 割れる音: 白色雑音を帯域で絞って、短く減衰させる
-  let noiseBuf = null;
-  function crack(vol = 0.5, freq = 2400, dur = 0.18, when = 0) {
-    if (!ac || muted) return;
-    if (!noiseBuf) {
-      noiseBuf = ac.createBuffer(1, Math.round(ac.sampleRate * 0.5), ac.sampleRate);
-      const d = noiseBuf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    const t = ac.currentTime + when;
-    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    src.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.4;
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(f); f.connect(g); g.connect(synthBus);
-    src.start(t); src.stop(t + dur + 0.02);
-  }
-
-  const SCALE = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
   const semis = n => Math.pow(2, n / 12);
 
   function onEvents(events, humanPlayers, match) {
@@ -116,36 +86,33 @@ export function createAudio({ store = null } = {}) {
           // そろった瞬間。つなぐ派はここで消える音、ならべる派は光り始める音（はじける音は popcell で1枚ずつ）
           const up = semis(Math.min(9, (e.chain - 1) * 1.5));
           if (kind === 'tsunagu') {
-            if (!play('se_pop', seBus, { vol: quiet, rate: up })) {
-              const f = SCALE[Math.min(SCALE.length - 1, e.chain - 1)];
-              tone(f, 0.16, 'triangle', 0.45); tone(f * 1.5, 0.12, 'sine', 0.2, 0, 0.04);
-            }
-          } else tone(1320 * up, 0.08, 'sine', 0.12 * quiet);
+            play('se_pop', seBus, { vol: quiet, rate: up });
+          } else play('se_glint', seBus, { vol: 0.8 * quiet, rate: up, gap: 0.05 });
           if (e.chain >= 2) play('se_chain', seBus, { vol: 0.75 * quiet, rate: semis(Math.min(7, e.chain - 2)) });
           break;
         }
         case 'popcell': {
           // 1枚ずつ、だんだん高く
           const up = semis(Math.min(14, e.k * 1.2));
-          if (!play('se_clear', seBus, { vol: 0.8 * quiet, rate: up, gap: 0.03 })) tone(660 * up, 0.08, 'triangle', 0.3 * quiet);
+          play('se_clear', seBus, { vol: 0.8 * quiet, rate: up, gap: 0.03 });
           break;
         }
-        case 'reveal': tone(520 * semis(e.k * 2), 0.07, 'sine', 0.16 * quiet); crack(0.18 * quiet, 3200 + e.k * 300, 0.06); break;
-        case 'thawStart': crack(0.5 * quiet, 1500, 0.22); crack(0.35 * quiet, 3800, 0.12, 0.05); break;
+        case 'reveal': play('se_reveal', seBus, { vol: 0.7 * quiet, rate: semis(Math.min(12, e.k * 2)), gap: 0.02 }); break;
+        case 'thawStart': play('se_thaw', seBus, { vol: quiet }); break;
         case 'garbageClear': {
           const n = e.cells.length;
-          crack(Math.min(0.8, 0.3 + n * 0.04) * quiet, 1800, 0.25); crack(0.3 * quiet, 4200, 0.1, 0.03);
-          if (n >= 6) tone(1568, 0.25, 'triangle', 0.18 * quiet, 1.5, 0.05);
+          play('se_break', seBus, { vol: Math.min(1, 0.55 + n * 0.05) * quiet });
+          if (n >= 6) play('se_sparkle', seBus, { vol: 0.7 * quiet, when: 0.05, gap: 0.2 });
           break;
         }
-        case 'thaw': if (e.left === 0 && e.w >= 4) tone(1319, 0.3, 'triangle', 0.16 * quiet, 1.5); break;
-        case 'garbage': if (!play('se_garbage', seBus, { vol: quiet })) tone(140, 0.25, 'sawtooth', 0.25, 0.5); break;
-        case 'lock': if (mine && !play('se_land', seBus, { vol: 0.55, gap: 0.06 })) tone(220, 0.05, 'sine', 0.2); break;
-        case 'swap': if (mine && !play('se_swap', seBus, { vol: 0.5, gap: 0.03 })) tone(660, 0.04, 'square', 0.08); break;
+        case 'thaw': if (e.left === 0 && e.w >= 4) play('se_sparkle', seBus, { vol: 0.6 * quiet, gap: 0.2 }); break;
+        case 'garbage': play('se_garbage', seBus, { vol: quiet }); break;
+        case 'lock': if (mine) play('se_land', seBus, { vol: 0.55, gap: 0.06 }); break;
+        case 'swap': if (mine) play('se_swap', seBus, { vol: 0.5, gap: 0.03 }); break;
         case 'attack':
-          // 相殺: 金属がぶつかる「キン」（高い2音＋短い割れる音）
-          if ((e.offset ?? 0) > 0.05) { tone(1760, 0.12, 'triangle', 0.22 * quiet, 1.0, 0.3); tone(2637, 0.1, 'sine', 0.14 * quiet, 1.0, 0.31); crack(0.25 * quiet, 4200, 0.08, 0.3); }
-          if ((e.sent ?? e.D) >= 6 && !play('se_attack', seBus, { vol: quiet, gap: 0.2 })) tone(90, 0.35, 'sawtooth', 0.22, 2.2);
+          // 相殺: 金属がぶつかる「キン」。玉が自分の予告に届くころ（0.3 秒あと）に鳴らす
+          if ((e.offset ?? 0) > 0.05) play('se_clash', seBus, { vol: 0.9 * quiet, when: 0.3, gap: 0.1 });
+          if ((e.sent ?? e.D) >= 6) play('se_attack', seBus, { vol: quiet, gap: 0.2 });
           break;
         default: break;
       }
@@ -202,9 +169,11 @@ export function createAudio({ store = null } = {}) {
     get bgmName() { return want; },
     get loaded() { return [...buf.keys()]; },   // 検証用: 読み込めた音の名前
     get playing() { return cur ? cur.name : null; },
-    move() { tone(880, 0.025, 'square', 0.05); },
-    win() { bgm(null); if (!play('se_win', seBus, { gap: 0.5 })) [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.35, 0, i * 0.12)); },
-    lose() { bgm(null); if (!play('se_lose', seBus, { gap: 0.5 })) [392, 330, 262, 196].forEach((f, i) => tone(f, 0.35, 'triangle', 0.3, 0, i * 0.15)); },
+    // ボタン・選ぶ・課題を終えたときの音。場が音を止めているあいだは鳴らさない
+    ui() { if (!silent()) play('se_ui', seBus, { vol: 0.6, gap: 0.05 }); },
+    move() { if (!silent()) play('se_ui', seBus, { vol: 0.45, gap: 0.05 }); },
+    win() { bgm(null); play('se_win', seBus, { gap: 0.5 }); },
+    lose() { bgm(null); play('se_lose', seBus, { gap: 0.5 }); },
     get muted() { return muted; },
     toggle() {
       muted = !muted;
