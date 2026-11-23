@@ -1,36 +1,88 @@
 // 操作の設定画面: キーの割り当て（1P・2P）、連続移動の調整（DAS/ARR）、スマホの操作方式、振動。
 // 変えたらすぐ settings に入れて保存し、onChange で入力に反映する。
-import { ACTIONS, DEFAULTS, rebind } from './settings.js';
+import { ACTIONS, DEFAULTS, PAD_FIXED, rebind } from './settings.js';
+import { t } from './i18n.js';
+import { glyphText } from './padglyph.js';
 
-const LABEL = { left: '左', right: '右', up: '上（つなぐ派: すぐ落とす）', down: '下（つなぐ派: 速く落とす）', a: 'A（左回転／入れ替え）', b: 'B（右回転／せり上げ）' };
+const label = a => t(`ctrl.${a}`);
 const ARROW = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' };
+const sec = (frames, digits) => t('unit.sec', { n: (frames / 60).toFixed(digits) });
 const keyName = code => {
   if (ARROW[code]) return ARROW[code];
   const m = /^(Shift|Control|Alt|Meta)(Left|Right)$/.exec(code);
-  if (m) return `${m[1] === 'Control' ? 'Ctrl' : m[1]}（${m[2] === 'Left' ? '左' : '右'}）`;
-  return code.replace(/^Key/, '').replace(/^Digit/, '').replace('Semicolon', ';').replace('Quote', "'").replace('Space', 'スペース');
+  if (m) return t('key.mod', { mod: m[1] === 'Control' ? 'Ctrl' : m[1], side: t(m[2] === 'Left' ? 'key.sideL' : 'key.sideR') });
+  return code.replace(/^Key/, '').replace(/^Digit/, '').replace('Semicolon', ';').replace('Quote', "'").replace('Space', t('key.space'));
 };
 
-export function mountControls({ root, settings, save, onChange, mobile }) {
+// コントローラーのボタン番号 → 札の名前（standard mapping）
+const PAD_NAME = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'BACK', 'START', 'LS', 'RS', '↑', '↓', '←', '→', 'HOME'];
+const PAD_ACTIONS = ['a', 'b', 'up'];
+// 割り当て待ちで受けないボタン: B（もどる）と、固定の Start（一時停止）・十字キー（メニューの移動）
+const PAD_RESERVED = new Set([1, ...PAD_FIXED]);
+
+export function mountControls({ root, settings, save, onChange, mobile, padKindNow = () => 'xbox', getPads = () => (navigator.getGamepads ? [...navigator.getGamepads()] : []) }) {
   let waiting = null; // {player, action}
+  let padWaiting = null; // 'a' | 'b' | 'up'
+  let padRaf = 0, padSeen = new Set();
+
+  const padLabel = i => glyphText(PAD_NAME[i] ?? String(i), padKindNow());
 
   function render() {
     const keys = settings.keys;
-    const rows = ACTIONS.map(a => `<tr><th>${LABEL[a]}</th>${['p1', 'p2'].map(p => {
+    const rows = ACTIONS.map(a => `<tr><th>${label(a)}</th>${['p1', 'p2'].map(p => {
       const w = waiting && waiting.player === p && waiting.action === a;
-      return `<td><button type="button" data-bind="${p}:${a}" class="${w ? 'wait' : ''}">${w ? 'キーを押して…' : keys[p][a].map(keyName).join(' / ') || '（なし）'}</button></td>`;
+      return `<td><button type="button" data-bind="${p}:${a}" class="${w ? 'wait' : ''}">${w ? t('ctrl.wait') : keys[p][a].map(keyName).join(' / ') || t('ctrl.none')}</button></td>`;
     }).join('')}</tr>`).join('');
+    const padRows = PAD_ACTIONS.map(a => {
+      const w = padWaiting === a;
+      // すぐ落とすは十字キー上がいつでも効くので、↑ のあとに足したボタンを並べる
+      const list = (a === 'up' ? [12, ...settings.pad.up] : settings.pad[a]).map(padLabel).join(' / ');
+      return `<tr><th>${t(`ctrl.pad.${a}`)}</th><td><button type="button" data-padbind="${a}" class="${w ? 'wait' : ''}">${w ? t('ctrl.pad.wait') : list}</button></td></tr>`;
+    }).join('');
     const chip = (key, val, text) => `<button class="chip${settings[key] === val ? ' sel' : ''}" type="button" data-opt="${key}:${val}">${text}</button>`;
     root.innerHTML = `
-      ${mobile ? '' : `<table class="ctable"><thead><tr><th></th><th>1P（CPU戦のあなた）</th><th>2P</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="keys" style="margin:0 0 12px">CPU戦では、1P と 2P のどちらのキーでも操作できます。ゲームパッドは、つないだ順に 1P・2P です（十字キー・A・B・Start）。</p>`}
-      <div class="slider"><span>連続移動が始まるまで</span><input type="range" min="4" max="20" step="1" value="${settings.das}" data-range="das"><b>${(settings.das / 60).toFixed(2)}秒</b></div>
-      <div class="slider"><span>連続移動の間隔</span><input type="range" min="1" max="6" step="1" value="${settings.arr}" data-range="arr"><b>${(settings.arr / 60).toFixed(3)}秒</b></div>
-      <div class="row" style="margin-top:12px"><label>スマホ操作</label>${chip('touch', 'gesture', '指でなぞる')}${chip('touch', 'buttons', 'ボタンだけ')}</div>
-      <div class="row"><label>振動</label>${chip('vibrate', true, 'あり')}${chip('vibrate', false, 'なし')}</div>`;
+      ${mobile ? '' : `<table class="ctable"><thead><tr><th></th><th>${t('ctrl.h.p1')}</th><th>${t('ctrl.h.p2')}</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="keys" style="margin:0 0 12px">${t('ctrl.note')}</p>
+      <table class="ctable"><thead><tr><th></th><th>${t('ctrl.pad')}</th></tr></thead><tbody>${padRows}</tbody></table>
+      <p class="keys" style="margin:0 0 12px">${t('ctrl.pad.note')}</p>`}
+      <div class="slider"><span>${t('ctrl.das')}</span><input type="range" min="4" max="20" step="1" value="${settings.das}" data-range="das"><b>${sec(settings.das, 2)}</b></div>
+      <div class="slider"><span>${t('ctrl.arr')}</span><input type="range" min="1" max="6" step="1" value="${settings.arr}" data-range="arr"><b>${sec(settings.arr, 3)}</b></div>
+      <div class="row" style="margin-top:12px"><label>${t('ctrl.touch')}</label>${chip('touch', 'gesture', t('ctrl.touch.gesture'))}${chip('touch', 'buttons', t('ctrl.touch.buttons'))}</div>
+      <div class="row"><label>${t('ctrl.vibrate')}</label>${chip('vibrate', true, t('common.on'))}${chip('vibrate', false, t('common.off'))}</div>`;
+  }
+
+  // コントローラーの割り当て待ち: 次に押されたボタン（B・Start を除く）を、その操作だけに割り当てる（他の操作からは外す）
+  function waitPad() {
+    cancelAnimationFrame(padRaf);
+    padSeen = new Set();
+    for (const g of getPads()) if (g && g.buttons) g.buttons.forEach((b, i) => { if (b.pressed) padSeen.add(i); });
+    const tick = () => {
+      if (!padWaiting) return;
+      for (const g of getPads()) {
+        if (!g || !g.buttons) continue;
+        for (let i = 0; i < g.buttons.length; i++) {
+          const down = g.buttons[i].pressed || g.buttons[i].value > 0.5;
+          if (!down) { padSeen.delete(i); continue; }
+          if (padSeen.has(i) || PAD_RESERVED.has(i)) continue;
+          for (const a of PAD_ACTIONS) settings.pad[a] = settings.pad[a].filter(n => n !== i);
+          settings.pad[padWaiting] = [i];
+          // 空になった操作は既定に戻す（ほかの操作が使っているボタンは除く）
+          for (const a of PAD_ACTIONS) if (!settings.pad[a].length) {
+            const used = new Set(PAD_ACTIONS.filter(x => x !== a).flatMap(x => settings.pad[x]));
+            settings.pad[a] = DEFAULTS.pad[a].filter(n => !used.has(n));
+          }
+          padWaiting = null; save(); onChange(); render();
+          return;
+        }
+      }
+      padRaf = requestAnimationFrame(tick);
+    };
+    padRaf = requestAnimationFrame(tick);
   }
 
   root.addEventListener('click', e => {
+    const pb = e.target.closest('[data-padbind]');
+    if (pb) { waiting = null; padWaiting = pb.dataset.padbind; render(); waitPad(); return; }
     const b = e.target.closest('[data-bind]');
     if (b) { const [player, action] = b.dataset.bind.split(':'); waiting = { player, action }; render(); return; }
     const o = e.target.closest('[data-opt]');
@@ -44,9 +96,11 @@ export function mountControls({ root, settings, save, onChange, mobile }) {
     const r = e.target.closest('[data-range]');
     if (!r) return;
     settings[r.dataset.range] = +r.value;
-    save(); onChange();
-    r.nextElementSibling.textContent = r.dataset.range === 'das' ? `${(+r.value / 60).toFixed(2)}秒` : `${(+r.value / 60).toFixed(3)}秒`;
+    onChange();
+    r.nextElementSibling.textContent = sec(+r.value, r.dataset.range === 'das' ? 2 : 3);
   });
+  // 保存は離したときだけ（動かすたびに保存しない。Bridge の保存の回数を増やさない）
+  root.addEventListener('change', e => { if (e.target.closest('[data-range]')) save(); });
   // 割り当て待ちのときに押したキーを取る（Esc で取り消し）
   addEventListener('keydown', e => {
     if (!waiting) return;
@@ -59,10 +113,10 @@ export function mountControls({ root, settings, save, onChange, mobile }) {
     render,
     resetDefaults() {
       const d = JSON.parse(JSON.stringify(DEFAULTS));
-      settings.keys = d.keys; settings.das = d.das; settings.arr = d.arr; settings.touch = d.touch; settings.vibrate = d.vibrate;
+      settings.keys = d.keys; settings.das = d.das; settings.arr = d.arr; settings.touch = d.touch; settings.vibrate = d.vibrate; settings.pad = d.pad;
       save(); onChange(); render();
     },
-    get waiting() { return waiting; },
-    cancel() { if (waiting) { waiting = null; render(); } },
+    get waiting() { return waiting || padWaiting; },
+    cancel() { if (waiting || padWaiting) { waiting = null; padWaiting = null; cancelAnimationFrame(padRaf); render(); } },
   };
 }

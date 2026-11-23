@@ -3,6 +3,7 @@
 // pending: 始めから出しておく自分への予告（受ける側の単位）。相殺の課題で使う
 import { emptyGrid } from './tsunagu.js';
 import { fillFromRows, BOTTOM, COLS } from './naraberu.js';
+import { t, hasKey } from './i18n.js';
 
 const R = 1, G = 2, B = 3, GARB = 6;
 const T = s => [...s].map(ch => ({ '.': 0, R, G, B, Y: 4, P: 5, O: GARB }[ch]));
@@ -17,33 +18,22 @@ const garbageCount = b => b.grid.flat().filter(v => v === GARB).length;
 export const TUTORIALS = {
   tsunagu: [
     {
-      title: '動かして置く',
-      text: '←→で組を動かして、いちばん左の列に置いてみよう。↑ですぐ落とせるよ。',
-      textMobile: '左右になぞって組を動かし、いちばん左の列に置いてみよう。下へはらうとすぐ落とせるよ（ボタン操作なら ⤓）。',
       setup(b) { b.grid = emptyGrid(); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
       goal: (b, ev) => has(ev, 'lock') && b.grid.some((r, y) => y >= 1 && r[0] !== 0),
     },
     {
-      title: '4つつなげて消す',
-      text: '同じ色を4つ以上つなげると消えるよ。赤い組を右に1つ動かして、下の赤につなげよう。',
       setup(b) { b.grid = tsGrid(['RRR...']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: R }; },
       goal: (b, ev) => has(ev, 'pop'),
     },
     {
-      title: '連鎖を組む',
-      text: '消えたあとに落ちたつぶがまたそろうと「連鎖」。そのまま落とすと、赤が消えて緑が落ち、2連鎖になるよ。',
       setup(b) { b.grid = tsGrid(['.R....', 'RR.GGG']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
       goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
     },
     {
-      title: 'おじゃまを消す',
-      text: '灰色の「おじゃまつぶ」は、となりで消すと一緒に消えるよ。赤をつなげて、おじゃまを巻き込もう。',
       setup(b) { b.grid = tsGrid(['RRR.O.']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: R }; b.__tutG = garbageCount(b); },
       goal: (b, ev) => has(ev, 'pop') && garbageCount(b) < (b.__tutG ?? 1),
     },
     {
-      title: '相殺（そうさい）',
-      text: '盤の上に並んだ灰色の玉は、もうすぐ降ってくるおじゃまの「予告」。消して攻撃すると、まず自分の予告を打ち消せる（相殺）。赤を4つつなげて消して、予告を減らそう。大きな連鎖ほどたくさん消せるよ。',
       cfg: { tsunaguLandSec: 999 },
       pending: 6,
       setup(b) { b.grid = tsGrid(['RRR...']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: R }; },
@@ -52,41 +42,27 @@ export const TUTORIALS = {
   ],
   naraberu: [
     {
-      title: '入れ替える',
-      text: '白い枠（カーソル）の2マスを入れ替えよう。F で入れ替え。',
-      textMobile: 'パネルを横になぞると、となりのパネルと入れ替わるよ。入れ替えてみよう。',
       setup(b) { fillFromRows(b, ['GB....', 'YPGBYP']); b.cursor = { x: 0, y: BOTTOM - 1 }; },
       goal: (b, ev) => has(ev, 'swap'),
     },
     {
-      title: '3つ並べて消す',
-      text: '縦か横に同じ色を3つ並べると消えるよ。カーソルの2マスを入れ替えて、赤を3つ並べよう。',
       setup(b) { fillFromRows(b, ['RR.R..', 'GBYGBY']); b.cursor = { x: 2, y: BOTTOM - 1 }; },
       goal: (b, ev) => has(ev, 'pop'),
     },
     {
-      title: '連鎖',
-      text: '消えたあと、上のパネルが落ちてまたそろうと「連鎖」。赤をそろえると、上の緑が落ちて2連鎖！',
       setup(b) { fillFromRows(b, ['..G...', 'GGRR.R', 'BYPBYP']); b.cursor = { x: 4, y: BOTTOM - 1 }; },
       goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
     },
     {
-      title: 'アクティブ連鎖',
-      text: '消えたあと、上のパネルは少しのあいだ浮くよ。浮いている間に、右の緑を下に差し込むと連鎖がつながる！',
       cfg: { naraberuHoverFrames: 45 },
       setup(b) { fillFromRows(b, ['..G...', '..G...', 'RRRG..']); b.cursor = { x: 2, y: BOTTOM }; },
       goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
     },
     {
-      title: 'せり上げる',
-      text: 'G を押している間、盤を自分でせり上げられるよ。2段せり上げてみよう。',
-      textMobile: '下の「せり上げ」ボタンを押している間、盤を自分でせり上げられるよ。2段せり上げてみよう。',
       setup(b) { fillFromRows(b, ['GBYGBY']); b.cursor = { x: 2, y: BOTTOM - 1 }; b.__tutRc = b.riseCount; },
       goal: b => b.riseCount - (b.__tutRc ?? 0) >= 2,
     },
     {
-      title: '相殺（そうさい）',
-      text: '盤の上に並んだ灰色の四角は、もうすぐ降ってくるおじゃまの「予告」。連鎖や4つ以上の同時消しで攻撃すると、まず自分の予告を打ち消せる（相殺）。赤をそろえて2連鎖させ、予告を減らそう。',
       cfg: { naraberuLandSec: 999 },
       pending: 6,
       setup(b) { fillFromRows(b, ['..G...', 'GGRR.R', 'BYPBYP']); b.cursor = { x: 4, y: BOTTOM - 1 }; },
@@ -95,9 +71,84 @@ export const TUTORIALS = {
   ],
 };
 
+// 課題の文（題・文・スマホ用の文）は辞書の tut.<派>.<番号>.* から、今の言語で返す
+for (const [kind, steps] of Object.entries(TUTORIALS)) {
+  steps.forEach((step, i) => {
+    const k = `tut.${kind}.${i}`;
+    Object.defineProperties(step, {
+      title: { get: () => t(`${k}.title`), enumerable: true },
+      text: { get: () => t(`${k}.text`), enumerable: true },
+      textMobile: { get: () => (hasKey(`${k}.textMobile`) ? t(`${k}.textMobile`) : undefined), enumerable: true },
+      // マウス用・コントローラー用の文（コントローラーの文は {A} などの印を含む。札にするのは app）
+      textMouse: { get: () => t(`${k}.textMouse`), enumerable: true },
+      textPad: { get: () => t(`${k}.textPad`), enumerable: true },
+    });
+  });
+}
+
 // チュートリアルの盤の設定: 勝手にせり上がらない（せり上げの課題は手動だけで動かす）
 export function tutorialCfg(cfg, kind, step) {
   return { ...cfg, naraberuRiseStartSec: 1e6, naraberuRiseEndSec: 1e6, ...(step && step.cfg) };
+}
+
+// ---- 物語の 1 話の遊び方（遊びながら覚える。文は盤の外に 1 行だけ、あとは手本の手と影）----
+// 各課題: {id, line: 辞書のキーの頭（.mouse / .key / .touch を足す）, setup(board), goal(board, events),
+//          demo: 手本の手 [{act:'aim', col} | {act:'drop'} | {act:'rotate'}], showcase?: 見せるだけの相手の盤を置く}
+export const STORY_TUTORIAL = {
+  tsunagu: [
+    {
+      id: 'place', line: 'stut.place',
+      setup(b) { b.grid = emptyGrid(); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
+      goal: (b, ev) => has(ev, 'lock') && b.grid.some((r, y) => y >= 1 && r[0] !== 0),
+      demo: [{ act: 'aim', col: 0 }, { act: 'drop' }],
+    },
+    {
+      id: 'connect', line: 'stut.connect',
+      setup(b) { b.grid = tsGrid(['RRR...']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: R }; },
+      goal: (b, ev) => has(ev, 'pop'),
+      demo: [{ act: 'aim', col: 3 }, { act: 'drop' }],
+    },
+    {
+      // 左はしに赤緑の組を落とすだけで、赤→緑→青→黄→赤→緑の 6 連鎖が順に崩れる階段
+      id: 'bigchain', line: 'stut.bigchain', showcase: true,
+      setup(b) { b.grid = tsGrid(['.BYRG.', 'RGBYRG', 'RGBYRG', 'RGBYRG']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
+      goal: (b, ev) => has(ev, 'pop', e => e.chain >= 5),
+      demo: [{ act: 'aim', col: 0 }, { act: 'drop' }],
+    },
+  ],
+  // ならべる派（りんの 1 話）。swap: 見える盤の上から row 段目（1〜12）の x と x+1 を入れ替える（grab: 手本でつかむ側）。raise: frames 刻み押し続ける
+  naraberu: [
+    {
+      id: 'swap', line: 'stut.nswap',
+      setup(b) { fillFromRows(b, ['GB....', 'YPGBYP']); b.cursor = { x: 0, y: BOTTOM - 1 }; },
+      goal: (b, ev) => has(ev, 'swap'),
+      demo: [{ act: 'swap', x: 0, row: 11, grab: 'left' }],
+    },
+    {
+      id: 'line3', line: 'stut.nline3',
+      setup(b) { fillFromRows(b, ['RR.R..', 'GBYGBY']); b.cursor = { x: 2, y: BOTTOM - 1 }; },
+      goal: (b, ev) => has(ev, 'pop'),
+      demo: [{ act: 'swap', x: 2, row: 11, grab: 'right' }],
+    },
+    {
+      // 左の 2 枚（緑と赤）を入れ替えるだけで、赤→黄→青と緑の 3 連鎖が続く階段
+      id: 'bigchain', line: 'stut.nbigchain', showcase: true,
+      setup(b) { fillFromRows(b, ['Y.....', 'GRG...', 'RBBG..', 'RYYBRP']); b.cursor = { x: 0, y: BOTTOM - 2 }; },
+      goal: (b, ev) => has(ev, 'pop', e => e.chain >= 3),
+      demo: [{ act: 'swap', x: 0, row: 10, grab: 'right' }],
+    },
+    {
+      id: 'raise', line: 'stut.nraise',
+      setup(b) { fillFromRows(b, ['GBYGBY']); b.cursor = { x: 2, y: BOTTOM - 1 }; b.__tutRc = b.riseCount; },
+      goal: b => b.riseCount - (b.__tutRc ?? 0) >= 2,
+      demo: [{ act: 'raise', frames: 40 }],
+    },
+  ],
+};
+
+// 物語の課題の盤: 勝手にせり上がらず、つなぐ派の組はゆっくり落ちる（手本を見てから動かせるように）
+export function storyTutorialCfg(cfg, step) {
+  return { ...tutorialCfg(cfg, 'tsunagu', step), tsunaguFallSec: 1.2 };
 }
 
 export { COLS };

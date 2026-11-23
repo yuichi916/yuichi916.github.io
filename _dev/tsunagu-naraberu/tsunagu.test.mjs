@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CFG } from '../../assets/tsunagu-naraberu/config.js';
 import {
-  createTsunagu, findGroups, resolveAll, applyGravity,
+  createTsunagu, findGroups, resolveAll, applyGravity, landingOf,
 } from '../../assets/tsunagu-naraberu/tsunagu.js';
 
 const cfg = { ...CFG, atkMulT: 1 };
@@ -223,4 +223,33 @@ test('先行入力（IRS）: 押さなければ回らない', () => {
   b.step(inp({ up: true }));
   for (let i = 0; i < 120 && b.phase !== 'fall'; i++) b.step(inp({}));
   assert.equal(b.piece.rot, 0);
+});
+
+// ---- 落ちる場所（landingOf）: すぐ落としたとき、組が割れたあとの 2 つのつぶの場所 ----
+const diffCells = (g0, g1) => {
+  const out = [];
+  for (let y = 0; y < 13; y++) for (let x = 0; x < 6; x++) if (g0[y][x] !== g1[y][x]) out.push({ x, y, c: g1[y][x] });
+  return out;
+};
+const sortCells = cs => cs.slice().sort((p, q) => p.y - q.y || p.x - q.x);
+for (const [name, rows, piece] of [
+  ['縦のまま', ['G.....', 'B.....'], { x: 0, y: 1, rot: 0, a: 1, b: 4 }],
+  ['横向きで段差に割れる', ['..G...', '..B...', '.BY...'], { x: 1, y: 1, rot: 1, a: 1, b: 5 }],
+  ['下向き', ['......'], { x: 4, y: 1, rot: 2, a: 3, b: 4 }],
+]) {
+  test(`landingOf: すぐ落としたときと同じ場所（${name}）`, () => {
+    const b = freshBoard();
+    b.grid = gridOf(rows);
+    b.piece = { ...piece };
+    const before = b.grid.map(r => r.slice());
+    const land = landingOf(b.grid, b.piece);
+    assert.deepEqual(b.grid, before, '盤は変えない');
+    b.step(inp({ up: true }));
+    assert.deepEqual(sortCells(land.cells), sortCells(diffCells(before, b.grid)));
+  });
+}
+test('landingOf: 置けない組は null', () => {
+  const g = gridOf(['......']);
+  for (let y = 0; y < 13; y++) g[y][2] = 2;
+  assert.equal(landingOf(g, { x: 2, y: 1, rot: 0, a: 1, b: 1 }), null);
 });

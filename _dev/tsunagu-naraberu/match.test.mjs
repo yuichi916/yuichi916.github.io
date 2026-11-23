@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { CFG } from '../../assets/tsunagu-naraberu/config.js';
 import { createMatch } from '../../assets/tsunagu-naraberu/match.js';
 import { createRng } from '../../assets/tsunagu-naraberu/rng.js';
+import { createTsunaguAI } from '../../assets/tsunagu-naraberu/ai-tsunagu.js';
+import { createNaraberuAI } from '../../assets/tsunagu-naraberu/ai-naraberu.js';
+import { GARBAGE } from '../../assets/tsunagu-naraberu/tsunagu.js';
+import { GARB } from '../../assets/tsunagu-naraberu/naraberu.js';
+import { STORY } from '../../assets/tsunagu-naraberu/story.js';
 
 const NONE = { left: false, right: false, up: false, down: false, a: false, b: false, downHeld: false, bHeld: false };
 const keys = Object.keys(NONE);
@@ -129,4 +134,23 @@ test('着弾: つなぐ派へは個数、ならべる派へはブロックで落
   }
   assert.ok(ev.some(e => e.p === 0 && e.type === 'garbage' && e.n === 7));
   assert.ok(ev.some(e => e.p === 1 && e.type === 'garbage' && e.w === 6 && e.h === 2));
+});
+
+// ---- 試合の初期盤（setups）: 無いときは今と同じ ----
+function playCpu(seed, setups) {
+  const kinds = ['tsunagu', 'naraberu'];
+  const m = setups === undefined
+    ? createMatch({ cfg: CFG, kinds, seeds: [seed, seed + 1] })
+    : createMatch({ cfg: CFG, kinds, seeds: [seed, seed + 1], setups });
+  const ais = [createTsunaguAI('ふつう', CFG, { seed: seed * 3 }), createNaraberuAI('ふつう', CFG, { seed: seed * 3 + 1 })];
+  while (!m.result) m.step(ais.map((ai, p) => ai.next(m.players[p].board, m.players[p].pending.D)));
+  return { result: m.result, sent: m.players.map(p => p.sent) };
+}
+test('match: setups が無いときの結果は今と同じ', () => {
+  for (const seed of [3, 11]) assert.deepEqual(playCpu(seed, [null, null]), playCpu(seed));
+});
+test('match: s2 の setup で人の盤におじゃま 6', () => {
+  const m = createMatch({ cfg: CFG, kinds: ['tsunagu', 'naraberu'], seeds: [1, 2], setups: [STORY.hinata[1].setup, null] });
+  assert.equal(m.players[0].board.grid.flat().filter(v => v === GARBAGE).length, 6);
+  assert.equal(m.players[1].board.C.filter(v => v === GARB).length, 0);
 });

@@ -1,0 +1,82 @@
+// Playgama Bridge のまね役（検証用）。?pgmock=1 で app.js が読み込む。?pglang= で場の言語（既定 en）。
+// 保存は localStorage の 'pgmock:' 付きのキー（再読み込みで残る）。本物と同じく、JSON の文字列は物に直して返す。
+// 呼ばれたことは window.__pgLog に積む: {type: 'init'|'get'|'set'|'game_ready'|'message'|'interstitial'|'ev', ...}
+const q = new URLSearchParams(location.search);
+const log = (globalThis.__pgLog = []);
+const PREFIX = 'pgmock:';
+const handlers = {};
+const on = (name, cb) => { (handlers[name] ||= []).push(cb); };
+const emit = (name, v) => { for (const cb of handlers[name] || []) cb(v); };
+const EVENT_NAME = {
+  AUDIO_STATE_CHANGED: 'audio_state_changed',
+  PAUSE_STATE_CHANGED: 'pause_state_changed',
+  INTERSTITIAL_STATE_CHANGED: 'interstitial_state_changed',
+};
+
+const ad = {
+  interstitialState: 'closed',
+  isInterstitialSupported: true,
+  isRewardedSupported: false,
+  minimumDelayBetweenInterstitial: 60,
+  on,
+  off(name, cb) { handlers[name] = (handlers[name] || []).filter((f) => f !== cb); },
+  // 本物と同じく、呼んだすぐあとは loading、少し遅れて開き（一時停止・音を止める知らせ）、しばらくして閉じる
+  showInterstitial(placement, closeMs = 2000) {   // closeMs: 検証用の広告の長さ
+    log.push({ type: 'interstitial', placement, at: Math.round(performance.now()) });
+    if (ad.interstitialState !== 'closed') return;
+    ad.interstitialState = 'loading';
+    emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'loading');
+    setTimeout(() => {
+      ad.interstitialState = 'opened';
+      emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'opened');
+      emit(EVENT_NAME.PAUSE_STATE_CHANGED, true);
+      emit(EVENT_NAME.AUDIO_STATE_CHANGED, false);
+    }, 400);
+    setTimeout(() => {
+      ad.interstitialState = 'closed';
+      log.push({ type: 'ad_closed', at: Math.round(performance.now()) });
+      emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'closed');
+      emit(EVENT_NAME.PAUSE_STATE_CHANGED, false);
+      emit(EVENT_NAME.AUDIO_STATE_CHANGED, true);
+    }, closeMs);
+  },
+};
+
+globalThis.bridge = {
+  EVENT_NAME,
+  async initialize() { log.push({ type: 'init' }); },
+  platform: {
+    id: 'mock',
+    language: q.get('pglang') || 'en',
+    isAudioEnabled: true,
+    isPaused: false,
+    isExternalLinksAllowed: false,
+    sendMessage(message, data) {
+      log.push(message === 'game_ready' ? { type: 'game_ready', at: Math.round(performance.now()) } : { type: 'message', message, data });
+      return Promise.resolve();
+    },
+    on,
+  },
+  storage: {
+    get(keys) {
+      log.push({ type: 'get', keys });
+      return Promise.resolve(keys.map((k) => {
+        const v = localStorage.getItem(PREFIX + k);
+        if (v === null) return null;
+        try { return JSON.parse(v); } catch { return v; }
+      }));
+    },
+    set(keys, values) {
+      log.push({ type: 'set', keys });
+      keys.forEach((k, i) => localStorage.setItem(PREFIX + k, values[i]));
+      return Promise.resolve();
+    },
+    delete(keys) {
+      log.push({ type: 'delete', keys });
+      for (const k of keys) localStorage.removeItem(PREFIX + k);
+      return Promise.resolve();
+    },
+  },
+  advertisement: ad,
+  analytics: { send(name, data) { log.push({ type: 'ev', name, data }); } },
+};

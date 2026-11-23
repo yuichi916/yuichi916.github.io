@@ -1,12 +1,12 @@
 // 画面遷移とゲームループ。ゲームの中身は match.js、見た目は render.js、画面の中身は ui.js。
 // 流れ: 読み込み → タイトル → モード選択 → キャラ選択 → VS → 対戦 → 結果（ほかに 練習・あそびかた・戦績・設定）
-import { CFG, LEVELS, cpuAtkOf } from './config.js';
+import { CFG, LEVELS, MENU_LEVELS, cpuAtkOf } from './config.js';
 import { createMatch } from './match.js';
 import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
 import { createRenderer } from './render.js';
-import { createInput, touchDragStep, createTsunaguGesture } from './input.js';
-import { createAudio } from './audio.js';
+import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, startNaraberuPointer, mouseButtonsChange, borderPressResult } from './input.js';
+import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
 import { createCharas, loadCharacter } from './chara.js';
 import { CHAR, CHARACTERS, hasVoice, charsOf } from './characters.js';
@@ -15,22 +15,72 @@ import { loadSettings, saveSettings, KEY_V2 } from './settings.js';
 import { createPractice } from './practice.js';
 import { mountControls } from './controls.js';
 import { loadRecords, saveRecords, recordResult } from './records.js';
-import { TUTORIALS, tutorialCfg } from './tutorial.js';
+import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, storyTutorialCfg } from './tutorial.js';
 import * as ui from './ui.js';
+import { setLang, getLang, pickLang, applyDom, t } from './i18n.js';
+import { createPlatform, withTimeout } from './platform.js';
+import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, nextStageId, isFresh, stageById, routeOf, firstStageCleared } from './story.js';
+import { createShowcase } from './showcase.js';
+import { playScene } from './storyui.js';
+import { createHand } from './hand.js';
+import { padKind, glyphHtml, glyphText } from './padglyph.js';
+
+// 場とのつなぎ。?pgmock=1 なら Bridge のまね役で Playgama の動きを確かめる（検証用）
+const query = new URLSearchParams(location.search);
+if (query.has('pgmock')) await import('../../_dev/tsunagu-naraberu/bridge_mock.js');
+if (globalThis.bridge && globalThis.bridge.initialize) { try { await withTimeout(globalThis.bridge.initialize(), 4000, null); } catch (e) { console.warn('bridge', e); } }
+const pf = await createPlatform();
+const store = pf.store;
+// 言語: Playgama は場の言語だけ。サイトは ?lang= → 保存 → ブラウザ → en
+setLang(pickLang({ bridge: pf.kind === 'bridge' ? pf.language : null, query: query.get('lang'), saved: store.getItem('tn-lang'), nav: navigator.language }));
+document.documentElement.lang = getLang();
+applyDom();
 
 const $ = id => document.getElementById(id);
 const canvas = $('stage');
 const input = createInput();
-const audio = createAudio();
+const audio = createAudio({ store });
+unlockAudioOnGesture(audio);
+audio.setPlatformMute(!pf.audioEnabled());
+pf.onAudio(on => audio.setPlatformMute(!on));
 const phys = createFx();
-const store = (() => { try { return window.localStorage; } catch { return null; } })();
+// 初めての人（物語の進みも設定も無い）は、題名画面を出さずに物語の 1 話へ。設定を保存する前に見る
+const freshStart = isFresh(store);
+let progress = loadStory(store);
 const settings = loadSettings(store);
-const firstVisit = !(() => { try { return store && store.getItem(KEY_V2); } catch { return null; } })();
+const firstVisit = !store.getItem(KEY_V2);
+
+// ---- 独自のイベント（どこで帰ったかを見る）: 起動・最初の入力・遊んだ分数 ----
+const T0 = performance.now();
+pf.ev('boot', { fresh: freshStart, lang: getLang(), kind: pf.kind });
+let firstInputSent = false;
+const onFirstInput = e => {
+  if (firstInputSent) return;
+  firstInputSent = true;
+  pf.ev('first_input', { dev: e.type === 'keydown' ? 'key' : e.pointerType || 'mouse' });
+};
+addEventListener('pointerdown', onFirstInput, { capture: true, passive: true });
+addEventListener('keydown', onFirstInput, { capture: true, passive: true });
+const PLAY_MIN = [1, 2, 5, 10, 15];
+let playMinNext = 0;
+setInterval(() => {
+  while (playMinNext < PLAY_MIN.length && performance.now() - T0 >= PLAY_MIN[playMinNext] * 60000) pf.ev('play_min', { m: PLAY_MIN[playMinNext++] });
+}, 5000);
 const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 600;
 if (firstVisit && matchMedia('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 if (mobile && settings.mode === '2p') settings.mode = 'cpu';
 const save = () => saveSettings(store, settings);
 const records = loadRecords(store);
+// 起動時に遅れていた保存（Playgama）があとから届いたら、進み・設定・戦績を読み直す（手元の既定値のまま次に保存して、前の保存を消さないように）
+pf.onLateLoad(() => {
+  progress = loadStory(store);
+  Object.assign(settings, loadSettings(store));
+  const rec = loadRecords(store);
+  for (const k of Object.keys(records)) delete records[k];
+  Object.assign(records, rec);
+  applyInputSettings();
+  if (screen === 'title' || screen === 'menu') renderContinue();
+});
 const calmOrLow = () => settings.reduceMotion || settings.effects === 'low';
 const charas = createCharas({
   onSay: (p, key, id) => match && audio.voice(p, id, key, humans.length === 0 || humans.includes(p)),
@@ -38,36 +88,25 @@ const charas = createCharas({
 });
 const renderer = createRenderer(canvas, { phys, charas });
 document.body.classList.toggle('mobile', mobile);
-if (mobile) $('titleNote').textContent = 'タップで はじまります';
+if (mobile) $('titleNote').dataset.i18n = 'title.noteTouch';
 
-const KIND_NAME = { tsunagu: 'つなぐ派', naraberu: 'ならべる派' };
-// 負けたときのひとこと（派ごと）
-const TIPS = {
-  tsunagu: [
-    'コツ: 予告が出たら、消して攻撃すると打ち消せる（相殺）',
-    'コツ: 3列目（組が出てくる列）は低く。ここが埋まると負け',
-    'コツ: 同じ色を縦に3つ置いてから、横に1つ足すと2連鎖を作りやすい',
-    'コツ: 予告が出ても3秒は降らない。その間に連鎖で打ち返そう',
-  ],
-  naraberu: [
-    'コツ: 予告が出たら、連鎖や4つ以上の同時消しで打ち消せる（相殺）',
-    'コツ: 消えたあと浮いている間に下へ差し込むと、連鎖がつながる',
-    'コツ: 天井に着いても3秒は持ちこたえる。あわてず消そう',
-    'コツ: 材料が少ないときは、せり上げてパネルを増やそう',
-  ],
-};
+const kindName = k => t(`faction.${k}`);
+// 負けたときのひとこと（派ごとに 4 つ。辞書の tip.<派>.0〜3）
+const TIP_COUNT = 4;
+const tipOf = kind => t(`tip.${kind}.${Math.floor(Math.random() * TIP_COUNT)}`);
 const REPEAT = { tsunagu: ['left', 'right'], naraberu: ['left', 'right', 'up', 'down'] };
-const LEVEL_NAMES = Object.keys(LEVELS);
+const LEVEL_NAMES = MENU_LEVELS;
+const levelName = n => t(`level.${n}`);
 // 段の説明（人の代わりで測った難しさに合わせる。docs/tsunagu-naraberu-balance.md の「人対CPU」）
-const LEVEL_DESC = {
-  かんたん: 'はじめての人に。ゆっくり考えるCPU',
-  やさしい: 'ルールに慣れてきたら',
-  ふつう: '連鎖が組めるようになったら',
-  つよい: '上級者向け。連鎖でしっかり攻めてくる',
-  おに: '腕に自信のある人に',
-};
+const levelDesc = n => t(`level.desc.${n}`);
+// 言語を変えたとき・起動時に、HTML の固定の文字と、app が書く文字を入れ直す
+function applyTexts() {
+  document.documentElement.lang = getLang();
+  applyDom();
+  $('btnMute').textContent = t(audio.muted ? 'bar.soundOff' : 'bar.soundOn');
+}
 
-function applyInputSettings() { input.setKeys(settings.keys); input.setTiming(settings.das, settings.arr); }
+function applyInputSettings() { input.setKeys(settings.keys); input.setTiming(settings.das, settings.arr); input.setPadMap(settings.pad); }
 function applyLook() {
   renderer.setCalm(settings.reduceMotion);
   charas.setCalm(settings.reduceMotion);
@@ -79,7 +118,7 @@ applyInputSettings();
 applyLook();
 
 let screen = 'loading';
-let match = null, ais = [null, null], humans = [0], labels = ['あなた', 'CPU'];
+let match = null, ais = [null, null], humans = [0], labels = [t('setup.you'), 'CPU'];
 let acc = 0, last = 0, countdown = 0, stats = null, pinchUntil = 0;
 let playChars = settings.chars.slice();   // 試合中のキャラ（おまかせを決めたあと）
 let starting = false;                     // VS 演出中・開始処理中（二重に始めない）
@@ -88,22 +127,31 @@ let ctrlBack = 'setup';                   // 操作の設定から戻る先
 let cancelRebind = null;                  // 操作の設定のキー割り当て待ちを取り消す（画面を出るとき）
 let tutTimer = 0;                         // あそびかたの「できた！」から次へ進むまでのタイマー
 let vsVoiceTimer = 0;                     // VS 画面の 2P の名乗り
+let story = null;                         // 物語の話の途中 {stage, phase: 'talk'|'tut'|'match'|'result', tries, busy, go}
+let stut = null;                          // 物語の遊び方の課題 {kind, steps, idx, done, events, locked, retryAt, lastInputAt, dev}
+let cpuMatchesDone = 0;                   // 物語の外で最後まで終えた試合（広告の区切りの判定）
+const hand = createHand($('hand'));
 
 // ---- 画面の切り替え ----
-const BACK = { menu: 'title', setup: 'menu', records: 'menu', options: 'menu', tutpick: 'menu' };
+const BACK = { menu: 'title', setup: 'menu', records: 'menu', options: 'menu', tutpick: 'menu', heroPick: 'menu' };
 function show(id) {
   if (id !== 'controls' && cancelRebind) cancelRebind();
   for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('on', el.id === id);
   screen = id || 'play';
   document.body.dataset.screen = screen;
   // 曲: 試合以外はタイトル曲、試合中は対戦曲（ピンチで切り替え）、結果はジングルだけ
-  if (['title', 'menu', 'setup', 'records', 'options', 'tutpick', 'controls'].includes(screen)) audio.bgm('title');
+  if (['title', 'menu', 'setup', 'records', 'options', 'tutpick', 'controls', 'story'].includes(screen)) audio.bgm('title');
   else if (screen === 'play' && !audio.bgmName) { pinchUntil = 0; audio.bgm('battle'); }
-  // 画面のいちばん大事なボタンにフォーカス（キーボード・パッドですぐ選べる）
+  if (screen !== 'play') hand.stop();
+  // 画面のいちばん大事なボタンにフォーカス（キーボード・パッドですぐ選べる）。会話は Enter/Space で次へ進むので、とばすには当てない
   const el = id && $(id);
-  if (el && !mobile) {
-    const primary = el.querySelector('.big, .mbtn, .ccard.sel, button');
-    if (primary) setTimeout(() => primary.focus({ preventScroll: true }), 30);
+  if (id === 'story') { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+  else if (el && !mobile) {
+    // 隠れているボタン（物語の結果の「もう一回」など）は飛ばし、見えている最初のボタンに当てる
+    setTimeout(() => {
+      const primary = [...el.querySelectorAll('.big, .mbtn, .ccard.sel, button')].find(b => !b.hidden && b.offsetParent !== null);
+      if (primary) primary.focus({ preventScroll: true });
+    }, 30);
   }
 }
 function back() {
@@ -115,8 +163,89 @@ function openScreen(id) {
   if (id === 'setup') renderSetup();
   if (id === 'records') ui.renderRecords($('recBody'), records, LEVEL_NAMES);
   if (id === 'options') ui.renderOptions($('optBody'), settings);
-  if (id === 'title') ui.renderTitleCast($('titleCast'));
+  if (id === 'title') { ui.renderTitleCast($('titleCast')); renderContinue(); }
+  if (id === 'menu') renderContinue();
   show(id);
+}
+// ---- 主人公を選ぶ（物語の入口。初めての人もここから）----
+function heroInfo() {
+  const out = {};
+  for (const r of ['hinata', 'rin']) {
+    const rp = progress.routes[r];
+    const n = Math.max(1, STORY[r].findIndex(s => s.id === rp.current) + 1);
+    out[r] = { n, done: rp.done, started: rp.cleared.length > 0 || n > 1 || progress.last === r };
+  }
+  return out;
+}
+function openHeroPick() {
+  clearTimeout(tutTimer); hand.stop();
+  ui.renderHeroPick($('heroCards'), heroInfo());
+  show('heroPick');
+  pf.ready();
+}
+$('heroCards').addEventListener('click', e => {
+  const c = e.target.closest('[data-hero]');
+  if (!c) return;
+  audio.ensure();
+  pf.ev('hero_pick', { hero: c.dataset.hero });
+  startStory(c.dataset.hero);
+});
+$('btnPickMenu').onclick = () => { audio.move(); openScreen('menu'); };
+
+// ---- 最後に触った入力（マウス・キー・指・コントローラー）: 遊び方の 1 行・手本・盤の下の操作の絵を合わせる ----
+let talkCtl = null;   // 会話の画面の「次へ・とばす」（コントローラーから押す）
+const curPadKind = () => padKind(input.pads[0] && input.pads[0].id);
+function setDevice(dev) {
+  if (lastDevice === dev) return;
+  lastDevice = dev;
+  if (dev !== 'mouse') mouse.cancel();
+  if (tut && screen === 'play') renderTutText();
+  updateCursor();
+}
+// メニューの「あそびかた」の文（課題ごと）
+function renderTutText() {
+  if (!tut) return;
+  const step = TUTORIALS[tut.kind][tut.idx];
+  const el = $('tutText');
+  if (lastDevice === 'pad') el.innerHTML = glyphHtml(step.textPad, curPadKind());
+  else el.textContent = lastDevice === 'mouse' ? step.textMouse : lastDevice === 'touch' && step.textMobile ? step.textMobile : step.text;
+}
+// 盤の上のマウスの形: つなぐ派は指し示す、ならべる派はつかむ（つかんでいる間はにぎる）
+function updateCursor() {
+  const play = !mobile && match && screen === 'play' && humans.length === 1 && lastDevice === 'mouse';
+  canvas.style.cursor = !play ? '' : match.players[0].kind === 'tsunagu' ? 'pointer' : drag && drag.active ? 'grabbing' : 'grab';
+}
+// 盤の外の下に、使っている入力の操作の絵（マウス・コントローラーのときだけ。盤の上には何も足さない）
+const ctlBarWanted = () => !mobile && screen === 'play' && !!match && humans.length === 1 && (lastDevice === 'mouse' || lastDevice === 'pad');
+function placeCtlBar() {
+  const bar = $('ctlBar');
+  const L = renderer.layout?.boards[0];
+  const show = ctlBarWanted() && L;
+  if (!show) { if (!bar.hidden) bar.hidden = true; return; }
+  const kind = match.players[0].kind;
+  const key = `ctl.${lastDevice}.${kind}`;
+  if (bar.dataset.key !== `${key}:${getLang()}:${curPadKind()}`) {
+    bar.dataset.key = `${key}:${getLang()}:${curPadKind()}`;
+    $('ctlHint').innerHTML = glyphHtml(t(key), curPadKind());
+  }
+  $('raiseBtn').hidden = !(kind === 'naraberu' && lastDevice === 'mouse');
+  bar.hidden = false;
+  // 自分の盤の真下（盤の下に空けた場所）に 1 行で。画面からはみ出さないように左右を寄せる
+  const r = canvas.getBoundingClientRect(), w = bar.offsetWidth;
+  const cx = r.left + L.X + L.s * 3;
+  bar.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)))}px`;
+  bar.style.top = `${Math.round(r.top + L.Y + L.s * 12 + 8)}px`;
+}
+addEventListener('gamepadconnected', () => { ui.toast(t('pad.connected'), 1400); setDevice('pad'); });
+
+// 題名の「つづきから（第 N 話）」とメニューの「ストーリー」の一言
+function renderContinue() {
+  const r = progress.last || 'hinata';
+  const started = !!progress.last && !progress.routes[r].done;   // M1 の保存（v1）から読み替えた人も last がある
+  const n = Math.max(1, STORY[r].findIndex(s => s.id === progress.routes[r].current) + 1);
+  $('btnContinue').hidden = !started;
+  $('btnContinue').textContent = t('title.continue', { n });
+  $('menuStorySub').textContent = started ? t('menu.story.cont', { n }) : t('menu.story.new');
 }
 
 // ---- 読み込み ----
@@ -129,29 +258,30 @@ async function boot() {
     ...ids.map(id => loadCharacter(id).then(step)),
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(step),
   ]), timeout]);
-  $('loadText').textContent = 'じゅんび完了';
-  openScreen('title');
+  $('loadText').textContent = t('load.ready');
+  if (freshStart) openHeroPick();
+  else { openScreen('title'); pf.ready(); }
 }
 
 // ---- キャラ選択 ----
 function renderSetup() {
   const practice = settings.mode === 'practice', cpu = settings.mode === 'cpu';
-  $('selTitle').textContent = practice ? 'れんしゅうするキャラ' : 'キャラをえらぶ';
+  $('selTitle').textContent = t(practice ? 'setup.titlePractice' : 'setup.title');
   ui.renderCards(document.querySelector('.cards[data-player="0"]'), { player: 0, selected: settings.chars[0] });
   ui.renderCards(document.querySelector('.cards[data-player="1"]'), { player: 1, selected: settings.chars[1], random: cpu && settings.oppRandom, showRandom: cpu });
-  $('levelChips').innerHTML = LEVEL_NAMES.map(n => `<button class="chip" data-set="level:0:${n}" type="button">${n}</button>`).join('');
+  $('levelChips').innerHTML = LEVEL_NAMES.map(n => `<button class="chip" data-set="level:0:${n}" type="button">${levelName(n)}</button>`).join('');
   for (const btn of document.querySelectorAll('#setup [data-set]')) {
     const [key, idx, val] = btn.dataset.set.split(':');
     if (key === 'level') btn.classList.toggle('sel', settings.level === val);
     if (key === 'hc') btn.classList.toggle('sel', String(settings.handicap[+idx]) === val);
   }
   $('levelRow').hidden = !cpu;
-  $('levelDesc').textContent = LEVEL_DESC[settings.level] || '';
+  $('levelDesc').textContent = LEVELS[settings.level] ? levelDesc(settings.level) : '';
   $('p2row').hidden = practice;
   $('hcRow').hidden = practice;
-  $('btnGo').textContent = practice ? 'れんしゅうスタート' : '対戦スタート';
-  $('p1label').textContent = cpu || practice ? 'あなた' : '1P';
-  $('p2label').textContent = cpu ? 'あいて' : '2P';
+  $('btnGo').textContent = t(practice ? 'setup.goPractice' : 'setup.go');
+  $('p1label').textContent = cpu || practice ? t('setup.you') : '1P';
+  $('p2label').textContent = cpu ? t('setup.opp') : '2P';
   $('keys2p').hidden = settings.mode !== '2p';
   $('keys1').hidden = mobile;
   $('keysTouch').hidden = !mobile;
@@ -179,6 +309,7 @@ for (const b of document.querySelectorAll('[data-menu]')) {
     audio.ensure(); audio.move();
     const m = b.dataset.menu;
     if (m === 'cpu' || m === '2p' || m === 'practice') { settings.mode = m; save(); openScreen('setup'); }
+    else if (m === 'story') openHeroPick();
     else if (m === 'tutorial') openScreen('tutpick');
     else openScreen(m);
   };
@@ -193,16 +324,23 @@ $('optBody').addEventListener('input', e => {
   if (!r) return;
   settings.volume[r.dataset.vol] = +r.value;
   r.nextElementSibling.textContent = r.value;
-  save(); applyLook();
+  applyLook();
 });
+$('optBody').addEventListener('change', e => { if (e.target.closest('[data-vol]')) save(); });
 $('optBody').addEventListener('click', e => {
+  const lg = e.target.closest('[data-lang]');
+  if (lg) {
+    setLang(lg.dataset.lang); store.setItem('tn-lang', getLang());
+    applyTexts(); audio.move(); ui.renderOptions($('optBody'), settings);
+    return;
+  }
   const o = e.target.closest('[data-opt]');
   if (!o) return;
   const [key, val] = o.dataset.opt.split(':');
   settings[key] = val === 'true' ? true : val === 'false' ? false : val;
   save(); applyLook(); audio.move(); ui.renderOptions($('optBody'), settings);
 });
-const controls = mountControls({ root: $('ctrlBody'), settings, save, onChange: applyInputSettings, mobile });
+const controls = mountControls({ root: $('ctrlBody'), settings, save, onChange: applyInputSettings, mobile, padKindNow: () => padKind(input.pads[0] && input.pads[0].id) });
 cancelRebind = () => controls.cancel();
 $('btnCtrl').onclick = () => { ctrlBack = 'setup'; controls.render(); show('controls'); };
 $('btnOptCtrl').onclick = () => { ctrlBack = 'options'; controls.render(); show('controls'); };
@@ -217,15 +355,24 @@ function goMenu() {
   audio.loadVoices(CHARACTERS.filter(c => hasVoice(c.id)).map(c => c.id));
   openScreen('menu');
 }
+$('btnContinue').onclick = e => { e.stopPropagation(); audio.ensure(); startStory(); };
 $('btnGo').onclick = () => { audio.ensure(); startFlow(); };
-$('btnAgain').onclick = () => { if (tut) return; rollOpponent(); startMatch(); };
-$('btnSetup').onclick = () => openScreen('setup');
-$('btnMenu').onclick = () => { match = null; openScreen('menu'); };
+$('btnAgain').onclick = async () => { if (tut || adWaiting) return; await adBreak('again'); rollOpponent(); startMatch(); };
+$('btnSetup').onclick = async () => { if (adWaiting) return; await adBreak('setup'); openScreen('setup'); };
+$('btnMenu').onclick = async () => { if (adWaiting) return; await adBreak('menu'); quitToMenu(); };
+$('btnStoryNext').onclick = () => storyNext();
+$('btnStoryRetry').onclick = () => storyRetry();
+$('btnStorySkip').onclick = () => storySkip();
 $('btnResume').onclick = () => resume();
-$('btnRetry').onclick = () => { if (tut) startTutStep(); else startMatch(); };
+$('btnRetry').onclick = () => {
+  if (stut) startStoryStep();
+  else if (story && story.phase === 'match') runStoryMatch();
+  else if (tut) startTutStep();
+  else startMatch();
+};
 $('btnQuit').onclick = () => quitToMenu();
-$('btnMute').onclick = () => { audio.ensure(); $('btnMute').textContent = audio.toggle() ? '音 OFF' : '音 ON'; };
-$('btnMute').textContent = audio.muted ? '音 OFF' : '音 ON';
+$('btnMute').onclick = () => { audio.ensure(); $('btnMute').textContent = t(audio.toggle() ? 'bar.soundOff' : 'bar.soundOn'); };
+applyTexts();
 $('btnPause').onclick = () => { if (screen === 'play') pause(); else if (screen === 'pause') resume(); };
 $('btnHelp').onclick = () => { if (screen === 'play') pause(); $('help').classList.toggle('on'); };
 $('help').onclick = () => $('help').classList.remove('on');
@@ -237,10 +384,235 @@ $('btnTutSkip').onclick = () => tut && nextTutStep();
 $('btnTutQuit').onclick = () => quitToMenu();
 
 function quitToMenu() {
-  clearTimeout(tutTimer); clearTimeout(vsVoiceTimer); audio.stopVoices();
-  match = null; tut = null; starting = false;
+  clearTimeout(tutTimer); clearTimeout(vsVoiceTimer); clearTimeout(vsTimer); audio.stopVoices();
+  match = null; tut = null; starting = false; story = null; stut = null;
+  hand.stop(); $('tutLine').hidden = true;
   $('practiceBar').hidden = true; $('tutBar').hidden = true;
+  setResultMode(null);
   openScreen('menu');
+}
+
+// 広告の区切り: 結果のあとのボタンを押した瞬間だけ。物語の 1 話を勝ち終えるまで（物語の外では試合を 1 回終えるまで）は呼ばない。
+// 間隔と回数は Bridge が決める（自分で時計や回数を数えない）。広告が閉じるまで待ってから次の場面へ（広告の裏で試合を始めない）
+let adWaiting = false;
+async function adBreak(place) {
+  if (!firstStageCleared(progress) && cpuMatchesDone === 0) return;
+  if (story) {
+    const st = story.stage, first = STORY[st.route][0];
+    if (st.id === first.id && !progress.routes[st.route].cleared.includes(first.id)) return;
+  }
+  if (adWaiting) return;
+  adWaiting = true;
+  try {
+    const r = await pf.interstitial(place);
+    if (r && r.shown) pf.ev('ad', { place });
+  } finally { adWaiting = false; }
+}
+
+// ---- 物語 ----
+// 流れ: 会話（intro）→ 遊び方の課題（1 話だけ）→ 会話（preMatch）→ 試合 → 結果 →「つぎへ」で会話（outroWin）→ 次の話
+const storyLabels = st => [CHAR[st.hero].name, CHAR[st.opp].name];
+async function talk(lines, part) {
+  if (!story || !lines || !lines.length) return 'done';
+  const st = story.stage;
+  show('story');
+  const skipBtn = $('story').querySelector('.stskip');
+  if (lastDevice === 'pad') skipBtn.innerHTML = glyphHtml(`{Y} ${t('common.skip')}`, curPadKind());
+  else skipBtn.textContent = t('common.skip');
+  const how = await playScene($('story'), lines, { left: st.hero, right: st.opp, onLine: () => pf.ready(), bind: c => { talkCtl = c; }, onKey: () => setDevice('key') });
+  if (how === 'skipped' && story && story.stage === st) pf.ev('talk_skip', { id: st.id, part });
+  return how;
+}
+async function startStory(route = progress.last || 'hinata', id = progress.routes[route].current) {
+  const st = stageById(id) || STORY[route][0];
+  clearTimeout(tutTimer); clearTimeout(vsTimer); hand.stop(); audio.stopVoices();
+  match = null; tut = null; stut = null; starting = false;
+  $('practiceBar').hidden = true; $('tutBar').hidden = true; $('tutLine').hidden = true;
+  progress = startStage(progress, st.route, st.id); saveStory(store, progress);
+  const me = { stage: st, phase: 'talk', tries: 0, busy: true, go: null };
+  story = me;
+  audio.loadVoices([st.hero, st.opp].filter(hasVoice));
+  await talk(st.intro, 'intro');
+  if (story !== me) return;   // 会話の途中でメニューへ戻った
+  if (st.tutorial) startStoryTutorial(); else afterTutorial();
+}
+async function afterTutorial() {
+  const me = story;
+  await talk(me.stage.preMatch, 'pre');
+  if (story !== me) return;
+  runStoryMatch();
+}
+
+// 遊び方の課題（遊びながら覚える）。盤の外に 1 行、あとは手本の手と落ちる場所の影
+function startStoryTutorial() {
+  story.phase = 'tut';
+  const kind = story.stage.tutorial;
+  stut = { kind, steps: STORY_TUTORIAL[kind], idx: 0 };
+  startStoryStep();
+}
+function startStoryStep() {
+  clearTimeout(tutTimer);
+  const st = stut.steps[stut.idx], sg = story.stage;
+  const cfg = storyTutorialCfg(CFG, st);
+  const seed = 11 + stut.idx;
+  match = st.showcase ? createShowcase({ cfg, kind: stut.kind, oppKind: sg.oppKind, seed, setup: st.setup }) : createPractice({ cfg, kind: stut.kind, seed, setup: st.setup });
+  Object.assign(stut, { events: [], done: false, locked: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), dev: null });
+  const ids = st.showcase ? [sg.hero, sg.opp] : [sg.hero, null];
+  ais = st.showcase ? [null, null] : [null];
+  labels = st.showcase ? storyLabels(sg) : [CHAR[sg.hero].name];
+  humans = [0]; playChars = ids;
+  const keep = stut;
+  beginPlay(ids, 0, false, { keepScene: screen === 'play' });
+  stut = keep;
+  $('practiceBar').hidden = true; $('tutBar').hidden = true;
+  refreshStoryHelp();
+  pf.ev('tut', { stage: sg.id, step: st.id, s: 'show' });
+}
+// 盤の外の 1 行と手本の手を、最後に触った入力（マウス・キー・指）に合わせて出し直す
+function refreshStoryHelp() {
+  if (!stut) return;
+  const st = stut.steps[stut.idx];
+  stut.dev = lastDevice;
+  if (lastDevice === 'pad') $('tutLine').innerHTML = glyphHtml(t(`${st.line}.pad`), curPadKind());
+  else $('tutLine').textContent = t(`${st.line}.${lastDevice}`);
+  $('tutLine').hidden = false;
+  if (!stut.done) hand.play(st.demo, lastDevice, handWhere, { padLabel: n => glyphText(n, curPadKind()) });
+}
+function handWhere(col, row) {
+  const L = renderer.layout?.boards[0];
+  if (!L) return null;
+  const r = canvas.getBoundingClientRect();
+  // ならべる派の盤はせり上がった分だけ上に描かれる
+  const rise = match && match.players[0].kind === 'naraberu' ? match.players[0].board.rise || 0 : 0;
+  return { x: r.left + L.X + (col + 0.5) * L.s, y: r.top + L.Y + (row - 0.5 - rise) * L.s };
+}
+function checkStoryTut(ev, humanInput) {
+  if (!stut || stut.done) return;
+  const now = performance.now();
+  if (humanInput) { stut.lastInputAt = now; if (hand.playing) hand.stop(); }
+  else if (!hand.playing && now - stut.lastInputAt > 6000) refreshStoryHelp();   // 6 秒さわらなければ、もう一度見せる
+  if (stut.dev !== lastDevice) refreshStoryHelp();
+  stut.events.push(...ev);
+  const st = stut.steps[stut.idx], b = match.players[0].board;
+  if (st.goal(b, stut.events)) { storyStepDone(st); return; }
+  // 置いたのに達成していない: 盤が落ち着いて次の組が出たら、何も言わずに同じ課題をやり直す（手本ももう一度）
+  if (ev.some(e => e.type === 'lock' && e.p === 0)) stut.locked = true;
+  if (stut.locked && !stut.retryAt && b.phase === 'fall' && b.piece) stut.retryAt = now + 450;
+  if (stut.kind === 'naraberu' && ev.some(e => e.type === 'swap' && e.p === 0)) stut.lastSwapAt = now;
+  if (stut.kind === 'naraberu' && stut.lastSwapAt && !stut.retryAt && now - stut.lastSwapAt > 2000 && !b.S.some(v => v)) stut.retryAt = now;
+  if (stut.retryAt && now >= stut.retryAt) startStoryStep();
+}
+function storyStepDone(st) {
+  stut.done = true;
+  hand.stop();
+  pf.ev('tut', { stage: story.stage.id, step: st.id, s: 'done' });
+  const f = $('okFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  audio.move();
+  const keep = stut;
+  // 大連鎖は、相手におじゃまが降り切るまで見せてから
+  tutTimer = setTimeout(() => {
+    if (stut !== keep) return;
+    stut.idx++;
+    if (stut.idx < stut.steps.length) { startStoryStep(); return; }
+    stut = null; $('tutLine').hidden = true; hand.stop();
+    match = null;
+    afterTutorial();
+  }, st.showcase ? 2800 : 900);
+}
+
+// 試合。2 回負けたら相手の攻撃を 1 段弱く（手加減）、s1 は VS を出さずに よーい だけ
+function runStoryMatch() {
+  const st = story.stage;
+  clearTimeout(vsTimer);
+  story.phase = 'match'; story.tries++; story.busy = false;
+  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+  const assist = assistFor(progress, st.route, st.id);
+  match = createMatch({ cfg: CFG, kinds: [st.heroKind, st.oppKind], seeds: [seed, seed + 7919], handicap: [0, -assist], cpuAtk: [1, cpuAtkOf(st.oppKind, st.level)], setups: [st.setup || null, null] });
+  ais = [null, makeAI(st.oppKind, st.level, seed)];
+  labels = storyLabels(st);
+  humans = [0]; playChars = [st.hero, st.opp];
+  story.matchAt = performance.now();
+  pf.ev('stage_start', { id: st.id, try: story.tries, assist });
+  const me = story;
+  let went = false;
+  const go = () => {
+    if (went || story !== me) return;
+    went = true; me.go = null; clearTimeout(vsTimer);
+    beginPlay(playChars, 1.6, false);
+    if (assist) ui.toast(t('story.assist'), 1800);
+  };
+  if (st.id === STORY[st.route][0].id) { go(); return; }
+  me.go = go;
+  ui.setupVS(playChars, [t('setup.you'), 'CPU']);
+  show('vs');
+  audio.voice(0, st.hero, 'select');
+  vsTimer = setTimeout(go, settings.reduceMotion ? 900 : 2300);
+}
+const vsGo = () => (story && story.go ? story.go() : startMatch());
+
+function finishStage(r) {
+  const st = story.stage;
+  const res = r.winner === 0 ? 'win' : r.winner === 1 ? 'lose' : 'draw';
+  const sec = Math.round(r.frames / 60);
+  progress = recordStage(progress, st.route, st.id, res); saveStory(store, progress);
+  pf.ev('stage_end', { id: st.id, res, sec, try: story.tries });
+  story.phase = 'result'; story.busy = false;
+  if (res === 'win') audio.win(); else audio.lose();
+  charas.finish(match, performance.now() / 1000);
+  const w = r.winner === -1 ? null : r.winner;
+  ui.renderResult({
+    title: t(res === 'win' ? 'story.win' : res === 'draw' ? 'result.draw' : 'story.lose'), best: [], statsHtml: statsHtmlOf(r),
+    win: w === null ? { id: playChars[0], expr: 'normal' } : { id: playChars[w], expr: 'win' },
+    lose: w === null ? { id: playChars[1], expr: 'normal' } : { id: playChars[1 - w], expr: 'lose' },
+  });
+  setResultMode('story', res);
+  setTimeout(() => { if (story && story.phase === 'result') show('result'); }, 900);
+}
+// 結果の画面のボタン: 物語（勝ち→つぎへ、負け→コツ・もう一回・3 回負けたら とばす）と、ふつうの対戦
+function setResultMode(mode, res) {
+  const isStory = mode === 'story';
+  $('btnAgain').hidden = isStory; $('btnSetup').hidden = isStory;
+  $('btnStoryNext').hidden = !(isStory && res === 'win');
+  $('btnStoryRetry').hidden = !(isStory && res !== 'win');
+  $('btnStorySkip').hidden = !(isStory && res !== 'win' && canSkip(progress, story.stage.route, story.stage.id));
+  $('resultTip').hidden = !(isStory && res !== 'win');
+  if (isStory && res !== 'win') $('resultTip').textContent = t(story.stage.tipsKey);
+}
+async function storyNext() {
+  if (!story || story.busy || story.phase !== 'result') return;
+  story.busy = true;
+  const me = story, st = me.stage;
+  await adBreak('stage_next');
+  if (story !== me) return;
+  await talk(st.outroWin, 'win');
+  if (story !== me) return;
+  goNextStage(st.id);
+}
+function goNextStage(id) {
+  const route = routeOf(id), next = nextStageId(route, id);
+  if (next) { startStory(route, next); return; }
+  // M2a はここまで（3 話のあと。終章は M2c）。主人公を選ぶ画面へ戻り、もう一人の物語を勧める
+  quitToMenu();
+  openHeroPick();
+  ui.toast(t('story.m2end'), 3600);
+}
+async function storyRetry() {
+  if (!story || story.busy || story.phase !== 'result') return;
+  story.busy = true;
+  const me = story;
+  await adBreak('stage_retry');
+  if (story !== me) return;
+  runStoryMatch();
+}
+async function storySkip() {
+  if (!story || story.busy || story.phase !== 'result') return;
+  story.busy = true;
+  const me = story, id = story.stage.id;
+  progress = skipStage(progress, story.stage.route, id); saveStory(store, progress);
+  pf.ev('stage_skip', { id });
+  await adBreak('stage_skip');
+  if (story !== me) return;
+  goNextStage(id);
 }
 
 // CPU戦の相手が「おまかせ」なら、試合ごとに選び直す
@@ -257,7 +629,7 @@ function startFlow() {
   playChars = settings.chars.slice();
   rollOpponent();
   const cpu = settings.mode === 'cpu';
-  ui.setupVS(playChars, cpu ? ['あなた', 'CPU'] : ['1P', '2P']);
+  ui.setupVS(playChars, cpu ? [t('setup.you'), 'CPU'] : ['1P', '2P']);
   show('vs');
   audio.voice(0, playChars[0], 'select');
   clearTimeout(vsVoiceTimer);
@@ -265,7 +637,7 @@ function startFlow() {
   clearTimeout(vsTimer);
   vsTimer = setTimeout(() => startMatch(), settings.reduceMotion ? 900 : 2300);
 }
-$('vs').addEventListener('click', () => { if (screen === 'vs') startMatch(); });
+$('vs').addEventListener('click', () => { if (screen === 'vs') vsGo(); });
 
 function startMatch(demo = false, seedFix = null) {
   clearTimeout(vsTimer);
@@ -282,11 +654,11 @@ function startMatch(demo = false, seedFix = null) {
   if (practice) {
     match = createPractice({ cfg: CFG, kind: kinds[0], seed });
     ais = [null];
-    labels = ['あなた'];
+    labels = [t('setup.you')];
   } else {
     const cpuAtk = [demo ? cpuAtkOf(kinds[0], settings.level) : 1, cpu ? cpuAtkOf(kinds[1], settings.level) : 1];
     match = createMatch({ cfg: CFG, kinds, seeds: [seed, seed + 7919], handicap: settings.handicap.slice(), cpuAtk });
-    labels = demo ? ['CPU', 'CPU'] : cpu ? ['あなた', 'CPU'] : ['1P', '2P'];
+    labels = demo ? ['CPU', 'CPU'] : cpu ? [t('setup.you'), 'CPU'] : ['1P', '2P'];
     ais = [demo ? makeAI(kinds[0], settings.level, seed + 1) : null, cpu ? makeAI(kinds[1], settings.level, seed) : null];
   }
   humans = demo ? [] : cpu ? [0] : [0, 1];
@@ -294,20 +666,24 @@ function startMatch(demo = false, seedFix = null) {
   $('practiceBar').hidden = !practice;
 }
 
-function beginPlay(ids, cd, twoP) {
+function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
   clearTimeout(vsVoiceTimer); audio.stopVoices();
   applyInputSettings();
   input.setMode(twoP);
   stats = [{ maxChain: 0 }, { maxChain: 0 }];
   countdown = cd;
-  drag = null; gesture = null;
+  drag = null; gesture = null; mouse.cancel(); raiseHold.clear();
   input.reset();
   acc = 0; last = performance.now();
   phys.reset(); charas.reset(); charas.setChars(ids); audio.loadVoices(ids.filter(id => id && hasVoice(id)));
-  charas.start(performance.now() / 1000 + 0.4);
-  audio.bgm(null); audio.bgm('battle'); pinchUntil = 0;
+  if (!keepScene) {
+    charas.start(performance.now() / 1000 + 0.4);
+    audio.bgm(null); audio.bgm('battle');
+  } else if (!audio.bgmName) audio.bgm('battle');
+  pinchUntil = 0;
   show(null);
   setupTouch();
+  updateCursor();   // 盤の上のマウスの形（つなぐ派は指す・ならべる派はつかむ）を、始まった時点で合わせる
 }
 
 function makeAI(kind, level, seed) {
@@ -329,20 +705,20 @@ function startTutStep() {
   const step = TUTORIALS[tut.kind][tut.idx];
   tut.events = []; tut.done = false;
   match = createPractice({ cfg: tutorialCfg(CFG, tut.kind, step), kind: tut.kind, seed: 7 + tut.idx, setup: step.setup, pending: step.pending || 0 });
-  ais = [null]; labels = ['あなた']; humans = [0];
+  ais = [null]; labels = [t('setup.you')]; humans = [0];
   playChars = [tut.id, null];
-  const t = tut;
+  const keep = tut;
   beginPlay([tut.id, null], 0, false);
-  tut = t;
+  tut = keep;
   $('practiceBar').hidden = true;
   $('tutBar').hidden = false;
-  $('tutStep').textContent = `あそびかた（${KIND_NAME[tut.kind]}）${tut.idx + 1} / ${TUTORIALS[tut.kind].length}：${step.title}`;
-  $('tutText').textContent = mobile && step.textMobile ? step.textMobile : step.text;
+  $('tutStep').textContent = t('tut.step', { faction: kindName(tut.kind), n: tut.idx + 1, total: TUTORIALS[tut.kind].length, title: step.title });
+  renderTutText();
 }
 function nextTutStep() {
   tut.idx++;
   if (tut.idx >= TUTORIALS[tut.kind].length) {
-    ui.toast('あそびかた クリア！', 1600);
+    ui.toast(t('tut.clear'), 1600);
     audio.win();
     clearTimeout(tutTimer);
     tutTimer = setTimeout(() => quitToMenu(), 1700);
@@ -357,7 +733,7 @@ function checkTutorial(ev) {
   const step = TUTORIALS[tut.kind][tut.idx];
   if (step.goal(match.players[0].board, tut.events)) {
     tut.done = true;
-    ui.toast('できた！');
+    ui.toast(t('tut.done'));
     audio.move();
     clearTimeout(tutTimer);
     tutTimer = setTimeout(() => { if (tut) nextTutStep(); }, 1400);
@@ -368,12 +744,14 @@ addEventListener('keydown', e => {
   if (e.repeat && ['Escape', 'KeyP', 'Enter'].includes(e.code)) return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Quote', 'Semicolon'].includes(e.code) && screen === 'play') e.preventDefault();
   audio.ensure();
+  // キーを押したら、マウスの狙いは捨てる（最後に触った入力が勝つ）
+  mouse.cancel(); setDevice('key');
   const pauseKey = e.code === 'Escape' || (e.code === 'KeyP' && !keyBound('KeyP'));
   if (screen === 'play') { if (pauseKey) pause(); return; }
   if (screen === 'pause' && pauseKey) { resume(); return; }
   if (screen === 'loading') return;
   if (screen === 'title') { if (!/^(Shift|Control|Alt|Meta|Tab|CapsLock|F\d+$)/.test(e.code)) goMenu(); return; }
-  if (screen === 'vs') { if (['Enter', 'Space', 'Escape'].includes(e.code)) startMatch(); return; }
+  if (screen === 'vs') { if (['Enter', 'Space', 'Escape'].includes(e.code)) vsGo(); return; }
   if (screen === 'controls' && controls.waiting) return;
   // メニュー類: 矢印で選び、Enter/Space で決定（ボタンの標準動作）、Escape で戻る
   const root = $(screen);
@@ -383,40 +761,66 @@ addEventListener('keydown', e => {
   if (dir && !(document.activeElement && document.activeElement.type === 'range' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight'))) { e.preventDefault(); ui.moveFocus(root, dir); }
 });
 addEventListener('blur', () => { if (screen === 'play') pause(); });
+// 場の一時停止（広告・タブを隠した）: 試合中なら止め、音も止める。戻ったら音だけ再開（試合は「つづける」で）
+pf.onPause(paused => {
+  if (paused) { if (screen === 'play') pause(); audio.suspend(); } else audio.resumeCtx();
+});
 // そのキーが操作に割り当てられているか（割り当てたキーは一時停止に使わない）
 function keyBound(code) { return ['p1', 'p2'].some(p => Object.values(settings.keys[p]).some(list => list.includes(code))); }
 
-// ゲームパッドでメニューを操作する（十字キーで選ぶ・A で決定・B で戻る・Start で決定）
+// ゲームパッドでメニューを操作する（十字キー・スティックで選ぶ・A か Start で決定・B で戻る）。
+// メニューのボタンは割り当てに関係なく固定（割り当てを変えてもメニューから出られなくならないように）
 function padMenu() {
   if (screen === 'play' || screen === 'loading') return;
   input.pollPads(() => (navigator.getGamepads ? navigator.getGamepads() : []));
-  const pr = n => input.padPressed(0, n) || input.padPressed(1, n);
+  const m = n => input.padMenu(n);
   const root = $(screen);
-  if (screen === 'title' && (pr('a') || pr('pause'))) goMenu();
-  else if (screen === 'vs' && (pr('a') || pr('pause'))) startMatch();
-  else if (screen === 'pause' && pr('pause')) resume();
+  if (screen === 'story') {
+    if (talkCtl && input.padRawPressed(0)) talkCtl.next();
+    else if (talkCtl && input.padRawPressed(3)) talkCtl.skip();
+    input.endFrame();
+    return;
+  }
+  // 割り当て待ちの間は、押したボタンを割り当てに使う（メニューは動かさない）
+  if (screen === 'controls' && controls.waiting) { input.endFrame(); return; }
+  if (screen === 'title' && m('ok')) goMenu();
+  else if (screen === 'vs' && m('ok')) vsGo();
+  else if (screen === 'pause' && input.padRawPressed(9)) resume();
   else if (root) {
     const f0 = document.activeElement;
-    if (f0 && f0.type === 'range' && root.contains(f0) && (pr('left') || pr('right'))) {
-      f0.value = String(+f0.value + (pr('right') ? 1 : -1) * (+f0.step || 1));
+    if (f0 && f0.type === 'range' && root.contains(f0) && (m('left') || m('right'))) {
+      f0.value = String(+f0.value + (m('right') ? 1 : -1) * (+f0.step || 1));
       f0.dispatchEvent(new Event('input', { bubbles: true }));
+      f0.dispatchEvent(new Event('change', { bubbles: true }));
     } else {
-      if (pr('up') || pr('left')) ui.moveFocus(root, -1);
-      if (pr('down') || pr('right')) ui.moveFocus(root, 1);
+      if (m('up') || m('left')) ui.moveFocus(root, -1);
+      if (m('down') || m('right')) ui.moveFocus(root, 1);
     }
-    if (pr('a') || pr('pause')) { const f = document.activeElement; if (f && root.contains(f)) f.click(); }
-    if (pr('b')) back();
+    if (m('ok')) { const f = document.activeElement; if (f && root.contains(f)) f.click(); }
+    if (m('back')) back();
   }
   input.endFrame();
 }
 
+// 結果の画面の成績（両方の盤）
+function statsHtmlOf(r) {
+  const sec = Math.round(r.frames / 60);
+  return match.players.map((p, i) => `
+    <div class="stat"><b>${labels[i] === CHAR[playChars[i]].name ? t('stat.headSolo', { name: labels[i], faction: kindName(p.kind) }) : t('stat.head', { label: labels[i], name: CHAR[playChars[i]].name, faction: kindName(p.kind) })}</b>
+    <span>${t('stat.chain', { n: stats[i].maxChain })}</span><span>${t('stat.sent', { n: Math.round(p.sent) })}</span><span>${t('stat.offsets', { n: stats[i].offsets || 0 })}</span></div>`).join('')
+    + `<div class="stat time">${t('stat.time', { m: Math.floor(sec / 60), s: sec % 60 })}</div>`;
+}
+
 function finish() {
+  if (story && story.phase === 'match') { finishStage(match.result); return; }
   const r = match.result;
   const cpu = settings.mode === 'cpu';
+  cpuMatchesDone++;
+  setResultMode(null);
   let title;
-  if (r.winner === -1) title = '引き分け';
-  else if (cpu) title = r.winner === 0 ? 'あなたの勝ち！' : 'CPUの勝ち…';
-  else title = `${labels[r.winner]}（${CHAR[playChars[r.winner]].name}）の勝ち！`;
+  if (r.winner === -1) title = t('result.draw');
+  else if (cpu) title = t(r.winner === 0 ? 'result.youWin' : 'result.cpuWin');
+  else title = t('result.pWin', { label: labels[r.winner], name: CHAR[playChars[r.winner]].name });
   if (cpu && r.winner === 0) audio.win(); else if (cpu && r.winner === 1) audio.lose(); else audio.win();
   charas.finish(match, performance.now() / 1000);
   // 戦績
@@ -424,20 +828,16 @@ function finish() {
   const best = recordResult(records, { mode: settings.mode, level: settings.level, chars: playChars, result, maxChain: stats[0].maxChain, attack: match.players[0].sent });
   saveRecords(store, records);
   const badges = [];
-  if (best.newBestChain) badges.push(`最大連鎖 更新！ ${stats[0].maxChain}れんさ`);
-  if (best.newBestAttack) badges.push(`最大攻撃 更新！ ${Math.round(match.players[0].sent)}`);
+  if (best.newBestChain) badges.push(t('badge.chain', { n: stats[0].maxChain }));
+  if (best.newBestAttack) badges.push(t('badge.attack', { n: Math.round(match.players[0].sent) }));
   // CPU戦: 勝ったら次の段へ、負けたらひとことのコツ
   if (cpu && r.winner === 0) {
     const next = LEVEL_NAMES[LEVEL_NAMES.indexOf(settings.level) + 1];
-    if (next) badges.push(`次は「${next}」に挑戦してみよう`);
+    if (next) badges.push(t('badge.next', { level: levelName(next) }));
   } else if (cpu && r.winner === 1) {
-    badges.push(TIPS[match.players[0].kind][Math.floor(Math.random() * TIPS[match.players[0].kind].length)]);
+    badges.push(tipOf(match.players[0].kind));
   }
-  const sec = Math.round(r.frames / 60);
-  const statsHtml = match.players.map((p, i) => `
-    <div class="stat"><b>${labels[i]}・${CHAR[playChars[i]].name}（${KIND_NAME[p.kind]}）</b>
-    <span>最大 ${stats[i].maxChain} れんさ</span><span>送った攻撃 ${Math.round(p.sent)}</span><span>そうさい ${stats[i].offsets || 0} 回</span></div>`).join('')
-    + `<div class="stat time">試合時間 ${Math.floor(sec / 60)}分${sec % 60}秒</div>`;
+  const statsHtml = statsHtmlOf(r);
   const w = r.winner === -1 ? null : r.winner;
   ui.renderResult({
     title, best: badges, statsHtml,
@@ -465,17 +865,62 @@ for (const btn of document.querySelectorAll('[data-pad]')) {
   btn.addEventListener('pointerleave', up);
 }
 let drag = null, gesture = null;
+// ---- マウス（パソコン）: つなぐ派は、マウスの横の位置で組が列を追い、左クリックで落とす。右クリック・ホイール・組の上のクリックで回す ----
+const mouse = createTsunaguMouse();
+let lastDevice = mobile ? 'touch' : 'mouse';   // 最後に触った入力（遊び方の 1 行と手本の手を合わせる）
+const mouseOn = () => !mobile && match && screen === 'play' && humans.length === 1 && humans[0] === 0 && match.players[0].kind === 'tsunagu';
+// マウスの位置 → 自分の盤のマス（x: 列、y: 行。盤の外なら null）
+function tsunaguCellAt(e) {
+  const L = renderer.layout?.boards[0];
+  if (!L) return null;
+  const r = canvas.getBoundingClientRect();
+  const px = e.clientX - r.left - L.X, py = e.clientY - r.top - L.Y;
+  if (px < -L.s * 0.5 || px > L.s * 6.5 || py < -L.s * 1.5 || py > L.s * 12) return null;
+  return { x: Math.floor(px / L.s), y: Math.floor(py / L.s) + 1 };
+}
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || !mouseOn()) return;
+  const c = tsunaguCellAt(e);
+  if (c) { mouse.aim(c.x); setDevice('mouse'); }
+});
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse') { setDevice(mobile ? 'touch' : 'mouse'); return; }
+  setDevice('mouse');
+  if (!mouseOn()) return;
+  const c = tsunaguCellAt(e);
+  if (!c) return;
+  audio.ensure();
+  e.preventDefault();
+  if (e.button === 2) { mouse.rotate('b'); return; }
+  if (e.button !== 0) return;
+  const p = match.players[0].board.piece;
+  const onPiece = p && [[p.x, p.y], [p.x + [0, 1, 0, -1][p.rot], p.y + [-1, 0, 1, 0][p.rot]]].some(([x, y]) => x === c.x && y === c.y);
+  if (onPiece) mouse.rotate('b');
+  else { mouse.aim(c.x); mouse.drop(); }
+});
+canvas.addEventListener('contextmenu', e => { if (match && screen === 'play') e.preventDefault(); });
+let wheelAt = 0;
+canvas.addEventListener('wheel', e => {
+  if (!mouseOn()) return;
+  e.preventDefault();
+  if (e.timeStamp - wheelAt < 120 || !e.deltaY) return; // トラックパッドの細かい回転で回りすぎない
+  wheelAt = e.timeStamp;
+  mouse.rotate(e.deltaY < 0 ? 'a' : 'b');
+  setDevice('mouse');
+}, { passive: false });
 // 振動（設定でオフ可）: 入れ替え・消去・おじゃま着地で短く
 function buzz(ev) {
-  if (!settings.vibrate || !navigator.vibrate || !mobile) return;
-  let ms = 0;
+  if (!settings.vibrate) return;
+  let ms = 0, pad = 0;
   for (const e of ev) {
     if (!humans.includes(e.p)) continue;
-    if (e.type === 'garbage') ms = Math.max(ms, 30);
-    else if (e.type === 'pop') ms = Math.max(ms, 15);
+    if (e.type === 'garbage') { ms = Math.max(ms, 30); pad = Math.max(pad, 0.7); }
+    else if (e.type === 'pop') { ms = Math.max(ms, 15); if (e.chain >= 3) pad = Math.max(pad, 0.45); }
     else if (e.type === 'swap') ms = Math.max(ms, 8);
   }
-  if (ms) try { navigator.vibrate(ms); } catch { /* 振動できない端末 */ }
+  if (ms && mobile && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* 振動できない端末 */ }
+  // コントローラー: 大きな連鎖とおじゃまが降ったときだけ（コントローラーで遊んでいるとき）
+  if (pad && lastDevice === 'pad') input.rumble(0, pad > 0.6 ? 160 : 90, pad);
 }
 function cellAt(e) {
   const L = renderer.layout?.boards[0];
@@ -503,14 +948,74 @@ canvas.addEventListener('pointerup', e => { if (gesture) { const r = canvas.getB
 canvas.addEventListener('pointercancel', () => gesture && gesture.cancel());
 canvas.addEventListener('pointerdown', e => {
   if (!match || screen !== 'play' || match.players[0].kind !== 'naraberu') return;
+  if (e.pointerType === 'mouse' && humans.length === 1) return;   // 1 人で遊ぶときのマウスは下の onMouseButtons で
   const c = cellAt(e);
   if (!c) return;
   audio.ensure();
+  grabAt(c, e.pointerId);
+});
+// ブロックをつかむ（つかんだまま動かした列まで運ぶ）
+function grabAt(c, pointerId) {
   const b = match.players[0].board;
   b.cursor = { x: Math.min(4, c.x), y: c.y };
   drag = { col: c.x, y: c.y, rc: b.riseCount, c: b.C[c.y * 6 + c.x], target: c.x, pending: null, active: true };
-  try { canvas.setPointerCapture(e.pointerId); } catch { /* 指を追えない環境でも操作は続ける */ }
-});
+  try { canvas.setPointerCapture(pointerId); } catch { /* 指を追えない環境でも操作は続ける */ }
+  updateCursor();
+}
+// ならべる派のマウス（1 人で遊ぶとき）: 左で境目を押して離すと入れ替え、境目から動かすとつかんで運ぶ、ブロックの上で押すとつかむ、右を押している間せり上げ。
+// 2 つ目に押した・離したボタン（左を押したまま右など）は pointerdown/up ではなく pointermove で来るので、buttons の変化で見る
+const naraberuMouseOn = () => !mobile && match && screen === 'play' && humans.length === 1 && humans[0] === 0 && match.players[0].kind === 'naraberu';
+let mouseBtns = 0, borderPress = null;   // borderPress: 境目で押して、入れ替えかつかむかをまだ決めていない
+function naraberuLeftDown(e) {
+  const L = renderer.layout?.boards[0];
+  if (!L) return;
+  const r = canvas.getBoundingClientRect(), bd = match.players[0].board;
+  const hit = startNaraberuPointer(e.clientX - r.left - L.X, e.clientY - r.top - L.Y + bd.rise * L.s, L.s);
+  if (!hit) return;
+  audio.ensure();
+  if (hit.swapAt) { borderPress = { x0: e.clientX, x: hit.swapAt.x, row: hit.swapAt.row, rc: bd.riseCount }; return; }
+  const c = cellAt(e);
+  if (c) grabAt(c, e.pointerId);
+}
+// 境目から動かした: 動かした向きと反対側のブロックをつかむ（右へ動かしたら左のブロックを右へ運ぶ）
+function borderToDrag(e) {
+  const bp = borderPress, b = match.players[0].board;
+  borderPress = null;
+  const y = TOP + bp.row - (b.riseCount - bp.rc);
+  if (y < TOP || y > BOTTOM) return;
+  const col = e.clientX > bp.x0 ? bp.x : bp.x + 1;
+  b.cursor = { x: bp.x, y };
+  drag = { col, y, rc: b.riseCount, c: b.C[y * 6 + col], target: col, pending: null, active: true };
+  const now = cellAt(e);
+  if (now) drag.target = now.x;
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* 追えなくても操作は続ける */ }
+  updateCursor();
+}
+function naraberuLeftUp() {
+  if (borderPress) {
+    const bp = borderPress, b = match && match.players[0].board;
+    borderPress = null;
+    const y = b ? TOP + bp.row - (b.riseCount - bp.rc) : -1;
+    if (b && y >= TOP && y <= BOTTOM) { b.cursor = { x: bp.x, y }; input.tap(0, 'a'); }
+  }
+  endDrag();
+}
+function onMouseButtons(e) {
+  if (e.pointerType !== 'mouse') return;
+  const ch = mouseButtonsChange(mouseBtns, e.buttons);
+  mouseBtns = e.buttons;
+  if (ch.rightUp) raiseHold.up('mouse');
+  if (!naraberuMouseOn()) { borderPress = null; return; }
+  if (ch.leftUp) naraberuLeftUp();
+  const onCanvas = e.target === canvas;
+  if (ch.rightDown && onCanvas) { setDevice('mouse'); audio.ensure(); raiseHold.down('mouse'); }
+  if (ch.leftDown && onCanvas) { setDevice('mouse'); naraberuLeftDown(e); }
+  else if (borderPress && (e.buttons & 1)) {
+    const L = renderer.layout?.boards[0];
+    if (L && borderPressResult(borderPress.x0, e.clientX, L.s) === 'drag') borderToDrag(e);
+  }
+}
+for (const type of ['pointerdown', 'pointermove', 'pointerup']) addEventListener(type, onMouseButtons, true);
 // 指の列だけ覚え、実際の入れ替えは simulate で1刻み1列ずつ進める
 canvas.addEventListener('pointermove', e => {
   if (!drag || !drag.active || !match) return;
@@ -518,26 +1023,33 @@ canvas.addEventListener('pointermove', e => {
   if (c) drag.target = c.x;
 });
 // 指（マウス）を離したら、それ以上は追わない。なぞった列までは進める
-const endDrag = () => { if (drag) drag.active = false; };
+const endDrag = () => { if (drag) drag.active = false; updateCursor(); };
+// せり上げ: 右ボタン・盤の横のボタンを離したら止める（盤の外で離しても・窓を離れても）
+const raiseHold = createRaiseHold();
+addEventListener('blur', () => { raiseHold.clear(); mouseBtns = 0; borderPress = null; });
+$('raiseBtn').addEventListener('pointerdown', e => { e.preventDefault(); audio.ensure(); raiseHold.down('button'); $('raiseBtn').classList.add('down'); });
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('raiseBtn').addEventListener(type, () => { raiseHold.up('button'); $('raiseBtn').classList.remove('down'); });
+$('raiseBtn').addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 
 // 初めて予告が出たときの一言（最初の3試合ぶんだけ。チュートリアル中は出さない）
 let hintShownThisMatch = null;
 function hintOffset() {
-  if (tut || !match || hintShownThisMatch === match || !humans.length) return;
+  if (tut || stut || !match || hintShownThisMatch === match || !humans.length) return;
   const pl = match.players[humans[0]];
   if (!pl || pl.pending.D <= 0) return;
   hintShownThisMatch = match;
-  let n = 0;
-  try { n = +(localStorage.getItem('tn-hint-offset') || 0); } catch { /* 保存できない環境 */ }
+  const n = +(store.getItem('tn-hint-offset') || 0);
   if (n >= 3) return;
-  try { localStorage.setItem('tn-hint-offset', String(n + 1)); } catch { /* 保存できない環境 */ }
-  ui.toast('予告が出た！ 3秒のうちに消して攻撃すると、打ち消せる（相殺）', 2600);
+  store.setItem('tn-hint-offset', String(n + 1));
+  ui.toast(t('hint.offset'), 2600);
 }
 
 // あそびかたの説明の札が盤の上を隠さないように空ける高さ（スマホ・幅1300px未満のPCでは札が上に出る）
 function tutReserve() {
+  // 物語の遊び方: 盤の外の 1 行の下から盤を始める
+  if (stut && !$('tutLine').hidden) return Math.max(0, $('tutLine').getBoundingClientRect().bottom - 56 + 8);
   if (!tut) return 0;
   const bar = $('tutBar');
   if (mobile) return bar.offsetHeight + 6;
@@ -546,18 +1058,31 @@ function tutReserve() {
 }
 
 // ---- ループ ----
+// 検証用: 自分の側を CPU が動かす（__tn.autopilot(true)。通しの確認で試合を勝ち切るため）
+let autopilot = false, autoAI = null, autoFor = null;
+function autoInput(p) {
+  if (!autopilot || p !== 0 || ais[0]) return null;
+  if (autoFor !== match) { autoFor = match; autoAI = makeAI(match.players[0].kind, 'つよい', 4242); }
+  return { ...autoAI.next(match.players[0].board, match.players[0].pending.D) };   // CPU の入力は書き換えられない物なので写す（マウスの入力を足すため）
+}
 function simulate(n, t) {
   for (let k = 0; k < n && match && !match.result; k++) {
     if (drag && match.players[0].kind === 'naraberu' && touchDragStep(match.players[0].board, drag)) input.tap(0, 'a');
     if (input.pollPads(() => (navigator.getGamepads ? navigator.getGamepads() : [])).pause && !match.result) { pause(); return; }
     const inputs = match.players.map((pl, p) => (ais[p]
       ? ais[p].next(match.players[p].board, match.players[p].pending.D)
-      : input.poll(p, REPEAT[match.players[p].kind])));
+      : autoInput(p) || input.poll(p, REPEAT[match.players[p].kind])));
     if (gesture && humans.includes(0)) {
       const g = gesture.next(), o = inputs[0];
       for (const k2 of ['left', 'right', 'up', 'a', 'b']) o[k2] = o[k2] || g[k2];
       o.downHeld = o.downHeld || g.downHeld;
     }
+    if (humans.length === 1 && humans[0] === 0 && match.players[0].kind === 'tsunagu') {
+      const m = mouse.next(match.players[0].board), o = inputs[0];
+      for (const k2 of ['left', 'right', 'up', 'a', 'b']) o[k2] = o[k2] || m[k2];
+    }
+    if (raiseHold.held && humans.length === 1 && match.players[0].kind === 'naraberu') inputs[0].bHeld = true;
+    const humanInput = !ais[0] && Object.values(inputs[0]).some(Boolean);
     input.endFrame();
     const pre = phys.snapshot(match);
     const ev = match.step(inputs);
@@ -573,14 +1098,16 @@ function simulate(n, t) {
     audio.onEvents(ev, humans, match);
     buzz(ev);
     checkTutorial(ev);
-    if (match.result) finish();
+    checkStoryTut(ev, humanInput);
+    if (match && match.result) finish();
   }
 }
 
 function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000;
-  if (screen === 'play' && match && !match.result) {
+  // 場が止めている間（広告・タブを隠した）は試合を進めない（広告の裏で始まった試合も）
+  if (screen === 'play' && match && !match.result && !pf.paused()) {
     let dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (countdown > 0) { countdown -= dt; dt = 0; input.endFrame(); } // よーい中に押したキーは始まりに持ち越さない
@@ -590,7 +1117,10 @@ function frame(now) {
     simulate(steps, t);
     updatePinch(t);
   } else { last = now; padMenu(); }
-  renderer.draw(match, labels, t, { mobile, paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0 });
+  if (input.padActive && lastDevice !== 'pad') setDevice('pad');
+  const aimCol = lastDevice === 'mouse' && mouseOn() ? mouse.aimCol : null;
+  renderer.draw(match, labels, t, { mobile, paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, aimCol, bottomReserve: !mobile && screen === 'play' && humans.length === 1 ? 46 : 0 });   // 盤の下の操作の絵の場所は、出ていなくても空けておく（出たときに盤が動かないように）
+  placeCtlBar();
   if (screen === 'play' && countdown > 0) drawCountdown();
 }
 // ピンチの曲: 自分の盤が上まで迫ったら切り替え、3秒落ち着いたら戻す
@@ -601,7 +1131,7 @@ function inDanger(pl) {
   return false;
 }
 function updatePinch(t) {
-  if (!match || match.result || tut) return;
+  if (!match || match.result || tut || stut) return;
   const watch = (humans.length ? humans : [0, 1]).filter(p => p < match.players.length);
   if (watch.some(p => inDanger(match.players[p]))) pinchUntil = t + 3;
   const name = t < pinchUntil ? 'pinch' : 'battle';
@@ -614,7 +1144,7 @@ function drawCountdown() {
   ctx.font = '900 64px "M PLUS Rounded 1c",sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,8,30,.9)';
-  const txt = countdown > 0.6 ? 'よーい' : 'スタート！';
+  const txt = t(countdown > 0.6 ? 'count.ready' : 'count.go');
   ctx.strokeText(txt, canvas.clientWidth / 2, canvas.clientHeight / 2);
   ctx.fillStyle = '#fff3a8';
   ctx.fillText(txt, canvas.clientWidth / 2, canvas.clientHeight / 2);
@@ -630,5 +1160,18 @@ window.__tn = {
   phys, charas, audio, settings, records, startMatch, startFlow, startTutorial, openScreen, demo: seed => startMatch(true, seed ?? null), LEVELS,
   // 検証用: 描画ループが止まる環境でも n 刻み進めて描く
   // reserve: 盤の上に空ける高さ（紹介動画の字幕の置き場所）
-  advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, topReserve: reserve ?? tutReserve() }); return match && match.frame; },
+  advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
+  get lastDevice() { return lastDevice; }, mouse, get raiseHeld() { return raiseHold.held; },
+  // 検証用: 物語の進みと、いまの話・場面・課題
+  get story() {
+    return {
+      progress: JSON.parse(JSON.stringify(progress)),
+      stage: story ? story.stage.id : null, phase: story ? story.phase : null, tries: story ? story.tries : 0,
+      stut: stut ? { idx: stut.idx, step: stut.steps[stut.idx].id, done: stut.done } : null,
+    };
+  },
+  startStory,
+  autopilot(on) { autopilot = !!on; autoFor = null; },
+  // 検証用: 盤の位置（ページの座標。X・Y=左上、s=1 マス）
+  boardBox(p = 0) { const L = renderer.layout?.boards[p]; if (!L) return null; const r = canvas.getBoundingClientRect(); return { X: r.left + L.X, Y: r.top + L.Y, s: L.s }; },
 };

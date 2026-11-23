@@ -7,7 +7,7 @@ import { createNaraberu, fillFromRows, BOTTOM } from '../../assets/tsunagu-narab
 const listeners = {};
 globalThis.addEventListener = (t, f) => { (listeners[t] ||= []).push(f); };
 const fire = (t, code, repeat = false) => (listeners[t] || []).forEach(f => f({ code, repeat }));
-const { createInput, touchDragStep } = await import('../../assets/tsunagu-naraberu/input.js');
+const { createInput, touchDragStep, createTsunaguMouse, boundaryHit, createRaiseHold, startNaraberuPointer, mouseButtonsChange, borderPressResult } = await import('../../assets/tsunagu-naraberu/input.js');
 
 test('レビュー7: reset() で、止まっている間に押したキーとタッチが捨てられる', () => {
   const inp = createInput();
@@ -160,4 +160,152 @@ test('ジェスチャー: ゆっくり下へ1マス以上なら、離すまで�
   const o = g.next();
   assert.equal(o.downHeld, false);
   assert.equal(o.up, false, 'ゆっくりならすぐ落とさない');
+});
+
+// ---- マウスでつなぐ派（createTsunaguMouse）----
+const boardWithPiece = (piece) => ({ piece: { x: 2, y: 1, rot: 0, a: 1, b: 2, ...piece } });
+const pick = (o) => ({ left: o.left, up: o.up });
+
+test('mouse: aim の列まで 1 刻み 1 列で寄せ、着いてから落とす', () => {
+  const m = createTsunaguMouse(), b = boardWithPiece({ x: 2 });
+  m.aim(0); m.drop();
+  assert.deepEqual(pick(m.next(b)), { left: true, up: false }); b.piece.x = 1;
+  assert.deepEqual(pick(m.next(b)), { left: true, up: false }); b.piece.x = 0;
+  assert.deepEqual(pick(m.next(b)), { left: false, up: true });
+  assert.equal(m.next(b).up, false, '落とすのは 1 回だけ');
+});
+
+test('mouse: 壁で動けなければその列で落とす', () => {
+  const m = createTsunaguMouse(), b = boardWithPiece({ x: 2, rot: 1 });
+  m.aim(9); m.drop();
+  assert.equal(m.next(b).right, true); b.piece.x = 3;
+  assert.equal(m.next(b).right, true); b.piece.x = 4;
+  assert.equal(m.next(b).right, true); // 右に子がいるので 4 より右へは動けない
+  const o = m.next(b);
+  assert.equal(o.right, false); assert.equal(o.up, true);
+});
+
+test('mouse: 回すのは寄せるより先に出す', () => {
+  const m = createTsunaguMouse(), b = boardWithPiece({ x: 2 });
+  m.aim(4); m.rotate('b'); m.rotate('a');
+  let o = m.next(b); assert.equal(o.b, true); assert.equal(o.right, false);
+  o = m.next(b); assert.equal(o.a, true);
+  o = m.next(b); assert.equal(o.right, true);
+});
+
+test('mouse: key input clears aim', () => {
+  const m = createTsunaguMouse(), b = boardWithPiece({ x: 2 });
+  m.aim(5); m.drop(); m.cancel();
+  const o = m.next(b);
+  assert.equal(o.right, false); assert.equal(o.up, false);
+});
+
+test('mouse: 組が無いあいだの落とすは次の組に持ち越さない', () => {
+  const m = createTsunaguMouse();
+  m.aim(2); m.drop();
+  assert.equal(m.next({ piece: null }).up, false);
+  assert.equal(m.next(boardWithPiece({ x: 2 })).up, false);
+});
+
+// ---- コントローラー: 割り当ての表・生のボタン・動いたか・振動 ----
+test('pad: 割り当ての表どおり（LB=a、RB=b、RT を押すと b、表を変えると変わる）', () => {
+  assert.deepEqual([...padButtons(pad({ buttons: [4] }))], ['a']);
+  assert.deepEqual([...padButtons(pad({ buttons: [5] }))], ['b']);
+  const rt = pad(); rt.buttons[7] = { pressed: false, value: 0.6 };
+  assert.deepEqual([...padButtons(rt)], ['b']);
+  const rtLight = pad(); rtLight.buttons[7] = { pressed: false, value: 0.2 };
+  assert.equal(padButtons(rtLight).size, 0, 'RT は少し触れただけでは押さない');
+  const map = { a: [2], b: [0], up: [3] };
+  assert.deepEqual([...padButtons(pad({ buttons: [2] }), map)], ['a']);
+  assert.deepEqual([...padButtons(pad({ buttons: [3] }), map)], ['up']);
+  assert.deepEqual([...padButtons(pad({ buttons: [12] }), map)], ['up'], '十字キー上は表に関係なくいつでもすぐ落とす');
+  assert.deepEqual([...padButtons(pad({ buttons: [14] }), map)], ['left'], '十字キーの左右・スティックは固定');
+});
+test('pad: setPadMap で 1P の入力が変わる', () => {
+  const inp = createInput();
+  inp.setPadMap({ a: [2], b: [0], up: [12] });
+  const pads = [pad({ buttons: [2] })];
+  inp.pollPads(() => pads);
+  assert.equal(inp.poll(0, []).a, true);
+  inp.endFrame();
+});
+test('pad: padRawPressed は押した刻みだけ、padActive は何か動いた刻みだけ', () => {
+  const inp = createInput();
+  let pads = [pad({ buttons: [3] })];
+  inp.pollPads(() => pads);
+  assert.equal(inp.padRawPressed(3), true); assert.equal(inp.padActive, true);
+  inp.pollPads(() => pads);
+  assert.equal(inp.padRawPressed(3), false); assert.equal(inp.padActive, false);
+  pads = [pad({ axes: [0.9, 0] })];
+  inp.pollPads(() => pads);
+  assert.equal(inp.padActive, true);
+});
+test('pad: 振動（対応していれば dual-rumble、無ければ何もしない）', () => {
+  const inp = createInput();
+  const calls = [];
+  const p0 = pad(); p0.vibrationActuator = { playEffect: (type, o) => { calls.push([type, o.duration]); return Promise.resolve(); } };
+  inp.pollPads(() => [p0]);
+  inp.rumble(0, 120, 0.8);
+  assert.deepEqual(calls, [['dual-rumble', 120]]);
+  inp.pollPads(() => [pad()]);
+  assert.doesNotThrow(() => inp.rumble(0, 120, 0.8));
+});
+
+// ---- ならべる派のマウス: 境目のクリック・右ボタンでせり上げ ----
+test('boundaryHit: 列の境目の近くだけ（左右のはしは境目ではない）', () => {
+  assert.equal(boundaryHit(40, 40), 0);
+  assert.equal(boundaryHit(40 * 2.5, 40), null);
+  assert.equal(boundaryHit(40 * 2.9, 40), 2);
+  assert.equal(boundaryHit(40 * 5 + 5, 40), 4);
+  assert.equal(boundaryHit(3, 40), null);
+  assert.equal(boundaryHit(40 * 6, 40), null);
+  assert.equal(boundaryHit(40 * 1.3, 40), null);
+});
+test('境目で押してドラッグしたら入れ替えは 1 回（境目なら入れ替えだけ、ほかはつかむだけ）', () => {
+  const a = startNaraberuPointer(80, 50, 40);
+  assert.deepEqual(a, { swapAt: { x: 1, row: 1 } });
+  const b = startNaraberuPointer(100, 50, 40);
+  assert.deepEqual(b, { drag: { x: 2, row: 1 } });
+  assert.equal(startNaraberuPointer(-30, 50, 40), null);
+  assert.equal(startNaraberuPointer(250, 50, 40), null);
+});
+test('naraberu mouse: 外で離しても止まる', () => {
+  const h = createRaiseHold();
+  assert.equal(h.held, false);
+  h.down('mouse'); h.down('button'); h.up('button');
+  assert.equal(h.held, true);
+  h.up('mouse'); assert.equal(h.held, false);
+  h.down('mouse'); h.clear(); assert.equal(h.held, false);
+});
+
+// ---- 最後の点検の直し: 2 つのボタン・境目のクリックは離したときに決める・十字キー上は固定・メニューの動き ----
+test('mouseButtonsChange: 2 つ目のボタンの押す・離す（pointermove で来る）も分かる', () => {
+  assert.deepEqual(mouseButtonsChange(0, 2), { leftDown: false, leftUp: false, rightDown: true, rightUp: false });
+  assert.deepEqual(mouseButtonsChange(2, 3), { leftDown: true, leftUp: false, rightDown: false, rightUp: false });
+  assert.deepEqual(mouseButtonsChange(3, 1), { leftDown: false, leftUp: false, rightDown: false, rightUp: true });
+  assert.deepEqual(mouseButtonsChange(1, 0), { leftDown: false, leftUp: true, rightDown: false, rightUp: false });
+});
+test('borderPressResult: 境目で押して少しだけ動いて離したら入れ替え、0.3 マス以上動かしたらつかんで動かす', () => {
+  assert.equal(borderPressResult(80, 84, 40), 'swap');
+  assert.equal(borderPressResult(80, 80, 40), 'swap');
+  assert.equal(borderPressResult(80, 96, 40), 'drag');
+  assert.equal(borderPressResult(80, 40, 40), 'drag');
+});
+test('pad: 十字キー上はいつでも up（割り当ての表から外しても）', () => {
+  assert.deepEqual([...padButtons(pad({ buttons: [12] }), { a: [0], b: [1], up: [] })], ['up']);
+  assert.deepEqual([...padButtons(pad({ buttons: [3] }), { a: [0], b: [1], up: [3] })], ['up']);
+});
+test('pad: メニューの動きは割り当てに左右されない（決定 A/Start・もどる B・十字キーとスティック）', () => {
+  const inp = createInput();
+  inp.setPadMap({ a: [5], b: [0], up: [3] });
+  inp.pollPads(() => [pad({ buttons: [0] })]);
+  assert.equal(inp.padMenu('ok'), true); assert.equal(inp.padMenu('back'), false);
+  inp.pollPads(() => [pad({ buttons: [1] })]);
+  assert.equal(inp.padMenu('back'), true);
+  inp.pollPads(() => [pad({ buttons: [12] })]);
+  assert.equal(inp.padMenu('up'), true);
+  inp.pollPads(() => [pad({ axes: [0, 0.9] })]);
+  assert.equal(inp.padMenu('down'), true);
+  inp.pollPads(() => [pad({ axes: [0, 0.9] })]);
+  assert.equal(inp.padMenu('down'), false, 'スティックは倒した刻みだけ');
 });

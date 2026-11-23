@@ -69,3 +69,90 @@ test('チュートリアルは つなぐ派5課題・ならべる派6課題（�
   assert.equal(TUTORIALS.naraberu.length, 6);
   for (const kind of ['tsunagu', 'naraberu']) assert.ok(TUTORIALS[kind].at(-1).pending > 0, `${kind}: 最後は予告つきの相殺の課題`);
 });
+
+// ---- 物語の 1 話の課題（遊びながら覚える）: 手本の手（aim・drop・rotate）どおりにマウスで動かすと達成 ----
+const { STORY_TUTORIAL, storyTutorialCfg } = await import('../../assets/tsunagu-naraberu/tutorial.js');
+const { createShowcase } = await import('../../assets/tsunagu-naraberu/showcase.js');
+globalThis.addEventListener ??= () => {};
+const { createTsunaguMouse } = await import('../../assets/tsunagu-naraberu/input.js');
+const JA = (await import('../../assets/tsunagu-naraberu/text-ja.js')).default;
+const EN = (await import('../../assets/tsunagu-naraberu/text-en.js')).default;
+const storyMake = (st) => (st.showcase
+  ? createShowcase({ cfg: storyTutorialCfg(CFG, st), kind: 'tsunagu', seed: 1, setup: st.setup })
+  : createPractice({ cfg: storyTutorialCfg(CFG, st), kind: 'tsunagu', seed: 1, setup: st.setup }));
+function storyRun(m, demo, frames) {
+  const mouse = createTsunaguMouse();
+  for (const d of demo || []) {
+    if (d.act === 'aim') mouse.aim(d.col); else if (d.act === 'drop') mouse.drop(); else if (d.act === 'rotate') mouse.rotate('b');
+  }
+  const ev = [];
+  for (let f = 0; f < frames; f++) ev.push(...m.step([{ ...NONE, ...mouse.next(m.players[0].board) }]));
+  return ev;
+}
+STORY_TUTORIAL.tsunagu.forEach((st, i) => {
+  test(`物語の課題 ${i + 1} ${st.id}: 始めは未達、demo のとおりに動かすと達成`, () => {
+    const m0 = storyMake(st);
+    assert.equal(st.goal(m0.players[0].board, []), false, '始めた直後は未達');
+    const idle = storyRun(storyMake(st), [], 30);
+    assert.equal(st.goal(storyMake(st).players[0].board, idle), false, '何もしないで達成しない');
+    const m = storyMake(st);
+    const ev = storyRun(m, st.demo, 600);
+    assert.equal(st.goal(m.players[0].board, ev), true, 'demo で達成');
+    for (const dev of ['mouse', 'key', 'touch']) assert.ok(`${st.line}.${dev}` in JA && `${st.line}.${dev}` in EN, `${st.line}.${dev}`);
+  });
+});
+test('物語の課題は 置く → つなげる → 大連鎖（大連鎖だけ見せる相手つき）', () => {
+  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => s.id), ['place', 'connect', 'bigchain']);
+  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => !!s.showcase), [false, false, true]);
+});
+test('物語の課題の盤: 勝手に落ちるのは遅い', () => {
+  assert.ok(storyTutorialCfg(CFG, STORY_TUTORIAL.tsunagu[0]).tsunaguFallSec > CFG.tsunaguFallSec);
+});
+
+// ---- りんの 1 話の課題（ならべる派）: 手本（swap・raise）どおりに動かすと達成 ----
+const { TOP: NTOP } = await import('../../assets/tsunagu-naraberu/naraberu.js');
+const storyMakeN = (st) => (st.showcase
+  ? createShowcase({ cfg: storyTutorialCfg(CFG, st), kind: 'naraberu', oppKind: 'naraberu', seed: 1, setup: st.setup })
+  : createPractice({ cfg: storyTutorialCfg(CFG, st), kind: 'naraberu', seed: 1, setup: st.setup }));
+function storyRunN(m, demo, frames) {
+  const ev = [];
+  for (const d of demo || []) {
+    if (d.act === 'swap') { m.players[0].board.cursor = { x: d.x, y: NTOP + d.row - 1 }; ev.push(...m.step([{ ...NONE, a: true }])); }
+    else if (d.act === 'raise') for (let f = 0; f < d.frames; f++) ev.push(...m.step([{ ...NONE, bHeld: true }]));
+  }
+  for (let f = 0; f < frames; f++) ev.push(...m.step([NONE]));
+  return ev;
+}
+STORY_TUTORIAL.naraberu.forEach((st, i) => {
+  test(`物語の課題 naraberu ${i + 1} ${st.id}: 始めは未達、demo のとおりで達成`, () => {
+    assert.equal(st.goal(storyMakeN(st).players[0].board, []), false, '始めた直後は未達');
+    const idle = storyRunN(storyMakeN(st), [], 60);
+    assert.equal(st.goal(storyMakeN(st).players[0].board, idle), false, '何もしないで達成しない');
+    const m = storyMakeN(st);
+    const ev = storyRunN(m, st.demo, 400);
+    assert.equal(st.goal(m.players[0].board, ev), true, 'demo で達成');
+    for (const dev of ['mouse', 'key', 'touch', 'pad']) assert.ok(`${st.line}.${dev}` in JA && `${st.line}.${dev}` in EN, `${st.line}.${dev}`);
+  });
+});
+test('物語の課題 naraberu は 入れ替え → 3 つ並べる → 大連鎖（見せる相手つき）→ せり上げ', () => {
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => s.id), ['swap', 'line3', 'bigchain', 'raise']);
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => !!s.showcase), [false, false, true, false]);
+});
+test('つなぐ派の物語の課題にもコントローラーの文がある', () => {
+  for (const st of STORY_TUTORIAL.tsunagu) assert.ok(`${st.line}.pad` in JA && `${st.line}.pad` in EN, st.line);
+});
+test('メニューの「あそびかた」の全課題に、マウスとコントローラーの文がある（en に日本語なし）', () => {
+  for (const kind of ['tsunagu', 'naraberu']) TUTORIALS[kind].forEach((step, k) => {
+    for (const f of ['textMouse', 'textPad']) {
+      const key = `tut.${kind}.${k}.${f}`;
+      assert.ok(key in JA && key in EN, key);
+      assert.doesNotMatch(EN[key], /[぀-ヿ一-鿿]/, key);
+    }
+  });
+});
+
+test('せり上げのボタンは盤の下にある（マウスの文がそう言う）', () => {
+  assert.match(EN['tut.naraberu.4.textMouse'], /below/); assert.doesNotMatch(EN['tut.naraberu.4.textMouse'], /beside/);
+  assert.match(JA['tut.naraberu.4.textMouse'], /盤の下/);
+  assert.match(EN['stut.nraise.mouse'], /below/);
+});
