@@ -11,6 +11,24 @@ const read = p => readFileSync(p, 'utf8');
 const jsFiles = () => readdirSync(ASSETS).filter(f => f.endsWith('.js')).map(f => path.join(ASSETS, f));
 const HTML = path.join(ROOT, 'tsunagu-naraberu.html');
 
+test('ボタンに記号の字を使わない（要件 4.3.2）', () => {
+  const html = read(HTML);
+  const bad = [];
+  for (const m of html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)) {
+    const text = m[1].replace(/<[^>]*>/g, '');
+    if (/[？?⏸⟲⟳⤓←→↓↑]/.test(text)) bad.push(m[0].slice(0, 80));
+  }
+  assert.deepEqual(bad, [], `記号の字のボタン:\n${bad.join('\n')}`);
+});
+
+test('data-icon はすべて ICONS にあり、どれも SVG', async () => {
+  const { ICONS } = await import('../../assets/tsunagu-naraberu/icons.js');
+  const names = [...read(HTML).matchAll(/data-icon="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(names.length >= 9, `data-icon が少ない: ${names.length}`);
+  for (const n of names) assert.ok(n in ICONS, `ICONS に無い: ${n}`);
+  for (const [k, v] of Object.entries(ICONS)) assert.ok(v.startsWith('<svg'), `${k} が SVG でない`);
+});
+
 test('Esc キーを使わない（要件 1.5.2）', async () => {
   const hits = [];
   for (const f of [...jsFiles(), HTML]) {

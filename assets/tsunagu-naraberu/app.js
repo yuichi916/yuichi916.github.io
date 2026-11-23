@@ -18,6 +18,7 @@ import { loadRecords, saveRecords, recordResult } from './records.js';
 import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, storyTutorialCfg } from './tutorial.js';
 import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t } from './i18n.js';
+import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
 import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, nextStageId, isFresh, stageById, routeOf, firstStageCleared } from './story.js';
 import { createShowcase } from './showcase.js';
@@ -35,6 +36,7 @@ const store = pf.store;
 setLang(pickLang({ bridge: pf.kind === 'bridge' ? pf.language : null, query: query.get('lang'), saved: store.getItem('tn-lang'), nav: navigator.language }));
 document.documentElement.lang = getLang();
 applyDom();
+fillIcons();
 
 const $ = id => document.getElementById(id);
 const canvas = $('stage');
@@ -103,8 +105,10 @@ const levelDesc = n => t(`level.desc.${n}`);
 function applyTexts() {
   document.documentElement.lang = getLang();
   applyDom();
-  $('btnMute').textContent = t(audio.muted ? 'bar.soundOff' : 'bar.soundOn');
+  showMute();
 }
+// 音のボタン: 絵と名前（aria-label）を今の状態に
+function showMute() { setIcon($('btnMute'), audio.muted ? 'soundOff' : 'soundOn', t(audio.muted ? 'bar.soundOff' : 'bar.soundOn')); }
 
 function applyInputSettings() { input.setKeys(settings.keys); input.setTiming(settings.das, settings.arr); input.setPadMap(settings.pad); }
 function applyLook() {
@@ -371,7 +375,7 @@ $('btnRetry').onclick = () => {
   else startMatch();
 };
 $('btnQuit').onclick = () => quitToMenu();
-$('btnMute').onclick = () => { audio.ensure(); $('btnMute').textContent = t(audio.toggle() ? 'bar.soundOff' : 'bar.soundOn'); };
+$('btnMute').onclick = () => { audio.ensure(); audio.toggle(); showMute(); };
 applyTexts();
 $('btnPause').onclick = () => { if (screen === 'play') pause(); else if (screen === 'pause') resume(); };
 $('btnHelp').onclick = () => { if (screen === 'play') pause(); $('help').classList.toggle('on'); };

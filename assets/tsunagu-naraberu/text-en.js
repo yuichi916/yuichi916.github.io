@@ -7,6 +7,8 @@ export default {
   'logo.t': 'Tsuna',
   'logo.n': 'rabe',
   'logo.x': '!',
+  'bar.help': 'How to play',
+  'bar.pause': 'Pause',
   'bar.soundOn': 'Sound ON',
   'a11y.stage': 'Battle screen',
   'load.loading': 'Loading…',
@@ -253,7 +255,7 @@ export default {
   // how to play (tutorial.js)
   'tut.tsunagu.0.title': 'Move and place',
   'tut.tsunagu.0.text': 'Use ← → to move the pair and place it in the leftmost column. Press ↑ to drop it instantly.',
-  'tut.tsunagu.0.textMobile': 'Swipe left or right to move the pair and place it in the leftmost column. Flick down to drop it instantly (or tap ⤓ with buttons).',
+  'tut.tsunagu.0.textMobile': 'Swipe left or right to move the pair and place it in the leftmost column. Flick down to drop it instantly (or tap the hard drop button).',
   'tut.tsunagu.1.title': 'Link 4 to clear',
   'tut.tsunagu.1.text': 'Link 4 or more of the same color and they clear. Move the red pair 1 to the right to connect it with the reds below.',
   'tut.tsunagu.2.title': 'Build a chain',

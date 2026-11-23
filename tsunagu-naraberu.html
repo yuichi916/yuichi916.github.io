@@ -48,6 +48,9 @@ body{
 .bar button{min-height:34px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);
   font-family:inherit;font-weight:800;font-size:13px;padding:5px 10px;border-radius:8px;cursor:pointer}
 .bar button:hover{background:rgba(255,255,255,.12)}
+.bar button.ico{min-width:38px;padding:5px 8px;display:flex;align-items:center;justify-content:center}
+.bar button.ico svg{display:block}
+.mrow{display:flex;align-items:center;gap:8px}.mi svg{display:block;width:20px;height:20px}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
 
 .overlay{position:fixed;inset:56px 0 0 0;z-index:20;display:none;align-items:flex-start;justify-content:center;padding:16px;
@@ -102,6 +105,7 @@ body.mobile[data-screen="play"] .pad:not([hidden]){display:flex}
 .pad button{flex:1;max-width:84px;min-height:64px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font-size:24px;font-weight:900;font-family:inherit}
 .pad button.down{background:rgba(255,243,168,.25)}
 .pad .wide{max-width:none;font-size:18px}
+.pad button svg{width:30px;height:30px;display:block;margin:auto}
 .pracbar{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;white-space:nowrap;z-index:26;display:flex;gap:6px;align-items:center;
   background:rgba(10,8,26,.85);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px;color:var(--dim)}
 .pracbar button{font-family:inherit;font-weight:800;font-size:14px;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:999px;min-height:40px;min-width:44px;padding:4px 12px;cursor:pointer}
@@ -378,9 +382,9 @@ body:not([data-screen="play"]) #ctlBar{display:none}
   <a class="back" href="index.html">← TOP</a>
   <div class="title"><span class="t" data-i18n="logo.t">ツナ</span><span class="n" data-i18n="logo.n">ラベ</span><span class="x" data-i18n="logo.x">！</span></div>
   <div class="tools">
-    <button id="btnMute" type="button" data-i18n="bar.soundOn">音 ON</button>
-    <button id="btnHelp" type="button">？</button>
-    <button id="btnPause" type="button">⏸</button>
+    <button id="btnMute" class="ico" type="button" data-icon="soundOn" aria-label="音 ON" title="音 ON"></button>
+    <button id="btnHelp" class="ico" type="button" data-icon="help" aria-label="あそびかた" title="あそびかた" data-i18n-attr="aria-label:bar.help;title:bar.help"></button>
+    <button id="btnPause" class="ico" type="button" data-icon="pause" aria-label="一時停止" title="一時停止" data-i18n-attr="aria-label:bar.pause;title:bar.pause"></button>
   </div>
 </header>
 <canvas id="stage" aria-label="対戦画面" data-i18n-attr="aria-label:a11y.stage"></canvas>
@@ -422,7 +426,7 @@ body:not([data-screen="play"]) #ctlBar{display:none}
       <button class="mbtn" data-menu="practice" type="button"><b data-i18n="menu.practice">れんしゅう</b><small data-i18n="menu.practice.sub">相手なしで、自分の盤だけ</small></button>
       <button class="mbtn" data-menu="tutorial" type="button"><b data-i18n="menu.tutorial">あそびかた</b><small data-i18n="menu.tutorial.sub">操作しながら覚える（約1分）</small></button>
       <button class="mbtn" data-menu="records" type="button"><b data-i18n="menu.records">戦績</b><small data-i18n="menu.records.sub">勝率・最大連鎖・最大攻撃</small></button>
-      <button class="mbtn" data-menu="options" type="button"><b data-i18n="menu.options">設定</b><small data-i18n="menu.options.sub">音量・演出・操作</small></button>
+      <button class="mbtn" data-menu="options" type="button"><span class="mrow"><span class="mi" data-icon="gear"></span><b data-i18n="menu.options">設定</b></span><small data-i18n="menu.options.sub">音量・演出・操作</small></button>
     </div>
   </div>
 </section>
@@ -556,12 +560,12 @@ body:not([data-screen="play"]) #ctlBar{display:none}
 <div id="okFlash"></div>
 
 <div class="pad" id="padT" hidden>
-  <button data-pad="a" type="button" aria-label="左回転" data-i18n-attr="aria-label:pad.rotL">⟲</button>
-  <button data-pad="left" type="button" aria-label="左" data-i18n-attr="aria-label:pad.left">←</button>
-  <button data-pad="down" type="button" aria-label="速く落とす" data-i18n-attr="aria-label:pad.soft">↓</button>
-  <button data-pad="right" type="button" aria-label="右" data-i18n-attr="aria-label:pad.right">→</button>
-  <button data-pad="b" type="button" aria-label="右回転" data-i18n-attr="aria-label:pad.rotR">⟳</button>
-  <button data-pad="up" type="button" aria-label="すぐ落とす" data-i18n-attr="aria-label:pad.hard">⤓</button>
+  <button data-pad="a" type="button" aria-label="左回転" data-i18n-attr="aria-label:pad.rotL" data-icon="rotL"></button>
+  <button data-pad="left" type="button" aria-label="左" data-i18n-attr="aria-label:pad.left" data-icon="left"></button>
+  <button data-pad="down" type="button" aria-label="速く落とす" data-i18n-attr="aria-label:pad.soft" data-icon="down"></button>
+  <button data-pad="right" type="button" aria-label="右" data-i18n-attr="aria-label:pad.right" data-icon="right"></button>
+  <button data-pad="b" type="button" aria-label="右回転" data-i18n-attr="aria-label:pad.rotR" data-icon="rotR"></button>
+  <button data-pad="up" type="button" aria-label="すぐ落とす" data-i18n-attr="aria-label:pad.hard" data-icon="hardDrop"></button>
 </div>
 <div class="pad" id="padN" hidden>
   <button class="wide" data-pad="b" type="button" data-i18n="pad.raise">押してる間 せり上げ</button>

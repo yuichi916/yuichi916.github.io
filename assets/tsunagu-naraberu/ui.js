@@ -1,13 +1,14 @@
 // 画面ごとの中身を組み立てる（DOM だけ。ゲームの中身は知らない）。
 import { CHARACTERS, CHAR } from './characters.js';
 import { t, getLang, LANGS, LANG_NAMES } from './i18n.js';
+import { ICONS } from './icons.js';
 
 const BASE = new URL('./', import.meta.url).href;
 const img = (id, name) => `${BASE}chara/${id}/${name}.webp`;
 const faction = f => t(`faction.${f}`);
 // どんな遊びかを一目で伝える一言（サイトの日本語版だけ。英語は空で出さない）
 const like = f => { const s = t(`like.${f}`); return s ? `<i>${s}</i>` : ''; };
-const GLOBE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="vertical-align:-4px"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3.5 3.6 3.5 14.4 0 18M12 3c-3.5 3.6-3.5 14.4 0 18" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const GLOBE = ICONS.globe.replace('width="20" height="20"', 'width="18" height="18" style="vertical-align:-4px"');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function renderTitleCast(el) {

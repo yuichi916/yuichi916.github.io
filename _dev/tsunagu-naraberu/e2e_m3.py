@@ -100,7 +100,49 @@ def run_esc_free(browser, out):
     return rep
 
 
-SCENARIOS = [('esc_free', run_esc_free)]
+ICON_JS = r"""
+(sel) => [...document.querySelectorAll(sel)].map(b => {
+  const s = b.querySelector('svg'); const r = s ? s.getBoundingClientRect() : null;
+  return { id: b.id || b.dataset.pad || b.dataset.menu, icon: b.dataset.icon || null, svg: !!s, w: r ? Math.round(r.width) : 0, label: b.getAttribute('aria-label'), text: b.textContent.trim() };
+})
+"""
+
+
+# ボタンのアイコンは SVG（要件 4.3.2）: 上の 3 つ・メニューの設定の歯車・スマホのパッド 6 つ。音のボタンは押すと絵と名前が変わる
+def run_icons(browser, out):
+    rep = report('icons')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        pg.goto(f'{BASE}?lang=en')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        bar = pg.evaluate(ICON_JS, '.bar .tools button')
+        rep['notes'].append(str([(b['id'], b['icon'], b['w']) for b in bar]))
+        for b in bar:
+            if not b['svg'] or b['w'] < 14 or b['text'] or not b['label']:
+                fail(f'bar button {b}')
+        m0 = pg.evaluate("(() => { const b = document.getElementById('btnMute'); return [b.dataset.icon, b.getAttribute('aria-label')]; })()")
+        pg.click('#btnMute')
+        m1 = pg.evaluate("(() => { const b = document.getElementById('btnMute'); return [b.dataset.icon, b.getAttribute('aria-label')]; })()")
+        if m0 == m1 or m1[0] != 'soundOff':
+            fail(f'mute button did not switch: {m0} -> {m1}')
+        pg.click('#btnMute')
+        pg.evaluate("window.__tn.openScreen('menu')")
+        pg.wait_for_function('window.__tn.screen === "menu"', timeout=3000)
+        gear = pg.evaluate("(() => { const s = document.querySelector('[data-menu=\"options\"] svg'); return s ? Math.round(s.getBoundingClientRect().width) : 0; })()")
+        if gear < 14:
+            fail(f'no gear icon on the options menu ({gear})')
+        pads = pg.evaluate(ICON_JS, '#padT button')
+        if len(pads) != 6 or any(not b['svg'] or b['text'] for b in pads):
+            fail(f'pad buttons {pads}')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+    finish(rep, pg, errs, out)
+    ctx.close()
+    return rep
+
+
+SCENARIOS = [('esc_free', run_esc_free), ('icons', run_icons)]
 
 
 def main():

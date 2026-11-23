@@ -7,6 +7,8 @@ export default {
   'logo.t': 'ツナ',
   'logo.n': 'ラベ',
   'logo.x': '！',
+  'bar.help': 'あそびかた',
+  'bar.pause': '一時停止',
   'bar.soundOn': '音 ON',
   'a11y.stage': '対戦画面',
   'load.loading': 'よみこみ中…',
@@ -253,7 +255,7 @@ export default {
   // あそびかた（tutorial.js）
   'tut.tsunagu.0.title': '動かして置く',
   'tut.tsunagu.0.text': '←→で組を動かして、いちばん左の列に置いてみよう。↑ですぐ落とせるよ。',
-  'tut.tsunagu.0.textMobile': '左右になぞって組を動かし、いちばん左の列に置いてみよう。下へはらうとすぐ落とせるよ（ボタン操作なら ⤓）。',
+  'tut.tsunagu.0.textMobile': '左右になぞって組を動かし、いちばん左の列に置いてみよう。下へはらうとすぐ落とせるよ（ボタン操作なら「すぐ落とす」のボタン）。',
   'tut.tsunagu.1.title': '4つつなげて消す',
   'tut.tsunagu.1.text': '同じ色を4つ以上つなげると消えるよ。赤い組を右に1つ動かして、下の赤につなげよう。',
   'tut.tsunagu.2.title': '連鎖を組む',
