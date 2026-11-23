@@ -70,3 +70,15 @@ test('ボタンの音: 鳴る。場が音を止めているあいだは鳴らな
   a.ui();
   assert.deepEqual(started, []);
 });
+
+test('ボタンと効果音は、試合の曲より先に読む（遅い回線でも最初のボタンから鳴る）', async () => {
+  const urls = [];
+  const was = globalThis.fetch;
+  globalThis.fetch = async url => { urls.push(url.split('/').pop()); return was(url); };
+  await ready();
+  globalThis.fetch = was;
+  const at = n => urls.indexOf(n);
+  assert.ok(at('se_ui.mp3') >= 0 && at('bgm_battle.mp3') >= 0, urls.join(','));
+  assert.ok(at('se_ui.mp3') < at('bgm_battle.mp3'), `se_ui ${at('se_ui.mp3')} / bgm_battle ${at('bgm_battle.mp3')}`);
+  assert.equal(at('bgm_title.mp3'), 0, '題名の曲がいちばん先');
+});

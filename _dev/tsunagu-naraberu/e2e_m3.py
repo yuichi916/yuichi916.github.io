@@ -349,9 +349,37 @@ def run_pg_states(browser, out):
     ctx.close()
     return rep
 
+# 画面のボタンを押すと音が鳴る（要件 3.3.1: 操作と画面のボタンの効果音）。上の段（説明・一時停止）とメニュー
+def run_ui_sound(browser, out):
+    rep = report('ui_sound')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        pg.goto(f'{BASE}?lang=ja')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        pg.mouse.click(640, 700)
+        pg.wait_for_function("window.__tn.audio.loaded.includes('se_ui')", timeout=8000)
+        last = lambda: pg.evaluate("(window.__tn.audio.played || {}).se_ui || 0")
+        for sel in ['#btnHelp', '#btnHelp', '#btnPause', '#btnPickMenu', '[data-menu="records"]']:
+            t0 = last()
+            pg.click(sel)
+            pg.wait_for_timeout(250)
+            t1 = last()
+            rep['notes'].append(f'{sel}: {t0:.2f}->{t1:.2f}')
+            if not t1 > t0:
+                fail(f'no button sound for {sel}')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+    finish(rep, pg, errs, out)
+    ctx.close()
+    return rep
+
+
+
+
 
 SCENARIOS = [('esc_free', run_esc_free), ('icons', run_icons), ('nolinks', run_nolinks), ('logo_en', run_logo_en),
-             ('pg_text', run_pg_text), ('pg_states', run_pg_states)]
+             ('pg_text', run_pg_text), ('pg_states', run_pg_states), ('ui_sound', run_ui_sound)]
 
 
 def main():

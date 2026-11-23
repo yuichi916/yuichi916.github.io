@@ -29,9 +29,9 @@ export function createAudio({ store = null } = {}) {
     const bus = v => { const g = ac.createGain(); g.gain.value = v; g.connect(master); return g; };
     bgmBus = bus(VOL.bgm); seBus = bus(VOL.se); voiceBus = bus(VOL.voice);
     applyVols();
-    // 曲を先に読み、効果音・かけ声はそのあと
-    const jobs = [['bgm_title', BGM.title], ['bgm_battle', BGM.battle], ['bgm_pinch', BGM.pinch],
-      ...SE.map(n => [`se_${n}`, `sound/se_${n}.mp3`])];
+    // 題名の曲 → 効果音（短い。遅い回線でも最初のボタンから鳴るように）→ 試合の曲。かけ声はそのあと
+    const jobs = [['bgm_title', BGM.title], ...SE.map(n => [`se_${n}`, `sound/se_${n}.mp3`]),
+      ['bgm_battle', BGM.battle], ['bgm_pinch', BGM.pinch]];
     (async () => { for (const [name, path] of jobs) await load(name, path); })();
   }
 
@@ -168,6 +168,7 @@ export function createAudio({ store = null } = {}) {
     bgm,
     get bgmName() { return want; },
     get loaded() { return [...buf.keys()]; },   // 検証用: 読み込めた音の名前
+    get played() { return Object.fromEntries(lastSe); },   // 検証用: 効果音ごとの最後に鳴らした時刻
     get playing() { return cur ? cur.name : null; },
     // ボタン・選ぶ・課題を終えたときの音。場が音を止めているあいだは鳴らさない
     ui() { if (!silent()) play('se_ui', seBus, { vol: 0.6, gap: 0.05 }); },

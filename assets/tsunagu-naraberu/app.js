@@ -784,6 +784,12 @@ addEventListener('keydown', e => {
   if (dir && !(document.activeElement && document.activeElement.type === 'range' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight'))) { e.preventDefault(); ui.moveFocus(root, dir); }
 });
 addEventListener('blur', () => { if (screen === 'play') pause(); });
+// 画面のボタンの音（Playgama の要件 3.3.1）。盤の操作のパッドとせり上げは除く。audio.move() と同じ音なので、
+// 同じ押しで両方が呼ばれても 1 回だけ鳴る（同じ音は 0.05 秒あけないと鳴らない）
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (b && !b.closest('.pad') && b.id !== 'raiseBtn') audio.ui();
+}, true);
 // 長押し・右クリックでブラウザのメニューを出さない（Playgama の要件 1.4.5。右クリックはマウスの回転に使う）
 addEventListener('contextmenu', e => e.preventDefault());
 // 場の一時停止（広告・タブを隠した）: 試合中なら止め、音も止める。戻ったら音だけ再開（試合は「つづける」で）
