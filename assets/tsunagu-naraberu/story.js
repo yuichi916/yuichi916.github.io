@@ -21,21 +21,23 @@ export const STORY = {
       intro: lines('h1', 'intro', [['hinata', 'attack'], ['momo', 'happy']]),
       tutorial: 'tsunagu',
       preMatch: lines('h1', 'pre', [['momo', 'happy'], ['hinata', 'attack']]),
-      outroWin: lines('h1', 'win', [['momo', 'happy'], ['hinata', 'win']]),
+      outroWin: lines('h1', 'win', [['momo', 'happy'], ['hinata', 'win'], ['momo', 'happy']]),
       tipsKey: 'tip.story.h1',
     },
     {
       id: 'h2', route: 'hinata', hero: 'hinata', opp: 'suzu', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'かんたん',
       intro: lines('h2', 'intro', [['suzu', 'happy'], ['hinata', 'attack'], ['suzu', 'win']]),
-      preMatch: lines('h2', 'pre', [['suzu', 'happy'], ['hinata', 'ouch']]),
-      outroWin: lines('h2', 'win', [['suzu', 'lose'], ['hinata', 'pinch']]),
+      preMatch: lines('h2', 'pre', [['suzu', 'happy'], ['hinata', 'ouch'], ['suzu', 'happy']]),
+      outroWin: lines('h2', 'win', [['suzu', 'lose'], ['hinata', 'pinch'], ['suzu', 'normal']]),
       tipsKey: 'tip.story.h2',
       setup: suzuPrank,
     },
     {
       id: 'h3', route: 'hinata', hero: 'hinata', opp: 'rin', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'やさしい',
-      intro: lines('h3', 'intro', [['rin', 'normal'], ['hinata', 'attack'], ['rin', 'attack']]),
-      outroWin: lines('h3', 'win', [['rin', 'lose'], ['hinata', 'normal'], ['rin', 'pinch']]),
+      intro: lines('h3', 'intro', [['hinata', 'attack'], ['rin', 'normal'], ['hinata', 'attack'], ['rin', 'pinch']]),
+      // 相殺はここで教える（盤の上の一言は出さない）
+      preMatch: lines('h3', 'pre', [['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
+      outroWin: lines('h3', 'win', [['rin', 'lose'], ['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
       tipsKey: 'tip.story.h3',
     },
   ],
@@ -44,22 +46,73 @@ export const STORY = {
       id: 'r1', route: 'rin', hero: 'rin', opp: 'suzu', heroKind: 'naraberu', oppKind: 'naraberu', level: 'はじめて',
       intro: lines('r1', 'intro', [['rin', 'pinch'], ['suzu', 'happy']]),
       tutorial: 'naraberu',
-      preMatch: lines('r1', 'pre', [['suzu', 'happy'], ['rin', 'normal']]),
-      outroWin: lines('r1', 'win', [['suzu', 'happy'], ['rin', 'win']]),
+      preMatch: lines('r1', 'pre', [['suzu', 'happy'], ['suzu', 'win'], ['rin', 'normal']]),
+      outroWin: lines('r1', 'win', [['suzu', 'happy'], ['rin', 'attack'], ['suzu', 'win']]),
       tipsKey: 'tip.story.r1',
     },
     {
       id: 'r2', route: 'rin', hero: 'rin', opp: 'momo', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'かんたん',
-      intro: lines('r2', 'intro', [['rin', 'normal'], ['momo', 'happy'], ['rin', 'pinch']]),
-      outroWin: lines('r2', 'win', [['momo', 'normal'], ['rin', 'attack']]),
+      intro: lines('r2', 'intro', [['rin', 'pinch'], ['rin', 'normal'], ['momo', 'happy'], ['rin', 'pinch']]),
+      preMatch: lines('r2', 'pre', [['momo', 'happy'], ['rin', 'normal']]),
+      outroWin: lines('r2', 'win', [['momo', 'normal'], ['rin', 'attack'], ['momo', 'happy']]),
       tipsKey: 'tip.story.r2',
     },
     {
       id: 'r3', route: 'rin', hero: 'rin', opp: 'hinata', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'やさしい',
-      intro: lines('r3', 'intro', [['hinata', 'attack'], ['rin', 'normal'], ['hinata', 'attack']]),
-      outroWin: lines('r3', 'win', [['hinata', 'lose'], ['rin', 'normal'], ['hinata', 'happy']]),
+      // 出会いと試合の前は、ひなたの 3 話（同じ場面の反対側）と同じ文
+      intro: lines('r3', 'intro', [['hinata', 'attack'], ['rin', 'normal'], ['hinata', 'attack'], ['rin', 'pinch']]),
+      preMatch: lines('r3', 'pre', [['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
+      outroWin: lines('r3', 'win', [['hinata', 'lose'], ['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
       tipsKey: 'tip.story.r3',
     },
+  ],
+};
+
+// 会話に出る 5 人（ユイは終章から）
+export const SPEAKERS = ['hinata', 'rin', 'momo', 'suzu', 'yui'];
+
+// 終章: ユイと 2 戦（2 戦目の途中で一度だけ「本気」）。もう一人の主人公も会話に出る。
+// M2b では文とデータだけ。遊べるようにするのは M2c（ユイの絵と声・3 人目の立ち絵・結末の出し分け）
+export const FINALE = {
+  hinata: [
+    {
+      id: 'hf1', route: 'hinata', hero: 'hinata', heroKind: 'tsunagu', oppKind: 'naraberu',
+      intro: lines('hf1', 'intro', [['rin', 'normal'], ['hinata', 'attack'], ['yui', 'happy'], ['hinata', 'ouch']]),
+      preMatch: lines('hf1', 'pre', [['yui', 'attack'], ['hinata', 'attack']]),
+      outroWin: lines('hf1', 'win', [['yui', 'happy'], ['rin', 'normal'], ['yui', 'attack']]),
+    },
+    {
+      id: 'hf2', route: 'hinata', hero: 'hinata', heroKind: 'tsunagu', oppKind: 'tsunagu',
+      intro: lines('hf2', 'intro', [['hinata', 'attack'], ['yui', 'normal'], ['rin', 'pinch']]),
+      preMatch: lines('hf2', 'pre', [['yui', 'attack'], ['hinata', 'attack']]),
+      honki: lines('hf2', 'honki', [['yui', 'attack']]),
+      outroWin: lines('hf2', 'win', [['yui', 'lose'], ['yui', 'pinch'], ['yui', 'normal'], ['hinata', 'happy']]),
+    },
+  ],
+  rin: [
+    {
+      id: 'rf1', route: 'rin', hero: 'rin', heroKind: 'naraberu', oppKind: 'tsunagu',
+      intro: lines('rf1', 'intro', [['rin', 'normal'], ['hinata', 'attack'], ['yui', 'happy'], ['rin', 'pinch']]),
+      preMatch: lines('rf1', 'pre', [['yui', 'attack'], ['rin', 'attack']]),
+      outroWin: lines('rf1', 'win', [['yui', 'happy'], ['hinata', 'attack'], ['yui', 'attack']]),
+    },
+    {
+      id: 'rf2', route: 'rin', hero: 'rin', heroKind: 'naraberu', oppKind: 'naraberu',
+      intro: lines('rf2', 'intro', [['rin', 'normal'], ['yui', 'normal'], ['hinata', 'pinch']]),
+      preMatch: lines('rf2', 'pre', [['yui', 'attack'], ['rin', 'attack']]),
+      honki: lines('rf2', 'honki', [['yui', 'attack']]),
+      outroWin: lines('rf2', 'win', [['yui', 'lose'], ['yui', 'pinch'], ['yui', 'normal'], ['rin', 'normal']]),
+    },
+  ],
+};
+
+// 結末: 片方の道すじだけ終えたとき（道すじごと。もう一人の話へ誘う）と、2 本目を終えたときに一度だけ出る本当の結末（2 場面）
+export const ENDINGS = {
+  hinata: lines('end', 'hinata', [['rin', 'normal'], ['hinata', 'happy'], ['yui', 'happy']]),
+  rin: lines('end', 'rin', [['hinata', 'happy'], ['rin', 'normal'], ['yui', 'happy']]),
+  true: [
+    lines('end', 'true0', [['suzu', 'happy'], ['momo', 'happy'], ['rin', 'normal'], ['hinata', 'attack']]),
+    lines('end', 'true1', [['yui', 'pinch'], ['hinata', 'happy'], ['rin', 'happy'], ['yui', 'win']]),
   ],
 };
 
