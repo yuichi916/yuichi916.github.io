@@ -784,6 +784,8 @@ addEventListener('keydown', e => {
   if (dir && !(document.activeElement && document.activeElement.type === 'range' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight'))) { e.preventDefault(); ui.moveFocus(root, dir); }
 });
 addEventListener('blur', () => { if (screen === 'play') pause(); });
+// 長押し・右クリックでブラウザのメニューを出さない（Playgama の要件 1.4.5。右クリックはマウスの回転に使う）
+addEventListener('contextmenu', e => e.preventDefault());
 // 場の一時停止（広告・タブを隠した）: 試合中なら止め、音も止める。戻ったら音だけ再開（試合は「つづける」で）
 pf.onPause(paused => {
   if (paused) { if (screen === 'play') pause(); audio.suspend(); } else audio.resumeCtx();
