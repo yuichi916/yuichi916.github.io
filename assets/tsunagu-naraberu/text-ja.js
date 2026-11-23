@@ -180,7 +180,6 @@ export default {
   'stat.sent': '送った攻撃 {n}',
   'stat.offsets': 'そうさい {n} 回',
   'stat.time': '試合時間 {m}分{s}秒',
-  'hint.offset': '予告が出た！ 3秒のうちに消して攻撃すると、打ち消せる（相殺）',
   'count.ready': 'よーい',
   'count.go': 'スタート！',
 
