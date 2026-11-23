@@ -10,6 +10,7 @@
    - 文の辞書は text-pg.js の上書きを重ねて焼き直す（ほかのゲームの名前を zip に残さない：要件 4.2.3）
    - 広告の置き場所だけを設定に書き、間隔は Bridge に任せる（SDK 7）"""
 import hashlib
+import html as htmllib
 import io
 import json
 import re
@@ -88,13 +89,39 @@ def make_index(src_html):
     for pat in drop:
         h = re.sub(pat, "", h, flags=re.S)
     h, n = re.subn(r"<title>.*?</title>", "<title>Tsunarabe!</title>", h, count=1, flags=re.S)
-    assert n == 1, "title"
+    if n != 1:
+        raise RuntimeError("title")
     h, n = re.subn(r'<html lang="[^"]*">', '<html lang="en">', h, count=1)
-    assert n == 1, "html lang"
+    if n != 1:
+        raise RuntimeError("html lang")
     h, n = re.subn(r"<head>", "<head>\n" + BRIDGE, h, count=1)
-    assert n == 1, "head"
+    if n != 1:
+        raise RuntimeError("head")
     h, n = re.subn(r'<script type="module" src="assets/tsunagu-naraberu/app\.js"></script>', lambda m: LOADER, h, count=1)
-    assert n == 1, "module script"
+    if n != 1:
+        raise RuntimeError("module script")
+    return h
+
+
+def pre_boot(h, static):
+    """ゲームの module を読むまで（Bridge の初期化を待つ数秒）に見える画面を Playgama 用にする:
+    サイトへのリンクを隠す（body.noext）・アイコンを最初から絵で入れる・文字だけの data-i18n の中身を英語に（要件 3.4.1・1.2.6）"""
+    en, icons = static["en"], static["icons"]
+    h, n = re.subn(r'<body\b([^>]*)>', lambda m: f'<body{m.group(1)} class="noext">', h, count=1)
+    if n != 1 or 'class=' in h[h.index('<body'):h.index('<body') + 60].split('class="noext"')[0]:
+        raise RuntimeError("body tag")
+
+    def icon(m):
+        name = m.group(3)
+        if name not in icons:
+            raise RuntimeError(f"unknown icon {name}")
+        return m.group(1) + icons[name] + m.group(4)
+    h = re.sub(r'(<(button|span)\b[^>]*\bdata-icon="(\w+)"[^>]*>)\s*(</\2>)', icon, h)
+
+    def text(m):
+        key = m.group(3)
+        return m.group(1) + htmllib.escape(en[key], quote=False) + m.group(4) if key in en else m.group(0)
+    h = re.sub(r'(<(\w+)\b[^>]*\bdata-i18n="([^"]+)"[^>]*>)[^<]*(</\2>)', text, h)
     return h
 
 
@@ -108,6 +135,9 @@ def build(out=DEFAULT_OUT):
     shutil.copy2(ROOT / "favicon.svg", stage / "favicon.svg")
     subprocess.run(["node", str(Path(__file__).with_name("pg_bake_text.mjs")), str(stage)], check=True)
     index = make_index((ROOT / "tsunagu-naraberu.html").read_text(encoding="utf-8"))
+    static = json.loads(subprocess.run(["node", str(Path(__file__).with_name("pg_static.mjs")), str(stage)],
+                                       capture_output=True, check=True, encoding="utf-8").stdout)
+    index = pre_boot(index, static)
     (stage / "index.html").write_text(index, encoding="utf-8")
     style = embed_fonts(stage, out / "fontcache")
     index = index.replace("</head>", style + "\n</head>", 1)

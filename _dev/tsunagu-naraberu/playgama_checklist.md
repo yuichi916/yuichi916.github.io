@@ -17,7 +17,7 @@
 | 番号 | 決まり | 確かめ方 | 結果 |
 |---|---|---|---|
 | SDK 1 | playgama-bridge-config.json を index.html の隣に | build `test_config`・`test_zip_layout` | ✅ |
-| SDK 2 | Bridge の script を head の最初に置き、初期化を待ってからゲームを読む | build `test_bridge_is_first_script_in_head`・`test_game_module_is_loaded_after_bridge_init`、書き出した stage を開いて確かめ（外への通信は Bridge の CDN だけ） | ✅ |
+| SDK 2 | Bridge の script を head の最初に置き、初期化を待ってからゲームを読む | build `test_bridge_is_first_script_in_head`・`test_game_module_is_loaded_after_bridge_init`、書き出した stage を開いて確かめ（外への通信は Bridge の CDN だけ）。初期化の成功・失敗・その場の例外・返事なし・Bridge なしでも止まらない（`pg_loader.test.mjs`）。読み込むまでの画面も英語・リンクなし・アイコンあり（build `test_*_before_boot`） | ✅ |
 | SDK 3 | 言語は platform.language から | unit `pickLang: Bridge があればそれだけで決める`、m2a の pgmock（pglang） | ✅ |
 | SDK 4 | 保存は Bridge の storage だけ・起動時に 1 回で読む・変わったときだけ書く | unit platform.test（localStorage に触れるのは platform.js だけ・get 1 回）、m2a 8 番（get 1 回） | ✅ |
 | SDK 5 | 音と一時停止の状態（起動時の isAudioEnabled と知らせ） | m3 `pg_states`（音を止めた場で始める・再読み込み・一時停止の知らせ・広告の間）、QA ツールの広告（開いている間ゲームは止まる） | ✅ |
@@ -97,7 +97,7 @@
 | 番号 | 決まり | 確かめ方 | 結果 |
 |---|---|---|---|
 | 4.1.x | 禁じられた中身 | 暴力・政治・宗教・性的な表現・賭けごとは無い。物語は子どもどうしのパズル対決 | ✅ |
-| 4.2.1 | 自分で作ったもの | 絵（Stable Diffusion）・声（ElevenLabs）・曲（Suno）は依頼主のアカウントで作った | ✅ |
+| 4.2.1 | 自分で作ったもの（または配る許しがあるもの） | 絵（Stable Diffusion）・声（ElevenLabs）・曲と効果音の多く（Suno）は依頼主のアカウントで作った。効果音の 7 つは Kenney の Interface Sounds / Impact Sounds（CC0。だれでも商用に使える。素材の License.txt で確かめた。ヘルプにも表記） | ✅ |
 | 4.2.2 | 同じ開発者の別のゲームと重ならない | 一筆花火2 とは別の遊び | ✅ |
 | 4.2.3 | ほかのゲームの名前・ロゴを使わない | unit `Playgama の文に商標の名前が無い`、build `test_no_trademark_names_anywhere`、m3 `pg_text` | ✅ |
 | 4.2.4・4.2.5 | 公式を装わない・関係ないブランドで釣らない | 当てはまらない | ✅ |
@@ -107,7 +107,7 @@
 
 ## Playgama の QA ツール（2026-11-23）
 
-書き出した stage を手元（`python _dev/tsunagu-naraberu/serve.py 8862 E:	mp	sunarabe_pg\stage`）で出し、
+書き出した stage を手元（`python _dev/tsunagu-naraberu/serve.py 8862 E:\tmp\tsunarabe_pg\stage`）で出し、
 Playgama MCP の get_local_game_qa_tool_link で取ったリンクを開いた（住所は localhost。Chrome の Local Network Access の守りで
 127.0.0.1 は枠に読めなかったので、検証用の Chrome だけ `--disable-features=LocalNetworkAccessChecks,...` で開いた）。
 

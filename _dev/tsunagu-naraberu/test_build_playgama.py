@@ -78,6 +78,24 @@ class BuildPlaygama(unittest.TestCase):
         for n in woff:
             self.assertIn(n, self.html)
 
+    # ゲームの module を読むまでの数秒（Bridge の初期化を待つ間）に見える画面も、Playgama 用（英語・リンクなし・アイコンあり）
+    def test_site_links_hidden_before_boot(self):
+        body = re.search(r'<body\b[^>]*>', self.html).group(0)
+        self.assertRegex(body, r'class="[^"]*\bnoext\b')
+
+    def test_icons_are_drawn_before_boot(self):
+        empty = re.findall(r'<(?:button|span)\b[^>]*data-icon="(\w+)"[^>]*>\s*</(?:button|span)>', self.html)
+        self.assertEqual(empty, [])
+        self.assertGreaterEqual(len(re.findall(r'data-icon="\w+"[^>]*>\s*<svg', self.html)), 10)
+
+    def test_static_texts_are_english_before_boot(self):
+        jp = re.compile('[\u3040-\u30ff\u4e00-\u9fff]')
+        found = re.findall(r'<(\w+)\b[^>]*\bdata-i18n="([^"]+)"[^>]*>([^<]*)</\1>', self.html)
+        self.assertGreater(len(found), 10)
+        bad = [(k, t) for tag, k, t in found if jp.search(t)]
+        self.assertEqual(bad, [])
+        self.assertRegex(self.html, r'data-i18n="load\.loading"[^>]*>Loading')
+
     def test_mock_import_is_not_reachable(self):
         # 検証用のまね役は zip に入れない。app.js の読み込みは ?pgmock のときだけ
         self.assertFalse(any('bridge_mock' in n for n in self.names))
