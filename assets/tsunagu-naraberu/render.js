@@ -520,6 +520,20 @@ function drawCeiling(ctx, b, X, Y, s, small, now) {
   }
 }
 
+// 盤の配置の切り替えを動きでつなぐ（遊び方で盤が 1 枚から 2 枚に変わるところ）
+// k: 0〜1（ゆるめたあとの進み）。自分の盤は from の場所から to の場所へ動き、増えた相手の盤は to の場所で入ってくる（enter: 0→1）
+export const easeInOut = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const mix = (a, b, k) => a + (b - a) * k;
+export function tweenLayout(from, to, k) {
+  const a = from.boards[0], b = to.boards[0];
+  return {
+    ...to,
+    boards: [{ X: mix(a.X, b.X, k), Y: mix(a.Y, b.Y, k), s: mix(a.s, b.s, k) }, ...to.boards.slice(1)],
+    hud: { x: mix(from.hud.x, to.hud.x, k), y: mix(from.hud.y, to.hud.y, k) },
+    enter: from.n < to.n ? k : 1,
+  };
+}
+
 export function createRenderer(canvas, { phys = null, charas = null } = {}) {
   const ctx = canvas.getContext('2d');
   const fx = []; // {kind, p, text, x, y, t0, dur, ...}
@@ -561,6 +575,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
           { X: X0, Y: Y0, s },
           { X: X0 + bw + 14, Y: Y0 + 6, s: ms },
         ], hud: { x: X0 + bw + 14, y: n === 1 ? 370 : Y0 + ms * 12 + 16 }, // 練習（1人）は右の列の上にツールバーがあるので、その下から
+        n,
       };
     }
     const bottomReserve = Math.max(n === 1 ? 64 : 0, under); // 練習のボタン列・盤の下の操作の絵の分
@@ -569,8 +584,12 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     // 練習（1人）: 盤を中央より少し右に置き、左に立ち絵、右に時計
     const X0 = n === 1 ? Math.round(W / 2 - bw / 2 + s * 1.5) : Math.round((W - (bw * 2 + gap)) / 2);
     const Y0 = Math.round(56 + reserve + (H - 56 - reserve - bottomReserve - s * 12) / 2 + s * 0.7);
-    return { mobile: false, boards: [{ X: X0, Y: Y0, s }, { X: X0 + bw + gap, Y: Y0, s }], hud: { x: n === 1 ? X0 + bw + s * 2.2 : W / 2, y: Y0 } };
+    return { mobile: false, n, boards: [{ X: X0, Y: Y0, s }, { X: X0 + bw + gap, Y: Y0, s }], hud: { x: n === 1 ? X0 + bw + s * 2.2 : W / 2, y: Y0 } };
   }
+
+  // 次の描画から dur 秒かけて、いまの配置から新しい配置へ動かす。slide=false（動きを減らす設定）は相手の盤を淡く出すだけ
+  let tween = null;
+  function slideIn(now, dur, slide = true) { if (layout) tween = { from: layout, t0: now, dur, slide }; }
 
   function boardCenter(p) {
     const L = layout.boards[p];
@@ -641,7 +660,12 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    layout = computeLayout(W, H, opts.mobile, match ? match.players.length : 2, opts.topReserve || 0, opts.bottomReserve || 0);
+    const target = computeLayout(W, H, opts.mobile, match ? match.players.length : 2, opts.topReserve || 0, opts.bottomReserve || 0);
+    if (tween && (!match || now - tween.t0 >= tween.dur || tween.from.mobile !== target.mobile)) tween = null;
+    layout = tween ? tweenLayout(tween.from, target, easeInOut(Math.max(0, (now - tween.t0) / tween.dur))) : target;
+    const enter = layout.enter ?? 1;
+    // 入ってくる相手の盤: 右から寄りながら濃くなる
+    const enterDx = tween && tween.slide ? (1 - enter) * Math.max(0, W - layout.boards[1].X) * 0.55 : 0;
     if (!match) return;
     let sx = 0, sy = 0;
     if (shake[1] > 0 && now - shake[0] < shake[1]) { const k = (1 - (now - shake[0]) / shake[1]) * 6; sx = (Math.random() - 0.5) * k; sy = (Math.random() - 0.5) * k; }
@@ -651,6 +675,8 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       const { X, Y, s } = layout.boards[p];
       const f = FACTION[pl.kind];
       const small = layout.mobile && p === 1;
+      const entering = p === 1 && enter < 1;
+      if (entering) { ctx.save(); ctx.globalAlpha = enter; ctx.translate(enterDx, 0); }
       // 枠
       ctx.fillStyle = 'rgba(8,10,24,.72)';
       roundRect(ctx, X - 6, Y - 6, s * 6 + 12, s * 12 + 12, 12); ctx.fill();
@@ -713,6 +739,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       } else if (pl.kind === 'tsunagu' && !layout.mobile) {
         drawNextAndScore(ctx, pl.board, scores[p], X, Y, s, p === 0 || match.players.length === 1 ? 1 : -1, now);
       }
+      if (entering) ctx.restore();
     });
 
     // しずく・破片・星（盤の外にも飛ぶ）
@@ -744,7 +771,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       }
       ctx.restore();
     }
-    if (charas) charas.draw(ctx, layout, match, now, W, { paused: !!opts.paused, labels });
+    if (charas) charas.draw(ctx, layout, match, now, W, { paused: !!opts.paused, labels, enter, enterDx });
 
     // 中央表示
     const tsec = match.frame / 60;
@@ -817,5 +844,5 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     if (charas && charas.drawOverlay) charas.drawOverlay(ctx, W, H, now);
   }
 
-  return { draw, onEvents, setCalm(v) { CALM = !!v; }, get layout() { return layout; } };
+  return { draw, onEvents, slideIn, setCalm(v) { CALM = !!v; }, get layout() { return layout; } };
 }

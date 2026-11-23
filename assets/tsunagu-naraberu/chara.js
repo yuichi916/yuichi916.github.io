@@ -244,7 +244,11 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
       const size = Math.min(s * 9.5, room * 1.35);
       if (size < 90) return;
       const cx = p === 0 ? L.X - 14 - room / 2 : L.X + s * 6 + 14 + room / 2;
+      // 入ってくる相手は、盤といっしょに右から寄りながら濃くなる
+      const entering = p === 1 && opts.enter != null && opts.enter < 1;
+      if (entering) { ctx.save(); ctx.globalAlpha = opts.enter; ctx.translate(opts.enterDx || 0, 0); }
       portrait(ctx, p, pl.kind, cx, L.Y + s * 12 - s * 0.6, size, now, danger && !match.result, dup && p === 1);
+      if (entering) ctx.restore();
     });
   }
 

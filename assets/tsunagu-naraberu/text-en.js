@@ -180,7 +180,6 @@ export default {
   'stat.sent': 'Attack sent: {n}',
   'stat.offsets': 'Counters: {n}',
   'stat.time': 'Match time: {m}m {s}s',
-  'hint.offset': 'Junk incoming! Clear within 3 seconds to cancel it (a counter)',
   'count.ready': 'Ready',
   'count.go': 'Go!',
 

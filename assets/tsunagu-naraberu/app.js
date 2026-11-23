@@ -453,10 +453,12 @@ function startStoryTutorial() {
 function startStoryStep() {
   clearTimeout(tutTimer);
   const st = stut.steps[stut.idx], sg = story.stage;
+  // 1 枚の盤から見せる相手つきの 2 枚へ変わるとき: 自分の盤を横へすべらせて相手を迎える（終わるまで盤は止めておく）
+  const entering = !!st.showcase && screen === 'play' && !!match && match.players.length === 1;
   const cfg = storyTutorialCfg(CFG, st);
   const seed = 11 + stut.idx;
   match = st.showcase ? createShowcase({ cfg, kind: stut.kind, oppKind: sg.oppKind, seed, setup: st.setup }) : createPractice({ cfg, kind: stut.kind, seed, setup: st.setup });
-  Object.assign(stut, { events: [], done: false, locked: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), dev: null });
+  Object.assign(stut, { events: [], done: false, locked: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), dev: null, holdUntil: 0 });
   const ids = st.showcase ? [sg.hero, sg.opp] : [sg.hero, null];
   ais = st.showcase ? [null, null] : [null];
   labels = st.showcase ? storyLabels(sg) : [CHAR[sg.hero].name];
@@ -465,6 +467,13 @@ function startStoryStep() {
   beginPlay(ids, 0, false, { keepScene: screen === 'play' });
   stut = keep;
   $('practiceBar').hidden = true; $('tutBar').hidden = true;
+  if (entering) {
+    const dur = settings.reduceMotion ? 0.3 : 0.8, t0 = performance.now(), holdMs = dur * 1000 + 120;
+    renderer.slideIn(t0 / 1000, dur, !settings.reduceMotion);
+    charas.say(1, 'start', t0 / 1000 + dur * 0.6, 1.2);   // 入ってきた相手のひとこと
+    stut.holdUntil = t0 + holdMs;
+    tutTimer = setTimeout(() => { if (stut === keep) refreshStoryHelp(); }, holdMs);   // 手本の手は盤が止まってから
+  }
   refreshStoryHelp();
   pf.ev('tut', { stage: sg.id, step: st.id, s: 'show' });
 }
@@ -476,7 +485,7 @@ function refreshStoryHelp() {
   if (lastDevice === 'pad') $('tutLine').innerHTML = glyphHtml(t(`${st.line}.pad`), curPadKind());
   else $('tutLine').textContent = t(`${st.line}.${lastDevice}`);
   $('tutLine').hidden = false;
-  if (!stut.done) hand.play(st.demo, lastDevice, handWhere, { padLabel: n => glyphText(n, curPadKind()) });
+  if (!stut.done && !(performance.now() < stut.holdUntil)) hand.play(st.demo, lastDevice, handWhere, { padLabel: n => glyphText(n, curPadKind()) });
 }
 function handWhere(col, row) {
   const L = renderer.layout?.boards[0];
@@ -1033,19 +1042,6 @@ $('raiseBtn').addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 
-// 初めて予告が出たときの一言（最初の3試合ぶんだけ。チュートリアル中は出さない）
-let hintShownThisMatch = null;
-function hintOffset() {
-  if (tut || stut || !match || hintShownThisMatch === match || !humans.length) return;
-  const pl = match.players[humans[0]];
-  if (!pl || pl.pending.D <= 0) return;
-  hintShownThisMatch = match;
-  const n = +(store.getItem('tn-hint-offset') || 0);
-  if (n >= 3) return;
-  store.setItem('tn-hint-offset', String(n + 1));
-  ui.toast(t('hint.offset'), 2600);
-}
-
 // あそびかたの説明の札が盤の上を隠さないように空ける高さ（スマホ・幅1300px未満のPCでは札が上に出る）
 function tutReserve() {
   // 物語の遊び方: 盤の外の 1 行の下から盤を始める
@@ -1094,7 +1090,6 @@ function simulate(n, t) {
       if (e.type === 'attack' && e.offset > 0.05 && stats[e.p]) { stats[e.p].offsets = (stats[e.p].offsets || 0) + 1; }
     }
     renderer.onEvents(ev, match, t);
-    hintOffset();
     audio.onEvents(ev, humans, match);
     buzz(ev);
     checkTutorial(ev);
@@ -1111,6 +1106,7 @@ function frame(now) {
     let dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (countdown > 0) { countdown -= dt; dt = 0; input.endFrame(); } // よーい中に押したキーは始まりに持ち越さない
+    if (stut && now < stut.holdUntil) { dt = 0; acc = 0; input.endFrame(); }   // 遊び方で相手の盤が入ってくる間は盤を止める
     acc += dt;
     let steps = 0;
     while (acc >= 1 / 60 && steps < 5) { acc -= 1 / 60; steps++; }
@@ -1167,7 +1163,8 @@ window.__tn = {
     return {
       progress: JSON.parse(JSON.stringify(progress)),
       stage: story ? story.stage.id : null, phase: story ? story.phase : null, tries: story ? story.tries : 0,
-      stut: stut ? { idx: stut.idx, step: stut.steps[stut.idx].id, done: stut.done } : null,
+      // hold: 相手の盤が入ってくる間（盤は止まっていて、押しても効かない）
+      stut: stut ? { idx: stut.idx, step: stut.steps[stut.idx].id, done: stut.done, hold: performance.now() < stut.holdUntil } : null,
     };
   },
   startStory,

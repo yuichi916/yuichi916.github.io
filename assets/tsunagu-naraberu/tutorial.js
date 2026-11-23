@@ -131,17 +131,18 @@ export const STORY_TUTORIAL = {
       demo: [{ act: 'swap', x: 2, row: 11, grab: 'right' }],
     },
     {
-      // 左の 2 枚（緑と赤）を入れ替えるだけで、赤→黄→青と緑の 3 連鎖が続く階段
-      id: 'bigchain', line: 'stut.nbigchain', showcase: true,
-      setup(b) { fillFromRows(b, ['Y.....', 'GRG...', 'RBBG..', 'RYYBRP']); b.cursor = { x: 0, y: BOTTOM - 2 }; },
-      goal: (b, ev) => has(ev, 'pop', e => e.chain >= 3),
-      demo: [{ act: 'swap', x: 0, row: 10, grab: 'right' }],
-    },
-    {
       id: 'raise', line: 'stut.nraise',
       setup(b) { fillFromRows(b, ['GBYGBY']); b.cursor = { x: 2, y: BOTTOM - 1 }; b.__tutRc = b.riseCount; },
       goal: b => b.riseCount - (b.__tutRc ?? 0) >= 2,
       demo: [{ act: 'raise', frames: 40 }],
+    },
+    {
+      // 左の 2 枚（緑と赤）を入れ替えるだけで、赤→黄→青と緑の 3 連鎖が続く階段。
+      // 見せる相手つきの課題はどちらの道も最後に置く（盤が 1 枚から 2 枚に変わるのは 1 度だけで、そのまま試合へ）
+      id: 'bigchain', line: 'stut.nbigchain', showcase: true,
+      setup(b) { fillFromRows(b, ['Y.....', 'GRG...', 'RBBG..', 'RYYBRP']); b.cursor = { x: 0, y: BOTTOM - 2 }; },
+      goal: (b, ev) => has(ev, 'pop', e => e.chain >= 3),
+      demo: [{ act: 'swap', x: 0, row: 10, grab: 'right' }],
     },
   ],
 };

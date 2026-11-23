@@ -134,9 +134,15 @@ STORY_TUTORIAL.naraberu.forEach((st, i) => {
     for (const dev of ['mouse', 'key', 'touch', 'pad']) assert.ok(`${st.line}.${dev}` in JA && `${st.line}.${dev}` in EN, `${st.line}.${dev}`);
   });
 });
-test('物語の課題 naraberu は 入れ替え → 3 つ並べる → 大連鎖（見せる相手つき）→ せり上げ', () => {
-  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => s.id), ['swap', 'line3', 'bigchain', 'raise']);
-  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => !!s.showcase), [false, false, true, false]);
+test('物語の課題 naraberu は 入れ替え → 3 つ並べる → せり上げ → 大連鎖（見せる相手つき）', () => {
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => s.id), ['swap', 'line3', 'raise', 'bigchain']);
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => !!s.showcase), [false, false, false, true]);
+});
+test('どちらの道も、見せる相手つきの課題は最後の 1 つだけ（盤が 1 枚から 2 枚に変わるのは 1 度で、そのまま試合へ）', () => {
+  for (const kind of ['tsunagu', 'naraberu']) {
+    const flags = STORY_TUTORIAL[kind].map(s => !!s.showcase);
+    assert.deepEqual(flags, flags.map((_, i) => i === flags.length - 1), kind);
+  }
 });
 test('つなぐ派の物語の課題にもコントローラーの文がある', () => {
   for (const st of STORY_TUTORIAL.tsunagu) assert.ok(`${st.line}.pad` in JA && `${st.line}.pad` in EN, st.line);

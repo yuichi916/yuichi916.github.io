@@ -183,7 +183,11 @@ def run_combo(browser, size, lang, mode, out, hero='hinata'):
             pg.mouse.click(B['X'] + 1 * s, B['Y'] + (11 - 0.5 - rise()) * s)
         pg.wait_for_function('!window.__tn.story.stut || window.__tn.story.stut.step !== "swap"', timeout=12000)
         n_drag(3, 2, 11)
-        pg.wait_for_function('!window.__tn.story.stut || window.__tn.story.stut.step !== "line3"', timeout=12000)
+        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "raise"', timeout=12000)
+        pg.wait_for_timeout(500)
+        boxes('tutorial raise', [['#tutLine'], ['#ctlBar']])
+        n_raise(1000)
+        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && !window.__tn.story.stut.hold', timeout=12000)   # 相手の盤が入りきるまで待つ
         n_drag(1, 0, 10)
         best = 0
         for _ in range(90):
@@ -196,10 +200,6 @@ def run_combo(browser, size, lang, mode, out, hero='hinata'):
         note(f'2 opponent junk cells {best}')
         if best < 12:
             fail(f'2 opponent junk cells {best} < 12')
-        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "raise"', timeout=12000)
-        pg.wait_for_timeout(500)
-        boxes('tutorial raise', [['#tutLine'], ['#ctlBar']])
-        n_raise(1000)
         pg.wait_for_function('!window.__tn.story.stut', timeout=8000)
 
     def pick_hero():
@@ -271,6 +271,8 @@ def run_combo(browser, size, lang, mode, out, hero='hinata'):
             if not cur or cur['step'] != step:
                 fail(f'2 expected step {step}, got {cur}')
                 break
+            if step == 'bigchain':
+                pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && !window.__tn.story.stut.hold', timeout=8000)   # 相手の盤が入ってくる間は押しても効かない
             act_to_col(col)
             if step != 'bigchain':
                 pg.wait_for_function(f'!window.__tn.story.stut || window.__tn.story.stut.step !== "{step}"', timeout=12000)
@@ -497,12 +499,12 @@ def run_mouse_only(browser, out):
         pg.wait_for_timeout(80); pg.mouse.up()
         if cur != 'grabbing':
             fail(f'mouse: border press then move did not turn into a drag (cursor {cur!r})')
-        pg.wait_for_function('window.__tn.story.stut.step === "bigchain"', timeout=12000)
-        drag(1, 0, 10)
         pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "raise"', timeout=12000)
         pg.wait_for_timeout(400)
         B = pg.evaluate('window.__tn.boardBox(0)'); s = B['s']
         pg.mouse.move(B['X'] + 3 * s, B['Y'] + 6 * s); pg.mouse.down(button='right'); pg.wait_for_timeout(1000); pg.mouse.up(button='right')
+        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && !window.__tn.story.stut.hold', timeout=12000)   # 相手の盤が入りきるまで待つ
+        drag(1, 0, 10)
         pg.wait_for_function('!window.__tn.story.stut', timeout=8000)
         click_talk_mouse(pg)
         # 試合: 右ボタンと盤の横のボタンでせり上がる
@@ -617,8 +619,8 @@ def run_pad_only(browser, out, ps=False):
         pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "connect"', timeout=10000)
         pg.wait_for_timeout(300)
         tap(15); tap(12)
-        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain"', timeout=10000)
-        pg.wait_for_timeout(300)
+        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && !window.__tn.story.stut.hold', timeout=10000)   # 相手の盤が入ってくる間は押しても効かない
+        pg.wait_for_timeout(150)
         tap(14); tap(14); tap(12)
         pg.wait_for_function('!window.__tn.story.stut', timeout=12000)
         talk_pad()
@@ -637,6 +639,106 @@ def run_pad_only(browser, out, ps=False):
         if str(e) != 'stop':
             fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
             pg.screenshot(path=os.path.join(out, f'{key}_zz_error.png'))
+    real = [e for e in errs if 'favicon' not in e]
+    if real:
+        fail(f'console errors: {real[:5]}')
+    ctx.close()
+    return rep
+
+
+# 遊び方で盤が 1 枚から 2 枚に変わるところ（ひなたの課題 2 → 3）: 自分の盤は横へすべり、相手の盤が入ってくる。
+# 動き終わるまで盤は止まっていて（組が落ちない）、終わったら動き出す
+SLIDE_JS = r"""
+() => {
+  window.__slide = []; window.__slideDone = false; window.__slideT0 = 0;
+  const tick = () => {
+    const st = window.__tn.story.stut;
+    if (st && st.step === 'bigchain') {
+      const now = performance.now();
+      if (!window.__slideT0) window.__slideT0 = now;
+      const B = window.__tn.boardBox(0), m = window.__tn.match;
+      window.__slide.push([Math.round(now - window.__slideT0), Math.round(B.X), B.s, m ? m.frame : -1, m ? m.players.length : 0]);
+      if (now - window.__slideT0 > 1600) { window.__slideDone = true; return; }
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+"""
+
+
+def run_tut_slide(browser, out):
+    rep = {'key': 'tut_slide', 'fails': [], 'notes': [], 'shots': []}
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, ('pc', 1280, 720, False))
+    def keys(*ks):
+        for k in ks:
+            pg.keyboard.press(k); pg.wait_for_timeout(120)
+    try:
+        pg.goto(f'{BASE}?lang=ja')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        pg.click('[data-hero="hinata"]')
+        click_talk_mouse(pg)
+        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.stut && window.__tn.story.stut.step === "place"', timeout=10000)
+        pg.wait_for_timeout(300)
+        keys('ArrowLeft', 'ArrowLeft', 'ArrowUp')
+        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "connect"', timeout=12000)
+        pg.wait_for_timeout(300)
+        xa = pg.evaluate('window.__tn.boardBox(0).X')
+        pg.evaluate(SLIDE_JS)
+        keys('ArrowRight', 'ArrowUp')
+        pg.wait_for_function('window.__slideT0 && performance.now() - window.__slideT0 > 300', timeout=15000)
+        pg.screenshot(path=os.path.join(out, 'tut_slide_mid.png'))
+        pg.wait_for_function('window.__slideDone === true', timeout=8000)
+        pg.screenshot(path=os.path.join(out, 'tut_slide_end.png'))
+        smp = pg.evaluate('window.__slide')
+        xb = smp[-1][1]
+        mid = [x for (_, x, _, _, _) in smp if min(xa, xb) + 1 < x < max(xa, xb) - 1]
+        rep['notes'].append(f'X {round(xa)} -> {xb}, {len(mid)} frames in between, frames {smp[0][3]}..{smp[-1][3]}')
+        if abs(xa - xb) < 20:
+            fail(f'board did not move between 1 and 2 boards ({xa} -> {xb})')
+        if len(mid) < 5:
+            fail(f'board jumped to the 2-board place ({len(mid)} frames in between)')
+        early = [f for (ms, _, _, f, _) in smp if ms <= 500]
+        if early and max(early) - min(early) > 1:
+            fail(f'the board ran while sliding (frame {min(early)} -> {max(early)} in the first 0.5 s)')
+        if smp[-1][3] <= smp[0][3]:
+            fail(f'the board did not start after sliding (frame {smp[0][3]} -> {smp[-1][3]})')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'tut_slide_zz_error.png'))
+    real = [e for e in errs if 'favicon' not in e]
+    if real:
+        fail(f'console errors: {real[:5]}')
+    ctx.close()
+    return rep
+
+
+# 試合中に予告が出ても、相殺の説明（画面のまん中の大きな文字）は出さない
+def run_no_offset_hint(browser, out):
+    rep = {'key': 'no_offset_hint', 'fails': [], 'notes': [], 'shots': []}
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, ('pc', 1280, 720, False))
+    try:
+        pg.goto(f'{BASE}?lang=ja')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        pg.evaluate("window.__tn.settings.mode = 'cpu'; window.__tn.startMatch()")
+        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.match && window.__tn.match.frame > 10', timeout=10000)
+        pg.evaluate('window.__tn.match.players[0].pending.D = 3')
+        seen = ''
+        for _ in range(12):
+            pg.wait_for_timeout(100)
+            st = pg.evaluate("(() => { const el = document.getElementById('toast'); return el.classList.contains('on') ? el.textContent : ''; })()")
+            if st:
+                seen = st
+                break
+        rep['notes'].append(f'toast {seen!r}')
+        if '相殺' in seen or '予告' in seen:
+            pg.screenshot(path=os.path.join(out, 'no_offset_hint_zz.png'))
+            fail(f'offset hint shown over the boards: {seen!r}')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'no_offset_hint_zz_error.png'))
     real = [e for e in errs if 'favicon' not in e]
     if real:
         fail(f'console errors: {real[:5]}')
@@ -742,7 +844,8 @@ def main():
                         print('   - ' + f, flush=True)
         for fn, key in [(lambda: run_mouse_only(browser, OUT), 'mouse_only_rin'), (lambda: run_pad_only(browser, OUT), 'pad_only'),
                         (lambda: run_pad_only(browser, OUT, ps=True), 'pad_only_ps'), (lambda: run_pad_remap(browser, OUT), 'pad_remap'),
-                        (lambda: run_v1(browser, OUT), 'v1_migration')]:
+                        (lambda: run_v1(browser, OUT), 'v1_migration'), (lambda: run_tut_slide(browser, OUT), 'tut_slide'),
+                        (lambda: run_no_offset_hint(browser, OUT), 'no_offset_hint')]:
             if ONLY and ONLY not in key:
                 continue
             t0 = time.time()
