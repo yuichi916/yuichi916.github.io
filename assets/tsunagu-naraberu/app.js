@@ -31,6 +31,8 @@ const query = new URLSearchParams(location.search);
 if (query.has('pgmock')) await import('../../_dev/tsunagu-naraberu/bridge_mock.js');
 if (globalThis.bridge && globalThis.bridge.initialize) { try { await withTimeout(globalThis.bridge.initialize(), 4000, null); } catch (e) { console.warn('bridge', e); } }
 const pf = await createPlatform();
+// 場が外のリンクを許さないときは、サイトへのリンク（TOP・NEXT）を隠す（Playgama の要件 1.2.6・SDK 必須手順 8）
+document.body.classList.toggle('noext', !pf.externalLinks);
 const store = pf.store;
 // 言語: Playgama は場の言語だけ。サイトは ?lang= → 保存 → ブラウザ → en
 setLang(pickLang({ bridge: pf.kind === 'bridge' ? pf.language : null, query: query.get('lang'), saved: store.getItem('tn-lang'), nav: navigator.language }));

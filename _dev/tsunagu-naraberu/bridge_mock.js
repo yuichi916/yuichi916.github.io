@@ -1,4 +1,4 @@
-// Playgama Bridge のまね役（検証用）。?pgmock=1 で app.js が読み込む。?pglang= で場の言語（既定 en）。
+// Playgama Bridge のまね役（検証用）。?pgmock=1 で app.js が読み込む。?pglang= で場の言語（既定 en）。?pglinks=1 で外のリンクを許す場。
 // 保存は localStorage の 'pgmock:' 付きのキー（再読み込みで残る）。本物と同じく、JSON の文字列は物に直して返す。
 // 呼ばれたことは window.__pgLog に積む: {type: 'init'|'get'|'set'|'game_ready'|'message'|'interstitial'|'ev', ...}
 const q = new URLSearchParams(location.search);
@@ -50,7 +50,7 @@ globalThis.bridge = {
     language: q.get('pglang') || 'en',
     isAudioEnabled: true,
     isPaused: false,
-    isExternalLinksAllowed: false,
+    isExternalLinksAllowed: q.get('pglinks') === '1',
     sendMessage(message, data) {
       log.push(message === 'game_ready' ? { type: 'game_ready', at: Math.round(performance.now()) } : { type: 'message', message, data });
       return Promise.resolve();

@@ -142,7 +142,58 @@ def run_icons(browser, out):
     return rep
 
 
-SCENARIOS = [('esc_free', run_esc_free), ('icons', run_icons)]
+LINKS_JS = r"""
+() => [...document.querySelectorAll('a[href]')].filter(a => {
+  const r = a.getBoundingClientRect(); const st = getComputedStyle(a);
+  return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && !a.closest('[hidden]');
+}).map(a => a.getAttribute('href'))
+"""
+
+
+def visible_links(pg):
+    return pg.evaluate(LINKS_JS)
+
+
+# 場が外のリンクを許さない（Bridge の isExternalLinksAllowed=false）→ どの画面にも押せるリンクが見えない（要件 1.2.6）。
+# 許す場（?pglinks=1）とサイトでは、題名の TOP と結果の NEXT が見える
+def run_nolinks(browser, out):
+    rep = report('nolinks')
+    fail = rep['fails'].append
+    for query, want in [('?pgmock=1&lang=ja', False), ('?pgmock=1&pglinks=1&lang=ja', True), ('?lang=ja', True)]:
+        ctx, pg, errs = new_page(browser, PC)
+        seen = {}
+        try:
+            pg.goto(BASE + query)
+            pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+            seen['heroPick'] = visible_links(pg)
+            pg.evaluate("window.__tn.openScreen('menu')")
+            pg.wait_for_function('window.__tn.screen === "menu"', timeout=3000)
+            seen['menu'] = visible_links(pg)
+            pg.click('#btnHelp')
+            pg.wait_for_timeout(300)
+            seen['help'] = visible_links(pg)
+            pg.evaluate("document.getElementById('help').classList.remove('on')")
+            pg.evaluate("window.__tn.settings.mode = 'cpu'; window.__tn.startMatch()")
+            pg.wait_for_function('window.__tn.screen === "play" && window.__tn.match && window.__tn.match.frame > 5', timeout=10000)
+            pg.evaluate("window.__tn.autopilot(true)")
+            pg.evaluate("() => { for (let i = 0; i < 600 && window.__tn.match && !window.__tn.match.result; i++) window.__tn.advance(60); }")
+            pg.wait_for_function('window.__tn.screen === "result"', timeout=8000)
+            pg.wait_for_timeout(400)
+            seen['result'] = visible_links(pg)
+            total = sum(len(v) for v in seen.values())
+            rep['notes'].append(f"{query}: {total} links")
+            if not want and total:
+                fail(f'{query}: links visible where the platform forbids them: {seen}')
+            if want and not (seen['heroPick'] and seen['result']):
+                fail(f'{query}: TOP or NEXT link missing where links are allowed: {seen}')
+        except Exception as e:  # noqa: BLE001
+            fail(f'{query}: exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        finish(rep, pg, errs, out)
+        ctx.close()
+    return rep
+
+
+SCENARIOS = [('esc_free', run_esc_free), ('icons', run_icons), ('nolinks', run_nolinks)]
 
 
 def main():
