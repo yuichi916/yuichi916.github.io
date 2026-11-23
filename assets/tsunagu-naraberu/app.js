@@ -1193,6 +1193,8 @@ window.__tn = {
   },
   startStory,
   autopilot(on) { autopilot = !!on; autoFor = null; },
+  // 検証用: 物語の遊び方の課題を、いまの課題から最後まで済ませる（通し遊びで試合から先の流れを見るため）
+  finishTut() { if (!stut || stut.done) return false; stut.idx = stut.steps.length - 1; storyStepDone(stut.steps[stut.idx]); return true; },
   // 検証用: 盤の位置（ページの座標。X・Y=左上、s=1 マス）
   boardBox(p = 0) { const L = renderer.layout?.boards[p]; if (!L) return null; const r = canvas.getBoundingClientRect(); return { X: r.left + L.X, Y: r.top + L.Y, s: L.s }; },
 };
