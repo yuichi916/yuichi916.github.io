@@ -28,6 +28,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+body.noext [data-ext]{display:none!important}
 html,body{height:100%}
 body{
   background:
@@ -48,6 +49,9 @@ body{
 .bar button{min-height:34px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);
   font-family:inherit;font-weight:800;font-size:13px;padding:5px 10px;border-radius:8px;cursor:pointer}
 .bar button:hover{background:rgba(255,255,255,.12)}
+.bar button.ico{min-width:38px;padding:5px 8px;display:flex;align-items:center;justify-content:center}
+.bar button.ico svg{display:block}
+.mrow{display:flex;align-items:center;gap:8px}.mi svg{display:block;width:20px;height:20px}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block}
 
 .overlay{position:fixed;inset:56px 0 0 0;z-index:20;display:none;align-items:flex-start;justify-content:center;padding:16px;
@@ -102,6 +106,7 @@ body.mobile[data-screen="play"] .pad:not([hidden]){display:flex}
 .pad button{flex:1;max-width:84px;min-height:64px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font-size:24px;font-weight:900;font-family:inherit}
 .pad button.down{background:rgba(255,243,168,.25)}
 .pad .wide{max-width:none;font-size:18px}
+.pad button svg{width:30px;height:30px;display:block;margin:auto}
 .pracbar{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;white-space:nowrap;z-index:26;display:flex;gap:6px;align-items:center;
   background:rgba(10,8,26,.85);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-weight:800;font-size:13px;color:var(--dim)}
 .pracbar button{font-family:inherit;font-weight:800;font-size:14px;color:var(--ink);background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:999px;min-height:40px;min-width:44px;padding:4px 12px;cursor:pointer}
@@ -311,11 +316,6 @@ body:not([data-screen="play"]) .tutline{display:none}
 @keyframes okflash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
 .mbtn.story{grid-column:1/-1;background:linear-gradient(90deg,rgba(255,138,101,.16),rgba(77,208,225,.16));border-color:rgba(255,243,168,.5)}
 .mbtn.story b{font-size:20px;color:var(--gold)}
-/* 英語の題名: ロゴの絵は日本語の文字なので、文字で組んだ題名に替える（英語のロゴの絵は M3） */
-.logoen{display:none}
-html[lang="en"] #title .logoimg{display:none}
-html[lang="en"] #title .logoen{display:block;padding:6px 0 4px}
-.logosub{display:block;margin-top:.35em;font-size:clamp(14px,2.2vw,20px);letter-spacing:.08em;color:var(--dim);font-weight:800}
 .titlebtns{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap}
 .titlebtns .big{margin:0}
 /* 背の低い画面（1280x720 など）: 題名の絵とロゴを小さくして、ボタンまで 1 画面に収める */
@@ -352,6 +352,44 @@ html[lang="en"] #title .logoen{display:block;padding:6px 0 4px}
 #raiseBtn.down{background:rgba(77,208,225,.45)}
 body:not([data-screen="play"]) #ctlBar{display:none}
 @media (max-width:620px){ .herocards{gap:8px} .herocard img{height:min(30vh,200px)} .herocard b{font-size:20px} }
+/* 背の低い画面（横向きのスマホ 640x360・844x390 など）: 題名・主人公・メニュー・結果・設定を詰めて、
+   大事なボタン（はじめる・主人公の札・もう一回／つぎへ）がスクロールなしで見えるように（Playgama の要件 1.6.2・1.6.6） */
+@media (max-height:520px){
+  .overlay{padding:8px 12px}
+  .card{padding:12px 16px}
+  h2{font-size:18px;margin-bottom:8px}
+  .cast{height:32vh;margin-bottom:-6px}
+  .logoimg{width:auto;height:20vh;max-width:70vw}
+  .lead{margin:2px auto 6px;font-size:13px;line-height:1.45}
+  #titleNote{display:none}
+  .big{font-size:17px;padding-top:9px;padding-bottom:9px}
+  .btn2{padding:8px 18px;font-size:14px}
+  .menulist{grid-template-columns:repeat(3,1fr);gap:6px}
+  .mbtn{min-height:0;padding:8px 12px;gap:2px}
+  .mbtn b{font-size:15px} .mbtn small{font-size:11px} .mbtn.story b{font-size:16px}
+  .herocards{gap:8px;margin:0 0 8px}
+  .herocard{padding:0 8px 8px}
+  .herocard img{height:26vh;object-position:50% 24%}
+  .herocard b{font-size:18px}
+  .resultcard{padding-top:4px;gap:10px}
+  .rescast{flex:0 0 24%;min-height:0}
+  #resultTitle{font-size:24px;margin-bottom:4px}
+  #resultBest{margin-bottom:4px} .badge{font-size:12px;padding:2px 10px}
+  #resultStats{gap:6px;margin:4px 0 8px} #resultStats .stat{padding:4px 10px;font-size:12px;gap:0;line-height:1.3}
+  #resultBest{gap:4px 6px}
+  #resultTip{margin:0 0 6px;font-size:13px}
+  .resbody .btns[style]{margin-top:6px!important}
+  .resnext{display:none}
+  .row{margin:0 0 6px} .slider{margin:2px 0} .chip{padding:5px 12px;font-size:13px}
+}
+/* 小さい縦の画面（360x640 など）: 結果の絵と数字を詰めて「もう一回／つぎへ」を画面の中に */
+@media (max-width:620px) and (max-height:700px){
+  .rescast{height:118px} #resWin{height:118px} #resLose{height:78px}
+  #resultTitle{font-size:26px;margin-bottom:4px}
+  #resultBest{margin-bottom:4px} .badge{font-size:12px;padding:2px 10px}
+  #resultStats{grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 8px} #resultStats .stat{padding:6px 8px;font-size:12px;gap:0}
+  #resultTip{margin:0 0 6px;font-size:13px}
+}
 </style>
 <script type="application/ld+json">
 {
@@ -375,12 +413,12 @@ body:not([data-screen="play"]) #ctlBar{display:none}
 </head>
 <body data-screen="title">
 <header class="bar">
-  <a class="back" href="index.html">← TOP</a>
+  <a class="back" href="index.html" data-ext>← TOP</a>
   <div class="title"><span class="t" data-i18n="logo.t">ツナ</span><span class="n" data-i18n="logo.n">ラベ</span><span class="x" data-i18n="logo.x">！</span></div>
   <div class="tools">
-    <button id="btnMute" type="button" data-i18n="bar.soundOn">音 ON</button>
-    <button id="btnHelp" type="button">？</button>
-    <button id="btnPause" type="button">⏸</button>
+    <button id="btnMute" class="ico" type="button" data-icon="soundOn" aria-label="音 ON" title="音 ON" data-i18n-attr="aria-label:bar.soundOn;title:bar.soundOn"></button>
+    <button id="btnHelp" class="ico" type="button" data-icon="help" aria-label="あそびかた" title="あそびかた" data-i18n-attr="aria-label:bar.help;title:bar.help"></button>
+    <button id="btnPause" class="ico" type="button" data-icon="pause" aria-label="一時停止" title="一時停止" data-i18n-attr="aria-label:bar.pause;title:bar.pause"></button>
   </div>
 </header>
 <canvas id="stage" aria-label="対戦画面" data-i18n-attr="aria-label:a11y.stage"></canvas>
@@ -396,8 +434,8 @@ body:not([data-screen="play"]) #ctlBar{display:none}
 <section class="overlay" id="title">
   <div class="titlewrap">
     <div class="cast" id="titleCast"></div>
-    <h1 class="logo"><img class="logoimg" src="assets/tsunagu-naraberu/brand/logo.webp" width="1000" height="408" alt="ツナラベ！ つなぐ×ならべる 異種対戦パズル" data-i18n-attr="alt:title.logoAlt"><span class="logoen"><span class="t" data-i18n="logo.t">ツナ</span><span class="n" data-i18n="logo.n">ラベ</span><span class="x" data-i18n="logo.x">！</span><small class="logosub" data-i18n="title.sub">つなぐ×ならべる 異種対戦パズル</small></span></h1>
-    <p class="lead" data-i18n-html="title.lead"><b class="ls-t">ぷよぷよ風</b> vs <b class="ls-n">パネルでポン風</b>。ルールのちがう2つの盤で、直接戦う。</p>
+    <h1 class="logo"><img class="logoimg" src="assets/tsunagu-naraberu/brand/logo.webp" width="1000" height="408" alt="ツナラベ！ つなぐ×ならべる 異種対戦パズル" data-i18n-attr="alt:title.logoAlt;src:logo.img"></h1>
+    <p class="lead" data-i18n-html="title.lead"><b class="ls-t">4つつなげる派</b> vs <b class="ls-n">3つ並べる派</b>。ルールのちがう2つの盤で、直接戦う。</p>
     <div class="titlebtns"><button class="big pulse" id="btnStart" type="button" data-i18n="title.start">はじめる</button><button class="btn2" id="btnContinue" type="button" hidden></button></div>
     <p class="note" id="titleNote" data-i18n="title.note">どのキーでも はじまります</p>
   </div>
@@ -422,7 +460,7 @@ body:not([data-screen="play"]) #ctlBar{display:none}
       <button class="mbtn" data-menu="practice" type="button"><b data-i18n="menu.practice">れんしゅう</b><small data-i18n="menu.practice.sub">相手なしで、自分の盤だけ</small></button>
       <button class="mbtn" data-menu="tutorial" type="button"><b data-i18n="menu.tutorial">あそびかた</b><small data-i18n="menu.tutorial.sub">操作しながら覚える（約1分）</small></button>
       <button class="mbtn" data-menu="records" type="button"><b data-i18n="menu.records">戦績</b><small data-i18n="menu.records.sub">勝率・最大連鎖・最大攻撃</small></button>
-      <button class="mbtn" data-menu="options" type="button"><b data-i18n="menu.options">設定</b><small data-i18n="menu.options.sub">音量・演出・操作</small></button>
+      <button class="mbtn" data-menu="options" type="button"><span class="mrow"><span class="mi" data-icon="gear"></span><b data-i18n="menu.options">設定</b></span><small data-i18n="menu.options.sub">音量・演出・操作</small></button>
     </div>
   </div>
 </section>
@@ -473,7 +511,7 @@ body:not([data-screen="play"]) #ctlBar{display:none}
       <p id="resultTip" hidden></p>
       <div class="btns"><button class="big" id="btnAgain" type="button" data-i18n="result.again">もう一回</button><button class="big" id="btnStoryNext" type="button" data-i18n="story.next" hidden>つぎへ</button><button class="big" id="btnStoryRetry" type="button" data-i18n="story.retry" hidden>もう一回</button></div>
       <div class="btns" style="margin-top:10px"><button class="btn2" id="btnSetup" type="button" data-i18n="result.setup">キャラを選び直す</button><button class="btn2" id="btnStorySkip" type="button" data-i18n="story.skip" hidden>この話をとばす</button><button class="btn2" id="btnMenu" type="button" data-i18n="result.menu">メニュー</button></div>
-      <p class="resnext" data-i18n-html="result.next">NEXT <a href="hitofude.html?ref=tsunagu-next">一筆花火</a> ・ <a href="shogi-puyo.html?ref=tsunagu-next">将棋ぷよ「成」</a> ・ <a href="index.html">ほかの作品 →</a></p>
+      <p class="resnext" data-ext data-i18n-html="result.next"></p>
     </div>
   </div>
 </section>
@@ -499,14 +537,14 @@ body:not([data-screen="play"]) #ctlBar{display:none}
     <h2 data-i18n="tutpick.title">あそびかた</h2>
     <p class="lead" style="margin:0 0 16px" data-i18n="tutpick.lead">どちらの派から覚える？ 操作しながら、ひとつずつ課題を出します。</p>
     <div class="duo">
-      <button class="mbtn t" data-tut="tsunagu" type="button"><b data-i18n="faction.tsunagu">つなぐ派</b><small data-i18n="tutpick.tsunagu">ぷよぷよ風・4つつなげて消す（5課題）</small></button>
-      <button class="mbtn n" data-tut="naraberu" type="button"><b data-i18n="faction.naraberu">ならべる派</b><small data-i18n="tutpick.naraberu">パネルでポン風・3つ並べて消す（6課題）</small></button>
+      <button class="mbtn t" data-tut="tsunagu" type="button"><b data-i18n="faction.tsunagu">つなぐ派</b><small data-i18n="tutpick.tsunagu">4つつなげて消す（5課題）</small></button>
+      <button class="mbtn n" data-tut="naraberu" type="button"><b data-i18n="faction.naraberu">ならべる派</b><small data-i18n="tutpick.naraberu">3つ並べて消す（6課題）</small></button>
     </div>
     <div class="btns"><button class="btn2" data-back type="button" data-i18n="common.back">もどる</button></div>
   </div>
 </section>
 
-<div id="help" data-i18n-html="help.body">
+<div id="help"><span data-i18n-html="help.body">
   <b>勝ち方</b>：消すと相手の盤におじゃまが降る。先に積み上がった方の負け。<br>
   <b>予告と相殺</b>：盤の上に並ぶ灰色の玉・四角が、もうすぐ降ってくるおじゃまの予告（右の数字が量）。数字の横のゲージが満ちるまでの3秒は降らない。その間に消して攻撃すると、攻撃はまず自分の予告にぶつかって打ち消す（相殺。光が予告に当たって砕ける）。余った分だけが相手に飛ぶ。ゲージが赤くなったら、つなぐ派は次に組を置いたとき、ならべる派は消している最中でなければ降る。<br>
   <b>おじゃま</b>：つなぐ派は隣で消すと消える。ならべる派は隣で消すと下の1行がパネルに戻る。<br>
@@ -516,9 +554,7 @@ body:not([data-screen="play"]) #ctlBar{display:none}
   <b>れんしゅう</b>：相手なしで自分の盤だけを触れる。おじゃまを降らせる練習もできる。<br>
   <b>アクティブ連鎖</b>（ならべる派）：消えたあと上のパネルは少し浮く。その下にパネルを差し込んだり横に並べたりしてそろえると、連鎖がつながる。<br>
   <b>天井</b>（ならべる派）：最上段に届いても3秒は持ちこたえる。消している間・パネルが浮いたり落ちたりしている間・同時消しや連鎖でもらえる「停止時間」の間は減らない。<br>
-  <span style="font-size:12px;opacity:.8">音楽・効果音：Suno で作成／キャラの声：ElevenLabs で作成／キャラの絵：Stable Diffusion（WAI-Illustrious）で作成</span><br>
-  <span style="font-size:11px;opacity:.7">「ぷよぷよ」は株式会社セガの、「パネルでポン」は任天堂株式会社の商標です。本作は各社とは関係のない非公式の作品です。</span><br>
-  <span style="font-size:12px">（タップで閉じる）</span>
+  <span style="font-size:12px;opacity:.8">音楽・効果音：Suno で作成（効果音の一部は Kenney の CC0 素材）／キャラの声：ElevenLabs で作成／キャラの絵：Stable Diffusion（WAI-Illustrious）で作成</span></span><span data-i18n-html="help.tm"></span><span data-i18n-html="help.close"><br><span style="font-size:12px">（タップで閉じる）</span></span>
 </div>
 
 <section class="overlay" id="controls">
@@ -556,12 +592,12 @@ body:not([data-screen="play"]) #ctlBar{display:none}
 <div id="okFlash"></div>
 
 <div class="pad" id="padT" hidden>
-  <button data-pad="a" type="button" aria-label="左回転" data-i18n-attr="aria-label:pad.rotL">⟲</button>
-  <button data-pad="left" type="button" aria-label="左" data-i18n-attr="aria-label:pad.left">←</button>
-  <button data-pad="down" type="button" aria-label="速く落とす" data-i18n-attr="aria-label:pad.soft">↓</button>
-  <button data-pad="right" type="button" aria-label="右" data-i18n-attr="aria-label:pad.right">→</button>
-  <button data-pad="b" type="button" aria-label="右回転" data-i18n-attr="aria-label:pad.rotR">⟳</button>
-  <button data-pad="up" type="button" aria-label="すぐ落とす" data-i18n-attr="aria-label:pad.hard">⤓</button>
+  <button data-pad="a" type="button" aria-label="左回転" data-i18n-attr="aria-label:pad.rotL" data-icon="rotL"></button>
+  <button data-pad="left" type="button" aria-label="左" data-i18n-attr="aria-label:pad.left" data-icon="left"></button>
+  <button data-pad="down" type="button" aria-label="速く落とす" data-i18n-attr="aria-label:pad.soft" data-icon="down"></button>
+  <button data-pad="right" type="button" aria-label="右" data-i18n-attr="aria-label:pad.right" data-icon="right"></button>
+  <button data-pad="b" type="button" aria-label="右回転" data-i18n-attr="aria-label:pad.rotR" data-icon="rotR"></button>
+  <button data-pad="up" type="button" aria-label="すぐ落とす" data-i18n-attr="aria-label:pad.hard" data-icon="hardDrop"></button>
 </div>
 <div class="pad" id="padN" hidden>
   <button class="wide" data-pad="b" type="button" data-i18n="pad.raise">押してる間 せり上げ</button>
@@ -581,7 +617,7 @@ body:not([data-screen="play"]) #ctlBar{display:none}
     <p>変換の比率やCPUの強さは勘で決めていません。人の腕前を「初心者・ふつうの人・上手な人」の3段階に模したプレイヤー（手の速さ・反応の遅れ・読みの深さを人並みに合わせたもの）を作り、各段のCPUと両方の派で数百試合ずつ自動で対戦させて調整しました。目安は、かんたんは初心者が6割ほど勝てる、やさしいはふつうの人が6割、ふつうは4〜5割、つよいは上手な人が4割、おには2割です。どちらの派を選んでも、同じ腕前なら同じくらい勝てるようにしています。</p>
     <p>そのため、CPUの速さや攻撃の強さは、段と派によって少しずつ変えています（人が操作する側には補正はかかりません）。</p>
     <p>CPU戦（かんたん〜おにの5段階）と、1台のPCでのふたり対戦に対応。スマホではタッチ操作でCPUと対戦できます。</p>
-    <p>音楽と効果音は Suno、キャラクターの声は ElevenLabs、キャラクターの絵は Stable Diffusion（WAI-Illustrious）で作成。登場するのは、つなぐ派のひなた・もも（相棒ぷにまる）と、ならべる派のりん・すず（相棒カクたん）。</p>
+    <p>音楽と効果音は Suno（効果音の一部は Kenney の CC0 素材）、キャラクターの声は ElevenLabs、キャラクターの絵は Stable Diffusion（WAI-Illustrious）で作成。登場するのは、つなぐ派のひなた・もも（相棒ぷにまる）と、ならべる派のりん・すず（相棒カクたん）。</p>
     <p>「ぷよぷよ」は株式会社セガの、「パネルでポン」は任天堂株式会社の商標です。本作は各社とは関係のない非公式の作品です。</p>
     <p><a href="tsunagu-naraberu-about.html">ツナラベ！の遊び方とよくある質問</a> ／ <a href="hitofude.html">一筆花火</a> ／ <a href="index.html">ほかの作品</a></p>
   </main>

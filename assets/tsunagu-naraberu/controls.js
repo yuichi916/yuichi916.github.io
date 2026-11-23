@@ -4,6 +4,11 @@ import { ACTIONS, DEFAULTS, PAD_FIXED, rebind } from './settings.js';
 import { t } from './i18n.js';
 import { glyphText } from './padglyph.js';
 
+// 操作に割り当てられるキー（文字・数字・矢印・テンキー・記号・Shift/Ctrl/Alt・Space）。P は一時停止、Backspace は取り消しと
+// 「もどる」に使うので割り当てない。ブラウザが使うキー（全画面を抜けるキー・Tab・F キーなど）は一覧に入れない（Playgama の要件 1.5.2）
+const BINDABLE = /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Numpad[0-9A-Za-z]+|Space|Comma|Period|Slash|Semicolon|Quote|BracketLeft|BracketRight|Backslash|Minus|Equal|Backquote|IntlRo|IntlYen|(Shift|Control|Alt)(Left|Right))$/;
+export function bindableKey(code) { return code !== 'KeyP' && BINDABLE.test(code); }
+
 const label = a => t(`ctrl.${a}`);
 const ARROW = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' };
 const sec = (frames, digits) => t('unit.sec', { n: (frames / 60).toFixed(digits) });
@@ -101,11 +106,14 @@ export function mountControls({ root, settings, save, onChange, mobile, padKindN
   });
   // 保存は離したときだけ（動かすたびに保存しない。Bridge の保存の回数を増やさない）
   root.addEventListener('change', e => { if (e.target.closest('[data-range]')) save(); });
-  // 割り当て待ちのときに押したキーを取る（Esc で取り消し）
+  // 割り当て待ちのときに押したキーを取る。Backspace で取り消し、割り当てられないキーは無視して待ち続ける
   addEventListener('keydown', e => {
     if (!waiting) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (e.code !== 'Escape') { rebind(settings.keys, waiting.player, waiting.action, e.code); save(); onChange(); }
+    if (e.code !== 'Backspace') {
+      if (!bindableKey(e.code)) return;
+      rebind(settings.keys, waiting.player, waiting.action, e.code); save(); onChange();
+    }
     waiting = null; render();
   }, true);
 

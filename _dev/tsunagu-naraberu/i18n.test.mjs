@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import JA from '../../assets/tsunagu-naraberu/text-ja.js';
 import EN from '../../assets/tsunagu-naraberu/text-en.js';
-import { LANGS, setLang, getLang, t, pickLang, hasKey, applyDom } from '../../assets/tsunagu-naraberu/i18n.js';
+import { LANGS, setLang, getLang, t, pickLang, hasKey, applyDom, setVariant } from '../../assets/tsunagu-naraberu/i18n.js';
 
 test('i18n: ja と en のキーが同じ', () => assert.deepEqual(Object.keys(JA).sort(), Object.keys(EN).sort()));
 
@@ -45,4 +45,45 @@ test('pickLang: サイトは ?lang → 保存 → ブラウザ → en', () => {
   assert.equal(pickLang({ saved: 'ja', nav: 'en-US' }), 'ja');
   assert.equal(pickLang({ nav: 'ja-JP' }), 'ja');
   assert.equal(pickLang({}), 'en');
+});
+
+test('ロゴの絵は言語ごとにあり、ファイルがある（英語は英字のロゴ）', async () => {
+  const { existsSync } = await import('node:fs');
+  const { fileURLToPath } = await import('node:url');
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const was = getLang();
+  setLang('ja'); const ja = t('logo.img');
+  setLang('en'); const en = t('logo.img');
+  setLang(was);
+  assert.notEqual(ja, en);
+  assert.ok(en.endsWith('logo_en.webp'), en);
+  for (const p of [ja, en]) assert.ok(existsSync(root + p), `無い: ${p}`);
+});
+
+const TM = /ぷよぷよ|パネルでポン|セガ|任天堂|Puyo|Panel de Pon|SEGA|Nintendo/i;
+
+test('Playgama の文に商標の名前が無い（要件 4.2.3）', () => {
+  const was = getLang();
+  setVariant('pg');
+  const bad = [];
+  for (const l of ['ja', 'en']) {
+    setLang(l);
+    for (const k of Object.keys(JA)) if (TM.test(t(k))) bad.push(`${l}:${k}`);
+  }
+  setVariant(null); setLang(was);
+  assert.deepEqual(bad, []);
+});
+
+test('Playgama の上書きのキーはすべて元の辞書にある', async () => {
+  const PG = (await import('../../assets/tsunagu-naraberu/text-pg.js')).default;
+  for (const l of Object.keys(PG)) for (const k of Object.keys(PG[l])) assert.ok(k in JA && k in EN, `${l}:${k}`);
+});
+
+test('setVariant(null) でサイトの文に戻る（サイトは「ぷよぷよ風」と商標の断りを残す）', () => {
+  const was = getLang();
+  setLang('ja'); setVariant('pg'); setVariant(null);
+  const lead = t('title.lead'), tm = t('help.tm');
+  setLang(was);
+  assert.match(lead, /ぷよぷよ風/);
+  assert.match(tm, /商標/);
 });

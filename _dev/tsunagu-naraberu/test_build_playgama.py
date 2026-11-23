@@ -1,0 +1,105 @@
+# Playgama 用の書き出し（build_playgama.py）の確かめ。一時フォルダに書き出して、要件と SDK の必須手順に合うかを見る。
+# 使い方: python -m unittest _dev/tsunagu-naraberu/test_build_playgama.py
+import json
+import re
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+TM = re.compile(r'ぷよぷよ|パネルでポン|セガ|任天堂|puyo|panel de pon|sega|nintendo', re.I)
+PLACEMENTS = {'again', 'setup', 'menu', 'stage_next', 'stage_retry', 'stage_skip'}
+
+
+class BuildPlaygama(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import build_playgama  # noqa: E402  （無ければここで失敗する）
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = Path(cls.tmp.name)
+        cls.zip_path = build_playgama.build(cls.out)
+        cls.stage = cls.out / 'stage'
+        cls.html = (cls.stage / 'index.html').read_text(encoding='utf-8')
+        with zipfile.ZipFile(cls.zip_path) as z:
+            cls.names = z.namelist()
+            cls.texts = {n: z.read(n).decode('utf-8') for n in cls.names if n.endswith(('.html', '.js', '.json', '.css'))}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_bridge_is_first_script_in_head(self):
+        head = self.html.split('</head>')[0]
+        first = re.search(r'<script\b[^>]*>', head)
+        self.assertIsNotNone(first)
+        self.assertIn('src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"', first.group(0))
+        self.assertNotIn('async', first.group(0))
+
+    def test_no_outside_resources_or_seo(self):
+        for bad in ['fonts.googleapis', 'gstatic', 'ld+json', 'rel="canonical"', 'og:', 'twitter:', '<noscript', 'name="robots"', 'name="description"']:
+            self.assertNotIn(bad, self.html, bad)
+
+    def test_title_and_lang(self):
+        self.assertIn('<title>Tsunarabe!</title>', self.html)
+        self.assertRegex(self.html, r'<html lang="en"')
+
+    def test_game_module_is_loaded_after_bridge_init(self):
+        # 静的な <script type="module" src=...app.js> は残さない（読み込み係が初期化のあとに足す）
+        self.assertNotRegex(self.html, r'<script type="module" src="assets/tsunagu-naraberu/app\.js">')
+        self.assertIn('__tnBridgeInit', self.html)
+        self.assertIn('assets/tsunagu-naraberu/app.js', self.html)
+
+    def test_config(self):
+        cfg = json.loads((self.stage / 'playgama-bridge-config.json').read_text(encoding='utf-8'))
+        ids = {p['id'] for p in cfg['advertisement']['interstitial']['placements']}
+        self.assertEqual(ids, PLACEMENTS)
+        self.assertNotIn('minimumDelayBetweenInterstitial', cfg.get('advertisement', {}))
+
+    def test_zip_layout(self):
+        self.assertIn('index.html', self.names)
+        self.assertIn('playgama-bridge-config.json', self.names)
+        for n in self.names:
+            self.assertTrue(n.isascii(), n)
+            self.assertFalse(n.startswith('_dev/'), n)
+        self.assertLess(sum(len(n) for n in self.names), 10**6)
+        self.assertLess(Path(self.zip_path).stat().st_size, 300 * 1024 * 1024)
+
+    def test_no_trademark_names_anywhere(self):
+        hits = [n for n, s in self.texts.items() if TM.search(s)]
+        self.assertEqual(hits, [])
+
+    def test_fonts_are_bundled(self):
+        woff = [n for n in self.names if n.startswith('fonts/') and n.endswith('.woff2')]
+        self.assertEqual(len(woff), 5, woff)
+        for n in woff:
+            self.assertIn(n, self.html)
+
+    # ゲームの module を読むまでの数秒（Bridge の初期化を待つ間）に見える画面も、Playgama 用（英語・リンクなし・アイコンあり）
+    def test_site_links_hidden_before_boot(self):
+        body = re.search(r'<body\b[^>]*>', self.html).group(0)
+        self.assertRegex(body, r'class="[^"]*\bnoext\b')
+
+    def test_icons_are_drawn_before_boot(self):
+        empty = re.findall(r'<(?:button|span)\b[^>]*data-icon="(\w+)"[^>]*>\s*</(?:button|span)>', self.html)
+        self.assertEqual(empty, [])
+        self.assertGreaterEqual(len(re.findall(r'data-icon="\w+"[^>]*>\s*<svg', self.html)), 10)
+
+    def test_static_texts_are_english_before_boot(self):
+        jp = re.compile('[\u3040-\u30ff\u4e00-\u9fff]')
+        found = re.findall(r'<(\w+)\b[^>]*\bdata-i18n="([^"]+)"[^>]*>([^<]*)</\1>', self.html)
+        self.assertGreater(len(found), 10)
+        bad = [(k, t) for tag, k, t in found if jp.search(t)]
+        self.assertEqual(bad, [])
+        self.assertRegex(self.html, r'data-i18n="load\.loading"[^>]*>Loading')
+
+    def test_mock_import_is_not_reachable(self):
+        # 検証用のまね役は zip に入れない。app.js の読み込みは ?pgmock のときだけ
+        self.assertFalse(any('bridge_mock' in n for n in self.names))
+
+
+if __name__ == '__main__':
+    unittest.main()

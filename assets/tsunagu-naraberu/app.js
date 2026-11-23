@@ -17,7 +17,8 @@ import { mountControls } from './controls.js';
 import { loadRecords, saveRecords, recordResult } from './records.js';
 import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, storyTutorialCfg } from './tutorial.js';
 import * as ui from './ui.js';
-import { setLang, getLang, pickLang, applyDom, t } from './i18n.js';
+import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
+import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
 import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, nextStageId, isFresh, stageById, routeOf, firstStageCleared } from './story.js';
 import { createShowcase } from './showcase.js';
@@ -28,13 +29,22 @@ import { padKind, glyphHtml, glyphText } from './padglyph.js';
 // 場とのつなぎ。?pgmock=1 なら Bridge のまね役で Playgama の動きを確かめる（検証用）
 const query = new URLSearchParams(location.search);
 if (query.has('pgmock')) await import('../../_dev/tsunagu-naraberu/bridge_mock.js');
-if (globalThis.bridge && globalThis.bridge.initialize) { try { await withTimeout(globalThis.bridge.initialize(), 4000, null); } catch (e) { console.warn('bridge', e); } }
+// Playgama 用の index.html は Bridge の初期化を待ってからこのファイルを読む（__tnBridgeInit。SDK の必須手順 2）。
+// サイトと検証のまね役では、ここで初期化する
+const bridgeInit = globalThis.__tnBridgeInit ?? (globalThis.bridge && globalThis.bridge.initialize ? globalThis.bridge.initialize() : null);
+if (bridgeInit) { try { await withTimeout(bridgeInit, 4000, null); } catch (e) { console.warn('bridge', e); } }
 const pf = await createPlatform();
+// サイトへのリンク（TOP・NEXT）を隠す: 場が外のリンクを許さないとき（Playgama の要件 1.2.6・SDK 必須手順 8）と、
+// Bridge の場ではいつも（リンクは自分のサイトの相対の住所なので、Playgama の zip の中には行き先が無い）
+document.body.classList.toggle('noext', pf.kind === 'bridge' || !pf.externalLinks);
 const store = pf.store;
 // 言語: Playgama は場の言語だけ。サイトは ?lang= → 保存 → ブラウザ → en
 setLang(pickLang({ bridge: pf.kind === 'bridge' ? pf.language : null, query: query.get('lang'), saved: store.getItem('tn-lang'), nav: navigator.language }));
+// Playgama ではほかのゲームの名前を出さない文にする（要件 4.2.3）
+if (pf.kind === 'bridge') setVariant('pg');
 document.documentElement.lang = getLang();
 applyDom();
+fillIcons();
 
 const $ = id => document.getElementById(id);
 const canvas = $('stage');
@@ -103,8 +113,10 @@ const levelDesc = n => t(`level.desc.${n}`);
 function applyTexts() {
   document.documentElement.lang = getLang();
   applyDom();
-  $('btnMute').textContent = t(audio.muted ? 'bar.soundOff' : 'bar.soundOn');
+  showMute();
 }
+// 音のボタン: 絵と名前（aria-label）を今の状態に
+function showMute() { setIcon($('btnMute'), audio.muted ? 'soundOff' : 'soundOn', t(audio.muted ? 'bar.soundOff' : 'bar.soundOn')); }
 
 function applyInputSettings() { input.setKeys(settings.keys); input.setTiming(settings.das, settings.arr); input.setPadMap(settings.pad); }
 function applyLook() {
@@ -371,7 +383,7 @@ $('btnRetry').onclick = () => {
   else startMatch();
 };
 $('btnQuit').onclick = () => quitToMenu();
-$('btnMute').onclick = () => { audio.ensure(); $('btnMute').textContent = t(audio.toggle() ? 'bar.soundOff' : 'bar.soundOn'); };
+$('btnMute').onclick = () => { audio.ensure(); audio.toggle(); showMute(); };
 applyTexts();
 $('btnPause').onclick = () => { if (screen === 'play') pause(); else if (screen === 'pause') resume(); };
 $('btnHelp').onclick = () => { if (screen === 'play') pause(); $('help').classList.toggle('on'); };
@@ -751,26 +763,35 @@ function checkTutorial(ev) {
 }
 
 addEventListener('keydown', e => {
-  if (e.repeat && ['Escape', 'KeyP', 'Enter'].includes(e.code)) return;
+  if (e.repeat && ['KeyP', 'Enter', 'Backspace'].includes(e.code)) return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Quote', 'Semicolon'].includes(e.code) && screen === 'play') e.preventDefault();
   audio.ensure();
   // キーを押したら、マウスの狙いは捨てる（最後に触った入力が勝つ）
   mouse.cancel(); setDevice('key');
-  const pauseKey = e.code === 'Escape' || (e.code === 'KeyP' && !keyBound('KeyP'));
+  // Esc はブラウザが全画面の解除に使うので使わない（Playgama の要件 1.5.2）。一時停止は P
+  const pauseKey = e.code === 'KeyP' && !keyBound('KeyP');
   if (screen === 'play') { if (pauseKey) pause(); return; }
-  if (screen === 'pause' && pauseKey) { resume(); return; }
+  if (screen === 'pause' && (pauseKey || e.code === 'Backspace')) { e.preventDefault(); resume(); return; }
   if (screen === 'loading') return;
   if (screen === 'title') { if (!/^(Shift|Control|Alt|Meta|Tab|CapsLock|F\d+$)/.test(e.code)) goMenu(); return; }
-  if (screen === 'vs') { if (['Enter', 'Space', 'Escape'].includes(e.code)) vsGo(); return; }
+  if (screen === 'vs') { if (['Enter', 'Space'].includes(e.code)) vsGo(); return; }
   if (screen === 'controls' && controls.waiting) return;
-  // メニュー類: 矢印で選び、Enter/Space で決定（ボタンの標準動作）、Escape で戻る
+  // メニュー類: 矢印で選び、Enter/Space で決定（ボタンの標準動作）、Backspace で戻る
   const root = $(screen);
   if (!root) return;
-  if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); back(); return; }
+  if (e.code === 'Backspace') { e.preventDefault(); back(); return; }
   const dir = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.code];
   if (dir && !(document.activeElement && document.activeElement.type === 'range' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight'))) { e.preventDefault(); ui.moveFocus(root, dir); }
 });
 addEventListener('blur', () => { if (screen === 'play') pause(); });
+// 画面のボタンの音（Playgama の要件 3.3.1）。盤の操作のパッドとせり上げは除く。audio.move() と同じ音なので、
+// 同じ押しで両方が呼ばれても 1 回だけ鳴る（同じ音は 0.05 秒あけないと鳴らない）
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (b && !b.closest('.pad') && b.id !== 'raiseBtn') audio.ui();
+}, true);
+// 長押し・右クリックでブラウザのメニューを出さない（Playgama の要件 1.4.5。右クリックはマウスの回転に使う）
+addEventListener('contextmenu', e => e.preventDefault());
 // 場の一時停止（広告・タブを隠した）: 試合中なら止め、音も止める。戻ったら音だけ再開（試合は「つづける」で）
 pf.onPause(paused => {
   if (paused) { if (screen === 'play') pause(); audio.suspend(); } else audio.resumeCtx();

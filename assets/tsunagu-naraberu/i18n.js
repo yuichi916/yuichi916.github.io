@@ -1,20 +1,25 @@
 // 文言の辞書（ja/en）。今の言語 → en → キーの順に探す。DOM には applyDom で入れる。
 import JA from './text-ja.js';
 import EN from './text-en.js';
+import PG from './text-pg.js';
 
 export const LANGS = ['en', 'ja'];
 // 言語の切り替えに出す名前は、その言語での書き方（要件 3.4.4）。辞書には入れない（英語の辞書に日本語を入れない）
 export const LANG_NAMES = { en: 'English', ja: '日本語' };
 const DICT = { ja: JA, en: EN };
 let lang = 'en';
+// 'pg' = Playgama の上書き（text-pg.js）を先に見る。null = サイトの文
+let variant = null;
 
 export function setLang(l) { lang = l === 'ja' ? 'ja' : 'en'; }
 export function getLang() { return lang; }
+export function setVariant(v) { variant = v === 'pg' ? 'pg' : null; }
 export function hasKey(key) { return key in JA || key in EN; }
 
 export function t(key, vars) {
-  let s = DICT[lang][key];
-  if (s === undefined) s = EN[key];
+  const over = variant === 'pg' ? PG[lang] : null;
+  let s = over && key in over ? over[key] : DICT[lang][key];
+  if (s === undefined) s = variant === 'pg' && key in PG.en ? PG.en[key] : EN[key];
   if (s === undefined) return key;
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
   return s;
