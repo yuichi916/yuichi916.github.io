@@ -155,11 +155,12 @@ def visible_links(pg):
 
 
 # 場が外のリンクを許さない（Bridge の isExternalLinksAllowed=false）→ どの画面にも押せるリンクが見えない（要件 1.2.6）。
-# 許す場（?pglinks=1）とサイトでは、題名の TOP と結果の NEXT が見える
+# サイトでは題名の TOP と結果の NEXT が見える。Bridge の場は許す場（?pglinks=1）でも隠す
 def run_nolinks(browser, out):
     rep = report('nolinks')
     fail = rep['fails'].append
-    for query, want in [('?pgmock=1&lang=ja', False), ('?pgmock=1&pglinks=1&lang=ja', True), ('?lang=ja', True)]:
+    # Bridge の場では外のリンクを許す場でも隠す（サイトの相対の住所は zip の中に行き先が無い）
+    for query, want in [('?pgmock=1&lang=ja', False), ('?pgmock=1&pglinks=1&lang=ja', False), ('?lang=ja', True)]:
         ctx, pg, errs = new_page(browser, PC)
         seen = {}
         try:
@@ -218,7 +219,40 @@ def run_logo_en(browser, out):
     return rep
 
 
-SCENARIOS = [('esc_free', run_esc_free), ('icons', run_icons), ('nolinks', run_nolinks), ('logo_en', run_logo_en)]
+TM_JS = r"""
+() => { const re = /ぷよぷよ|パネルでポン|セガ|任天堂|puyo|panel de pon|sega|nintendo/i;
+  const html = document.documentElement.innerHTML.replace(/<noscript>[\s\S]*?<\/noscript>/g, '').replace(/<script[\s\S]*?<\/script>/g, '').replace(/<meta[^>]*>/g, '');
+  const m = html.match(re); return m ? html.slice(Math.max(0, m.index - 60), m.index + 40) : ''; }
+"""
+
+
+# Playgama（Bridge の場）では、画面のどこにもほかのゲームの名前が出ない（要件 4.2.3）。サイトでは「ぷよぷよ風」が出る
+def run_pg_text(browser, out):
+    rep = report('pg_text')
+    fail = rep['fails'].append
+    for query, want_tm in [('?pgmock=1&pglang=ja', False), ('?lang=ja', True)]:
+        ctx, pg, errs = new_page(browser, PC)
+        try:
+            pg.goto(BASE + query)
+            pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+            pg.evaluate("window.__tn.openScreen('title')")
+            pg.wait_for_function('window.__tn.screen === "title"', timeout=3000)
+            hit = pg.evaluate(TM_JS)
+            lead = pg.evaluate("document.querySelector('#title .lead').textContent")
+            rep['notes'].append(f'{query}: lead={lead[:30]!r} hit={hit[:40]!r}')
+            if not want_tm and hit:
+                fail(f'{query}: trademark name in the page: {hit!r}')
+            if want_tm and 'ぷよぷよ風' not in lead:
+                fail(f'{query}: site lost its lead text: {lead!r}')
+        except Exception as e:  # noqa: BLE001
+            fail(f'{query}: exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        finish(rep, pg, errs, out)
+        ctx.close()
+    return rep
+
+
+SCENARIOS = [('esc_free', run_esc_free), ('icons', run_icons), ('nolinks', run_nolinks), ('logo_en', run_logo_en),
+             ('pg_text', run_pg_text)]
 
 
 def main():

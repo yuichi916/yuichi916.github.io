@@ -17,7 +17,7 @@ import { mountControls } from './controls.js';
 import { loadRecords, saveRecords, recordResult } from './records.js';
 import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, storyTutorialCfg } from './tutorial.js';
 import * as ui from './ui.js';
-import { setLang, getLang, pickLang, applyDom, t } from './i18n.js';
+import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
 import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, nextStageId, isFresh, stageById, routeOf, firstStageCleared } from './story.js';
@@ -31,11 +31,14 @@ const query = new URLSearchParams(location.search);
 if (query.has('pgmock')) await import('../../_dev/tsunagu-naraberu/bridge_mock.js');
 if (globalThis.bridge && globalThis.bridge.initialize) { try { await withTimeout(globalThis.bridge.initialize(), 4000, null); } catch (e) { console.warn('bridge', e); } }
 const pf = await createPlatform();
-// 場が外のリンクを許さないときは、サイトへのリンク（TOP・NEXT）を隠す（Playgama の要件 1.2.6・SDK 必須手順 8）
-document.body.classList.toggle('noext', !pf.externalLinks);
+// サイトへのリンク（TOP・NEXT）を隠す: 場が外のリンクを許さないとき（Playgama の要件 1.2.6・SDK 必須手順 8）と、
+// Bridge の場ではいつも（リンクは自分のサイトの相対の住所なので、Playgama の zip の中には行き先が無い）
+document.body.classList.toggle('noext', pf.kind === 'bridge' || !pf.externalLinks);
 const store = pf.store;
 // 言語: Playgama は場の言語だけ。サイトは ?lang= → 保存 → ブラウザ → en
 setLang(pickLang({ bridge: pf.kind === 'bridge' ? pf.language : null, query: query.get('lang'), saved: store.getItem('tn-lang'), nav: navigator.language }));
+// Playgama ではほかのゲームの名前を出さない文にする（要件 4.2.3）
+if (pf.kind === 'bridge') setVariant('pg');
 document.documentElement.lang = getLang();
 applyDom();
 fillIcons();
