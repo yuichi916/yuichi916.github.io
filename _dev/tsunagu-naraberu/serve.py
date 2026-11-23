@@ -1,13 +1,13 @@
 # ツナラベ！の試遊用の手元のサーバー（作業場所の根を配る）。
 # python -m http.server は ES モジュールの同時読み込みを断ることがあるので、スレッドで同時に返す。キャッシュはしない。
-# 使い方: python _dev/tsunagu-naraberu/serve.py [ポート]（既定 8861）
+# 使い方: python _dev/tsunagu-naraberu/serve.py [ポート]（既定 8861） [根のフォルダ]（既定 作業場所の根。書き出した stage を出すとき）
 import functools
 import http.server
 import os
 import socketserver
 import sys
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+ROOT = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8861
 
 

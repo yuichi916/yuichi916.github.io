@@ -29,7 +29,10 @@ import { padKind, glyphHtml, glyphText } from './padglyph.js';
 // 場とのつなぎ。?pgmock=1 なら Bridge のまね役で Playgama の動きを確かめる（検証用）
 const query = new URLSearchParams(location.search);
 if (query.has('pgmock')) await import('../../_dev/tsunagu-naraberu/bridge_mock.js');
-if (globalThis.bridge && globalThis.bridge.initialize) { try { await withTimeout(globalThis.bridge.initialize(), 4000, null); } catch (e) { console.warn('bridge', e); } }
+// Playgama 用の index.html は Bridge の初期化を待ってからこのファイルを読む（__tnBridgeInit。SDK の必須手順 2）。
+// サイトと検証のまね役では、ここで初期化する
+const bridgeInit = globalThis.__tnBridgeInit ?? (globalThis.bridge && globalThis.bridge.initialize ? globalThis.bridge.initialize() : null);
+if (bridgeInit) { try { await withTimeout(bridgeInit, 4000, null); } catch (e) { console.warn('bridge', e); } }
 const pf = await createPlatform();
 // サイトへのリンク（TOP・NEXT）を隠す: 場が外のリンクを許さないとき（Playgama の要件 1.2.6・SDK 必須手順 8）と、
 // Bridge の場ではいつも（リンクは自分のサイトの相対の住所なので、Playgama の zip の中には行き先が無い）
