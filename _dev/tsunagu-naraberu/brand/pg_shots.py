@@ -25,26 +25,25 @@ with sync_playwright() as pw:
     pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=25000)
     pg.wait_for_timeout(1200)
     shot(pg, '1_heropick')
-    # 物語の会話（ひなたの 1 話のはじめ）
-    pg.click('[data-hero="hinata"]')
-    pg.wait_for_function('window.__tn.screen === "story"', timeout=8000)
-    for _ in range(2):
-        pg.wait_for_timeout(900)
-        pg.click('#story .sttext')
-    pg.wait_for_timeout(1400)
-    shot(pg, '2_story')
-    # 試合（CPU どうし、中盤まで進める）: ならべる派とつなぐ派が並ぶ
+    # 試合（CPU どうし、中盤まで進める）: 主人公を選ぶ前に始める（物語の遊び方の画面にならないように）
     pg.evaluate("window.__tn.settings.mode = 'cpu'; window.__tn.settings.level = 'ふつう'; window.__tn.demo(7)")
-    pg.wait_for_function('window.__tn.screen === "play" && window.__tn.match', timeout=10000)
-    for n in (1400, 400, 200):
+    pg.wait_for_function('window.__tn.screen === "play" && window.__tn.match && window.__tn.match.players.length === 2', timeout=10000)
+    for n in (1500, 300, 150):
         pg.evaluate(f'window.__tn.advance({n})')
-        pg.wait_for_timeout(700)
-    shot(pg, '3_match')
-    pg.evaluate('window.__tn.advance(500)')
-    pg.wait_for_timeout(700)
-    shot(pg, '4_match_late')
+        pg.wait_for_timeout(600)
+    shot(pg, '2_match')
+    pg.evaluate('window.__tn.advance(700)')
+    pg.wait_for_timeout(600)
+    shot(pg, '3_match_late')
     # 題名
     pg.evaluate("window.__tn.openScreen('title')")
     pg.wait_for_timeout(2600)
-    shot(pg, '5_title')
+    shot(pg, '4_title')
+    # 物語の会話（ひなたの 1 話のはじめ。吹き出しが出ているうちに）
+    pg.reload()
+    pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=25000)
+    pg.click('[data-hero="hinata"]')
+    pg.wait_for_function('window.__tn.screen === "story"', timeout=8000)
+    pg.wait_for_timeout(1800)
+    shot(pg, '5_story')
     b.close()
