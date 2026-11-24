@@ -20,8 +20,14 @@ ERODE = {"suzu": 2}
 STICKER_BAND = {"suzu": 18}
 # 下端を切り落とす高さ（基本の1枚の画素。崩れた手を写さない）
 CROP_BOTTOM = {"rin": 1000}
-# 白い背景を外からの塗りつぶしで抜くキャラ（輪郭の黒い線を残す。rembg は線の外側を削る）
-FLOOD = {"yui"}
+# 白い背景を外からの塗りつぶしで抜くキャラ（輪郭の線を残す。rembg は線の外側を削る）。
+# 値は、線に囲まれたすき間（髪の房のあいだ・首の横など）を入れる矩形。基本の1枚の画素。服や目の白は入れない
+# （もも・すずは縁取りつきの絵なので rembg のまま）
+HOLES = {
+    "yui": [(184, 268, 222, 414), (200, 443, 232, 505)],
+    "hinata": [(678, 124, 740, 288), (70, 246, 110, 382), (490, 384, 546, 480), (283, 408, 412, 482), (606, 358, 626, 390), (581, 382, 600, 430), (590, 444, 630, 470)],
+    "rin": [(560, 155, 600, 295), (215, 240, 236, 362), (232, 340, 252, 388), (285, 375, 398, 438), (234, 386, 272, 431), (552, 748, 575, 830), (474, 356, 490, 383)],
+}
 
 
 def alpha_of(img, erode=0, band=0):
@@ -49,8 +55,8 @@ def alpha_of(img, erode=0, band=0):
     return a
 
 
-def flood_rgba(img, holes=300):
-    """真っ白な背景を、絵の外側とつながっている部分（と、囲まれた真っ白なすき間）だけ透明にする。
+def flood_rgba(img, holes=()):
+    """真っ白な背景を、絵の外側とつながっている部分と、holes の矩形に入るすき間だけ透明にする。
     線と背景の境の画素は、いちばん濃い隣の画素を基準に透け具合を決め、白を引いた色に戻す。"""
     from scipy import ndimage
     rgb = np.asarray(img.convert("RGB")).astype(np.float32)
@@ -58,12 +64,12 @@ def flood_rgba(img, holes=300):
     lab, n = ndimage.label(mn >= 248)
     edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     bg = np.isin(lab, edge[edge > 0])
-    # 囲まれたすき間（髪の房のあいだなど）: 広くて真っ白なものだけ（目や髪のつやは小さく、少し色がある）
     lab2, n2 = ndimage.label((mn >= 250) & ~bg)
-    for i, sl in enumerate(ndimage.find_objects(lab2), 1):
-        m = lab2[sl] == i
-        if m.sum() >= holes and rgb[sl][m].mean() >= 254.4:
-            bg[sl] |= m
+    area = np.bincount(lab2.ravel())
+    for x0, y0, x1, y1 in holes:  # 矩形に 7 割以上入っているかたまり（表情で口や頬の形が変わっても拾う）
+        inside = np.bincount(lab2[y0:y1, x0:x1].ravel(), minlength=len(area))
+        ids = [i for i in np.nonzero(inside)[0] if i and area[i] >= 20 and inside[i] >= area[i] * 0.7]
+        bg |= np.isin(lab2, ids)
     near = ndimage.binary_dilation(bg, iterations=3) & ~bg
     ref = ndimage.minimum_filter(mn, size=7)
     al = np.ones_like(mn)
@@ -108,9 +114,9 @@ def export(cid):
     picks_p = out / "picks.json"
     picks = json.loads(picks_p.read_text(encoding="utf-8")) if picks_p.exists() else {}
     base = Image.open(out / "base.png").convert("RGB")
-    flood = cid in FLOOD
-    a = flood_rgba(base).getchannel("A") if flood else alpha_of(base, ERODE.get(cid, 0), STICKER_BAND.get(cid, 0))
-    cut_out = (lambda im: flood_rgba(im)) if flood else (lambda im: to_rgba(im, a))
+    flood = cid in HOLES
+    a = flood_rgba(base, HOLES[cid]).getchannel("A") if flood else alpha_of(base, ERODE.get(cid, 0), STICKER_BAND.get(cid, 0))
+    cut_out = (lambda im: flood_rgba(im, HOLES[cid])) if flood else (lambda im: to_rgba(im, a))
     box = crop_box(a)
     if cid in CROP_BOTTOM: box = (box[0], box[1], box[2], min(box[3], CROP_BOTTOM[cid]))
     dest = DEST / cid
