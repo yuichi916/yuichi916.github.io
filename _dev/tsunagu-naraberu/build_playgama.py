@@ -8,7 +8,8 @@
    - 外を読まない: Google Fonts は使う字だけの woff2 を同梱し、SEO・共有用の行と noscript は消す（要件 1.2.5）
    - 題名は Tsunarabe!、既定の言語は英語（要件 3.4.1・3.5.1）
    - 文の辞書は text-pg.js の上書きを重ねて焼き直す（ほかのゲームの名前を zip に残さない：要件 4.2.3）
-   - 広告の置き場所だけを設定に書き、間隔は Bridge に任せる（SDK 7）"""
+   - 広告の置き場所だけを設定に書き、間隔は Bridge に任せる（SDK 7）
+   - module と最初の画面の絵を先読みする（遅い回線で最初の画面まで 7 秒かかっていた：2026-11-24）"""
 import hashlib
 import html as htmllib
 import io
@@ -103,6 +104,26 @@ def make_index(src_html):
     return h
 
 
+def reachable_modules(game):
+    """app.js から静的な import でたどれる module（dynamic import の検証用のまね役は入らない）"""
+    seen, todo = [], ["app.js"]
+    while todo:
+        n = todo.pop(0)
+        if n in seen:
+            continue
+        seen.append(n)
+        todo += re.findall(r"from '\./([\w-]+\.js)'", (game / n).read_text(encoding="utf-8"))
+    return seen
+
+
+def preloads(stage):
+    """Bridge の初期化を待つ間に読み始めるもの: ゲームの module 全部と、最初の画面（主人公を選ぶ）の 2 人の札の絵"""
+    base = "assets/tsunagu-naraberu/"
+    links = [f'<link rel="modulepreload" href="{base}{n}">' for n in reachable_modules(stage / "assets" / "tsunagu-naraberu")]
+    links += [f'<link rel="preload" as="image" href="{base}chara/{h}/select.webp">' for h in ("hinata", "rin")]
+    return "\n".join(links)
+
+
 def pre_boot(h, static):
     """ゲームの module を読むまで（Bridge の初期化を待つ数秒）に見える画面を Playgama 用にする:
     サイトへのリンクを隠す（body.noext）・アイコンを最初から絵で入れる・文字だけの data-i18n の中身を英語に（要件 3.4.1・1.2.6）"""
@@ -131,7 +152,7 @@ def build(out=DEFAULT_OUT):
     if stage.exists():
         shutil.rmtree(stage)
     stage.mkdir(parents=True)
-    shutil.copytree(GAME, stage / "assets" / "tsunagu-naraberu", ignore=shutil.ignore_patterns("*.test.mjs", "__pycache__"))
+    shutil.copytree(GAME, stage / "assets" / "tsunagu-naraberu", ignore=shutil.ignore_patterns("*.test.mjs", "__pycache__", "cutin.webp"))   # cutin: もう使っていない絵
     shutil.copy2(ROOT / "favicon.svg", stage / "favicon.svg")
     subprocess.run(["node", str(Path(__file__).with_name("pg_bake_text.mjs")), str(stage)], check=True)
     index = make_index((ROOT / "tsunagu-naraberu.html").read_text(encoding="utf-8"))
@@ -140,7 +161,7 @@ def build(out=DEFAULT_OUT):
     index = pre_boot(index, static)
     (stage / "index.html").write_text(index, encoding="utf-8")
     style = embed_fonts(stage, out / "fontcache")
-    index = index.replace("</head>", style + "\n</head>", 1)
+    index = index.replace("</head>", preloads(stage) + "\n" + style + "\n</head>", 1)
     (stage / "index.html").write_text(index, encoding="utf-8")
     (stage / "playgama-bridge-config.json").write_text(json.dumps(CONFIG, indent=1), encoding="utf-8")
     zpath = out / "tsunarabe-playgama.zip"

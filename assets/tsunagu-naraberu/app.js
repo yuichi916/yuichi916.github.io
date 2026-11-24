@@ -84,7 +84,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'hidden' || hides >= 5) return;
   hides++;
   pf.ev('hide', { sc: screen, stage: story ? story.stage.id : '', ph: story ? story.phase : '', step: stut ? stut.steps[stut.idx].id : '' });
-});
+}, { capture: true });   // 場の一時停止（screen が pause に変わる）より先に
 const perf = createPerf({ send: d => pf.ev('performance_sample', { ...d, build_version: BUILD }) });
 const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 600;
 if (firstVisit && matchMedia('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;

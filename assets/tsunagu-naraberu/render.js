@@ -781,7 +781,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     // 中央表示
     const tsec = match.frame / 60;
     const mm = Math.floor(tsec / 60), ss = Math.floor(tsec % 60);
-    const fever = match.feverMul();
+    const fever = match.shownMul();
     ctx.textAlign = layout.mobile ? 'left' : 'center'; ctx.textBaseline = 'top';
     const hx = layout.hud.x, hy = layout.hud.y;
     ctx.fillStyle = '#e9ecff';

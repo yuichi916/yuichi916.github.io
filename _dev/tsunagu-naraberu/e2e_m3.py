@@ -385,14 +385,13 @@ def run_raise_ring(browser, out):
     try:
         pg.goto(f'{BASE}?lang=ja')
         pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
-        pg.tap('[data-hero="rin"]')
+        pg.evaluate("() => { window.__tn.startStory('rin', 'r2'); }")   # せり上げの課題は 2 話の試合の前
+        pg.wait_for_function('window.__tn.screen === "story"', timeout=8000)
         for _ in range(14):
             if pg.evaluate('window.__tn.screen') != 'story':
                 break
             pg.wait_for_timeout(250)
             pg.tap('#story .sttext')
-        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.stut', timeout=8000)
-        pg.evaluate("window.__tn.finishTut('raise')")
         pg.wait_for_function("window.__tn.story.stut && window.__tn.story.stut.step === 'raise' && !window.__tn.story.stut.hold", timeout=6000)
         best = None
         for _ in range(40):

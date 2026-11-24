@@ -94,6 +94,13 @@ test('開幕の弱めなし（opening: false）は自分だけ。相手は今ま
   assert.ok(m.attackMul(0) > 1 && m.attackMul(0) === m.attackMul(1), '終盤の加速は両方に');
 });
 
+test('攻撃の倍率の表示（shownMul）: 自分に開幕の弱めが無い試合では、弱めの数を見せない', () => {
+  const a = make(['tsunagu', 'tsunagu'], [{ opening: false }, null]), b = make(['tsunagu', 'tsunagu'], undefined);
+  assert.equal(a.shownMul(), 1); assert.ok(Math.abs(b.shownMul() - CFG.openingMul) < 1e-9);
+  a.frame = b.frame = (CFG.feverStartSec + 1) * 60;
+  assert.equal(a.shownMul(), b.shownMul()); assert.ok(a.shownMul() > 1);
+});
+
 test('時間で強くなる（boost）: その秒を過ぎたら、その倍率', () => {
   const m = make(['tsunagu', 'tsunagu'], [{ opening: false, boost: [[40, 1.5], [70, 2]] }, null]);
   m.frame = 39 * 60; assert.equal(m.attackMul(0), 1);

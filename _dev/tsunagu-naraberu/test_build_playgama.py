@@ -96,6 +96,29 @@ class BuildPlaygama(unittest.TestCase):
         self.assertEqual(bad, [])
         self.assertRegex(self.html, r'data-i18n="load\.loading"[^>]*>Loading')
 
+    def test_modules_and_hero_cards_are_preloaded(self):
+        # Bridge の初期化を待つ間に、ゲームの module 全部と 2 人の札の絵を読み始める（module の読み込みの数珠つなぎを無くす）
+        pre = re.findall(r'<link rel="modulepreload" href="([^"]+)">', self.html)
+        game = self.stage / 'assets' / 'tsunagu-naraberu'
+        seen, todo = set(), ['app.js']
+        while todo:
+            n = todo.pop()
+            if n in seen:
+                continue
+            seen.add(n)
+            todo += re.findall(r"from '\./([\w-]+\.js)'", (game / n).read_text(encoding='utf-8'))
+        self.assertGreater(len(seen), 20)
+        self.assertEqual(set(pre), {'assets/tsunagu-naraberu/' + n for n in seen})
+        self.assertLess(self.html.index('playgama-bridge.js'), self.html.index('modulepreload'))
+        for hero in ['hinata', 'rin']:
+            self.assertIn(f'<link rel="preload" as="image" href="assets/tsunagu-naraberu/chara/{hero}/select.webp">', self.html)
+        # 先読みするファイルは全部 zip にある
+        for n in pre:
+            self.assertIn(n, self.names)
+
+    def test_unused_cutin_art_is_left_out(self):
+        self.assertEqual([n for n in self.names if 'cutin' in n], [])
+
     def test_mock_import_is_not_reachable(self):
         # 検証用のまね役は zip に入れない。app.js の読み込みは ?pgmock のときだけ
         self.assertFalse(any('bridge_mock' in n for n in self.names))

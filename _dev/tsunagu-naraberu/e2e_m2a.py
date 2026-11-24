@@ -164,16 +164,6 @@ def run_combo(browser, size, lang, mode, out, hero='hinata'):
         else:
             pg.mouse.move(ax, ay); pg.mouse.down(); pg.mouse.move(bx, by, steps=6); pg.wait_for_timeout(120); pg.mouse.up()
 
-    def n_raise(ms=1000):
-        if touch:
-            r = pg.evaluate("(() => { const b = document.querySelector('#padN button'); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
-            cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': r[0], 'y': r[1]}]})
-            pg.wait_for_timeout(ms)
-            cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-        else:
-            x, y = ncell(3, 6)
-            pg.mouse.move(x, y); pg.mouse.down(button='right'); pg.wait_for_timeout(ms); pg.mouse.up(button='right')
-
     def rin_tutorial():
         # swap: 境目のクリック（指はなぞる）
         if touch:
@@ -183,10 +173,6 @@ def run_combo(browser, size, lang, mode, out, hero='hinata'):
             pg.mouse.click(B['X'] + 1 * s, B['Y'] + (11 - 0.5 - rise()) * s)
         pg.wait_for_function('!window.__tn.story.stut || window.__tn.story.stut.step !== "swap"', timeout=12000)
         n_drag(3, 2, 11)
-        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "raise"', timeout=12000)
-        pg.wait_for_timeout(500)
-        boxes('tutorial raise', [['#tutLine'], ['#ctlBar']])
-        n_raise(1000)
         pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && !window.__tn.story.stut.hold', timeout=12000)   # 相手の盤が入りきるまで待つ
         n_drag(1, 0, 10)
         best = 0
@@ -263,7 +249,7 @@ def run_combo(browser, size, lang, mode, out, hero='hinata'):
             pg.set_viewport_size({'width': W, 'height': H})
             pg.wait_for_timeout(400)
 
-        # 2: 課題を本物の操作で（ひなた: 置く・つなげる・大連鎖、りん: 入れ替え・3 つ並べる・大連鎖・せり上げ）
+        # 2: 課題を本物の操作で（ひなた: 置く・つなげる・大連鎖、りん: 入れ替え・3 つ並べる・大連鎖。せり上げは r2 の前＝ e2e_m4）
         if hero == 'rin':
             rin_tutorial()
         for step, col in ([('place', 0), ('connect', 3), ('bigchain', 0)] if hero == 'hinata' else []):
@@ -498,10 +484,6 @@ def run_mouse_only(browser, out):
         pg.wait_for_timeout(80); pg.mouse.up()
         if cur != 'grabbing':
             fail(f'mouse: border press then move did not turn into a drag (cursor {cur!r})')
-        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "raise"', timeout=12000)
-        pg.wait_for_timeout(400)
-        B = pg.evaluate('window.__tn.boardBox(0)'); s = B['s']
-        pg.mouse.move(B['X'] + 3 * s, B['Y'] + 6 * s); pg.mouse.down(button='right'); pg.wait_for_timeout(1000); pg.mouse.up(button='right')
         pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && !window.__tn.story.stut.hold', timeout=12000)   # 相手の盤が入りきるまで待つ
         drag(1, 0, 10)
         pg.wait_for_function('!window.__tn.story.stut', timeout=8000)
@@ -513,18 +495,18 @@ def run_mouse_only(browser, out):
         pg.mouse.move(B['X'] + 3 * s, B['Y'] + 6 * s)
         pg.wait_for_timeout(200)
         rc0 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
-        pg.mouse.down(button='right'); pg.wait_for_timeout(150); pg.mouse.up(button='right')   # 1〜2 段（長く押すと天井まで上がって、次のボタンで上がる余地がなくなる）
+        pg.mouse.down(button='right'); pg.wait_for_timeout(320); pg.mouse.up(button='right')   # 1〜2 段（1 段 0.2 秒）
         rc1 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
         vis = pg.evaluate("!document.getElementById('raiseBtn').hidden && !document.getElementById('ctlBar').hidden")
         if not vis:
             fail('mouse: raise button not shown during a Liners match')
         bb = pg.evaluate("(() => { const r = document.getElementById('raiseBtn').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
-        pg.mouse.move(*bb); pg.mouse.down(); pg.wait_for_timeout(150); pg.mouse.up()
+        pg.mouse.move(*bb); pg.mouse.down(); pg.wait_for_timeout(320); pg.mouse.up()
         rc2 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
         # 左でつかんだまま右を押す（2 つ目のボタンは pointermove で来る）: せり上がり、右を離すと止まる
         B = pg.evaluate('window.__tn.boardBox(0)'); s = B['s']
         pg.mouse.move(B['X'] + 2.5 * s, B['Y'] + (11.5 - rise()) * s); pg.mouse.down(); pg.wait_for_timeout(60)
-        pg.mouse.down(button='right'); pg.wait_for_timeout(150); pg.mouse.up(button='right')
+        pg.mouse.down(button='right'); pg.wait_for_timeout(320); pg.mouse.up(button='right')
         held_after = pg.evaluate('window.__tn.raiseHeld')
         rc3 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
         pg.mouse.up()
@@ -549,6 +531,13 @@ def run_mouse_only(browser, out):
             click_talk_mouse(pg)
             if ch != 'r3':
                 pg.wait_for_function('window.__tn.screen === "story" || window.__tn.screen === "vs" || window.__tn.screen === "play"', timeout=10000)
+                click_talk_mouse(pg)
+            if ch == 'r1':   # 2 話の試合の前の「せり上げ」: 盤の下のボタンを左で押している間
+                pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "raise"', timeout=10000)
+                pg.wait_for_timeout(500)
+                bb = pg.evaluate("(() => { const r = document.getElementById('raiseBtn').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+                pg.mouse.move(*bb); pg.mouse.down(); pg.wait_for_timeout(500); pg.mouse.up()
+                pg.wait_for_function('!window.__tn.story.stut', timeout=8000)
                 click_talk_mouse(pg)
         pg.wait_for_function('window.__tn.screen === "heroPick"', timeout=12000)
         prog = pg.evaluate("document.querySelector('[data-hero=rin] .prog').textContent")
@@ -713,7 +702,7 @@ def run_tut_slide(browser, out):
     return rep
 
 
-# りんの遊び方: せり上げの課題で G を押したまま大連鎖の課題へ進んでも、離すまではせり上がらない（大連鎖の階段が崩れない）
+# りんの遊び方: 3 つ並べる課題で G を押したまま大連鎖の課題へ進んでも、離すまではせり上がらない（大連鎖の階段が崩れない）
 def run_raise_carry(browser, out):
     rep = {'key': 'raise_carry', 'fails': [], 'notes': [], 'shots': []}
     fail = rep['fails'].append
@@ -734,8 +723,6 @@ def run_raise_carry(browser, out):
         pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "line3"', timeout=12000)
         pg.wait_for_timeout(300)
         drag(3, 2, 11)
-        pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "raise"', timeout=12000)
-        pg.wait_for_timeout(300)
         pg.keyboard.down('g')   # 押したまま次の課題へ
         pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && !window.__tn.story.stut.hold', timeout=12000)
         r0 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
@@ -745,9 +732,9 @@ def run_raise_carry(browser, out):
         pg.wait_for_timeout(200)
         pg.keyboard.down('g'); pg.wait_for_timeout(400); pg.keyboard.up('g')   # 押し直せば、せり上がる
         r2 = pg.evaluate('window.__tn.match.players[0].board.riseCount')
-        rep['notes'].append(f'riseCount {r0} -> {r1} (held from the raise step) -> {r2} (pressed again)')
+        rep['notes'].append(f'riseCount {r0} -> {r1} (held from line3) -> {r2} (pressed again)')
         if r1 > r0:
-            fail(f'raise held from the raise step lifted the bigchain board ({r0} -> {r1})')
+            fail(f'raise held from line3 lifted the bigchain board ({r0} -> {r1})')
         if r2 <= r1:
             fail(f'pressing G again did not raise ({r1} -> {r2})')
     except Exception as e:  # noqa: BLE001

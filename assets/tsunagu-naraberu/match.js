@@ -17,6 +17,7 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
     rescues: [0, 1].map(p => (helps[p] && helps[p].rescue) || 0), // 残りの助け
     rescued: [0, 0],   // 使った助け
     feverMul,
+    shownMul: () => (helps.some(h => h && h.opening === false) ? Math.max(1, feverMul()) : feverMul()), // 画面に出す攻撃の倍率
     attackMul,
     applyAttack,
     step,

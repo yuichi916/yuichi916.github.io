@@ -30,6 +30,7 @@ export function createPractice({ cfg, kind, seed, setup = null, pending: start =
     result: null,
     players: [pl],
     feverMul: () => 1,
+    shownMul: () => 1,
     attackMul: () => 1,
     step,
     resetBoard,
