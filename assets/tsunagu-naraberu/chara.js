@@ -33,6 +33,14 @@ export function loadCharacter(id) {
   cache.set(id, { imgs, ready });
   return ready;
 }
+// 会話に出る絵だけを先に読む（[[キャラ, 表情]...]。選ぶ画面にいる間に）
+export function preloadSprites(list) {
+  for (const key of new Set(list.map(([id, expr]) => spritePath(id, expr)))) { const im = new Image(); im.src = BASE + key; }
+}
+// 札の絵だけを先に読む（起動を待たせない）
+export function loadSelect(id) {
+  return new Promise(res => { const im = new Image(); im.onload = im.onerror = () => res(); im.src = BASE + spritePath(id, 'select'); });
+}
 export const charImage = (id, name) => (cache.get(id) || { imgs: {} }).imgs[name] || null;
 
 export function createCharas({ onSay, effects = () => 'high' } = {}) {
@@ -66,6 +74,7 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
           for (let i = 0; i < 10; i++) st[e.p].stars.push({ a: Math.random() * 6.28, sp: 0.6 + Math.random() * 0.8, t0: now, r: 0.06 + Math.random() * 0.06 });
         }
       }
+      if (e.type === 'rescue') set(e.p, 'super', now, 1.2, 'c3');   /* 物語の手助け: 盤があふれても踏みとどまった */
       if (e.type === 'garbage') {
         const big = (e.n || (e.w * e.h) || 0) >= 6;
         if (st[e.p].mood !== 'lose') set(e.p, 'ouch', now, 0.9, big ? 'ouch' : null);

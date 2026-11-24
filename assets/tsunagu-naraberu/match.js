@@ -5,13 +5,19 @@ import { sendAttack, landTsunagu, landNaraberu } from './damage.js';
 
 // cpuAtk: CPUの攻撃補正（AI_T.atk / AI_N.atk の段の値）。人が操作する側は1
 // setups: 盤を作った直後に呼ぶ仕込み（物語の「いたずら」など）。無いときは今と同じ
-export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1, 1], setups = [null, null] }) {
+// helps: 物語の手助け（人の側だけ。無いとき・null のときは今と同じ）。
+//   { rescue: 盤があふれても上半分がはじけて助かる回数, opening: false=自分の攻撃に開幕の弱めをかけない,
+//     boost: [[秒, 倍率]...]=その秒を過ぎたら自分の攻撃がその倍率, clear: 1 回消すたびに足す攻撃（倍率の前の D） }
+export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1, 1], setups = [null, null], helps = [null, null] }) {
   const M = {
     cfg,
     frame: 0,
     result: null,
     players: [],
+    rescues: [0, 1].map(p => (helps[p] && helps[p].rescue) || 0), // 残りの助け
+    rescued: [0, 0],   // 使った助け
     feverMul,
+    shownMul: () => (helps.some(h => h && h.opening === false) ? Math.max(1, feverMul()) : feverMul()), // 画面に出す攻撃の倍率
     attackMul,
     applyAttack,
     step,
@@ -37,7 +43,15 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
   // CPUの攻撃補正は開幕のウォームアップに合わせて0から満額へ（序盤の瞬殺を増やさない）
   function attackMul(p) {
     const warm = Math.min(1, M.frame / 60 / cfg.openingSec);
-    return feverMul() * (1 + cfg.handicapStep * handicap[p]) * (1 + (cpuAtk[p] - 1) * warm);
+    const h = helps[p];
+    const fever = h && h.opening === false ? Math.max(1, feverMul()) : feverMul();
+    return fever * (1 + cfg.handicapStep * handicap[p]) * (1 + (cpuAtk[p] - 1) * warm) * boostMul(h);
+  }
+
+  function boostMul(h) {
+    let mul = 1;
+    if (h && h.boost) for (const [sec, v] of h.boost) if (M.frame >= sec * 60) mul = v;
+    return mul;
   }
 
   function applyAttack(p, D) {
@@ -52,22 +66,38 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
     M.frame++;
     const out = [];
     for (let p = 0; p < 2; p++) {
-      const pl = M.players[p];
+      const pl = M.players[p], bonus = (helps[p] && helps[p].clear) || 0;
       if (pl.pending.D > 0) pl.pending.age++;
+      let owed = null;   // 消すたびの攻撃のうち、まだ攻撃に足していない分（その消しの連鎖の段）
+      const fire = e => {
+        if (owed !== null) { e.D += bonus; owed = null; }
+        e.D *= attackMul(p);
+        e.sent = applyAttack(p, e.D);
+        e.offset = e.D - e.sent; // 自分の予告を打ち消した量（相殺）
+      };
       for (const e of pl.board.step(inputs[p])) {
         e.p = p;
-        if (e.type === 'attack') {
-          e.D *= attackMul(p);
-          e.sent = applyAttack(p, e.D);
-          e.offset = e.D - e.sent; // 自分の予告を打ち消した量（相殺）
-        }
+        if (e.type === 'pop' && bonus) owed = e.chain;
+        if (e.type === 'attack') fire(e);
         out.push(e);
       }
+      // 攻撃にならない消し（ならべる派の 3 つ消し）でも、手助けの分だけ届く
+      if (owed !== null) { const e = { type: 'attack', D: 0, chain: owed, p }; fire(e); out.push(e); }
+      if (pl.board.isDead() && M.rescues[p] > 0) rescue(p, out);
     }
     const d0 = M.players[0].board.isDead(), d1 = M.players[1].board.isDead();
     if (d0 || d1) M.result = { winner: d0 && d1 ? -1 : d0 ? 1 : 0, frames: M.frame };
     else if (M.frame >= cfg.maxFrames) M.result = { winner: -1, frames: M.frame };
     return out;
+  }
+
+  // 盤があふれた: 上半分がはじけて助かる（届く予定のおじゃまも消える）。負けの合図は取り消す
+  function rescue(p, out) {
+    M.rescues[p]--; M.rescued[p]++;
+    const pl = M.players[p];
+    for (let k = out.length - 1; k >= 0; k--) if (out[k].p === p && out[k].type === 'dead') out.splice(k, 1);
+    pl.pending.D = 0; pl.pending.age = 0;
+    out.push({ type: 'rescue', p, cells: pl.board.rescue() });
   }
 
   return M;

@@ -2,13 +2,28 @@
 // 会話の文は辞書（text-*.js の story.<話>.<場面>.<番号>）。Line = { who: キャラ, expr: 表情, key: 辞書のキー }
 // 各道すじは 3 話（1 話目に遊び方）→ 終章（ユイと 2 戦。M2c）。設計: docs/superpowers/specs/2026-11-23-tsunarabe-hero-controller-mouse-design.md
 import { GARBAGE } from './tsunagu.js';
-import { cpuAtkOf } from './config.js';
+import { CFG, cpuAtkOf } from './config.js';
 
 const line = (who, expr, key) => ({ who, expr, key });
 
 // 話の CPU の攻撃: 段の補正（config の atk）に、話ごとの倍率 atk（無ければ 1）をかける。
 // 段そのもの（CPU 戦・CPU どうしの釣り合い）は変えずに、その話だけを人の代わりの勝率に合わせるつまみ
 export function stageCpuAtk(st) { return cpuAtkOf(st.oppKind, st.level) * (st.atk ?? 1); }
+
+// 話の手助け（match の helps の人の側）。1 話だけは最初から: 盤があふれても 2 回まで助かる・開幕の弱めなし・消すたびに相手へ届く・時間で強くなる。
+// 2・3 話は助けと少しの攻撃だけ。そこへ、負けた回数の手加減（assistFor の 1・2 段）を足す。届く量 clearCells は「相手に届くマスの数」で書き、相手の派の変換率で D に直す
+const ASSIST = [null, { rescue: 1, clearCells: 0.5 }, { rescue: 2, clearCells: 1 }];
+export function stageHelp(st, assist = 0) {
+  const h = st.help || null, a = ASSIST[assist];
+  if (!h && !a) return null;
+  const cells = ((h && h.clearCells) || 0) + (a ? a.clearCells : 0);
+  return {
+    rescue: ((h && h.rescue) || 0) + (a ? a.rescue : 0),
+    opening: !!a || (h && h.opening === false) ? false : undefined,
+    clear: cells / (st.oppKind === 'tsunagu' ? CFG.convT : CFG.convN),
+    boost: (h && h.boost) || [],
+  };
+}
 const lines = (id, part, specs) => specs.map(([who, expr], i) => line(who, expr, `story.${id}.${part}.${i}`));
 
 // すずの「いたずら」: 人の盤の下 2 段におじゃまを 6 つ（組が出てくる 3 列目・4 列目は空ける）
@@ -23,6 +38,7 @@ export const STORY = {
   hinata: [
     {
       id: 'h1', route: 'hinata', hero: 'hinata', opp: 'momo', heroKind: 'tsunagu', oppKind: 'tsunagu', level: 'はじめて',
+      help: { rescue: 2, opening: false, clearCells: 2, boost: [[40, 1.5], [70, 2.2], [100, 3]] },
       intro: lines('h1', 'intro', [['hinata', 'attack'], ['momo', 'happy']]),
       tutorial: 'tsunagu',
       preMatch: lines('h1', 'pre', [['momo', 'happy'], ['hinata', 'attack']]),
@@ -31,6 +47,7 @@ export const STORY = {
     },
     {
       id: 'h2', route: 'hinata', hero: 'hinata', opp: 'suzu', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'かんたん',
+      help: { rescue: 1, clearCells: 0.8 },
       intro: lines('h2', 'intro', [['suzu', 'happy'], ['hinata', 'attack'], ['suzu', 'win']]),
       preMatch: lines('h2', 'pre', [['suzu', 'happy'], ['hinata', 'ouch'], ['suzu', 'happy']]),
       outroWin: lines('h2', 'win', [['suzu', 'lose'], ['hinata', 'pinch'], ['suzu', 'normal']]),
@@ -39,6 +56,7 @@ export const STORY = {
     },
     {
       id: 'h3', route: 'hinata', hero: 'hinata', opp: 'rin', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'やさしい', atk: 0.8,
+      help: { rescue: 1, clearCells: 1 },
       intro: lines('h3', 'intro', [['hinata', 'attack'], ['rin', 'normal'], ['hinata', 'attack'], ['rin', 'pinch']]),
       // 相殺はここで教える（盤の上の一言は出さない）
       preMatch: lines('h3', 'pre', [['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
@@ -49,6 +67,7 @@ export const STORY = {
   rin: [
     {
       id: 'r1', route: 'rin', hero: 'rin', opp: 'suzu', heroKind: 'naraberu', oppKind: 'naraberu', level: 'はじめて',
+      help: { rescue: 2, opening: false, clearCells: 1.5, boost: [[40, 1.5], [70, 2.2], [100, 3]] },
       intro: lines('r1', 'intro', [['rin', 'pinch'], ['suzu', 'happy']]),
       tutorial: 'naraberu',
       preMatch: lines('r1', 'pre', [['suzu', 'happy'], ['suzu', 'win'], ['rin', 'normal']]),
@@ -57,13 +76,16 @@ export const STORY = {
     },
     {
       id: 'r2', route: 'rin', hero: 'rin', opp: 'momo', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'かんたん', atk: 0.75,
+      help: { rescue: 1, clearCells: 1.5 },
       intro: lines('r2', 'intro', [['rin', 'pinch'], ['rin', 'normal'], ['momo', 'happy'], ['rin', 'pinch']]),
+      tutorial: 'raise',
       preMatch: lines('r2', 'pre', [['momo', 'happy'], ['rin', 'normal']]),
       outroWin: lines('r2', 'win', [['momo', 'normal'], ['rin', 'attack'], ['momo', 'happy']]),
       tipsKey: 'tip.story.r2',
     },
     {
       id: 'r3', route: 'rin', hero: 'rin', opp: 'hinata', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'やさしい', atk: 0.8,
+      help: { rescue: 2, clearCells: 1.5 },
       // 出会いと試合の前は、ひなたの 3 話（同じ場面の反対側）と同じ文
       intro: lines('r3', 'intro', [['hinata', 'attack'], ['rin', 'normal'], ['hinata', 'attack'], ['rin', 'pinch']]),
       preMatch: lines('r3', 'pre', [['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
@@ -130,7 +152,7 @@ export const stageById = id => ALL.find(s => s.id === id) || null;
 export const routeOf = id => (stageById(id) ? stageById(id).route : null);
 export const nextStageId = (route, id) => IDS[route][IDS[route].indexOf(id) + 1] ?? null;
 
-const freshRoute = route => ({ current: IDS[route][0], cleared: [], losses: {}, skipped: [], done: false });
+const freshRoute = route => ({ current: IDS[route][0], cleared: [], losses: {}, skipped: [], done: false, strong: false });
 const fresh = () => ({ v: 2, last: null, routes: Object.fromEntries(ROUTES.map(r => [r, freshRoute(r)])) });
 
 // 道すじ 1 つ分の保存を確かめて直す（知らない話・壊れた値は捨てる）
@@ -138,8 +160,8 @@ function cleanRoute(route, o) {
   if (!o || typeof o !== 'object' || !IDS[route].includes(o.current)) return null;
   const ids = a => (Array.isArray(a) ? [...new Set(a.filter(id => IDS[route].includes(id)))] : []);
   const losses = {};
-  if (o.losses && typeof o.losses === 'object') for (const id of IDS[route]) if (Number.isFinite(o.losses[id])) losses[id] = o.losses[id];
-  return { current: o.current, cleared: ids(o.cleared), losses, skipped: ids(o.skipped), done: o.done === true };
+  if (o.losses && typeof o.losses === 'object') for (const id of IDS[route]) if (Number.isFinite(o.losses[id]) && o.losses[id] >= 1) losses[id] = Math.floor(o.losses[id]);
+  return { current: o.current, cleared: ids(o.cleared), losses, skipped: ids(o.skipped), done: o.done === true, strong: o.strong === true };
 }
 
 const parse = (store, key) => { try { return JSON.parse(store.getItem(key) || 'null'); } catch { return null; } };
@@ -182,16 +204,22 @@ const addOnce = (list, id) => (list.includes(id) ? list.slice() : [...list, id])
 
 export function startStage(p, route, id) { return withRoute(p, route, r => ({ ...r, current: id })); }
 
-// 勝ち → 次の話へ（3 話目なら done）。負け → 負けの回数。引き分けは数えない（もう一回）
-export function recordStage(p, route, id, result) {
+// 1 話を、助けられず・負けずに、この秒数かからず勝った人は「うまい人」（人の代わりでは ふつうの人以上の 9 割強、はじめての人の 3% 未満）
+export const FAST_WIN_SEC = 45;
+
+// 勝ち → 次の話へ（3 話目なら done）。負け → 負けの回数（うまい人の印は消える）。引き分けは数えない（もう一回）
+// info: { sec: 試合の秒, rescued: 使った助けの回数 }
+export function recordStage(p, route, id, result, info = {}) {
   if (result === 'win') {
     return withRoute(p, route, r => {
       const next = nextStageId(route, id);
-      return { ...r, cleared: addOnce(r.cleared, id), current: next ?? id, done: r.done || next === null };
+      const fast = id === IDS[route][0] && !r.losses[id] && info.rescued === 0 && info.sec < FAST_WIN_SEC;
+      const { [id]: _, ...losses } = r.losses;   // 勝ったら負けの回数は 0 に戻す（遊び直しがずっと手加減にならない）
+      return { ...r, cleared: addOnce(r.cleared, id), current: next ?? id, done: r.done || next === null, strong: r.strong || fast, losses };
     });
   }
   if (result === 'draw') return withRoute(p, route, r => ({ ...r }));
-  return withRoute(p, route, r => ({ ...r, losses: { ...r.losses, [id]: (r.losses[id] || 0) + 1 } }));
+  return withRoute(p, route, r => ({ ...r, losses: { ...r.losses, [id]: (r.losses[id] || 0) + 1 }, strong: false }));
 }
 
 export function skipStage(p, route, id) {
@@ -201,9 +229,14 @@ export function skipStage(p, route, id) {
   });
 }
 
-// 同じ話で 2 回負けたら手加減 1 段、3 回でとばせる（元の設計 5.4）
-export const assistFor = (p, route, id) => ((p.routes[route].losses[id] || 0) >= 2 ? 1 : 0);
-export const canSkip = (p, route, id) => (p.routes[route].losses[id] || 0) >= 3;
+// 同じ話で負けるたびに手加減を 1 段（2 段まで）、2 回負けたらとばせる（Sandbox の実データと、一筆花火2 で 2 回負けた人の 7 割が帰ったことから早めた）
+export const assistFor = (p, route, id) => Math.min(2, Math.max(0, p.routes[route].losses[id] || 0));
+// その話の手助け。うまい人には 2 話から話の手助けをつけない（負けたら印が消えて、つく）
+export function helpFor(p, route, id) {
+  const st = stageById(id), off = p.routes[route].strong && id !== IDS[route][0];
+  return stageHelp(off ? { ...st, help: null } : st, assistFor(p, route, id));
+}
+export const canSkip = (p, route, id) => (p.routes[route].losses[id] || 0) >= 2;
 
 // 広告の解禁: どちらかの道すじの 1 話を勝ち終えている
 export const firstStageCleared = p => ROUTES.some(r => p.routes[r].cleared.includes(IDS[r][0]));

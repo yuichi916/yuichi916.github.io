@@ -623,6 +623,11 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
         fx.push({ chainOf: e.p, kind: 'text', text, x: L.X + L.s * cx, y: L.Y + L.s * cy, t0: now, dur: 0.9, size: Math.min(size, L.s * 6 / text.length), color: '#fff3a8' });
       }
       if (e.type === 'dead') deadAt[e.p] = now;
+      // 物語の手助け: 上半分がはじけた所に、大きな光の輪（文字は出さない）
+      if (e.type === 'rescue') {
+        fx.push({ kind: 'clash', x: L.X + L.s * 3, y: L.Y + L.s * 3, t0: now, dur: 0.7, r: L.s * 3.4 });
+        if (!CALM) shake = [now, 0.3];
+      }
       if (e.type === 'pop' && e.n >= 4 && match.players[e.p].kind === 'naraberu') {
         fx.push({ kind: 'text', text: tr('render.combo', { n: e.n }), x: L.X + L.s * 3, y: L.Y + L.s * 5.2, t0: now, dur: 0.8, size: L.s * 0.6, color: '#bdf6ff' });
       }
@@ -776,7 +781,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     // 中央表示
     const tsec = match.frame / 60;
     const mm = Math.floor(tsec / 60), ss = Math.floor(tsec % 60);
-    const fever = match.feverMul();
+    const fever = match.shownMul();
     ctx.textAlign = layout.mobile ? 'left' : 'center'; ctx.textBaseline = 'top';
     const hx = layout.hud.x, hy = layout.hud.y;
     ctx.fillStyle = '#e9ecff';

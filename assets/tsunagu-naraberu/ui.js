@@ -59,13 +59,13 @@ export function renderOptions(el, s) {
     <p class="keys" style="margin:-6px 0 0">${t('opt.motion.note')}</p>`;
 }
 
-// 主人公を選ぶ画面の 2 枚の札。info[route] = { n: 次の話の番号, done, started }
+// 主人公を選ぶ画面の 2 枚の札。info[route] = { n: 次の話の番号, done, started }、next: すすめる主人公（札を目立たせる）
 const HERO = { hinata: { route: 'hinata', kind: 'tsunagu' }, rin: { route: 'rin', kind: 'naraberu' } };
-export function renderHeroPick(el, info) {
+export function renderHeroPick(el, info, next = null) {
   el.innerHTML = Object.entries(HERO).map(([id, h]) => {
     const c = CHAR[id], r = info[h.route] || {};
     const prog = r.done ? t('pick.done') : r.started ? t('pick.cont', { n: r.n }) : t('pick.new');
-    return `<button class="herocard ${h.kind === 'tsunagu' ? 't' : 'n'}" data-hero="${id}" type="button" style="--cc:${c.color.main}">
+    return `<button class="herocard ${h.kind === 'tsunagu' ? 't' : 'n'}${id === next ? ' next' : ''}" data-hero="${id}" type="button" style="--cc:${c.color.main}">
       <img src="${img(id, 'select')}" alt=""><b>${esc(c.name)}</b><small>${faction(h.kind)}</small>
       <span class="rule">${t(`pick.rule.${h.kind}`)}</span><span class="prog">${prog}</span></button>`;
   }).join('');

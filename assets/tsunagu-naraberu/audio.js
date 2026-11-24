@@ -107,6 +107,7 @@ export function createAudio({ store = null } = {}) {
         }
         case 'thaw': if (e.left === 0 && e.w >= 4) play('se_sparkle', seBus, { vol: 0.6 * quiet, gap: 0.2 }); break;
         case 'garbage': play('se_garbage', seBus, { vol: quiet }); break;
+        case 'rescue': play('se_break', seBus, { vol: quiet }); play('se_sparkle', seBus, { vol: 0.9 * quiet, when: 0.08 }); break;
         case 'lock': if (mine) play('se_land', seBus, { vol: 0.55, gap: 0.06 }); break;
         case 'swap': if (mine) play('se_swap', seBus, { vol: 0.5, gap: 0.03 }); break;
         case 'attack':

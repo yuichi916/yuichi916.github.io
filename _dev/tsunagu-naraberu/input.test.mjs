@@ -309,3 +309,45 @@ test('pad: メニューの動きは割り当てに左右されない（決定 A/
   inp.pollPads(() => [pad({ axes: [0, 0.9] })]);
   assert.equal(inp.padMenu('down'), false, 'スティックは倒した刻みだけ');
 });
+
+// 手動せり上げの押し（人の入力の層）: 短く押しても 1 段ぶん、押しているものが重なっても押し直しが分かる
+const { createRaiseTap } = await import('../../assets/tsunagu-naraberu/input.js');
+const feed = (r, list) => list.map(([presses, held]) => r.next(presses, held));
+test('せり上げ: 一瞬の押しでも 12 刻みは押したことにする（ちょうど 1 段）。そのあとは離れる', () => {
+  const r = createRaiseTap(12);
+  const out = feed(r, [[1, true], ...Array(3).fill([0, true]), ...Array(20).fill([0, false])]);
+  assert.equal(out.filter(Boolean).length, 12); assert.deepEqual(out.slice(0, 12), Array(12).fill(true)); assert.equal(out[12], false);
+});
+test('せり上げ: すばやい 2 回押しは、間に 1 刻みの離れをはさんで 2 段', () => {
+  const r = createRaiseTap(12);
+  const out = feed(r, [[1, true], [0, false], [0, false], [1, true], ...Array(40).fill([0, false])]);
+  assert.equal(out.filter(Boolean).length, 24);
+  const i = out.indexOf(false);
+  assert.equal(i, 12); assert.equal(out[13], true, '離れは 1 刻みだけ');
+});
+test('せり上げ: 押し続けている間はずっと（途中で離れない）', () => {
+  const r = createRaiseTap(12);
+  const out = feed(r, [[1, true], ...Array(60).fill([0, true])]);
+  assert.ok(out.every(Boolean));
+});
+test('せり上げ: 片方を押したまま、もう片方を押しても「押し直し」になる', () => {
+  const r = createRaiseTap(12);
+  const out = feed(r, [[1, true], ...Array(30).fill([0, true]), [1, true], ...Array(20).fill([0, true])]);
+  assert.equal(out.filter(v => !v).length, 1, '1 刻みだけ離れる');
+});
+test('せり上げ: clear で残りを捨てる・連打をためすぎない', () => {
+  const r = createRaiseTap(12);
+  feed(r, Array(10).fill([1, true]));
+  r.clear();
+  assert.deepEqual(feed(r, Array(5).fill([0, false])), Array(5).fill(false));
+  const out = feed(r, [...Array(10).fill([1, true]), ...Array(100).fill([0, false])]);
+  assert.ok(out.filter(Boolean).length <= 12 * 3, 'ためるのは 2 回まで');
+});
+test('マウスのせり上げ（右ボタン・盤の下のボタン）: 押した回数を渡す', () => {
+  const h = createRaiseHold();
+  h.down('mouse'); h.down('button');
+  assert.equal(h.takePresses(), 2); assert.equal(h.takePresses(), 0); assert.equal(h.held, true);
+  h.up('mouse'); h.down('mouse'); assert.equal(h.takePresses(), 1);
+  h.down('mouse'); assert.equal(h.takePresses(), 0, '押したままの同じ押しは数えない');
+  h.down('button'); h.clear(); assert.equal(h.takePresses(), 0); assert.equal(h.held, false);
+});

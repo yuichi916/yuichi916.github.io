@@ -10,6 +10,7 @@
 - **build** = `python -m unittest _dev/tsunagu-naraberu/test_build_playgama.py`
 - **m2a** = `python _dev/tsunagu-naraberu/e2e_m2a.py`（21 通り。PC・スマホ・正方形 × 日英 × サイト／Bridge のまね役）
 - **m3** = `python _dev/tsunagu-naraberu/e2e_m3.py`
+- **m4** = `python _dev/tsunagu-naraberu/e2e_m4.py`（初めての人を帰さない直し: 遊び方のお手本の自動・助け・手加減・起動・計測）
 - **sweep** = `python _dev/tsunagu-naraberu/layout_sweep.py`（9 つの大きさ × 日英 × 9 画面）
 
 ## SDK の必須手順

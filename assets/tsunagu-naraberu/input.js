@@ -216,11 +216,31 @@ export function borderPressResult(x0, x1, cell, tol = 0.3) {
 
 export function createRaiseHold() {
   const on = new Set();
+  let presses = 0;
   return {
-    down(src) { on.add(src); },
+    down(src) { if (!on.has(src)) presses++; on.add(src); },
     up(src) { on.delete(src); },
-    clear() { on.clear(); },
+    clear() { on.clear(); presses = 0; },
     get held() { return on.size > 0; },
+    takePresses() { const n = presses; presses = 0; return n; },   // 前に聞いてから新しく押した回数
+  };
+}
+
+// 手動せり上げの押し（人の入力の層。CPU は通らない）: 一瞬の押しでも 1 段ぶん（frames 刻み）は押したことにし、
+// 押し直し（連打・別のボタンとの両押し）は 1 刻みの離れをはさんで盤に伝える（天井の手前では、押し直すごとに 1 段だから）
+export function createRaiseTap(frames) {
+  let queued = 0, run = 0, last = false;   // queued: まだ効かせていない押し（2 回まで）、run: いまの押しの残りの刻み、last: 前の刻みに押していたか
+  return {
+    next(presses, held) {
+      queued = Math.min(2, queued + presses);
+      let out = held;
+      if (run > 0) { run--; out = true; }
+      else if (queued > 0 && last) out = false;
+      else if (queued > 0) { queued--; run = frames - 1; out = true; }
+      last = out;
+      return out;
+    },
+    clear() { queued = 0; run = 0; last = false; },
   };
 }
 

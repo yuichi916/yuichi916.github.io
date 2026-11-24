@@ -7,14 +7,12 @@ const SPAWN_COL = 2;   // 組が出てくる列
 const HOVER_ROW = 6;   // 手が動く高さ（盤の中ほど）
 const LEAD = 0.35, TAIL = 0.9;
 const DUR = { move: 1.0, key: 0.45, click: 0.5, flick: 0.55, drag: 1.1 };
-// タッチのせり上げは画面の下の「押してる間 せり上げ」ボタン（盤の外）。手本の指と丸はそのボタンの真ん中に置く
+// せり上げは盤の外の「押してる間 せり上げ」ボタン（タッチは画面の下、マウスは盤の下）。手本の指・矢印と丸はそのボタンの真ん中に置く
 const RAISE_BTN = '#raiseBtn, #padN .wide';
 
 const ICON = {
   mouse: '<svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path d="M5 2.5l14.5 8.3-6.2 1.6-3.6 6.8z" fill="#fff" stroke="#140f26" stroke-width="1.7" stroke-linejoin="round"/></svg>',
   touch: '<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path d="M9 11V4.5a1.6 1.6 0 0 1 3.2 0V10l.1-1.3a1.5 1.5 0 0 1 3 .2v1.4l.1-.8a1.5 1.5 0 0 1 3 .3V15c0 3.6-2.4 6.5-6 6.5h-.6c-2 0-3.4-.9-4.5-2.5L4.4 14a1.5 1.5 0 0 1 2.4-1.8L9 14.5" fill="#fff" stroke="#140f26" stroke-width="1.5" stroke-linejoin="round"/></svg>',
-  // 右ボタンを押しているマウス（せり上げ）
-  mouseR: '<svg viewBox="0 0 24 32" width="34" height="44" aria-hidden="true"><rect x="2" y="2" width="20" height="28" rx="10" fill="#fff" stroke="#140f26" stroke-width="1.8"/><path d="M12 2v11h10V12A10 10 0 0 0 12 2z" fill="#ffcf3f" stroke="#140f26" stroke-width="1.5"/><path d="M2 13h20" stroke="#140f26" stroke-width="1.5"/></svg>',
 };
 
 function build(demo, device, padLabel) {
@@ -39,7 +37,8 @@ function build(demo, device, padLabel) {
     } else if (d.act === 'raise') {
       const dur = Math.max(0.9, (d.frames || 40) / 60);
       if (keyLike) segs.push({ kind: 'key', glyph: btn('G', 'RT'), col: 2.5, row: 12, dur });
-      else segs.push({ kind: 'hold', icon: device === 'touch' ? 'touch' : 'mouseR', col: 2.5, row: device === 'touch' ? 13.3 : 12.4, dur, el: device === 'touch' ? RAISE_BTN : null });
+      // マウスも、盤の下のボタンを左で押して見せる（右ボタンの長押しは気づかれなかった：2026-11-24）
+      else segs.push({ kind: 'hold', icon: device, col: 2.5, row: device === 'touch' ? 13.3 : 12.4, dur, el: RAISE_BTN });
     }
   }
   return segs.map(s => ({ ...s, dur: s.dur ?? DUR[s.kind] }));
@@ -103,7 +102,7 @@ export function createHand(el) {
       const name = pose.icon || device;
       icon.className = `hand-icon ${device}`;
       if (icon.dataset.dev !== name) { icon.innerHTML = ICON[name] || ICON.mouse; icon.dataset.dev = name; }
-      const off = name === 'touch' ? '-35%, -10%' : name === 'mouseR' ? '-50%, -30%' : '-12%, -8%';
+      const off = name === 'touch' ? '-35%, -10%' : '-12%, -8%';
       icon.style.transform = `translate(${p.x}px, ${p.y}px) translate(${off}) scale(${sc})`;
     }
     const r = at || where(pose.ringCol ?? pose.col, pose.row);

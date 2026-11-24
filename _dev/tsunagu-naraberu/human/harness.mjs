@@ -4,7 +4,7 @@
 //   node harness.mjs calib    [--profiles p.json] [--sessions 60] [--secs 180]          一人プレイで速さ・連鎖を測る（校正）
 //   node harness.mjs matrix   [--profiles p.json] [--games 200] [--ai K=V,...] [--json out.json] [--who 初心者,...] [--levels かんたん,...]
 //   node harness.mjs selftest [--games 400]                                             同じ段どうしで五分か、登録でCPUの挙動が変わらないか
-//   node harness.mjs story    [--games 400] [--stages s1,s2] [--who 初心者,...]          物語の話ごとに、人の代わり（主人公の派）× その話の CPU（段・初期盤も話のとおり）
+//   node harness.mjs story    [--games 400] [--stages h1,r1] [--who 初心者,...] [--losses 0,1,2]  物語の話ごとに、人の代わり（主人公の派）× その話の CPU（段・初期盤・手助けも話のとおり。losses=その話で負けた回数）
 // --ai: balance.mjs と同じ上書き（T.noise.かんたん=6, N.speed.おに.act=6, L.おに.think=14 など）。CPUの段の改案を試すのに使う
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
@@ -18,11 +18,12 @@ const { createTsunagu } = await import(BASE + 'tsunagu.js');
 const { createNaraberu } = await import(BASE + 'naraberu.js');
 const { createTsunaguAI } = await import(BASE + 'ai-tsunagu.js');
 const { createNaraberuAI } = await import(BASE + 'ai-naraberu.js');
-const { STORY, stageById, stageCpuAtk } = await import(BASE + 'story.js');
+const { STORY, stageById, stageCpuAtk, stageHelp, FAST_WIN_SEC } = await import(BASE + 'story.js');
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const CPU_LEVELS = ['かんたん', 'やさしい', 'ふつう', 'つよい', 'おに'];
 export const WHO = ['初心者', 'ふつうの人', '上手な人'];
+const STRONG = new Set(['ふつうの人', '上手な人']); // 1 話を速く勝つので、2 話から手助けがつかない人（story.js の FAST_WIN_SEC）
 const DEFAULT_RAISE_IDLE = AI_N.raiseIdle;
 let baseRaiseIdle = DEFAULT_RAISE_IDLE;
 
@@ -87,14 +88,15 @@ function solo({ kind, lv, seed, secs, raiseIdle }) {
 }
 
 // 対戦。levels[p] の段で、human 側には攻撃補正をかけない
-function match({ kinds, levels, seed, human, raiseIdle, stage }) {
+function match({ kinds, levels, seed, human, raiseIdle, stage, losses = 0, strong = false }) {
   AI_N.raiseIdle = (human >= 0 && kinds[human] === 'naraberu' && raiseIdle != null) ? raiseIdle : baseRaiseIdle;
   // 物語の話: CPU の攻撃は話の倍率込み（ゲームと同じ stageCpuAtk）。初期盤の仕込み（すずのいたずら）は人の盤に当てる
   const st = stage ? stageById(stage) : null;
   const cpuAtk = kinds.map((k, p) => (p === human ? 1 : st ? stageCpuAtk(st) : cpuAtkOf(k, levels[p])));
   const setups = [null, null];
   if (st && st.setup && human >= 0) setups[human] = st.setup;
-  const m = createMatch({ cfg: CFG, kinds, seeds: [seed * 2 + 1, seed * 2 + 2], handicap: [0, 0], cpuAtk, setups });
+  const assist = Math.min(2, losses);
+  const m = createMatch({ cfg: CFG, kinds, seeds: [seed * 2 + 1, seed * 2 + 2], handicap: st ? [0, -assist] : [0, 0], cpuAtk, setups, helps: st ? [stageHelp(strong && !assist ? { ...st, help: null } : st, assist), null] : [null, null] });
   const ais = kinds.map((k, p) => mkAI(k, levels[p], seed * 3 + p));
   const maxChain = [0, 0], acts = [0, 0];
   while (!m.result) {
@@ -104,7 +106,7 @@ function match({ kinds, levels, seed, human, raiseIdle, stage }) {
       if (e.type === 'lock' || e.type === 'swap') acts[e.p]++;
     }
   }
-  return { winner: m.result.winner, frames: m.result.frames, maxChain, acts, sent: m.players.map(p => p.sent) };
+  return { winner: m.result.winner, frames: m.result.frames, maxChain, acts, sent: m.players.map(p => p.sent), rescued: m.rescued[0] };
 }
 
 if (!isMainThread) {
@@ -148,7 +150,7 @@ async function runJobs(jobs, profiles, aiSet, threads = Math.max(1, os.cpus().le
 
 function parseArgs() {
   const a = process.argv.slice(3);
-  const o = { profiles: HERE + 'profiles.json', games: 200, sessions: 60, secs: 180, ai: {}, json: null, who: WHO, levels: CPU_LEVELS, factions: ['tsunagu', 'naraberu'], stages: Object.values(STORY).flat().map(s => s.id) };
+  const o = { profiles: HERE + 'profiles.json', games: 200, sessions: 60, secs: 180, ai: {}, json: null, who: null, levels: CPU_LEVELS, factions: ['tsunagu', 'naraberu'], losses: [0], stages: Object.values(STORY).flat().map(s => s.id) };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--profiles') o.profiles = a[++i];
     else if (a[i] === '--games') o.games = +a[++i];
@@ -159,6 +161,7 @@ function parseArgs() {
     else if (a[i] === '--levels') o.levels = a[++i] === 'none' ? [] : a[i].split(',');
     else if (a[i] === '--factions') o.factions = a[++i].split(',');
     else if (a[i] === '--stages') o.stages = a[++i].split(',');
+    else if (a[i] === '--losses') o.losses = a[++i].split(',').map(Number);
     else if (a[i] === '--ai') for (const kv of a[++i].split(',')) { const [k, v] = kv.split('='); o.ai[k] = v === 'true' ? true : v === 'false' ? false : +v; }
   }
   return o;
@@ -255,8 +258,8 @@ async function story(o, P) {
     const st = stageById(id);
     if (!st) throw new Error(`no stage ${id}`);
     const key = st.heroKind === 'tsunagu' ? 'T' : 'N';
-    for (const w of o.who) for (let g = 0; g < o.games; g++) {
-      jobs.push({ type: 'match', stage: id, who: w, kinds: [st.heroKind, st.oppKind], levels: [w + key, st.level], human: 0, raiseIdle: P[key][w]?.raiseIdle, seed: 5000 + g });
+    for (const w of o.who) for (const losses of o.losses) for (let g = 0; g < o.games; g++) {
+      jobs.push({ type: 'match', stage: id, who: w, losses, strong: STRONG.has(w) && STORY[st.route][0].id !== id, kinds: [st.heroKind, st.oppKind], levels: [w + key, st.level], human: 0, raiseIdle: P[key][w]?.raiseIdle, seed: 5000 + g });
     }
   }
   const res = await runJobs(jobs, P, o.ai);
@@ -265,14 +268,14 @@ async function story(o, P) {
   for (const id of o.stages) {
     const st = stageById(id);
     const cells = [];
-    for (const w of o.who) {
-      const rs = res.filter(r => r.stage === id && r.who === w);
+    for (const w of o.who) for (const losses of o.losses) {
+      const rs = res.filter(r => r.stage === id && r.who === w && r.losses === losses);
       let k = 0;
       for (const r of rs) { if (r.winner === 0) k++; else if (r.winner === -1) k += 0.5; }
       const [lo, hi] = wilson(k, rs.length);
-      const avgSec = mean(rs.map(r => r.frames / 60));
-      report[`${id}/${w}`] = { n: rs.length, rate: k / rs.length, ci: [lo, hi], avgSec };
-      cells.push(`${w} ${pct(k / rs.length)} [${(lo * 100).toFixed(0)}–${(hi * 100).toFixed(0)}] ${avgSec.toFixed(0)}s`);
+      const avgSec = mean(rs.map(r => r.frames / 60)), resc = mean(rs.map(r => r.rescued)), fast = rs.filter(r => r.winner === 0 && !r.rescued && r.frames < FAST_WIN_SEC * 60).length / rs.length;
+      report[`${id}/${w}${losses ? `/負け${losses}` : ''}`] = { n: rs.length, rate: k / rs.length, ci: [lo, hi], avgSec, rescued: resc };
+      cells.push(`${w}${o.losses.length > 1 ? `(負け${losses})` : ''} ${pct(k / rs.length)} [${(lo * 100).toFixed(0)}–${(hi * 100).toFixed(0)}] ${avgSec.toFixed(0)}s${resc ? ` 助け${resc.toFixed(1)}` : ''}${fast ? ` ${FAST_WIN_SEC}秒かからず勝ち${pct(fast)}` : ''}`);
     }
     console.log(`${id}（${st.heroKind} vs ${st.oppKind} ${st.level}）\t${cells.join('\t')}`);
   }
@@ -323,6 +326,7 @@ if (isMainThread && process.argv[1] && fileURLToPath(import.meta.url).toLowerCas
   const o = parseArgs();
   const P = JSON.parse(readFileSync(o.profiles, 'utf8'));
   const t0 = Date.now();
+  o.who = o.who || (mode === 'story' ? ['はじめての人', ...WHO] : WHO);
   const fn = { calib, matrix, selftest, story }[mode];
   if (!fn) { console.error('mode: calib | matrix | selftest | story'); process.exit(2); }
   const report = await fn(o, P);

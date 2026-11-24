@@ -123,7 +123,7 @@ function storyRunN(m, demo, frames) {
   for (let f = 0; f < frames; f++) ev.push(...m.step([NONE]));
   return ev;
 }
-STORY_TUTORIAL.naraberu.forEach((st, i) => {
+[...STORY_TUTORIAL.naraberu, ...STORY_TUTORIAL.raise].forEach((st, i) => {
   test(`物語の課題 naraberu ${i + 1} ${st.id}: 始めは未達、demo のとおりで達成`, () => {
     assert.equal(st.goal(storyMakeN(st).players[0].board, []), false, '始めた直後は未達');
     const idle = storyRunN(storyMakeN(st), [], 60);
@@ -134,12 +134,33 @@ STORY_TUTORIAL.naraberu.forEach((st, i) => {
     for (const dev of ['mouse', 'key', 'touch', 'pad']) assert.ok(`${st.line}.${dev}` in JA && `${st.line}.${dev}` in EN, `${st.line}.${dev}`);
   });
 });
-test('物語の課題 naraberu は 入れ替え → 3 つ並べる → せり上げ → 大連鎖（見せる相手つき）', () => {
-  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => s.id), ['swap', 'line3', 'raise', 'bigchain']);
-  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => !!s.showcase), [false, false, false, true]);
+test('物語の課題 naraberu は 入れ替え → 3 つ並べる → 大連鎖（見せる相手つき）。せり上げは r2 の試合の前に 1 つだけ', async () => {
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => s.id), ['swap', 'line3', 'bigchain']);
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => !!s.showcase), [false, false, true]);
+  assert.deepEqual(STORY_TUTORIAL.raise.map(s => s.id), ['raise']);
+  const { STORY } = await import('../../assets/tsunagu-naraberu/story.js');
+  const { TUTORIAL_KIND } = await import('../../assets/tsunagu-naraberu/tutorial.js');
+  assert.equal(STORY.rin[0].tutorial, 'naraberu'); assert.equal(STORY.rin[1].tutorial, 'raise'); assert.equal(STORY.rin[2].tutorial, undefined);
+  for (const r of ['hinata', 'rin']) for (const st of STORY[r]) if (st.tutorial) assert.equal(TUTORIAL_KIND[st.tutorial], st.heroKind, st.id);
+});
+test('せり上げの課題は 1 段で合格。パネルを入れ替えても合格にならない', () => {
+  const st = STORY_TUTORIAL.raise[0];
+  const m = storyMakeN(st);
+  for (let k = 0; k < 14; k++) m.step([{ ...NONE, bHeld: true }]);
+  assert.equal(st.goal(m.players[0].board, []), true);
+  const q = storyMakeN(st);
+  q.step([{ ...NONE, a: true }]);
+  for (let k = 0; k < 60; k++) q.step([NONE]);
+  assert.equal(st.goal(q.players[0].board, []), false);
+});
+test('「置く」の課題は、出てきた列から動かして置けば合格（左はしでなくてよい）。そのまま落としたら不合格', () => {
+  const st = STORY_TUTORIAL.tsunagu[0];
+  for (const col of [0, 1, 3, 5]) { const m = storyMake(st); const ev = storyRun(m, [{ act: 'aim', col }, { act: 'drop' }], 20); assert.equal(st.goal(m.players[0].board, ev), true, `列 ${col}`); }
+  const m = storyMake(st); const ev = storyRun(m, [{ act: 'drop' }], 20);
+  assert.equal(st.goal(m.players[0].board, ev), false, 'そのまま');
 });
 test('どちらの道も、見せる相手つきの課題は最後の 1 つだけ（盤が 1 枚から 2 枚に変わるのは 1 度で、そのまま試合へ）', () => {
-  for (const kind of ['tsunagu', 'naraberu']) {
+  for (const kind of ['tsunagu', 'naraberu']) {   /* raise は r2 の試合の前の 1 つだけ（相手の盤は出ない） */
     const flags = STORY_TUTORIAL[kind].map(s => !!s.showcase);
     assert.deepEqual(flags, flags.map((_, i) => i === flags.length - 1), kind);
   }

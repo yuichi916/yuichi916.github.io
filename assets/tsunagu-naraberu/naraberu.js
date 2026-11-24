@@ -12,6 +12,7 @@ export const TOP = 12;
 export const BOTTOM = 23;
 export const GARB = 9;
 const N = COLS * ROWS;
+const RESCUE_ROWS = 6, RESCUE_STOP = 180; // 物語の手助けではじける段（上から）と、そのあと せり上がりが止まる刻み
 const LETTER = { '.': 0, R: 1, G: 2, B: 3, Y: 4, P: 5 };
 
 const isColor = c => c >= 1 && c <= 5;
@@ -80,11 +81,13 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
     graceMax,
     stop: 0, // 停止時間（刻み）: 同時消し・連鎖のあと、せり上がりと天井の猶予が止まる
     garbSide: 0, // 幅の狭いおじゃまを次に置く側（偶数=左、奇数=右）
+    raiseHeld: false, raiseOk: true, // 手動せり上げ: 押しているか・天井の手前でも上げてよいか（押し直すと true）
     frame: 0,
     dead: false,
     isDead: () => B.dead,
     step,
     addBlock,
+    rescue,
   };
 
   // 初期盤: 各列 startRows-1〜+1 段、そろいなし。
@@ -141,6 +144,21 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
     return id;
   }
 
+  // 物語の手助け（match の helps）: 上の 6 段をはじけさせ、少しの間せり上がりを止める。おじゃまの帯は、残る段だけ残す。返り値: 消えたマス [[x, y, 色]...]（y は盤の段）
+  function rescue() {
+    const cells = [], limit = TOP + RESCUE_ROWS;
+    for (let i = 0; i < limit * COLS; i++) {
+      if (B.C[i] && i >= TOP * COLS) cells.push([i % COLS, Math.floor(i / COLS), B.C[i]]);
+      B.C[i] = 0; B.S[i] = 0; B.T[i] = 0; B.F[i] = 0; B.Gd[i] = 0; B.K[i] = 0; B.Q[i] = 0; B.TT[i] = 0;
+    }
+    for (const b of [...B.blocks.values()]) {
+      if (b.y + b.h <= limit) B.blocks.delete(b.id);
+      else if (b.y < limit) { b.h -= limit - b.y; b.y = limit; }
+    }
+    B.dead = false; B.grace = graceMax; B.stop = Math.max(B.stop, RESCUE_STOP); B.swapBuf = null;
+    return cells;
+  }
+
   const swappable = i => B.S[i] === 0 && B.Gd[i] === 0 && B.C[i] !== GARB;
 
   function anyActive() {
@@ -170,6 +188,18 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
 
   function topOccupied() {
     for (let x = 0; x < COLS; x++) if (B.C[TOP * COLS + x] !== 0) return true;
+    return false;
+  }
+
+  // 下から隙間なく積まれた列が、上の naraberuRaiseGuardRows 段の手前まで来ている（降ってくる途中のおじゃまは数えない）
+  function nearTop() {
+    const guard = cfg.naraberuRaiseGuardRows ?? 0;
+    if (!guard) return false;
+    for (let x = 0; x < COLS; x++) {
+      let y = BOTTOM;
+      while (y >= TOP + guard && B.C[y * COLS + x] !== 0) y--;
+      if (y < TOP + guard) return true;
+    }
     return false;
   }
 
@@ -394,7 +424,10 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
     if (B.stop > 0 && !act.clearing) B.stop--;
     // 手動せり上げは、消えている最中も効く（2026-11-24。連鎖しながら材料を出せる）。解けている最中と、天井に届いて
     // せり上がれないときは効かない。押すと停止時間を打ち切る（天井のときは打ち切らない＝停止時間を無駄にしない）
-    const manual = inp.bHeld && !act.thawing && !topOccupied();
+    // 押しっぱなしでは、上の naraberuRaiseGuardRows 段だけ空いた所で止まる（その先は、押し直すごとに 1 段）。押し続けて自滅しないように
+    if (inp.bHeld && !B.raiseHeld) B.raiseOk = true;
+    B.raiseHeld = inp.bHeld;
+    const manual = inp.bHeld && !act.thawing && !topOccupied() && (B.raiseOk || !nearTop());
     if (manual) B.stop = 0;
 
     // せり上がり: 自動は、消えている間・解けている間・停止時間中は止まる
@@ -404,7 +437,7 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
       if (manual) B.rise += 1 / cfg.naraberuManualRiseFrames;
       if (B.rise >= 1) {
         if (hiddenTopBusy()) B.rise = 1;
-        else { B.rise -= 1; shiftUp(); ev.push({ type: 'rise' }); }
+        else { B.rise -= 1; shiftUp(); ev.push({ type: 'rise' }); if (manual && nearTop()) B.raiseOk = false; }
       }
     }
 
