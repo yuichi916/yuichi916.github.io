@@ -447,3 +447,8 @@ test('先行入力: 6刻みを過ぎたら成立しない', () => {
   const ev = run(b, 10);
   assert.equal(ev.filter(e => e.type === 'swap').length, 0, 'おじゃま（落下・浮遊ではない）で断られた入れ替えは覚えない');
 });
+
+test('連鎖で浮いたパネルの受け止めどき: 0.2 秒から 1 段ごとに 1 刻み短く、最短 4 刻み', async () => {
+  const { hoverFramesFor } = await import('../../assets/tsunagu-naraberu/naraberu.js');
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(c => hoverFramesFor(c, CFG)), [12, 11, 10, 9, 8, 7, 6, 5, 4, 4, 4]);
+});

@@ -26,6 +26,8 @@ export const CFG = {
   tsunaguSoftFrames: 2,
   tsunaguPopSec: 0.5,
   tsunaguGarbageFrames: 20,
+  // アクティブ連鎖（2026-11-24）: 連鎖の最後の段のあと、組を置いてそろえば続きになる猶予（刻み）。長い連鎖ほど短く
+  tsunaguLingerFrames: 48, tsunaguLingerStep: 6, tsunaguLingerMin: 12,
   tsunaguMaxGarbage: 30,
   tsunaguLandSec: 3, // 予告が出てから降るまでの待ち（ならべる派の naraberuLandSec と同じ。少量が降り続けて形を崩されないように）
 
@@ -43,6 +45,7 @@ export const CFG = {
   topGraceSec: 3, // 天井に着いてから負けるまで（消去・浮遊・落下・停止時間の間は減らない）
   naraberuHoverFrames: 12, // 消えたあと上のパネルが浮いている刻み（アクティブ連鎖の受け止めどき）
   naraberuSwapHoverFrames: 3, // 入れ替えで宙に出たパネルが浮く刻み
+  naraberuHoverStep: 1, naraberuHoverMin: 4, // 連鎖の浮きは 1 段ごとに短く、最短 4 刻み（長い連鎖を無限に続けにくく）
   naraberuStopCombo: 60, // 4つ同時消しでもらえる停止時間（刻み）
   naraberuStopComboPer: 10, // 5つ以上は1つごとに追加
   naraberuStopChain: 60, // 連鎖1段ごとの停止時間（刻み）

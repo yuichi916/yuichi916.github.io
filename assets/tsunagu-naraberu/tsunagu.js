@@ -139,6 +139,11 @@ function pieceFits(g, p) {
   return free(g, p.x, p.y) && free(g, c.x, c.y);
 }
 
+// 連鎖の最後の段のあと、組を置いてそろえば連鎖の続きになる猶予（刻み）。chain 段目のあと
+export function lingerFrames(chain, cfg) {
+  return Math.max(cfg.tsunaguLingerMin, cfg.tsunaguLingerFrames - cfg.tsunaguLingerStep * Math.max(0, chain - 1));
+}
+
 export function createTsunagu({ cfg, seed, takeGarbage }) {
   const rng = createRng(seed);
   const randPiece = () => ({ a: rng.int(cfg.colorsT) + 1, b: rng.int(cfg.colorsT) + 1 });

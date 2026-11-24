@@ -253,3 +253,8 @@ test('landingOf: 置けない組は null', () => {
   for (let y = 0; y < 13; y++) g[y][2] = 2;
   assert.equal(landingOf(g, { x: 2, y: 1, rot: 0, a: 1, b: 1 }), null);
 });
+
+test('アクティブ連鎖の猶予: 0.8 秒から 1 段ごとに 0.1 秒短く、最短 0.2 秒（刻み）', async () => {
+  const { lingerFrames } = await import('../../assets/tsunagu-naraberu/tsunagu.js');
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(c => lingerFrames(c, CFG)), [48, 42, 36, 30, 24, 18, 12, 12, 12]);
+});

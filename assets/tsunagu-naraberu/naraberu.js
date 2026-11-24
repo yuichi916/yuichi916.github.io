@@ -46,6 +46,11 @@ function findRuns(C, cand) {
   return hit;
 }
 
+// 連鎖で浮いたパネルの受け止めどき（刻み）。chain 段目。長い連鎖ほど短い
+export function hoverFramesFor(chain, cfg) {
+  return Math.max(cfg.naraberuHoverMin, cfg.naraberuHoverFrames - cfg.naraberuHoverStep * Math.max(0, chain - 1));
+}
+
 export function createNaraberu({ cfg, seed, takeGarbage }) {
   const rng = createRng(seed);
   // 消去: 光る(flash) → 驚いた顔(face) → 左上から1枚ずつはじける(pop)。全部はじけたら消える
