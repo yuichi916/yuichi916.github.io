@@ -439,7 +439,7 @@ export default {
   'title.contFinale': 'Continue (Finale)',
   'story.otherHero': "You reached the ending! Try the other hero's story next.",
   'story.yuiOpen': 'Yui is now playable in CPU battles, two-player and practice!',
-  'story.over': "That's the whole story. Replay any chapter whenever you like.",
+  'story.over': "That's the whole story. Pick a hero to replay it from chapter 1.",
   'rec.nameFaction': '{name} ({faction})',
   'story.skip': 'Skip this chapter',
   'story.assist': "The opponent's attacks are a little weaker now",

@@ -11,7 +11,7 @@ import { createFx } from './fx.js';
 import { createCharas, loadCharacter, loadSelect, preloadSprites } from './chara.js';
 import { CHAR, CHARACTERS, hasVoice, charsOf, roster, spritePath } from './characters.js';
 import { TOP, BOTTOM } from './naraberu.js';
-import { loadSettings, saveSettings, KEY_V2 } from './settings.js';
+import { loadSettings, saveSettings, unlockedChars, KEY_V2 } from './settings.js';
 import { createPractice } from './practice.js';
 import { mountControls } from './controls.js';
 import { loadRecords, saveRecords, recordResult } from './records.js';
@@ -20,7 +20,7 @@ import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
-import { ROUTES, STORY, ENDINGS, HONKI, honkiDue, endingFor, markTrueSeen, yuiUnlocked, chapterNo, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
+import { ROUTES, STORY, ENDINGS, HONKI, honkiDue, endingFor, markTrueSeen, yuiUnlocked, chapterNo, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createDemoPlay } from './demoplay.js';
 import { createPerf } from './perf.js';
 import { createShowcase } from './showcase.js';
@@ -214,8 +214,11 @@ $('heroCards').addEventListener('click', e => {
   const c = e.target.closest('[data-hero]');
   if (!c) return;
   audio.ensure();
-  pf.ev('hero_pick', { hero: c.dataset.hero });
-  startStory(c.dataset.hero);
+  const route = c.dataset.hero;
+  pf.ev('hero_pick', { hero: route });
+  // 両方を終えて本当の結末をまだ見ていない人は結末から、終えた道すじは 1 話から、ほかは続きから
+  if (yuiUnlocked(progress) && endingFor(progress, route) === 'true') resumeEnding(route);
+  else startStory(route, progress.routes[route].done ? STORY[route][0].id : undefined);
 });
 $('btnPickMenu').onclick = () => { audio.move(); openScreen('menu'); };
 
@@ -298,6 +301,7 @@ async function loadRest() {
 
 // ---- キャラ選択 ----
 function renderSetup() {
+  settings.chars = unlockedChars(settings.chars, yuiUnlocked(progress));
   const practice = settings.mode === 'practice', cpu = settings.mode === 'cpu';
   $('selTitle').textContent = t(practice ? 'setup.titlePractice' : 'setup.title');
   const list = roster(yuiUnlocked(progress));
@@ -420,6 +424,7 @@ $('btnTutQuit').onclick = () => quitToMenu();
 function quitToMenu() {
   clearTimeout(tutTimer); clearTimeout(vsVoiceTimer); clearTimeout(vsTimer); audio.stopVoices();
   match = null; tut = null; starting = false; story = null; stut = null;
+  if (talkCtl) talkCtl.close();   // 出ている会話（と、そのキーの待ち）を残さない
   hand.stop(); $('tutLine').hidden = true;
   $('practiceBar').hidden = true; $('tutBar').hidden = true;
   setResultMode(null);
@@ -465,6 +470,7 @@ async function startStory(route = progress.last || 'hinata', id = progress.route
   progress = startStage(progress, st.route, st.id); saveStory(store, progress);
   const me = { stage: st, phase: 'talk', tries: 0, busy: true, go: null };
   story = me;
+  if (talkCtl) talkCtl.close();
   Promise.all([loadCharacter(st.hero), loadCharacter(st.opp)]).then(loadRest);
   if (st.honki) loadCharacter('yui');
   audio.loadVoices([st.hero, st.opp].filter(hasVoice));
@@ -644,7 +650,7 @@ function setResultMode(mode, res) {
   if (isStory && res !== 'win') $('resultTip').textContent = t(story.stage.tipsKey);
 }
 async function storyNext() {
-  if (!story || story.busy || story.phase !== 'result') return;
+  if (adWaiting || !story || story.busy || story.phase !== 'result') return;
   story.busy = true;
   const me = story, st = me.stage;
   await adBreak('stage_next');
@@ -654,17 +660,25 @@ async function storyNext() {
   goNextStage(st.id);
 }
 // 次の話へ。終章 2 のあとは結末の会話 → 主人公を選ぶ画面へ（もう一人の物語・ユイの解禁を案内する）
-async function goNextStage(id) {
+function goNextStage(id) {
   const route = routeOf(id), next = nextStageId(route, id);
-  if (next) { startStory(route, next); return; }
+  if (next) startStory(route, next);
+  else if (story) endRoute(route);
+}
+// 結末の会話だけを出す（本当の結末の途中で閉じた人が、選ぶ画面で札を選んだとき）
+function resumeEnding(route) {
+  match = null; tut = null; stut = null; starting = false;
+  story = { stage: stagesOf(route).at(-1), phase: 'ending', tries: 0, busy: true, go: null };
+  loadCharacter('yui');
+  endRoute(route);
+}
+async function endRoute(route) {
   const me = story, end = endingFor(progress, route);
-  if (me) {
-    me.phase = 'ending'; me.busy = true;
-    const scenes = end === 'true' ? ENDINGS.true : end === 'none' ? [] : [ENDINGS[end]];
-    for (const sc of scenes) {
-      await talk(sc, 'end', { left: end === 'true' ? 'hinata' : me.stage.hero, right: 'yui' });
-      if (story !== me) return;   // 結末の途中でメニューへ戻った
-    }
+  me.phase = 'ending'; me.busy = true;
+  const scenes = end === 'true' ? ENDINGS.true : end === 'none' ? [] : [ENDINGS[end]];
+  for (const sc of scenes) {
+    await talk(sc, 'end', { left: end === 'true' ? 'hinata' : me.stage.hero, right: 'yui' });
+    if (story !== me) return;   // 結末の途中でメニューへ戻った
   }
   pf.ev('ending', { route, end });
   if (end === 'true') { progress = markTrueSeen(progress); saveStory(store, progress); }
@@ -673,7 +687,7 @@ async function goNextStage(id) {
   openHeroPick({ note: t(other ? 'story.otherHero' : end === 'true' ? 'story.yuiOpen' : 'story.over'), next: other });
 }
 async function storyRetry() {
-  if (!story || story.busy || story.phase !== 'result') return;
+  if (adWaiting || !story || story.busy || story.phase !== 'result') return;
   story.busy = true;
   const me = story;
   await adBreak('stage_retry');
@@ -681,7 +695,7 @@ async function storyRetry() {
   runStoryMatch();
 }
 async function storySkip() {
-  if (!story || story.busy || story.phase !== 'result') return;
+  if (adWaiting || !story || story.busy || story.phase !== 'result') return;
   story.busy = true;
   const me = story, id = story.stage.id;
   progress = skipStage(progress, story.stage.route, id); saveStory(store, progress);
@@ -721,6 +735,7 @@ function startMatch(demo = false, seedFix = null) {
   tut = null; $('tutBar').hidden = true;
   const seed = seedFix ?? (Date.now() ^ (Math.random() * 1e9)) >>> 0; // seedFix: 紹介動画などで同じ試合を再現する
   const practice = settings.mode === 'practice' && !demo;
+  settings.chars = unlockedChars(settings.chars, yuiUnlocked(progress));
   if (!demo && settings.mode !== 'cpu') playChars = settings.chars.slice();
   if (demo) playChars = settings.chars.slice();
   // あそびかたのあとなどで試合のキャラが欠けていたら、選択中のキャラで補う
@@ -754,6 +769,7 @@ function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
   acc = 0; last = performance.now();
   phys.reset(); charas.reset(); charas.setChars(ids); audio.loadVoices(ids.filter(id => id && hasVoice(id)));
   if (!keepScene) {
+    renderer.clearFx();
     charas.start(performance.now() / 1000 + 0.4);
     audio.bgm(null); audio.bgm('battle');
   } else if (!audio.bgmName) audio.bgm('battle');
@@ -1191,6 +1207,14 @@ function simulate(n, t) {
   }
 }
 
+// 盤を止めている間の操作を捨てる（解けた瞬間にまとめて効かないように）。コントローラーの Start の一時停止だけは効く
+function holdInputs() {
+  mouse.cancel(); if (gesture) gesture.cancel();
+  drag = null; borderPress = null; raiseHold.clear(); raiseTap.forEach(r => r.clear());
+  if (input.pollPads(() => (navigator.getGamepads ? navigator.getGamepads() : [])).pause) pause();
+  input.endFrame();
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000;
@@ -1198,10 +1222,10 @@ function frame(now) {
   if (screen === 'play' && match && !match.result && !pf.paused()) {
     let dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    if (countdown > 0) { countdown -= dt; dt = 0; input.endFrame(); } // よーい中に押したキーは始まりに持ち越さない
-    if (stut && now < stut.holdUntil) { dt = 0; acc = 0; input.endFrame(); }   // 遊び方で相手の盤が入ってくる間は盤を止める
+    if (countdown > 0) { countdown -= dt; dt = 0; holdInputs(); } // よーい中に押したキー・はじいた指・クリックは始まりに持ち越さない
+    if (stut && now < stut.holdUntil) { dt = 0; acc = 0; holdInputs(); }   // 遊び方で相手の盤が入ってくる間は盤を止める
     if (honkiWanted()) startHonki(t);
-    if (honkiLeft > 0) { stepHonki(dt); dt = 0; acc = 0; input.endFrame(); }   // 本気の 2 秒は両方の盤を止める
+    if (honkiLeft > 0) { stepHonki(dt); dt = 0; acc = 0; holdInputs(); }   // 本気の 2 秒は両方の盤を止める
     acc += dt;
     let steps = 0;
     while (acc >= 1 / 60 && steps < 5) { acc -= 1 / 60; steps++; }

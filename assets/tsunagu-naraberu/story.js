@@ -2,7 +2,7 @@
 // 会話の文は辞書（text-*.js の story.<話>.<場面>.<番号>）。Line = { who: キャラ, expr: 表情, key: 辞書のキー }
 // 各道すじは 3 話（1 話目に遊び方）→ 終章（ユイと 2 戦）→ 結末。設計: docs/superpowers/specs/2026-11-23-tsunarabe-hero-controller-mouse-design.md
 import { GARBAGE } from './tsunagu.js';
-import { TOP, COLS as NCOLS } from './naraberu.js';
+import { TOP, BOTTOM, COLS as NCOLS } from './naraberu.js';
 import { CFG, cpuAtkOf } from './config.js';
 
 const line = (who, expr, key) => ({ who, expr, key });
@@ -198,11 +198,7 @@ export function loadStory(store) {
   const o = parse(store, STORY_KEY);
   if (o && typeof o === 'object' && o.v === 2 && o.routes && typeof o.routes === 'object') {
     const routes = {};
-    for (const r of ROUTES) {
-      const c = cleanRoute(r, o.routes[r]);
-      if (!c) return fresh();
-      routes[r] = c;
-    }
+    for (const r of ROUTES) routes[r] = cleanRoute(r, o.routes[r]) || freshRoute(r);   // 壊れているのが片方だけなら、もう片方は残す
     return { v: 2, last: ROUTES.includes(o.last) ? o.last : null, seenTrue: o.seenTrue === true, routes };
   }
   if (o) return fresh();
@@ -261,15 +257,26 @@ export const markTrueSeen = p => ({ ...p, seenTrue: true });
 // 両方の道すじを終えると、ユイが使える
 export const yuiUnlocked = p => ROUTES.every(r => p.routes[r].done);
 
-// 終章 2 戦目の「本気」: 20 秒より後で、90 秒たつか、ユイ（2 人目）の盤が危なくなったとき（1 試合に一度だけ。呼ぶ側が数える）
-export const HONKI = { minSec: 20, atSec: 90, holdSec: 2 };
+// 終章 2 戦目の「本気」: 20 秒より後で、90 秒たつか、ユイ（2 人目）の盤が追い込まれたとき（1 試合に一度だけ。呼ぶ側が数える）。
+// 追い込まれた: つなぐ派は盤が 40 マス以上埋まり、出口の列にはまだ余裕がある。ならべる派は隙間なく積まれた高さが 10 段（降ってくる途中のおじゃまは
+// 数えない）。もう決まる盤（出口がふさがる寸前・天井）では出さない（せりふのすぐあとに決着しないように。人の代わりで 3 秒未満の決着は 0）
+export const HONKI = { minSec: 20, atSec: 90, holdSec: 2, tCells: 40, tExitRow: 4, nHeight: 10 };
 export function honkiDue(match) {
   const sec = match.frame / 60, b = match.players[1].board;
   if (sec < HONKI.minSec) return false;
   if (sec >= HONKI.atSec) return true;
-  if (match.players[1].kind === 'tsunagu') return b.grid.slice(1, 4).some(row => row.some(c => c !== 0));
-  for (let i = TOP * NCOLS; i < (TOP + 2) * NCOLS; i++) if (b.C[i] !== 0) return true;
-  return false;
+  if (match.players[1].kind === 'tsunagu') {
+    let n = 0;
+    for (let y = 1; y < b.grid.length; y++) for (const c of b.grid[y]) if (c !== 0) n++;
+    return n >= HONKI.tCells && b.grid[HONKI.tExitRow][2] === 0;
+  }
+  let h = 0;
+  for (let x = 0; x < NCOLS; x++) {
+    let y = BOTTOM;
+    while (y >= TOP && b.C[y * NCOLS + x] !== 0) y--;
+    h = Math.max(h, BOTTOM - y);
+  }
+  return h >= HONKI.nHeight && h < BOTTOM - TOP + 1;
 }
 
 // 広告の解禁: どちらかの道すじの 1 話を勝ち終えている

@@ -71,6 +71,13 @@ test('結末: 片方だけ → その道すじ、両方の 1 回目 → 本当�
   assert.equal(S.loadStory(s).seenTrue, true); assert.equal(S.yuiUnlocked(S.loadStory(s)), true);
 });
 
+test('片方の道すじの保存が壊れていても、もう片方と結末の印は残る', () => {
+  const s = mem(), p0 = winAll(S.loadStory(mem()), 'rin', R);
+  s.setItem(S.STORY_KEY, JSON.stringify({ ...p0, seenTrue: true, routes: { ...p0.routes, hinata: { current: 'zz' } } }));
+  const p = S.loadStory(s);
+  assert.equal(p.routes.hinata.current, 'h1'); assert.equal(p.routes.rin.done, true); assert.equal(p.seenTrue, true); assert.equal(p.last, 'rin');
+});
+
 test('手助けと手加減は終章にも効く（うまい人には付かず、負けたら付く）', () => {
   let p = S.recordStage(S.loadStory(mem()), 'hinata', 'h1', 'win', { sec: 30, rescued: 0 });
   assert.equal(S.helpFor(p, 'hinata', 'hf1'), null);
@@ -117,6 +124,18 @@ test('会話の右の立ち絵: 左（主人公）以外で、その行までに
   assert.equal(rightSpeaker(solo, 0, 'hinata', 'momo'), 'momo', '左の人だけの場面は、いつもの相手');
 });
 
+test('とばすは、場面が出た直後（0.3 秒）の 2 度押しでは効かない（一度きりの結末が消えないように）', async () => {
+  const { skipAllowed } = await import('../../assets/tsunagu-naraberu/storyui.js');
+  assert.equal(skipAllowed(1000, 1080), false); assert.equal(skipAllowed(1000, 1299), false); assert.equal(skipAllowed(1000, 1301), true);
+});
+
+test('まだ使えないキャラが選ばれていたら、既定のキャラに直す', async () => {
+  const { unlockedChars, DEFAULTS } = await import('../../assets/tsunagu-naraberu/settings.js');
+  assert.deepEqual(unlockedChars(['yuiT', 'yuiN'], false), DEFAULTS.chars);
+  assert.deepEqual(unlockedChars(['momo', 'yuiN'], false), ['momo', DEFAULTS.chars[1]]);
+  assert.deepEqual(unlockedChars(['yuiT', 'yuiN'], true), ['yuiT', 'yuiN']);
+});
+
 // ---- 本気 ----
 const mk = (kinds, opts = {}) => createMatch({ cfg: CFG, kinds, seeds: [1, 2], ...opts });
 test('本気の条件: 20 秒より後で、90 秒たつか、ユイの盤が危ないとき', () => {
@@ -124,12 +143,22 @@ test('本気の条件: 20 秒より後で、90 秒たつか、ユイの盤が危
   m.frame = 89 * 60; assert.equal(S.honkiDue(m), false);
   m.frame = 90 * 60; assert.equal(S.honkiDue(m), true);
   m.frame = 30 * 60; assert.equal(S.honkiDue(m), false);
-  m.players[1].board.grid[3][0] = 1; assert.equal(S.honkiDue(m), true, 'つなぐ派: 上の 3 段に届いた');
-  m.frame = 19 * 60; assert.equal(S.honkiDue(m), false, '20 秒より前は出ない');
+  // つなぐ派: 盤が 40 マス以上埋まり、出口の列にはまだ余裕がある（出口がふさがる寸前＝もう決まるときは出さない）
+  const g = m.players[1].board.grid, fill = n => { for (let y = 0; y < 13; y++) g[y].fill(0); for (let k = 0; k < n; k++) g[12 - Math.floor(k / 6)][k % 6] = 1; };
+  fill(39); assert.equal(S.honkiDue(m), false, '39 マス');
+  fill(40); assert.equal(S.honkiDue(m), true, '40 マス');
+  fill(54); assert.equal(S.honkiDue(m), false, '出口の列が高い（もう決まる）');
+  fill(40); m.frame = 19 * 60; assert.equal(S.honkiDue(m), false, '20 秒より前は出ない');
+  // ならべる派: 隙間なく積まれた高さが 10 段。落ちてくる途中のおじゃまは数えない。天井に届いていたら（もう決まる）出さない
   const n = mk(['naraberu', 'naraberu']);
   n.frame = 30 * 60; assert.equal(S.honkiDue(n), false);
-  n.players[1].board.C[(TOP + 1) * 6] = 1; assert.equal(S.honkiDue(n), true, 'ならべる派: 上の 2 段に届いた');
-  n.players[1].board.C[(TOP + 1) * 6] = 0; n.players[0].board.C[(TOP + 1) * 6] = 1; assert.equal(S.honkiDue(n), false, '自分の盤は関係ない');
+  const C = n.players[1].board.C, col = h => { for (let y = 0; y < 24; y++) C[y * 6] = y >= 24 - h ? 1 : 0; };
+  for (let i = TOP * 6; i < (TOP + 2) * 6; i++) C[i] = 9;
+  assert.equal(S.honkiDue(n), false, '降ってくる途中のおじゃま');
+  for (let i = TOP * 6; i < (TOP + 2) * 6; i++) C[i] = 0;
+  col(9); assert.equal(S.honkiDue(n), false); col(10); assert.equal(S.honkiDue(n), true); col(12); assert.equal(S.honkiDue(n), false, '天井');
+  col(0); const D = n.players[0].board.C; for (let y = 24 - 10; y < 24; y++) D[y * 6] = 1;
+  assert.equal(S.honkiDue(n), false, '自分の盤は関係ない');
 });
 
 test('本気: 途中で CPU の攻撃の倍率を変えられる（setCpuAtk）。使わなければ今までと同じ', () => {

@@ -146,8 +146,18 @@ def pre_boot(h, static):
     return h
 
 
-def build(out=DEFAULT_OUT):
+def check_tracked():
+    """ゲームのフォルダに git に入れていないファイル（仮の絵など）があれば止める"""
+    r = subprocess.run(["git", "ls-files", "--others", "--exclude-standard", "--", "."], cwd=GAME, capture_output=True, encoding="utf-8")
+    left = [ln for ln in (r.stdout or "").splitlines() if ln.strip()]
+    if left:
+        raise RuntimeError(f"untracked files in the game folder (commit them or remove them): {left[:8]}")
+
+
+def build(out=DEFAULT_OUT, allow_untracked=False):
     out = Path(out)
+    if not allow_untracked:
+        check_tracked()
     stage = out / "stage"
     if stage.exists():
         shutil.rmtree(stage)
@@ -178,4 +188,5 @@ def build(out=DEFAULT_OUT):
 
 if __name__ == "__main__":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
-    build(Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_OUT)
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    build(Path(args[0]) if args else DEFAULT_OUT, allow_untracked="--allow-untracked" in sys.argv)

@@ -439,7 +439,7 @@ export default {
   'title.contFinale': 'つづきから（終章）',
   'story.otherHero': '結末まで遊んでくれてありがとう！次は、もう一人の主人公の物語をどうぞ',
   'story.yuiOpen': 'ユイが使えるようになったよ！（CPU戦・ふたりで・れんしゅう）',
-  'story.over': '物語はこれでおしまい。どの話も、いつでも遊び直せるよ',
+  'story.over': '物語はこれでおしまい。札を選ぶと、1話から遊び直せるよ',
   'rec.nameFaction': '{name}（{faction}）',
   'story.skip': 'この話をとばす',
   'story.assist': '相手の攻撃を少し弱くしたよ',

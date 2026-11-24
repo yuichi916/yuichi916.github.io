@@ -29,6 +29,9 @@ export function rightSpeaker(lines, i, left, fallback) {
   return fallback;
 }
 
+// 「とばす」は、場面が出た直後（0.3 秒）は効かない（2 度押しで、次の場面＝一度きりの結末まで消さないように）
+export const skipAllowed = (startAt, now) => now - startAt > 300;
+
 // 次へ・とばすの約束（クリック・キー・コントローラーで同じ）。終わったあとは何もしない
 export function sceneControls(scene, finish, render) {
   let ended = false;
@@ -50,6 +53,7 @@ export function playScene(root, lines, { left, right, onLine, bind, onKey: onKey
     const $ = sel => root.querySelector(sel);
     const imgL = $('.stp.l'), imgR = $('.stp.r'), name = $('.stname'), text = $('.sttext'), skipBtn = $('.stskip');
     let shownAt = 0;
+    const startAt = performance.now();
     const render = () => {
       const line = s.current();
       if (!line) return;
@@ -96,12 +100,13 @@ export function playScene(root, lines, { left, right, onLine, bind, onKey: onKey
         next();
       }
     };
-    skipBtn.onclick = e => { e.stopPropagation(); ctl.skip(); };
+    const userSkip = () => { if (skipAllowed(startAt, performance.now())) ctl.skip(); };
+    skipBtn.onclick = e => { e.stopPropagation(); userSkip(); };
     root.addEventListener('click', onClick);
     addEventListener('keydown', onKey, true);
     imgL.dataset.id = ''; imgR.dataset.id = '';
     for (const l of lines) { const im = new Image(); im.src = sprite(l.who, l.expr); }   // この場面の絵を先に読む
     render();
-    if (bind) bind({ next, skip: () => ctl.skip() });
+    if (bind) bind({ next, skip: userSkip, close: () => ctl.skip() });   // close: 画面を離れるとき（待たずに終える）
   });
 }

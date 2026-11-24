@@ -9,6 +9,10 @@
 #  ending_one     片方だけ終えた: その道すじの結末 → 選ぶ画面に案内、もう一人の札が目立つ
 #  ending_true    両方終えた: 本当の結末 2 場面 → ユイが使える（CPU 戦の一覧に 2 枚・試合ができる）。もう一度終えても結末は出ない
 #  old_save       3 話で終わっていた保存: 選ぶ画面は「終章から」、題名は「つづきから（終章）」
+#  honki_input    本気の 2 秒とよーいの間の操作（はじく・クリック・右クリック）は、解けたあとに持ち越さない。コントローラーの Start で一時停止できる
+#  ending_resume  本当の結末の途中で閉じた人は、選ぶ画面で札を選ぶと結末の続き（最初から）が出る
+#  ad_race        結果の画面で「メニュー」の広告を待つ間に「つぎへ」を押しても、会話が裏に残らない
+#  replay_done    全部終えた人が札を選ぶと、1 話から遊び直せる
 import json
 import os
 import sys
@@ -157,7 +161,7 @@ def run_honki_danger(browser, out):
         with_save(pg, base_save('hf2'))
         to_honki_match(pg)
         for k in range(2):
-            pg.evaluate('() => { window.__tn.match.frame = 25 * 60; window.__tn.match.players[1].board.grid[3][0] = 6; }')
+            pg.evaluate('() => { window.__tn.match.frame = 25 * 60; const g = window.__tn.match.players[1].board.grid; for (let k = 0; k < 42; k++) g[12 - Math.floor(k / 6)][k % 6] = 6; }')
             pg.wait_for_function(HK + '.done', timeout=5000)
             pg.wait_for_timeout(2600)
             pg.evaluate(LOSE)
@@ -334,10 +338,163 @@ def run_old_save(browser, out):
     return done(rep, ctx, errs)
 
 
+def run_honki_input(browser, out):
+    rep = report('honki_input')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PHONE)
+    cdp = ctx.new_cdp_session(pg)
+    try:
+        with_save(pg, base_save('hf2'))
+        to_honki_match(pg, True)
+        pg.evaluate('window.__tn.match.frame = 90 * 60')
+        pg.wait_for_function(HK + '.done', timeout=5000)
+        B = pg.evaluate('window.__tn.boardBox(0)')
+        id0 = pg.evaluate('window.__tn.match.players[0].board.pieceId')
+        x, y = B['X'] + 3 * B['s'], B['Y'] + 4 * B['s']
+        for _ in range(4):   # 下へはじく
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
+            for k in range(1, 5):
+                cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': y + k * B['s'] * 0.8}]})
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            pg.wait_for_timeout(60)
+        left = pg.evaluate(HK + '.left')
+        pg.wait_for_function(HK + '.left <= 0', timeout=5000)
+        pg.wait_for_timeout(350)
+        id1 = pg.evaluate('window.__tn.match.players[0].board.pieceId')
+        rep['notes'].append(f'left {left:.2f} after the flicks, pieceId {id0} -> {id1}')
+        if left <= 0.2:
+            fail('the flicks were too slow to test')
+        if id1 - id0 > 1:
+            fail(f'flicks during honki dropped {id1 - id0} pairs')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'honki_input_zz.png'))
+    done(rep, ctx, errs)
+    # マウス（つなぐ派: 左クリックで落とす・右クリックで回す）と、コントローラーの Start
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fakepad.js'), encoding='utf-8') as f:
+        init = f.read()
+    ctx, pg, errs = new_page(browser, PC, init)
+    try:
+        with_save(pg, base_save('hf2'))
+        to_honki_match(pg)
+        pg.evaluate('window.__tn.match.frame = 90 * 60')
+        pg.wait_for_function(HK + '.done', timeout=5000)
+        B = pg.evaluate('window.__tn.boardBox(0)')
+        id0 = pg.evaluate('window.__tn.match.players[0].board.pieceId')
+        for _ in range(3):
+            pg.mouse.click(B['X'] + 4.5 * B['s'], B['Y'] + 6 * B['s'], button='right')
+        pg.mouse.click(B['X'] + 4.5 * B['s'], B['Y'] + 6 * B['s'])
+        pg.evaluate('window.__fakePad.press(9)'); pg.wait_for_timeout(120); pg.evaluate('window.__fakePad.release(9)')
+        pg.wait_for_timeout(120)
+        sc = pg.evaluate('window.__tn.screen')
+        if sc != 'pause':
+            fail(f'Start did not pause during honki ({sc})')
+        else:
+            pg.keyboard.press('p')
+            pg.wait_for_function('window.__tn.screen === "play"', timeout=3000)
+        pg.wait_for_function(HK + '.left <= 0', timeout=5000)
+        pg.wait_for_timeout(350)
+        id1 = pg.evaluate('window.__tn.match.players[0].board.pieceId')
+        rot = pg.evaluate('window.__tn.match.players[0].board.piece && window.__tn.match.players[0].board.piece.rot')
+        rep['notes'].append(f'mouse: pieceId {id0} -> {id1}, rot {rot}')
+        if id1 != id0 or rot not in (0, None):
+            fail(f'mouse input during honki carried over (pieceId {id0} -> {id1}, rot {rot})')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'honki_input2_zz.png'))
+    return done(rep, ctx, errs)
+
+
+def run_ending_resume(browser, out):
+    rep = report('ending_resume')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        save = {'v': 2, 'last': 'hinata', 'seenTrue': False, 'routes': {'hinata': {'current': 'hf2', 'cleared': H, 'losses': {}, 'skipped': [], 'done': True, 'strong': False}, 'rin': FULL}}
+        with_save(pg, save)
+        pg.evaluate("() => window.__tn.openScreen('menu')")
+        pg.click('[data-menu="story"]')
+        pg.wait_for_function('window.__tn.screen === "heroPick"', timeout=5000)
+        pg.click('[data-hero="rin"]')
+        pg.wait_for_function('window.__tn.screen === "story"', timeout=5000)
+        lines = names_until_pick(pg)
+        rep['notes'].append(f'{len(lines)} lines')
+        if not any('ツナラベ、いっくよ' in x for x in lines):
+            fail(f'the pending true ending did not play: {lines}')
+        pg.wait_for_function('window.__tn.screen === "heroPick"', timeout=8000)
+        if 'ユイ' not in pg.evaluate("document.getElementById('pickNote').textContent"):
+            fail('no unlock note')
+        if not pg.evaluate('window.__tn.story.progress.seenTrue'):
+            fail('seenTrue not saved')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'ending_resume_zz.png'))
+    return done(rep, ctx, errs)
+
+
+def run_ad_race(browser, out):
+    rep = report('ad_race')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        pg.goto(f'{BASE}?pgmock=1&pglang=en')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        pg.evaluate('(s) => { localStorage.setItem("pgmock:tn-story-v2", JSON.stringify(s)); localStorage.setItem("pgmock:tn-settings-v2", "{}"); }', base_save('h2'))
+        pg.reload()
+        pg.wait_for_function('window.__tn && window.__tn.screen === "title"', timeout=15000)
+        start(pg, 'hinata', 'h2')
+        to_match(pg)
+        pg.wait_for_function('window.__tn.match && window.__tn.match.frame > 20', timeout=8000)
+        pg.evaluate(WIN)
+        pg.wait_for_function('window.__tn.screen === "result"', timeout=8000)
+        pg.wait_for_timeout(200)
+        # メニュー（広告が開くまで 0.4 秒）→ すぐ つぎへ
+        pg.evaluate("() => { const menu = [...document.querySelectorAll('#result button')].find(b => /menu/i.test(b.id) || /Menu/.test(b.textContent)); menu.click(); document.getElementById('btnStoryNext').click(); }")
+        pg.wait_for_timeout(3600)
+        info = pg.evaluate("({ sc: window.__tn.screen, stage: window.__tn.story.stage, log: window.__pgLog.filter(l => l.type === 'interstitial').length })")
+        rep['notes'].append(str(info))
+        if info['sc'] != 'menu':
+            fail(f'expected the menu, got {info}')
+        # メニューでキーが効く（会話が裏でキーを取っていない）
+        pg.keyboard.press('ArrowDown'); pg.wait_for_timeout(100)
+        pg.evaluate("() => { window.__enter = 0; document.activeElement && document.activeElement.addEventListener('click', () => { window.__enter++; }, { once: true }); }")
+        pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
+        if not pg.evaluate('window.__enter'):
+            fail('Enter in the menu was swallowed')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'ad_race_zz.png'))
+    return done(rep, ctx, errs)
+
+
+def run_replay_done(browser, out):
+    rep = report('replay_done')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        save = {'v': 2, 'last': 'rin', 'seenTrue': True, 'routes': {'hinata': {'current': 'hf2', 'cleared': H, 'losses': {}, 'skipped': [], 'done': True, 'strong': False}, 'rin': FULL}}
+        with_save(pg, save)
+        pg.evaluate("() => window.__tn.openScreen('menu')")
+        pg.click('[data-menu="story"]')
+        pg.wait_for_function('window.__tn.screen === "heroPick"', timeout=5000)
+        pg.click('[data-hero="hinata"]')
+        pg.wait_for_function('window.__tn.screen === "story" && window.__tn.story.stage === "h1"', timeout=5000)
+        p = pg.evaluate('window.__tn.story.progress.routes.hinata')
+        if not p['done'] or p['cleared'] != H:
+            fail(f'replaying lost the progress: {p}')
+        if not pg.evaluate("(() => { window.__tn.openScreen('setup'); return document.querySelectorAll('.cards[data-player=\"0\"] .ccard').length; })()") == 6:
+            fail('Yui was locked again')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'replay_done_zz.png'))
+    return done(rep, ctx, errs)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     runs = [('third_speaker', run_third), ('honki_time', run_honki_time), ('honki_danger', run_honki_danger), ('honki_pause', run_honki_pause),
-            ('ending_one', run_ending_one), ('ending_true', run_ending_true), ('old_save', run_old_save)]
+            ('ending_one', run_ending_one), ('ending_true', run_ending_true), ('old_save', run_old_save),
+            ('honki_input', run_honki_input), ('ending_resume', run_ending_resume), ('ad_race', run_ad_race), ('replay_done', run_replay_done)]
     bad = []
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome', headless=True, args=['--autoplay-policy=no-user-gesture-required'])

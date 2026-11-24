@@ -865,5 +865,5 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
 
   // 盤のまわりを光らせる（終章の「本気」）
   function glowBoard(p, now, dur) { const L = layout && layout.boards[p]; if (L) fx.push({ kind: 'glow', p, t0: now, dur }); }
-  return { draw, onEvents, slideIn, glowBoard, setCalm(v) { CALM = !!v; }, get layout() { return layout; } };
+  return { draw, onEvents, slideIn, glowBoard, clearFx() { fx.length = 0; shake = [0, 0]; }, setCalm(v) { CALM = !!v; }, get layout() { return layout; } };
 }

@@ -21,7 +21,7 @@ class BuildPlaygama(unittest.TestCase):
         import build_playgama  # noqa: E402  （無ければここで失敗する）
         cls.tmp = tempfile.TemporaryDirectory()
         cls.out = Path(cls.tmp.name)
-        cls.zip_path = build_playgama.build(cls.out)
+        cls.zip_path = build_playgama.build(cls.out, allow_untracked=True)
         cls.stage = cls.out / 'stage'
         cls.html = (cls.stage / 'index.html').read_text(encoding='utf-8')
         with zipfile.ZipFile(cls.zip_path) as z:
@@ -118,6 +118,18 @@ class BuildPlaygama(unittest.TestCase):
 
     def test_unused_cutin_art_is_left_out(self):
         self.assertEqual([n for n in self.names if 'cutin' in n], [])
+
+    def test_untracked_game_files_stop_the_build(self):
+        # 仮の絵など、git に入れていないファイルを zip に入れない
+        import build_playgama
+        probe = build_playgama.GAME / 'zz_probe_untracked.txt'
+        probe.write_text('x', encoding='utf-8')
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                with self.assertRaises(RuntimeError):
+                    build_playgama.build(Path(d))
+        finally:
+            probe.unlink()
 
     def test_mock_import_is_not_reachable(self):
         # 検証用のまね役は zip に入れない。app.js の読み込みは ?pgmock のときだけ
