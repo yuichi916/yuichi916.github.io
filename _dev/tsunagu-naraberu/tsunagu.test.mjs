@@ -384,3 +384,38 @@ test('アクティブ連鎖: 同じ種・同じ入力なら同じ結果', () => 
   };
   assert.equal(play(), play());
 });
+
+// 連鎖が終わっておじゃまが降り、空中の組と重なったとき（2026-11-24 レビュー）
+const fitsOn = (g, p) => [[p.x, p.y], [p.x + [0, 1, 0, -1][p.rot], p.y + [-1, 0, 1, 0][p.rot]]]
+  .every(([x, y]) => x >= 0 && x < 6 && y < 13 && (y < 0 || g[y][x] === 0));
+const garbageCells = g => g.flat().filter(v => v === 6).length;
+
+function overlapBoard(n) {
+  // 1 列目は 3〜11 段が色ちがいで埋まり、下の段 R R R . G G。組 R/G を 4 列目に落とすと R が消えて 1 列目が 1 段落ちる
+  let given = false;
+  const b = chainBoard(ROWS_AC, NEXT_AC, () => (given ? 0 : ((given = true), n)));
+  for (let y = 3; y <= 11; y++) b.grid[y][0] = y % 2 ? 3 : 4;
+  b.step(inp({ up: true }));
+  b.piece = { ...b.piece, x: 0, y: 2, rot: 0 };   // 次の組を 1 列目のすぐ上に浮かせておく
+  return b;
+}
+
+test('アクティブ連鎖: 降ったおじゃまが空中の組と重なったら、組を上へずらす', () => {
+  const b = overlapBoard(6);
+  const ev = untilCalm(b);
+  const g = ev.find(e => e.type === 'garbage');
+  assert.ok(g, 'おじゃまが降る');
+  assert.ok(b.piece && fitsOn(b.grid, b.piece), `組は盤の空いた所にいる ${JSON.stringify(b.piece)}`);
+  assert.equal(garbageCells(b.grid), g.n);
+});
+
+test('アクティブ連鎖: ずらしても組が入らないときは、組を出し直す（おじゃまを上書きしない・つぶを消さない）', () => {
+  const b = overlapBoard(30);
+  const ev = untilCalm(b);
+  const g = ev.find(e => e.type === 'garbage');
+  assert.ok(g);
+  assert.ok(!b.piece || fitsOn(b.grid, b.piece), `組が盤のつぶと重なっている ${JSON.stringify(b.piece)}`);
+  const after = runT(b, 40);
+  assert.equal(garbageCells(b.grid), g.n, 'おじゃまの数は降った数のまま');
+  assert.equal(after.filter(e => e.type === 'garbage').length, 0);
+});

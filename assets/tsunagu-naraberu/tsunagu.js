@@ -270,13 +270,15 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
     spawn(ev);
   }
 
-  // 組が空中のときのおじゃまの着地（組と重なったら、組を上へずらす）
+  // 組が空中のときのおじゃまの着地。組と重なったら組を上へずらす（同じ組のまま＝その刻みの操作も効く）。
+  // ずらしても入らないときは組を出し直す（出口がふさがっていれば負け）。重なったまま置くと、おじゃまを上書きしてつぶが消える
   function landGarbage(ev) {
     const n = takeGarbage();
-    if (n > 0) {
-      ev.push({ type: 'garbage', n: dropGarbage(n) });
-      while (B.piece && !pieceFits(B.grid, B.piece) && B.piece.y > 0) B.piece = { ...B.piece, y: B.piece.y - 1 };
-    }
+    if (n <= 0) return;
+    ev.push({ type: 'garbage', n: dropGarbage(n) });
+    if (!B.piece) return;
+    while (!pieceFits(B.grid, B.piece) && B.piece.y > 0) B.piece.y--;
+    if (!pieceFits(B.grid, B.piece)) { B.piece = null; B.phase = 'spawn'; }
   }
 
   // 猶予が過ぎた: 連鎖は終わり（次にそろったら 1 連鎖から）
