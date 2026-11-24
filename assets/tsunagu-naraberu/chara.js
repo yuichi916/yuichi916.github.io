@@ -63,6 +63,8 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     s.mood = mood; s.t0 = now; s.until = now + dur;
     if (key) say(p, key, now, dur);
   }
+  // 表情だけを変える（せりふは別の箱に出す。終章の「本気」）
+  function mood(p, m, now, dur) { set(p, m, now, dur, null); }
   function start(now) { [0, 1].forEach(p => ids[p] && say(p, 'start', now + p * 0.25, 1.2)); }
 
   function onEvents(events, match, now) {
@@ -259,5 +261,5 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     });
   }
 
-  return { reset, setChars, start, say, onEvents, finish, draw, setCalm(v) { calm = !!v; }, get ids() { return ids.slice(); } };
+  return { reset, setChars, start, mood, say, onEvents, finish, draw, setCalm(v) { calm = !!v; }, get ids() { return ids.slice(); } };
 }

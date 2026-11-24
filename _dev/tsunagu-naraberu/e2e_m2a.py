@@ -457,7 +457,7 @@ def click_talk_mouse(pg, limit=20):
         pg.click('#story .sttext')
 
 
-# マウスだけ（キーを一度も押さない）: りんの 1〜3 話。試合中に右ボタンと盤の横のボタンでせり上げ。3 話のあと主人公を選ぶ画面で「クリア」
+# マウスだけ（キーを一度も押さない）: りんの 1〜3 話と終章。試合中に右ボタンと盤の横のボタンでせり上げ。結末のあと主人公を選ぶ画面で「クリア」
 def run_mouse_only(browser, out):
     rep = {'key': 'mouse_only_rin', 'fails': [], 'notes': [], 'shots': []}
     fail = rep['fails'].append
@@ -525,7 +525,7 @@ def run_mouse_only(browser, out):
             fail('mouse: raise button did not raise')
         pg.screenshot(path=os.path.join(out, 'mouse_only_match.png'))
         # 1〜3 話を勝ち進む（マウスで「つぎへ」・会話）
-        for ch in ['r1', 'r2', 'r3']:
+        for ch in ['r1', 'r2', 'r3', 'rf1', 'rf2']:
             if not autopilot_win(pg):
                 fail(f'could not win {ch}')
                 raise RuntimeError('stop')
@@ -533,7 +533,7 @@ def run_mouse_only(browser, out):
             pg.click('#btnStoryNext')
             pg.wait_for_function('window.__tn.screen === "story" || window.__tn.screen === "heroPick"', timeout=12000)
             click_talk_mouse(pg)
-            if ch != 'r3':
+            if ch != 'rf2':
                 pg.wait_for_function('window.__tn.screen === "story" || window.__tn.screen === "vs" || window.__tn.screen === "play"', timeout=10000)
                 click_talk_mouse(pg)
             if ch == 'r1':   # 2 話の試合の前の「せり上げ」: 盤の下のボタンを左で押している間
@@ -547,7 +547,7 @@ def run_mouse_only(browser, out):
         prog = pg.evaluate("document.querySelector('[data-hero=rin] .prog').textContent")
         pg.screenshot(path=os.path.join(out, 'mouse_only_after_r3.png'))
         if prog != 'Cleared':
-            fail(f'rin card after r3: {prog!r}')
+            fail(f'rin card after the finale: {prog!r}')
         if pg.evaluate('window.__keys') != 0:
             fail(f'keyboard was used: {pg.evaluate("window.__keys")}')
     except Exception as e:  # noqa: BLE001

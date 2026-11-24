@@ -1,10 +1,10 @@
 # ツナラベ！ 書き出した Playgama 用の版（stage）を、Bridge の場（CDN の Bridge が手元で使うまね役）で通しで遊ぶ。
 # 使い方: python _dev/tsunagu-naraberu/serve.py 8862 E:\tmp\tsunarabe_pg\stage  と  python _dev/tsunagu-naraberu/stage_playthrough.py <出力> [base]
 # 組み合わせ: PC 1280x720・スマホ 390x844（タッチ）× 言語 en-US / ja-JP（Bridge の言語はブラウザの言語）。
-# 各組で、ひなた → りん の順に 3 話ずつ。会話は本物のクリック、遊び方の課題は __tn.finishTut()（課題は e2e_m2a が本物の操作で確かめる）、
+# 各組で、ひなた → りん の順に 3 話＋終章 2 戦ずつ（結末の会話まで。りんのあとは本当の結末）。会話は本物のクリック、遊び方の課題は __tn.finishTut()（課題は e2e_m2a が本物の操作で確かめる）、
 # 試合は自分の側を CPU（__tn.autopilot）にして決着まで進め、結果の画面は本物のクリックで「つぎへ」。
 # 確かめること: コンソールのエラー 0・止まり（同じ画面のまま 25 秒）0・画面ごとの字の重なりと外へのはみ出し（layout_sweep と同じ検査）・
-#   英語で日本語の字が出ない・広告の区切りが呼ばれても先へ進む・3 話のあと主人公を選ぶ画面に戻り、その主人公に「クリア」が付く
+#   英語で日本語の字が出ない・広告の区切りが呼ばれても先へ進む・結末のあと主人公を選ぶ画面に戻り、その主人公に「クリア」が付く
 import json
 import os
 import re
@@ -75,7 +75,7 @@ def run_combo(browser, combo, out):
                     fail(f'stuck at {state}')
                     break
                 if scr == 'story':
-                    check_screen(f'story_{st and st["stage"]}')
+                    check_screen(f'story_{st and st["stage"]}_{st and st["phase"]}')
                     pg.wait_for_timeout(260)
                     try:
                         pg.click('#story .sttext', timeout=2000)
@@ -102,7 +102,7 @@ def run_combo(browser, combo, out):
                     else:
                         pg.click('#btnStoryRetry')
                     pg.wait_for_timeout(500)
-                elif scr == 'heroPick' and len([s for s in rep['stages'] if s and s[0] == hero[0]]) >= 3:
+                elif scr == 'heroPick' and len([s for s in rep['stages'] if s and s[0] == hero[0]]) >= 5:
                     done = True
                 else:
                     pg.wait_for_timeout(300)
@@ -121,7 +121,7 @@ def run_combo(browser, combo, out):
     real = [e for e in errs if 'favicon' not in e]
     if real:
         fail(f'console errors: {real[:5]}')
-    if rep['stages'] != ['h1', 'h2', 'h3', 'r1', 'r2', 'r3']:
+    if rep['stages'] != ['h1', 'h2', 'h3', 'hf1', 'hf2', 'r1', 'r2', 'r3', 'rf1', 'rf2']:
         fail(f"stages cleared {rep['stages']}")
     ctx.close()
     return rep

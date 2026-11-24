@@ -9,7 +9,7 @@ import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, c
 import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
 import { createCharas, loadCharacter, loadSelect, preloadSprites } from './chara.js';
-import { CHAR, CHARACTERS, hasVoice, charsOf } from './characters.js';
+import { CHAR, CHARACTERS, hasVoice, charsOf, roster, spritePath } from './characters.js';
 import { TOP, BOTTOM } from './naraberu.js';
 import { loadSettings, saveSettings, KEY_V2 } from './settings.js';
 import { createPractice } from './practice.js';
@@ -20,7 +20,7 @@ import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
-import { ROUTES, STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
+import { ROUTES, STORY, ENDINGS, HONKI, honkiDue, endingFor, markTrueSeen, yuiUnlocked, chapterNo, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createDemoPlay } from './demoplay.js';
 import { createPerf } from './perf.js';
 import { createShowcase } from './showcase.js';
@@ -49,6 +49,7 @@ applyDom();
 fillIcons();
 
 const $ = id => document.getElementById(id);
+const BASE_URL = new URL('./', import.meta.url).href;
 const canvas = $('stage');
 const input = createInput();
 const audio = createAudio({ store });
@@ -185,7 +186,7 @@ function back() {
 }
 function openScreen(id) {
   if (id === 'setup') renderSetup();
-  if (id === 'records') ui.renderRecords($('recBody'), records, LEVEL_NAMES);
+  if (id === 'records') ui.renderRecords($('recBody'), records, LEVEL_NAMES, roster(yuiUnlocked(progress)));
   if (id === 'options') ui.renderOptions($('optBody'), settings);
   if (id === 'title') { ui.renderTitleCast($('titleCast')); renderContinue(); }
   if (id === 'menu') renderContinue();
@@ -196,8 +197,8 @@ function heroInfo() {
   const out = {};
   for (const r of ['hinata', 'rin']) {
     const rp = progress.routes[r];
-    const n = Math.max(1, STORY[r].findIndex(s => s.id === rp.current) + 1);
-    out[r] = { n, done: rp.done, started: rp.cleared.length > 0 || n > 1 || progress.last === r };
+    const n = chapterNo(rp.current);   // 終章は null
+    out[r] = { n, done: rp.done, started: rp.cleared.length > 0 || n !== 1 || progress.last === r };
   }
   return out;
 }
@@ -268,10 +269,10 @@ addEventListener('gamepadconnected', () => { ui.toast(t('pad.connected'), 1400);
 function renderContinue() {
   const r = progress.last || 'hinata';
   const started = !!progress.last && !progress.routes[r].done;   // M1 の保存（v1）から読み替えた人も last がある
-  const n = Math.max(1, STORY[r].findIndex(s => s.id === progress.routes[r].current) + 1);
+  const n = chapterNo(progress.routes[r].current);   // 終章は null
   $('btnContinue').hidden = !started;
-  $('btnContinue').textContent = t('title.continue', { n });
-  $('menuStorySub').textContent = started ? t('menu.story.cont', { n }) : t('menu.story.new');
+  $('btnContinue').textContent = n === null ? t('title.contFinale') : t('title.continue', { n });
+  $('menuStorySub').textContent = !started ? t('menu.story.new') : n === null ? t('title.contFinale') : t('menu.story.cont', { n });
 }
 
 // ---- 読み込み ----
@@ -299,8 +300,9 @@ async function loadRest() {
 function renderSetup() {
   const practice = settings.mode === 'practice', cpu = settings.mode === 'cpu';
   $('selTitle').textContent = t(practice ? 'setup.titlePractice' : 'setup.title');
-  ui.renderCards(document.querySelector('.cards[data-player="0"]'), { player: 0, selected: settings.chars[0] });
-  ui.renderCards(document.querySelector('.cards[data-player="1"]'), { player: 1, selected: settings.chars[1], random: cpu && settings.oppRandom, showRandom: cpu });
+  const list = roster(yuiUnlocked(progress));
+  ui.renderCards(document.querySelector('.cards[data-player="0"]'), { player: 0, selected: settings.chars[0], list });
+  ui.renderCards(document.querySelector('.cards[data-player="1"]'), { player: 1, selected: settings.chars[1], random: cpu && settings.oppRandom, showRandom: cpu, list });
   $('levelChips').innerHTML = LEVEL_NAMES.map(n => `<button class="chip" data-set="level:0:${n}" type="button">${levelName(n)}</button>`).join('');
   for (const btn of document.querySelectorAll('#setup [data-set]')) {
     const [key, idx, val] = btn.dataset.set.split(':');
@@ -444,14 +446,14 @@ async function adBreak(place) {
 // ---- 物語 ----
 // 流れ: 会話（intro）→ 遊び方の課題（1 話と、りんの 2 話のせり上げ）→ 会話（preMatch）→ 試合 → 結果 →「つぎへ」で会話（outroWin）→ 次の話
 const storyLabels = st => [CHAR[st.hero].name, CHAR[st.opp].name];
-async function talk(lines, part) {
+async function talk(lines, part, { left = story && story.stage.hero, right = story && story.stage.opp } = {}) {
   if (!story || !lines || !lines.length) return 'done';
   const st = story.stage;
   show('story');
   const skipBtn = $('story').querySelector('.stskip');
   if (lastDevice === 'pad') skipBtn.innerHTML = glyphHtml(`{Y} ${t('common.skip')}`, curPadKind());
   else skipBtn.textContent = t('common.skip');
-  const how = await playScene($('story'), lines, { left: st.hero, right: st.opp, onLine: () => pf.ready(), bind: c => { talkCtl = c; }, onKey: () => setDevice('key') });
+  const how = await playScene($('story'), lines, { left, right, onLine: () => pf.ready(), bind: c => { talkCtl = c; }, onKey: () => setDevice('key') });
   if (how === 'skipped' && story && story.stage === st) pf.ev('talk_skip', { id: st.id, part });
   return how;
 }
@@ -464,6 +466,7 @@ async function startStory(route = progress.last || 'hinata', id = progress.route
   const me = { stage: st, phase: 'talk', tries: 0, busy: true, go: null };
   story = me;
   Promise.all([loadCharacter(st.hero), loadCharacter(st.opp)]).then(loadRest);
+  if (st.honki) loadCharacter('yui');
   audio.loadVoices([st.hero, st.opp].filter(hasVoice));
   await talk(st.intro, 'intro');
   if (story !== me) return;   // 会話の途中でメニューへ戻った
@@ -650,13 +653,24 @@ async function storyNext() {
   if (story !== me) return;
   goNextStage(st.id);
 }
-function goNextStage(id) {
+// 次の話へ。終章 2 のあとは結末の会話 → 主人公を選ぶ画面へ（もう一人の物語・ユイの解禁を案内する）
+async function goNextStage(id) {
   const route = routeOf(id), next = nextStageId(route, id);
   if (next) { startStory(route, next); return; }
-  // M2a はここまで（3 話のあと。終章は M2c）。主人公を選ぶ画面へ戻り、もう一人の物語を勧める
+  const me = story, end = endingFor(progress, route);
+  if (me) {
+    me.phase = 'ending'; me.busy = true;
+    const scenes = end === 'true' ? ENDINGS.true : end === 'none' ? [] : [ENDINGS[end]];
+    for (const sc of scenes) {
+      await talk(sc, 'end', { left: end === 'true' ? 'hinata' : me.stage.hero, right: 'yui' });
+      if (story !== me) return;   // 結末の途中でメニューへ戻った
+    }
+  }
+  pf.ev('ending', { route, end });
+  if (end === 'true') { progress = markTrueSeen(progress); saveStory(store, progress); }
   quitToMenu();
   const other = ROUTES.find(r => r !== route && !progress.routes[r].done) || null;
-  openHeroPick({ note: t(other ? 'story.m2end' : 'story.allend'), next: other });
+  openHeroPick({ note: t(other ? 'story.otherHero' : end === 'true' ? 'story.yuiOpen' : 'story.over'), next: other });
 }
 async function storyRetry() {
   if (!story || story.busy || story.phase !== 'result') return;
@@ -679,7 +693,7 @@ async function storySkip() {
 
 // CPU戦の相手が「おまかせ」なら、試合ごとに選び直す
 function rollOpponent() {
-  if (settings.mode === 'cpu' && settings.oppRandom) playChars[1] = CHARACTERS[Math.floor(Math.random() * CHARACTERS.length)].id;
+  if (settings.mode === 'cpu' && settings.oppRandom) { const list = roster(yuiUnlocked(progress)); playChars[1] = list[Math.floor(Math.random() * list.length)].id; }
 }
 
 // VS 演出をはさんで始める（練習は演出なし）
@@ -735,6 +749,7 @@ function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
   stats = [{ maxChain: 0 }, { maxChain: 0 }];
   countdown = cd;
   drag = null; gesture = null; mouse.cancel(); raiseHold.clear(); raiseTap.forEach(r => r.clear());
+  honkiCount = 0; honkiLeft = 0; $('honkiBox').hidden = true;
   input.reset();
   acc = 0; last = performance.now();
   phys.reset(); charas.reset(); charas.setChars(ids); audio.loadVoices(ids.filter(id => id && hasVoice(id)));
@@ -1185,6 +1200,8 @@ function frame(now) {
     last = now;
     if (countdown > 0) { countdown -= dt; dt = 0; input.endFrame(); } // よーい中に押したキーは始まりに持ち越さない
     if (stut && now < stut.holdUntil) { dt = 0; acc = 0; input.endFrame(); }   // 遊び方で相手の盤が入ってくる間は盤を止める
+    if (honkiWanted()) startHonki(t);
+    if (honkiLeft > 0) { stepHonki(dt); dt = 0; acc = 0; input.endFrame(); }   // 本気の 2 秒は両方の盤を止める
     acc += dt;
     let steps = 0;
     while (acc >= 1 / 60 && steps < 5) { acc -= 1 / 60; steps++; }
@@ -1198,6 +1215,28 @@ function frame(now) {
   placeCtlBar();
   if (screen === 'play' && countdown > 0) drawCountdown();
 }
+// 終章 2 戦目の「本気」（1 試合に一度だけ）: 両方の盤を 2 秒止め、ユイのせりふの箱と盤のまわりの光を出し、曲を替え、CPU の段と攻撃を上げる。
+// 盤を横切る帯は出さない。止まっている 2 秒は、一時停止や広告の間は減らない
+let honkiCount = 0, honkiLeft = 0;
+const honkiWanted = () => !!story && story.phase === 'match' && !!story.stage.honki && honkiCount === 0 && countdown <= 0 && !!match && !match.result && honkiDue(match);
+function startHonki(nowSec) {
+  const st = story.stage, sec = Math.round(match.frame / 60);
+  honkiCount++; honkiLeft = HONKI.holdSec;
+  match.setCpuAtk(1, cpuAtkOf(st.oppKind, st.honkiLevel) * st.honkiAtk);
+  ais[1] = makeAI(st.oppKind, st.honkiLevel, match.frame + 17);
+  charas.mood(1, 'super', nowSec, HONKI.holdSec);
+  renderer.glowBoard(1, nowSec, HONKI.holdSec + 1.2);
+  $('honkiFace').src = new URL(spritePath(st.opp, st.honki[0].expr), BASE_URL).href;
+  $('honkiText').textContent = t(st.honki[0].key);
+  $('honkiBox').hidden = false;
+  audio.honki();
+  pf.ev('honki', { id: st.id, sec });
+}
+function stepHonki(dt) {
+  if (honkiLeft <= 0) return;
+  honkiLeft -= dt;
+  if (honkiLeft <= 0) $('honkiBox').hidden = true;
+}
 // ピンチの曲: 自分の盤が上まで迫ったら切り替え、3秒落ち着いたら戻す
 function inDanger(pl) {
   const b = pl.board;
@@ -1207,6 +1246,7 @@ function inDanger(pl) {
 }
 function updatePinch(t) {
   if (!match || match.result || tut || stut) return;
+  if (honkiCount) { if (audio.bgmName !== 'pinch') audio.bgm('pinch'); return; }   // 本気のあとは、ずっとピンチの曲
   const watch = (humans.length ? humans : [0, 1]).filter(p => p < match.players.length);
   if (watch.some(p => inDanger(match.players[p]))) pinchUntil = t + 3;
   const name = t < pinchUntil ? 'pinch' : 'battle';
@@ -1245,6 +1285,7 @@ window.__tn = {
       // hold: 相手の盤が入ってくる間（盤は止まっていて、押しても効かない）
       stut: stut ? { idx: stut.idx, step: stut.steps[stut.idx].id, done: stut.done, hold: performance.now() < stut.holdUntil, misses: stut.misses, auto: !!stut.demo, frames: stut.frames } : null,
       rescues: match && match.rescues ? match.rescues.slice() : null,
+      honki: { done: honkiCount > 0, count: honkiCount, left: honkiLeft },
     };
   },
   startStory,

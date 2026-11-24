@@ -110,7 +110,7 @@ export const FINALE = {
       outroWin: lines('hf1', 'win', [['yui', 'happy'], ['rin', 'normal'], ['yui', 'attack']]),
     },
     {
-      id: 'hf2', route: 'hinata', hero: 'hinata', opp: 'yuiT', heroKind: 'tsunagu', oppKind: 'tsunagu', level: 'やさしい', atk: 1, honkiLevel: 'ふつう', honkiAtk: 1,
+      id: 'hf2', route: 'hinata', hero: 'hinata', opp: 'yuiT', heroKind: 'tsunagu', oppKind: 'tsunagu', level: 'かんたん', atk: 0.6, honkiLevel: 'やさしい', honkiAtk: 0.9,
       help: { rescue: 2, clearCells: 1.5 }, tipsKey: 'tip.story.hf2',
       intro: lines('hf2', 'intro', [['hinata', 'attack'], ['yui', 'normal'], ['rin', 'pinch']]),
       preMatch: lines('hf2', 'pre', [['yui', 'attack'], ['hinata', 'attack']]),
@@ -127,8 +127,8 @@ export const FINALE = {
       outroWin: lines('rf1', 'win', [['yui', 'happy'], ['hinata', 'attack'], ['yui', 'attack']]),
     },
     {
-      id: 'rf2', route: 'rin', hero: 'rin', opp: 'yuiN', heroKind: 'naraberu', oppKind: 'naraberu', level: 'やさしい', atk: 1, honkiLevel: 'ふつう', honkiAtk: 1,
-      help: { rescue: 2, clearCells: 1.5 }, tipsKey: 'tip.story.rf2',
+      id: 'rf2', route: 'rin', hero: 'rin', opp: 'yuiN', heroKind: 'naraberu', oppKind: 'naraberu', level: 'ふつう', atk: 1.15, honkiLevel: 'ふつう', honkiAtk: 2.1,
+      help: { rescue: 2, clearCells: 1.2 }, tipsKey: 'tip.story.rf2',
       intro: lines('rf2', 'intro', [['rin', 'normal'], ['yui', 'normal'], ['hinata', 'pinch']]),
       preMatch: lines('rf2', 'pre', [['yui', 'attack'], ['rin', 'attack']]),
       honki: lines('rf2', 'honki', [['yui', 'attack']]),

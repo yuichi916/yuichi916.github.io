@@ -224,6 +224,8 @@ body.calm .overlay.on,body.calm .logo,body.calm .cast img,body.calm .vsside,body
 /* 文節で折り返す（日本語の行末に1字だけ落ちるのを防ぐ） */
 .lead,.card p,.keys,.mbtn small,#tutText,.note{word-break:auto-phrase;text-wrap:pretty}
 .cards{grid-template-columns:repeat(4,1fr)!important}
+.cards.six{grid-template-columns:repeat(6,1fr)!important}
+@media (max-width:620px){ .cards.six{grid-template-columns:repeat(3,1fr)!important} }
 .ccard img{height:120px}
 .ccard small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:95%}
 .ccard i{font-style:normal;font-size:10px;color:var(--dim);opacity:.85;white-space:nowrap}
@@ -307,7 +309,15 @@ input[type=range]{accent-color:var(--gold)}
 @keyframes stnext{50%{transform:translateY(4px)}}
 .stskip{position:absolute;right:0;top:-58px;min-height:40px;padding:8px 18px;font-size:14px}
 .tutline{position:fixed;left:50%;transform:translateX(-50%);top:66px;z-index:27;max-width:calc(100% - 16px);background:rgba(10,8,26,.9);border:1px solid var(--gold);border-radius:999px;padding:8px 18px;font-weight:800;font-size:15px;line-height:1.45;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-body:not([data-screen="play"]) .tutline{display:none}
+body:not([data-screen="play"]) .tutline,body:not([data-screen="play"]) .honkibox{display:none}
+.honkibox{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:28;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(640px,calc(100% - 16px));background:rgba(26,16,48,.95);border:2px solid #d7b3ff;border-radius:18px;padding:6px 18px 6px 8px;box-shadow:0 0 28px rgba(215,179,255,.55);animation:honkiIn .22s ease-out}
+.honkibox[hidden]{display:none}
+.honkibox img{width:64px;height:64px;flex:none;object-fit:cover;object-position:50% 8%;border-radius:12px;background:rgba(255,255,255,.08)}
+.honkibox span{font-weight:800;font-size:16px;line-height:1.45;word-break:auto-phrase;text-wrap:pretty}
+@keyframes honkiIn{from{opacity:0;transform:translateX(-50%) translateY(-14px)}to{opacity:1;transform:translateX(-50%)}}
+@media (max-width:620px){ .honkibox{padding:4px 14px 4px 6px} .honkibox img{width:44px;height:44px} .honkibox span{font-size:13.5px} }
+@media (prefers-reduced-motion: reduce){ .honkibox{animation:none} }
+body.calm .honkibox{animation:none}
 #hand{position:fixed;left:0;top:0;width:0;height:0;z-index:29;pointer-events:none;transition:opacity .15s}
 #hand .hand-icon{position:absolute;left:0;top:0;filter:drop-shadow(0 3px 6px rgba(0,0,0,.55))}
 #hand .hand-icon.key{min-width:44px;height:44px;padding:0 10px;border-radius:10px;background:#f4f1ff;color:#140f26;font:900 24px/44px "JetBrains Mono",monospace;text-align:center;box-shadow:0 4px 0 #8c86b8,0 6px 14px rgba(0,0,0,.45)}
@@ -594,6 +604,7 @@ body:not([data-screen="play"]) #ctlBar{display:none}
   </div>
 </section>
 <p class="tutline" id="tutLine" hidden></p>
+<div class="honkibox" id="honkiBox" hidden><img id="honkiFace" alt=""><span id="honkiText"></span></div>
 <div id="ctlBar" hidden><span id="ctlHint"></span><button id="raiseBtn" type="button" hidden data-i18n="pad.raise">押してる間 せり上げ</button></div>
 <div id="hand" hidden></div>
 <div id="okFlash"></div>

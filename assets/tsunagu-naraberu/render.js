@@ -804,6 +804,21 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       const u = (now - e.t0) / e.dur;
       if (u >= 1) { fx.splice(k, 1); continue; }
       if (u < 0) continue; // まだ始まっていない（相殺のあとに相手へ飛ぶ玉など）
+      if (e.kind === 'glow') {
+        const B = layout.boards[e.p];
+        if (B) {
+          ctx.save();
+          ctx.globalAlpha = (CALM ? 0.8 : 0.55 + 0.45 * Math.sin(now * 14)) * (1 - u * u);
+          ctx.strokeStyle = '#f6d7ff'; ctx.lineWidth = Math.max(4, B.s * 0.22);
+          ctx.shadowColor = '#d7b3ff'; ctx.shadowBlur = B.s * 1.2;
+          const pad = B.s * 0.16;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(B.X - pad, B.Y - pad, B.s * 6 + pad * 2, B.s * 12 + pad * 2, B.s * 0.4); else ctx.rect(B.X - pad, B.Y - pad, B.s * 6 + pad * 2, B.s * 12 + pad * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        continue;
+      }
       if (e.kind === 'clash') {
         // 相殺: 予告の列で広がる光の輪と、十字の光
         ctx.save();
@@ -848,5 +863,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     ctx.restore();
   }
 
-  return { draw, onEvents, slideIn, setCalm(v) { CALM = !!v; }, get layout() { return layout; } };
+  // 盤のまわりを光らせる（終章の「本気」）
+  function glowBoard(p, now, dur) { const L = layout && layout.boards[p]; if (L) fx.push({ kind: 'glow', p, t0: now, dur }); }
+  return { draw, onEvents, slideIn, glowBoard, setCalm(v) { CALM = !!v; }, get layout() { return layout; } };
 }

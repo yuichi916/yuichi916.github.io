@@ -174,6 +174,7 @@ export function createAudio({ store = null } = {}) {
     // ボタン・選ぶ・課題を終えたときの音。場が音を止めているあいだは鳴らさない
     ui() { if (!silent()) play('se_ui', seBus, { vol: 0.6, gap: 0.05 }); },
     move() { if (!silent()) play('se_ui', seBus, { vol: 0.45, gap: 0.05 }); },
+    honki() { play('se_attack', seBus, { vol: 1 }); play('se_sparkle', seBus, { vol: 0.8, when: 0.12 }); },   // 終章の「本気」
     win() { bgm(null); play('se_win', seBus, { gap: 0.5 }); },
     lose() { bgm(null); play('se_lose', seBus, { gap: 0.5 }); },
     get muted() { return muted; },
