@@ -40,7 +40,7 @@ body{
 }
 .mono{font-family:"JetBrains Mono",monospace}
 .bar{position:fixed;top:0;left:0;right:0;height:56px;z-index:30;display:flex;align-items:center;justify-content:space-between;
-  padding:0 clamp(10px,2vw,24px);background:rgba(10,9,26,.82);border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
+  padding:0 clamp(10px,2vw,24px);background:rgba(10,9,26,.95);border-bottom:1px solid var(--line)}
 .bar a.back{color:var(--dim);text-decoration:none;font-family:"JetBrains Mono",monospace;font-size:13px;letter-spacing:.08em}
 .bar a.back:hover{color:var(--ink)}
 .bar .title{font-weight:900;font-size:18px;letter-spacing:.08em;white-space:nowrap}
@@ -56,6 +56,8 @@ body{
 
 .overlay{position:fixed;inset:56px 0 0 0;z-index:20;display:none;align-items:flex-start;justify-content:center;padding:16px;
   background:rgba(8,7,20,.55);backdrop-filter:blur(3px);overflow:auto}
+/* スマホでは、動いている盤を毎コマぼかさない（重くなる） */
+@media (pointer:coarse){ .overlay{backdrop-filter:none;background:rgba(8,7,20,.7)} }
 /* 中身が画面より長いとき、上が切れずにスクロールできるよう縦の中央寄せは margin で行う */
 .overlay>.card{margin:auto 0}
 .overlay.on{display:flex}

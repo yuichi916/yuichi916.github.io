@@ -2,6 +2,11 @@
 import { TOP, BOTTOM, COLS as NC, GARB } from './naraberu.js';
 import { landingOf } from './tsunagu.js';
 import { t as tr } from './i18n.js';
+import { createSprites } from './sprites.js';
+
+// 粒・パネル・カーソルなどの絵の置き場と、いまの画面の細かさ（1 論理画素あたりの画素）
+const SPR = createSprites();
+let PX = 1;
 
 export const PAL = [
   null,
@@ -85,35 +90,45 @@ function drawCracks(ctx, cx, cy, r, crack, seed) {
 }
 
 function drawBlob(ctx, c, x, y, s, flash = 0, face = 0, t = 0, crack = 0) {
-  const cx = x + s / 2, cy = y + s / 2, r = s * 0.44;
+  const cx = x + s / 2, cy = y + s / 2;
   if (c === 6) {
-    const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
-    g.addColorStop(0, flash ? '#ffffff' : '#d9dbe6'); g.addColorStop(1, flash ? '#c9cde0' : '#7c8094');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,42,60,.55)'; ctx.lineWidth = Math.max(1.5, s * 0.06);
-    ctx.beginPath(); ctx.moveTo(cx - r * 0.35, cy - r * 0.1); ctx.lineTo(cx - r * 0.1, cy - r * 0.1);
-    ctx.moveTo(cx + r * 0.1, cy - r * 0.1); ctx.lineTo(cx + r * 0.35, cy - r * 0.1); ctx.stroke();
-    drawCracks(ctx, cx, cy, r, crack, Math.round(x * 7 + y * 13));
+    SPR.put(ctx, flash ? 'g*' : 'g', x, y, s, s, PX, q => paintStone(q, s, flash));
+    drawCracks(ctx, cx, cy, s * 0.44, crack, Math.round(x * 7 + y * 13));
     return;
   }
-  const p = PAL[c];
+  const fc = face && s >= 18 ? face : 0;
+  const blink = fc === 1 && ((t * 0.7 + cx * 0.013 + cy * 0.007) % 4) < 0.1;
+  SPR.put(ctx, `b${c}${flash ? '*' : ''}${fc}${blink ? '-' : ''}`, x, y, s, s, PX, q => paintBlob(q, c, s, flash, fc, blink));
+}
+
+function paintStone(ctx, s, flash) {
+  const cx = s / 2, cy = s / 2, r = s * 0.44;
+  const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
+  g.addColorStop(0, flash ? '#ffffff' : '#d9dbe6'); g.addColorStop(1, flash ? '#c9cde0' : '#7c8094');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,42,60,.55)'; ctx.lineWidth = Math.max(1.5, s * 0.06);
+  ctx.beginPath(); ctx.moveTo(cx - r * 0.35, cy - r * 0.1); ctx.lineTo(cx - r * 0.1, cy - r * 0.1);
+  ctx.moveTo(cx + r * 0.1, cy - r * 0.1); ctx.lineTo(cx + r * 0.35, cy - r * 0.1); ctx.stroke();
+}
+
+function paintBlob(ctx, c, s, flash, face, blink) {
+  const cx = s / 2, cy = s / 2, r = s * 0.44, p = PAL[c];
   const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
   g.addColorStop(0, flash ? '#fff' : p.fill); g.addColorStop(1, flash ? p.fill : p.dark);
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.35)';
   ctx.beginPath(); ctx.ellipse(cx - r * 0.3, cy - r * 0.42, r * 0.28, r * 0.16, -0.5, 0, Math.PI * 2); ctx.fill();
-  if (face && s >= 18) drawFace(ctx, cx, cy, s, face, t);
-  drawMark(ctx, c, cx, cy + s * (face && s >= 18 ? 0.2 : 0.04), s * (face && s >= 18 ? 0.75 : 1));
+  if (face) drawFace(ctx, cx, cy, s, face, blink);
+  drawMark(ctx, c, cx, cy + s * (face ? 0.2 : 0.04), s * (face ? 0.75 : 1));
 }
 
 // つぶの顔: face=1 ふつう（ときどきまばたき）、2 にっこり（消える前）
-function drawFace(ctx, cx, cy, s, face, t) {
+function drawFace(ctx, cx, cy, s, face, blink) {
   const ey = cy - s * 0.08, dx = s * 0.13, er = s * 0.065;
   ctx.save();
   ctx.fillStyle = '#26162e'; ctx.strokeStyle = '#26162e'; ctx.lineWidth = Math.max(1.2, s * 0.045); ctx.lineCap = 'round';
-  const blink = ((t * 0.7 + cx * 0.013 + cy * 0.007) % 4) < 0.1;
   for (const k of [-1, 1]) {
     const ex = cx + k * dx;
     if (face === 2) { ctx.beginPath(); ctx.arc(ex, ey + er * 0.4, er, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
@@ -124,20 +139,22 @@ function drawFace(ctx, cx, cy, s, face, t) {
   ctx.restore();
 }
 
-function drawPanel(ctx, c, x, y, s, { flash = 0, dim = 0, scale = 1 } = {}) {
-  const p = PAL[c];
-  const m = s * (0.05 + (1 - scale) * 0.45);
-  ctx.save();
-  if (dim) ctx.globalAlpha *= 0.38;
-  const g = ctx.createLinearGradient(x, y, x, y + s);
+function drawPanel(ctx, c, x, y, s, { flash = 0, dim = 0 } = {}) {
+  if (dim) { ctx.save(); ctx.globalAlpha *= 0.38; }
+  SPR.put(ctx, flash ? `p${c}*` : `p${c}`, x, y, s, s, PX, q => paintPanel(q, c, s, flash));
+  if (dim) ctx.restore();
+}
+
+function paintPanel(ctx, c, s, flash) {
+  const p = PAL[c], m = s * 0.05;
+  const g = ctx.createLinearGradient(0, 0, 0, s);
   g.addColorStop(0, flash ? '#ffffff' : p.fill); g.addColorStop(1, p.dark);
   ctx.fillStyle = g;
-  roundRect(ctx, x + m, y + m, s - m * 2, s - m * 2, s * 0.16);
+  roundRect(ctx, m, m, s - m * 2, s - m * 2, s * 0.16);
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = Math.max(1, s * 0.04);
   ctx.stroke();
-  if (scale > 0.4) drawMark(ctx, c, x + s / 2, y + s / 2, s * scale);
-  ctx.restore();
+  drawMark(ctx, c, s / 2, s / 2, s);
 }
 
 // ---- つなぐ派の NEXT 枠と点数（盤の内側の横。side=1 なら盤の右、-1 なら左） ----
@@ -209,6 +226,7 @@ function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimC
     if (pop) { sc = popU < 0.65 ? 1 + 0.07 * Math.sin(popU * 46) : 1 + 0.35 * (popU - 0.65) / 0.35; alpha = popU < 0.75 ? 1 : 1 - (popU - 0.75) / 0.25; }
     if (gpop) { jx = CALM ? 0 : Math.sin(t * 70 + x * 2) * s * 0.05 * Math.min(1, popU * 2); alpha = popU < 0.8 ? 1 : 1 - (popU - 0.8) / 0.2; }
     const bx = X + x * s + jx, by = Y + (y - 1 + off) * s;
+    if (!pop && !gpop && !sq) { drawBlob(ctx, c, bx, by, s, 0, c <= 5 ? 1 : 0, t); continue; }   // 動きのない粒は変形なしで置く
     ctx.save(); ctx.globalAlpha *= alpha;
     // 下の辺を軸に、つぶれ（sq<0 で横に広がり縦に縮む）と、消える前のふくらみ
     ctx.translate(bx + s / 2, by + s); ctx.scale(sc * (1 - 0.6 * sq), sc * (1 + sq)); ctx.translate(-(bx + s / 2), -(by + s));
@@ -256,6 +274,11 @@ function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimC
 }
 
 function drawGarbageRect(ctx, bx, by, w, h, s, flashOn, rows, single = false) {
+  SPR.put(ctx, `r${Math.round(w / s)}x${Math.round(h / s)}${flashOn ? '*' : ''}${single ? '?' : ''}`, bx, by, w, h, PX, q => paintGarbageRect(q, w, h, s, flashOn, single));
+}
+
+function paintGarbageRect(ctx, w, h, s, flashOn, single) {
+  const bx = 0, by = 0;
   const gr = ctx.createLinearGradient(bx, by, bx, by + h);
   gr.addColorStop(0, flashOn ? '#ffffff' : '#9aa0b8'); gr.addColorStop(1, flashOn ? '#c9d0f0' : '#5c6178');
   ctx.fillStyle = gr;
@@ -355,6 +378,7 @@ function drawNaraberu(ctx, b, X, Y, s, t, p, fx, cfg) {
     const v = fx && fx.naraberuCell(p, i);
     const hov = b.S[i] === 3 ? Math.sin(t * 22 + x * 1.3) * s * 0.035 - s * 0.03 : 0; // 浮遊中はふわふわ揺れる
     const qx = px + (v && v.ox ? v.ox * s : 0), qy = py + hov + (v && v.oy ? v.oy * s : 0), sq = v && v.sq ? v.sq : 0;
+    if (!sq && b.S[i] !== 1) { drawPanel(ctx, c, qx, qy, s); continue; }   // 消えかけ・はねている途中でなければ、変形なしで置く
     ctx.save();
     if (sq) { ctx.translate(qx + s / 2, qy + s); ctx.scale(1 - 0.6 * sq, 1 + sq); ctx.translate(-(qx + s / 2), -(qy + s)); }
     if (b.S[i] === 1) {
@@ -385,11 +409,15 @@ function drawNaraberu(ctx, b, X, Y, s, t, p, fx, cfg) {
   ctx.restore();
   // カーソル
   const cy = Y + (b.cursor.y - TOP) * s - lift, cx = X + b.cursor.x * s;
-  const pulse = CALM ? 1 : 0.8 + 0.2 * Math.sin(t * 8);
+  const pulse = CALM ? 1 : 0.9 + 0.1 * Math.sin(t * 8);   // 影も一緒に薄くなる分、幅を小さく（前と同じ濃さ）
+  const pad = s * 0.8;
   ctx.save();
-  ctx.shadowColor = 'rgba(255,255,255,.9)'; ctx.shadowBlur = s * 0.35;
-  ctx.strokeStyle = `rgba(255,255,255,${pulse})`; ctx.lineWidth = Math.max(3, s * 0.13);
-  roundRect(ctx, cx - 1, cy - 1, s * 2 + 2, s + 2, s * 0.22); ctx.stroke();
+  ctx.globalAlpha *= pulse;
+  SPR.put(ctx, 'cursor', cx - pad, cy - pad, s * 2 + pad * 2, s + pad * 2, PX, q => {
+    q.shadowColor = 'rgba(255,255,255,.9)'; q.shadowBlur = s * 0.35;
+    q.strokeStyle = '#ffffff'; q.lineWidth = Math.max(3, s * 0.13);
+    roundRect(q, pad - 1, pad - 1, s * 2 + 2, s + 2, s * 0.22); q.stroke();
+  });
   ctx.restore();
   ctx.lineWidth = Math.max(1.5, s * 0.04); ctx.strokeStyle = 'rgba(20,16,50,.85)';
   roundRect(ctx, cx + s * 0.08, cy + s * 0.08, s * 2 - s * 0.16, s - s * 0.16, s * 0.16); ctx.stroke();
@@ -657,14 +685,16 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     }
   }
 
+  let blank = false;
   function draw(match, labels, now, opts = {}) {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = PX = opts.scale || window.devicePixelRatio || 1;
     const W = canvas.clientWidth, H = canvas.clientHeight;
     if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+    if (match || !blank) ctx.clearRect(0, 0, W, H);   // 試合が無い間は、消し直しもしない（上に出ている画面のぼかしを毎コマ作り直さない）
+    blank = !match;
     const target = computeLayout(W, H, opts.mobile, match ? match.players.length : 2, opts.topReserve || 0, opts.bottomReserve || 0);
     if (tween && (!match || now - tween.t0 >= tween.dur || tween.from.mobile !== target.mobile)) tween = null;
     layout = tween ? tweenLayout(tween.from, target, easeInOut(Math.max(0, (now - tween.t0) / tween.dur))) : target;

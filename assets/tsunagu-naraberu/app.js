@@ -23,6 +23,7 @@ import { createPlatform, withTimeout } from './platform.js';
 import { ROUTES, STORY, ENDINGS, HONKI, honkiDue, endingFor, markTrueSeen, yuiUnlocked, chapterNo, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createDemoPlay } from './demoplay.js';
 import { createPerf } from './perf.js';
+import { createQuality } from './quality.js';
 import { createShowcase } from './showcase.js';
 import { playScene } from './storyui.js';
 import { createHand } from './hand.js';
@@ -88,7 +89,8 @@ document.addEventListener('visibilitychange', () => {
   const sc = screen === 'pause' && performance.now() - pausedAt < 500 ? 'play' : screen;
   pf.ev('hide', { sc, stage: story ? story.stage.id : '', ph: story ? story.phase : '', step: stut ? stut.steps[stut.idx].id : '' });
 }, { capture: true });   // 場の一時停止（screen が pause に変わる）より先に
-const perf = createPerf({ send: d => pf.ev('performance_sample', { ...d, build_version: BUILD }) });
+const quality = createQuality();   // 画面の細かさ（重い機種では 1 段ずつ下げる）
+const perf = createPerf({ send: d => pf.ev('performance_sample', { ...d, build_version: BUILD, px: quality.scale(devicePixelRatio) }) });
 const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 600;
 if (firstVisit && matchMedia('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 if (mobile && settings.mode === '2p') settings.mode = 'cpu';
@@ -1215,6 +1217,7 @@ function holdInputs() {
   input.endFrame();
 }
 
+let lastDraw = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000;
@@ -1232,10 +1235,12 @@ function frame(now) {
     simulate(steps, t);
     updatePinch(t);
   } else { last = now; padMenu(); }
-  perf.frame(now, screen === 'play' && !!match && !match.result && !pf.paused() && countdown <= 0);
+  const playing = screen === 'play' && !!match && !match.result && !pf.paused() && countdown <= 0;
+  perf.frame(now, playing);
+  quality.frame(now - lastDraw, playing); lastDraw = now;
   if (input.padActive && lastDevice !== 'pad') setDevice('pad');
   const aimCol = lastDevice === 'mouse' && mouseOn() ? mouse.aimCol : null;
-  renderer.draw(match, labels, t, { mobile, paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, aimCol, bottomReserve: !mobile && screen === 'play' && humans.length === 1 ? 46 : 0 });   // 盤の下の操作の絵の場所は、出ていなくても空けておく（出たときに盤が動かないように）
+  renderer.draw(match, labels, t, { mobile, scale: quality.scale(devicePixelRatio), paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, aimCol, bottomReserve: !mobile && screen === 'play' && humans.length === 1 ? 46 : 0 });   // 盤の下の操作の絵の場所は、出ていなくても空けておく（出たときに盤が動かないように）
   placeCtlBar();
   if (screen === 'play' && countdown > 0) drawCountdown();
 }
@@ -1299,7 +1304,7 @@ window.__tn = {
   phys, charas, audio, settings, records, startMatch, startFlow, startTutorial, openScreen, demo: seed => startMatch(true, seed ?? null), LEVELS,
   // 検証用: 描画ループが止まる環境でも n 刻み進めて描く
   // reserve: 盤の上に空ける高さ（紹介動画の字幕の置き場所）
-  advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
+  advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, scale: quality.scale(devicePixelRatio), topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
   get lastDevice() { return lastDevice; }, mouse, get raiseHeld() { return raiseHold.held; },
   // 検証用: 物語の進みと、いまの話・場面・課題
   get story() {
