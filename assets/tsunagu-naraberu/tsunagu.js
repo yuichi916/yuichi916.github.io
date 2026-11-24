@@ -155,8 +155,11 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
     grid: emptyGrid(),
     piece: null,
     next: [randPiece(), randPiece()],
+    // phase は盤の段階: spawn（組を出す）/ fall（落ち着いていて組を操作中）/ pop（連鎖の段の最中。組も操作できる）/
+    // garbage（おじゃまの着地）/ dead。piece は phase に関係なく、いま操作している組（アクティブ連鎖: 2026-11-24）
     phase: 'spawn',
     chain: 0,
+    lingerUntil: 0, // 連鎖の最後の段のあと、組を置いてそろえば続きになる刻み（この刻みまで）
     timer: 0,
     fallTimer: 0,
     frame: 0,
@@ -168,19 +171,23 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
   };
 
   function spawn(ev) {
-    if (B.grid[1][2] !== 0) { B.phase = 'dead'; B.piece = null; ev.push({ type: 'dead' }); return; }
+    if (B.grid[1][2] !== 0) {
+      if (B.phase === 'pop') return false;   // 連鎖の最中は負けにしない（消えたあとにもう一度出す）
+      B.phase = 'dead'; B.piece = null; ev.push({ type: 'dead' }); return false;
+    }
     if (B.grid[0][2] !== 0) B.grid[0][2] = 0;
     const n = B.next.shift();
     B.next.push(randPiece());
     B.piece = { x: 2, y: 1, rot: 0, a: n.a, b: n.b };
     B.pieceId++;
-    B.phase = 'fall';
+    if (B.phase !== 'pop') B.phase = 'fall';
     B.fallTimer = 0;
     B.floorKicks = 0;
     // 先行入力（IRS）: 組が出る直前（IRS_FRAMES 刻み以内）に押した回転をここでかける。
     // 長い連鎖の最初に押したものまで覚えていると、忘れたころに回って驚く
     if (B.irs && B.frame - B.irsT <= IRS_FRAMES) rotate(B.irs);
     B.irs = 0;
+    return true;
   }
 
   function tryMove(dx, dy) {
@@ -213,15 +220,20 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
   function lock(ev) {
     placePiece(B.grid, B.piece);
     B.piece = null;
-    B.chain = 0;
     ev.push({ type: 'lock' });
-    checkPop(ev);
+    // 連鎖の最中に置いた組は、盤に入って連鎖の次の段（消える → 落ちる → そろうか見る）にそのまま加わる。次の組はすぐ出す
+    if (B.phase === 'pop') { spawn(ev); return; }
+    checkPop(ev, true);
   }
 
-  function checkPop(ev) {
+  // fromLock: 組を置いた直後（盤は落ち着いている）。false は連鎖の段のあと（落ちたあと）
+  function checkPop(ev, fromLock) {
     const groups = findGroups(B.grid);
     if (groups.length) {
-      B.chain++;
+      // 連鎖の続き: 連鎖の段のあと、または最後の段のあとの猶予のうちに置いた組でそろった
+      const cont = !fromLock || (B.chain > 0 && B.frame <= B.lingerUntil);
+      B.chain = cont ? B.chain + 1 : 1;
+      B.lingerUntil = 0;
       B.popping = groups.flatMap(g => g.cells);
       B.poppingGarbage = adjacentGarbage(B.grid, B.popping);
       B.pendingGroups = groups;
@@ -234,9 +246,17 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
       const bonus = tsunaguBonus({ chain: B.chain, groupSizes, colors }, cfg);
       ev.push({ type: 'pop', chain: B.chain, n, cells: B.popping, garbage: B.poppingGarbage, bonus });
       ev.push({ type: 'attack', D, chain: B.chain });
+      if (!B.piece) spawn(ev);   // 連鎖が始まったら次の組を出す（連鎖の最中も操作できる）
       return;
     }
-    // 連鎖終わり: おじゃまの着弾
+    if (!fromLock && B.piece) {
+      // 連鎖の最後の段が終わった。組を操作中なら、猶予のうちに置いてそろえば続き
+      B.lingerUntil = B.frame + lingerFrames(B.chain, cfg);
+      B.phase = 'fall';
+      return;
+    }
+    // 連鎖が終わった（組を置いて何も消えなかった・操作中の組がない）: おじゃまの着弾
+    B.chain = 0; B.lingerUntil = 0;
     const n = takeGarbage();
     if (n > 0) {
       ev.push({ type: 'garbage', n: dropGarbage(n) }); // 実際に置けた数（列が埋まっていると少ない）
@@ -244,7 +264,18 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
       B.timer = cfg.tsunaguGarbageFrames;
       return;
     }
+    B.phase = 'spawn';
     spawn(ev);
+  }
+
+  // 猶予が過ぎた（組は空中）: 連鎖は終わり。おじゃまはいま着地する（組と重なったら、組を上へずらす）
+  function endLinger(ev) {
+    B.chain = 0; B.lingerUntil = 0;
+    const n = takeGarbage();
+    if (n > 0) {
+      ev.push({ type: 'garbage', n: dropGarbage(n) });
+      while (B.piece && !pieceFits(B.grid, B.piece) && B.piece.y > 0) B.piece = { ...B.piece, y: B.piece.y - 1 };
+    }
   }
 
   function dropGarbage(n) {
@@ -268,47 +299,44 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
   function step(inp) {
     const ev = [];
     B.frame++;
-    if (B.phase !== 'fall' && B.phase !== 'dead') {
+    if (B.phase === 'dead') return ev;
+    if (!B.piece) {
       if (inp.a) { B.irs = -1; B.irsT = B.frame; }
       if (inp.b) { B.irs = 1; B.irsT = B.frame; }
     }
-    switch (B.phase) {
-      case 'spawn':
-        spawn(ev);
-        break;
-      case 'fall': {
-        if (inp.a) rotate(-1);
-        if (inp.b) rotate(1);
-        if (inp.left) tryMove(-1, 0);
-        if (inp.right) tryMove(1, 0);
-        if (inp.up) {
-          while (tryMove(0, 1));
-          lock(ev);
-          break;
-        }
-        B.fallTimer++;
-        const th = inp.downHeld ? cfg.tsunaguSoftFrames : fallFrames;
-        if (B.fallTimer >= th) {
-          B.fallTimer = 0;
-          if (!tryMove(0, 1)) lock(ev);
-        }
-        break;
+    const had = B.piece;
+    // 盤の段階
+    if (B.phase === 'spawn') spawn(ev);
+    else if (B.phase === 'pop') {
+      if (--B.timer <= 0) {
+        popGroups(B.grid, B.pendingGroups, B.chain, cfg);
+        if (B.poppingGarbage.length) ev.push({ type: 'garbageClear', cells: B.poppingGarbage });
+        B.popping = null;
+        B.poppingGarbage = null;
+        applyGravity(B.grid);
+        checkPop(ev, false);
+      } else if (!B.piece) spawn(ev);   // 出口が空くのを待っていた組
+    } else if (B.phase === 'garbage') {
+      if (--B.timer <= 0) { B.phase = 'spawn'; spawn(ev); }
+    } else if (B.phase === 'fall' && B.chain > 0 && B.frame > B.lingerUntil) endLinger(ev);
+    if (B.phase === 'dead') return ev;
+    // 組の操作（この刻みに出た組は動かさない）
+    if (B.piece && B.piece === had) {
+      if (inp.a) rotate(-1);
+      if (inp.b) rotate(1);
+      if (inp.left) tryMove(-1, 0);
+      if (inp.right) tryMove(1, 0);
+      if (inp.up) {
+        while (tryMove(0, 1));
+        lock(ev);
+        return ev;
       }
-      case 'pop':
-        if (--B.timer <= 0) {
-          popGroups(B.grid, B.pendingGroups, B.chain, cfg);
-          if (B.poppingGarbage.length) ev.push({ type: 'garbageClear', cells: B.poppingGarbage });
-          B.popping = null;
-          B.poppingGarbage = null;
-          applyGravity(B.grid);
-          checkPop(ev);
-        }
-        break;
-      case 'garbage':
-        if (--B.timer <= 0) spawn(ev);
-        break;
-      default:
-        break;
+      B.fallTimer++;
+      const th = inp.downHeld ? cfg.tsunaguSoftFrames : fallFrames;
+      if (B.fallTimer >= th) {
+        B.fallTimer = 0;
+        if (!tryMove(0, 1)) lock(ev);
+      }
     }
     return ev;
   }

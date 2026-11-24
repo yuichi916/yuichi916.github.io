@@ -1,7 +1,18 @@
 // つなぐ派CPU: 新しい組が出たら全配置を盤の複製で試し打ちし、目標(x, rot)へ操作する。
 import { LEVELS, AI_T } from './config.js';
-import { cloneGrid, dropPiece, resolveAll } from './tsunagu.js';
+import { cloneGrid, dropPiece, resolveAll, applyGravity } from './tsunagu.js';
 import { createRng } from './rng.js';
+
+// 連鎖の最中（phase 'pop'）の盤を、連鎖が落ち着いたあとの形にする（消えている途中のつぶを消し、落として、残りの連鎖も済ませる）。
+// 組は列ごとに上に積もるので、落ち着いた盤に置いたときと同じ列・同じ順に入る（アクティブ連鎖: 2026-11-24）
+function settledView(board, cfg) {
+  const g = cloneGrid(board.grid);
+  for (const [x, y] of board.popping || []) g[y][x] = 0;
+  for (const [x, y] of board.poppingGarbage || []) g[y][x] = 0;
+  applyGravity(g);
+  resolveAll(g, cfg);
+  return { ...board, grid: g };
+}
 
 const NONE = Object.freeze({ left: false, right: false, up: false, down: false, a: false, b: false, downHeld: false, bHeld: false });
 const CANDS = [];
@@ -143,9 +154,9 @@ export function createTsunaguAI(levelName, cfg, opts = {}) {
   }
 
   function next(board, pendingD = 0) {
-    if (board.phase !== 'fall' || !board.piece) return NONE;
+    if (!board.piece || board.phase === 'dead') return NONE;
     if (board.pieceId !== pid || !target) {
-      target = plan(board, pendingD);
+      target = plan(board.phase === 'pop' ? settledView(board, cfg) : board, pendingD);
       pid = board.pieceId; // 計画が成功してから記録する（失敗したら次の刻みでやり直す）
       wait = movesFirst ? 0 : L.think; // 3列目が高いときは考える間を置かずに動く
       lastX = -1; stuck = 0; rotTries = 0;
