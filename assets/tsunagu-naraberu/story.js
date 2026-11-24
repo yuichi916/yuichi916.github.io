@@ -78,6 +78,7 @@ export const STORY = {
       id: 'r2', route: 'rin', hero: 'rin', opp: 'momo', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'かんたん', atk: 0.75,
       help: { rescue: 1, clearCells: 1.5 },
       intro: lines('r2', 'intro', [['rin', 'pinch'], ['rin', 'normal'], ['momo', 'happy'], ['rin', 'pinch']]),
+      tutorial: 'raise',
       preMatch: lines('r2', 'pre', [['momo', 'happy'], ['rin', 'normal']]),
       outroWin: lines('r2', 'win', [['momo', 'normal'], ['rin', 'attack'], ['momo', 'happy']]),
       tipsKey: 'tip.story.r2',

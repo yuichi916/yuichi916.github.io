@@ -52,6 +52,7 @@ export function createFx() {
     // 消えたつぶのしずく、一緒に消えたおじゃまのかけら
     if (removedNow) for (const [x, y] of pre.popping) burst(p, 'tsunagu', x + 0.5, y - 0.5, pre.grid[y][x]);
     for (const e of ev) if (e.type === 'garbageClear') for (const [x, y] of e.cells) rubble(p, x + 0.5, y - 0.5, 5);
+    for (const e of ev) if (e.type === 'rescue') { shatter(p, 'tsunagu', e.cells, -0.5, c => c === GARBAGE); for (const i of [...S.cells.keys()]) if (i < 7 * TC) S.cells.delete(i); }
     if (changed) {
       const next = new Map();
       for (let x = 0; x < TC; x++) {
@@ -111,6 +112,7 @@ export function createFx() {
       for (const [i, v] of S.cells) if (i - up * NC >= 0) next.set(i - up * NC, v);
       S.cells = next;
     }
+    for (const e of ev) if (e.type === 'rescue') { shatter(p, 'naraberu', e.cells, 0.5, c => c === GARB); for (const i of [...S.cells.keys()]) if (i < (NR / 2 + 6) * NC) S.cells.delete(i); }
     // パネルが1枚ずつはじけるたびに破片、おじゃまが1マスずつ変わるたびに星
     for (const e of ev) {
       if (e.type === 'popcell') burst(p, 'naraberu', (e.i % NC) + 0.5, Math.floor(e.i / NC) - up + 0.5, e.c);
@@ -161,6 +163,20 @@ export function createFx() {
       const a = rnd() * Math.PI * 2, sp = 0.03 + rnd() * 0.05;
       parts.push({ p, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.05, g: 0.002, r: 0.16 + rnd() * 0.12, c: 0, life: 30 + rnd() * 12, age: 0, kind: 'star', rot: rnd() * 6, vr: 0.15 });
     }
+  }
+
+  // 物語の手助け: 上半分がいっぺんにはじける（1 マスの破片は少なめ。全部で 600 まで）
+  function shatter(p, kind, cells, dy, isGarbage) {
+    for (const [x, y, c] of cells) {
+      if (isGarbage(c)) { rubble(p, x + 0.5, y + dy, 2); continue; }
+      for (let k = 0; k < Math.max(1, Math.round(4 * level)); k++) {
+        const a = rnd() * Math.PI * 2, sp = 0.08 + rnd() * 0.16;
+        parts.push({ p, x: x + 0.5, y: y + dy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.14, g: 0.011, r: 0.12 + rnd() * 0.12,
+          c, life: 34 + rnd() * 18, age: 0, kind: kind === 'tsunagu' ? 'drop' : 'shard', rot: rnd() * 6, vr: (rnd() - 0.5) * 0.4 });
+      }
+      if ((x + y) % 3 === 0) sparkle(p, x + 0.5, y + dy);
+    }
+    P[p].shakeT = Math.max(P[p].shakeT, 12);
   }
 
   // おじゃまのかけら: 灰色の破片が重めに飛んで落ちる＋ほこりの輪

@@ -139,3 +139,22 @@ test('おじゃまが詰まった盤でも、助けのあとに組が置ける',
   assert.equal(m.rescues[0], 1);
   assert.ok(BOTTOM > TOP);
 });
+
+// 助けの演出（fx）: 消えたマスの破片が出る・出しすぎない・消えたマスに動きを残さない
+test('助けの演出: 破片が出て（600 まで）、消えた段に動きが残らない', async () => {
+  const { createFx } = await import('../../assets/tsunagu-naraberu/fx.js');
+  for (const kind of ['tsunagu', 'naraberu']) {
+    const m = make([kind, 'tsunagu'], [{ rescue: 1 }, null]);
+    m.step([NONE, NONE]);
+    const b = m.players[0].board, fx = createFx();
+    if (kind === 'tsunagu') choke(m);
+    else { fillFromRows(b, Array.from({ length: 12 }, (_, k) => (k % 2 ? 'GBYGBY' : 'YPGBYP'))); b.grace = 1; }
+    let pre, ev;
+    for (let k = 0; k < 4; k++) { pre = fx.snapshot(m); ev = m.step([NONE, NONE]); fx.afterStep(m, ev, pre); if (ev.some(e => e.type === 'rescue')) break; }
+    assert.ok(ev.some(e => e.type === 'rescue'), kind);
+    assert.ok(fx.parts.length > 60 && fx.parts.length < 600, `${kind} 破片 ${fx.parts.length}`);
+    for (const q of fx.parts) assert.ok([q.x, q.y].every(Number.isFinite));
+    if (kind === 'tsunagu') for (let y = 0; y < 7; y++) for (let x = 0; x < 6; x++) assert.equal(fx.tsunaguCell(0, x, y), undefined);
+    else for (let i = 0; i < (TOP + 6) * COLS; i++) assert.equal(fx.naraberuCell(0, i), undefined);
+  }
+});

@@ -35,7 +35,7 @@ test('重いコマを数える: 30fps と、ときどき 120ms・300ms', () => {
   const { sent } = run(list);
   assert.equal(sent.length, 1);
   const s = sent[0];
-  assert.ok(s.fps_avg < 30 && s.fps_avg > 24, String(s.fps_avg)); assert.ok(s.fps_p10 <= s.fps_avg);
+  assert.ok(s.fps_avg < 30 && s.fps_avg > 24, String(s.fps_avg)); assert.equal(s.fps_p10, 30);   /* 遅い方から 1 割のコマの速さ（たまの引っかかりは 1 割に届かない） */
   assert.ok(s.frames_over_100ms >= 14 && s.frames_over_250ms >= 7 && s.frames_over_500ms === 0);
   assert.equal(s.frame_time_max_ms, 300);
 });

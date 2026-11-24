@@ -97,9 +97,10 @@ export function tutorialCfg(cfg, kind, step) {
 export const STORY_TUTORIAL = {
   tsunagu: [
     {
+      // 左はしをすすめるが、出てきた列（2）から動かして置けば合格（どこでもよい。失敗を減らす）
       id: 'place', line: 'stut.place',
       setup(b) { b.grid = emptyGrid(); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
-      goal: (b, ev) => has(ev, 'lock') && b.grid.some((r, y) => y >= 1 && r[0] !== 0),
+      goal: (b, ev) => has(ev, 'lock') && b.grid.some((r, y) => y >= 1 && r.some((c, x) => c !== 0 && x !== 2)),
       demo: [{ act: 'aim', col: 0 }, { act: 'drop' }],
     },
     {
@@ -131,12 +132,6 @@ export const STORY_TUTORIAL = {
       demo: [{ act: 'swap', x: 2, row: 11, grab: 'right' }],
     },
     {
-      id: 'raise', line: 'stut.nraise',
-      setup(b) { fillFromRows(b, ['GBYGBY']); b.cursor = { x: 2, y: BOTTOM - 1 }; b.__tutRc = b.riseCount; },
-      goal: b => b.riseCount - (b.__tutRc ?? 0) >= 2,
-      demo: [{ act: 'raise', frames: 40 }],
-    },
-    {
       // 左の 2 枚（緑と赤）を入れ替えるだけで、赤→黄→青と緑の 3 連鎖が続く階段。
       // 見せる相手つきの課題はどちらの道も最後に置く（盤が 1 枚から 2 枚に変わるのは 1 度だけで、そのまま試合へ）
       id: 'bigchain', line: 'stut.nbigchain', showcase: true,
@@ -145,7 +140,20 @@ export const STORY_TUTORIAL = {
       demo: [{ act: 'swap', x: 0, row: 10, grab: 'right' }],
     },
   ],
+  // せり上げ（りんの 2 話の試合の前に 1 つだけ）。1 話に入れていたとき、Sandbox の来訪者 3 人中 2 人がここで帰り、1 人は 4 回やり直した（2026-11-24）
+  raise: [
+    {
+      id: 'raise', line: 'stut.nraise',
+      setup(b) { fillFromRows(b, ['GBYGBY', 'YPGBYP']); b.cursor = { x: 2, y: BOTTOM - 1 }; b.__tutRc = b.riseCount; },
+      goal: b => b.riseCount - (b.__tutRc ?? 0) >= 1,
+      demo: [{ act: 'raise', frames: 40 }],
+    },
+  ],
 };
+// 課題のまとまり（話の tutorial）→ その盤の派
+export const TUTORIAL_KIND = { tsunagu: 'tsunagu', naraberu: 'naraberu', raise: 'naraberu' };
+// お手本の自動に切りかえる目安: 失敗の回数か、課題を始めてからの遊んだ秒
+export const TUT_HELP = { misses: 2, sec: 14 };
 
 // 物語の課題の盤: 勝手にせり上がらず、つなぐ派の組はゆっくり落ちる（手本を見てから動かせるように）
 export function storyTutorialCfg(cfg, step) {
