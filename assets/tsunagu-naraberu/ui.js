@@ -1,10 +1,10 @@
 // 画面ごとの中身を組み立てる（DOM だけ。ゲームの中身は知らない）。
-import { CHARACTERS, CHAR } from './characters.js';
+import { CHARACTERS, CHAR, spritePath } from './characters.js';
 import { t, getLang, LANGS, LANG_NAMES } from './i18n.js';
 import { ICONS } from './icons.js';
 
 const BASE = new URL('./', import.meta.url).href;
-const img = (id, name) => `${BASE}chara/${id}/${name}.webp`;
+const img = (id, name) => BASE + spritePath(id, name);
 const faction = f => t(`faction.${f}`);
 // どんな遊びかを一目で伝える一言（サイトの日本語版だけ。英語は空で出さない）
 const like = f => { const s = t(`like.${f}`); return s ? `<i>${s}</i>` : ''; };
@@ -16,8 +16,9 @@ export function renderTitleCast(el) {
 }
 
 // キャラ選択のカード。random=true なら「おまかせ」も出す
-export function renderCards(el, { player, selected, random = false, showRandom = false }) {
-  const cards = CHARACTERS.map(c => `
+export function renderCards(el, { player, selected, random = false, showRandom = false, list = CHARACTERS }) {
+  el.classList.toggle('six', list.length > 4);
+  const cards = list.map(c => `
     <button class="ccard${!random && selected === c.id ? ' sel' : ''}" data-set="char:${player}:${c.id}" style="--cc:${c.color.main}" title="${esc(t('card.title', { name: c.name, faction: faction(c.faction), trait: c.trait }))}" type="button">
       <img src="${img(c.id, 'select')}" alt=""><b>${esc(c.name)}</b><small>${faction(c.faction)}</small>${like(c.faction)}
     </button>`).join('');
@@ -29,14 +30,14 @@ export function renderCards(el, { player, selected, random = false, showRandom =
 }
 
 const pct = (w, l) => (w + l ? `${Math.round((w / (w + l)) * 100)}%` : '―');
-export function renderRecords(el, rec, levels) {
+export function renderRecords(el, rec, levels, list = CHARACTERS) {
   const lv = levels.map(name => {
     const r = rec.cpu[name] || { win: 0, lose: 0, draw: 0 };
     return `<tr><th>${esc(t(`level.${name}`))}</th><td class="num">${t('rec.win', { n: r.win })}</td><td class="num">${t('rec.lose', { n: r.lose })}</td><td class="num">${pct(r.win, r.lose)}</td></tr>`;
   }).join('');
-  const ch = CHARACTERS.map(c => {
+  const ch = list.map(c => {
     const r = rec.chars[c.id] || { win: 0, lose: 0, plays: 0 };
-    return `<tr><th style="color:${c.color.main}">${esc(c.name)}</th><td class="num">${t('rec.times', { n: r.plays })}</td><td class="num">${t('rec.wl', { w: r.win, l: r.lose })}</td><td class="num">${pct(r.win, r.lose)}</td></tr>`;
+    return `<tr><th style="color:${c.color.main}">${esc(list.some(o => o !== c && o.name === c.name) ? t('rec.nameFaction', { name: c.name, faction: faction(c.faction) }) : c.name)}</th><td class="num">${t('rec.times', { n: r.plays })}</td><td class="num">${t('rec.wl', { w: r.win, l: r.lose })}</td><td class="num">${pct(r.win, r.lose)}</td></tr>`;
   }).join('');
   el.innerHTML = `
     <div class="rbig"><div>${t('rec.plays')}<b>${rec.plays}</b></div><div>${t('rec.bestChain')}<b>${rec.bestChain}</b></div><div>${t('rec.bestAttack')}<b>${rec.bestAttack}</b></div></div>
@@ -64,7 +65,7 @@ const HERO = { hinata: { route: 'hinata', kind: 'tsunagu' }, rin: { route: 'rin'
 export function renderHeroPick(el, info, next = null) {
   el.innerHTML = Object.entries(HERO).map(([id, h]) => {
     const c = CHAR[id], r = info[h.route] || {};
-    const prog = r.done ? t('pick.done') : r.started ? t('pick.cont', { n: r.n }) : t('pick.new');
+    const prog = r.done ? t('pick.done') : r.started ? (r.n === null ? t('pick.contFinale') : t('pick.cont', { n: r.n })) : t('pick.new');
     return `<button class="herocard ${h.kind === 'tsunagu' ? 't' : 'n'}${id === next ? ' next' : ''}" data-hero="${id}" type="button" style="--cc:${c.color.main}">
       <img src="${img(id, 'select')}" alt=""><b>${esc(c.name)}</b><small>${faction(h.kind)}</small>
       <span class="rule">${t(`pick.rule.${h.kind}`)}</span><span class="prog">${prog}</span></button>`;

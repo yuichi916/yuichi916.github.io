@@ -1,7 +1,8 @@
 // 物語モード: 主人公ごとの道すじ（ひなた＝つなぐ派／りん＝ならべる派）の話のデータと、進みの読み書き。DOM は使わない。
 // 会話の文は辞書（text-*.js の story.<話>.<場面>.<番号>）。Line = { who: キャラ, expr: 表情, key: 辞書のキー }
-// 各道すじは 3 話（1 話目に遊び方）→ 終章（ユイと 2 戦。M2c）。設計: docs/superpowers/specs/2026-11-23-tsunarabe-hero-controller-mouse-design.md
+// 各道すじは 3 話（1 話目に遊び方）→ 終章（ユイと 2 戦）→ 結末。設計: docs/superpowers/specs/2026-11-23-tsunarabe-hero-controller-mouse-design.md
 import { GARBAGE } from './tsunagu.js';
+import { TOP, COLS as NCOLS } from './naraberu.js';
 import { CFG, cpuAtkOf } from './config.js';
 
 const line = (who, expr, key) => ({ who, expr, key });
@@ -98,18 +99,19 @@ export const STORY = {
 // 会話に出る 5 人（ユイは終章から）
 export const SPEAKERS = ['hinata', 'rin', 'momo', 'suzu', 'yui'];
 
-// 終章: ユイと 2 戦（2 戦目の途中で一度だけ「本気」）。もう一人の主人公も会話に出る。
-// M2b では文とデータだけ。遊べるようにするのは M2c（ユイの絵と声・3 人目の立ち絵・結末の出し分け）
+// 終章: ユイと 2 戦（2 戦目の途中で一度だけ「本気」: CPU の段と攻撃が honkiLevel・honkiAtk に上がる）。もう一人の主人公も会話に出る
 export const FINALE = {
   hinata: [
     {
-      id: 'hf1', route: 'hinata', hero: 'hinata', heroKind: 'tsunagu', oppKind: 'naraberu',
+      id: 'hf1', route: 'hinata', hero: 'hinata', opp: 'yuiN', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'やさしい', atk: 1,
+      help: { rescue: 2, clearCells: 1.2 }, tipsKey: 'tip.story.hf1',
       intro: lines('hf1', 'intro', [['rin', 'normal'], ['hinata', 'attack'], ['yui', 'happy'], ['hinata', 'ouch']]),
       preMatch: lines('hf1', 'pre', [['yui', 'attack'], ['hinata', 'attack']]),
       outroWin: lines('hf1', 'win', [['yui', 'happy'], ['rin', 'normal'], ['yui', 'attack']]),
     },
     {
-      id: 'hf2', route: 'hinata', hero: 'hinata', heroKind: 'tsunagu', oppKind: 'tsunagu',
+      id: 'hf2', route: 'hinata', hero: 'hinata', opp: 'yuiT', heroKind: 'tsunagu', oppKind: 'tsunagu', level: 'やさしい', atk: 1, honkiLevel: 'ふつう', honkiAtk: 1,
+      help: { rescue: 2, clearCells: 1.5 }, tipsKey: 'tip.story.hf2',
       intro: lines('hf2', 'intro', [['hinata', 'attack'], ['yui', 'normal'], ['rin', 'pinch']]),
       preMatch: lines('hf2', 'pre', [['yui', 'attack'], ['hinata', 'attack']]),
       honki: lines('hf2', 'honki', [['yui', 'attack']]),
@@ -118,13 +120,15 @@ export const FINALE = {
   ],
   rin: [
     {
-      id: 'rf1', route: 'rin', hero: 'rin', heroKind: 'naraberu', oppKind: 'tsunagu',
+      id: 'rf1', route: 'rin', hero: 'rin', opp: 'yuiT', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'やさしい', atk: 1,
+      help: { rescue: 2, clearCells: 1.5 }, tipsKey: 'tip.story.rf1',
       intro: lines('rf1', 'intro', [['rin', 'normal'], ['hinata', 'attack'], ['yui', 'happy'], ['rin', 'pinch']]),
       preMatch: lines('rf1', 'pre', [['yui', 'attack'], ['rin', 'attack']]),
       outroWin: lines('rf1', 'win', [['yui', 'happy'], ['hinata', 'attack'], ['yui', 'attack']]),
     },
     {
-      id: 'rf2', route: 'rin', hero: 'rin', heroKind: 'naraberu', oppKind: 'naraberu',
+      id: 'rf2', route: 'rin', hero: 'rin', opp: 'yuiN', heroKind: 'naraberu', oppKind: 'naraberu', level: 'やさしい', atk: 1, honkiLevel: 'ふつう', honkiAtk: 1,
+      help: { rescue: 2, clearCells: 1.5 }, tipsKey: 'tip.story.rf2',
       intro: lines('rf2', 'intro', [['rin', 'normal'], ['yui', 'normal'], ['hinata', 'pinch']]),
       preMatch: lines('rf2', 'pre', [['yui', 'attack'], ['rin', 'attack']]),
       honki: lines('rf2', 'honki', [['yui', 'attack']]),
@@ -145,15 +149,21 @@ export const ENDINGS = {
 
 export const STORY_KEY = 'tn-story-v2';
 const OLD_KEY = 'tn-story-v1';
-const ALL = ROUTES.flatMap(r => STORY[r]);
-const IDS = Object.fromEntries(ROUTES.map(r => [r, STORY[r].map(s => s.id)]));
+// 道すじの話の並び: 3 話 → 終章 2 戦
+export const stagesOf = route => [...STORY[route], ...FINALE[route]];
+const ALL = ROUTES.flatMap(stagesOf);
+const IDS = Object.fromEntries(ROUTES.map(r => [r, stagesOf(r).map(s => s.id)]));
+const FINALE_IDS = new Set(ROUTES.flatMap(r => FINALE[r].map(s => s.id)));
+export const isFinale = id => FINALE_IDS.has(id);
+// 何話目か（1〜3）。終章は null
+export const chapterNo = id => { const st = stageById(id); return st && !isFinale(id) ? IDS[st.route].indexOf(id) + 1 : null; };
 
 export const stageById = id => ALL.find(s => s.id === id) || null;
 export const routeOf = id => (stageById(id) ? stageById(id).route : null);
 export const nextStageId = (route, id) => IDS[route][IDS[route].indexOf(id) + 1] ?? null;
 
 const freshRoute = route => ({ current: IDS[route][0], cleared: [], losses: {}, skipped: [], done: false, strong: false });
-const fresh = () => ({ v: 2, last: null, routes: Object.fromEntries(ROUTES.map(r => [r, freshRoute(r)])) });
+const fresh = () => ({ v: 2, last: null, seenTrue: false, routes: Object.fromEntries(ROUTES.map(r => [r, freshRoute(r)])) });
 
 // 道すじ 1 つ分の保存を確かめて直す（知らない話・壊れた値は捨てる）
 function cleanRoute(route, o) {
@@ -161,7 +171,11 @@ function cleanRoute(route, o) {
   const ids = a => (Array.isArray(a) ? [...new Set(a.filter(id => IDS[route].includes(id)))] : []);
   const losses = {};
   if (o.losses && typeof o.losses === 'object') for (const id of IDS[route]) if (Number.isFinite(o.losses[id]) && o.losses[id] >= 1) losses[id] = Math.floor(o.losses[id]);
-  return { current: o.current, cleared: ids(o.cleared), losses, skipped: ids(o.skipped), done: o.done === true, strong: o.strong === true };
+  const cleared = ids(o.cleared), skipped = ids(o.skipped), last = IDS[route][IDS[route].length - 1];
+  const done = o.done === true && (cleared.includes(last) || skipped.includes(last));
+  // 終章が無かったころに 3 話で終えていた人は、終章 1 から
+  const current = o.done === true && !done ? FINALE[route][0].id : o.current;
+  return { current, cleared, losses, skipped, done, strong: o.strong === true };
 }
 
 const parse = (store, key) => { try { return JSON.parse(store.getItem(key) || 'null'); } catch { return null; } };
@@ -189,7 +203,7 @@ export function loadStory(store) {
       if (!c) return fresh();
       routes[r] = c;
     }
-    return { v: 2, last: ROUTES.includes(o.last) ? o.last : null, routes };
+    return { v: 2, last: ROUTES.includes(o.last) ? o.last : null, seenTrue: o.seenTrue === true, routes };
   }
   if (o) return fresh();
   return fromV1(parse(store, OLD_KEY)) || fresh();
@@ -207,7 +221,7 @@ export function startStage(p, route, id) { return withRoute(p, route, r => ({ ..
 // 1 話を、助けられず・負けずに、この秒数かからず勝った人は「うまい人」（人の代わりでは ふつうの人以上の 9 割強、はじめての人の 3% 未満）
 export const FAST_WIN_SEC = 45;
 
-// 勝ち → 次の話へ（3 話目なら done）。負け → 負けの回数（うまい人の印は消える）。引き分けは数えない（もう一回）
+// 勝ち → 次の話へ（終章 2 戦目なら done）。負け → 負けの回数（うまい人の印は消える）。引き分けは数えない（もう一回）
 // info: { sec: 試合の秒, rescued: 使った助けの回数 }
 export function recordStage(p, route, id, result, info = {}) {
   if (result === 'win') {
@@ -237,6 +251,26 @@ export function helpFor(p, route, id) {
   return stageHelp(off ? { ...st, help: null } : st, assistFor(p, route, id));
 }
 export const canSkip = (p, route, id) => (p.routes[route].losses[id] || 0) >= 2;
+
+// 結末: 片方の道すじだけ終えた → その道すじの結末、両方を終えた 1 回目 → 本当の結末、そのあとは無し
+export function endingFor(p, route) {
+  if (!ROUTES.every(r => p.routes[r].done)) return route;
+  return p.seenTrue ? 'none' : 'true';
+}
+export const markTrueSeen = p => ({ ...p, seenTrue: true });
+// 両方の道すじを終えると、ユイが使える
+export const yuiUnlocked = p => ROUTES.every(r => p.routes[r].done);
+
+// 終章 2 戦目の「本気」: 20 秒より後で、90 秒たつか、ユイ（2 人目）の盤が危なくなったとき（1 試合に一度だけ。呼ぶ側が数える）
+export const HONKI = { minSec: 20, atSec: 90, holdSec: 2 };
+export function honkiDue(match) {
+  const sec = match.frame / 60, b = match.players[1].board;
+  if (sec < HONKI.minSec) return false;
+  if (sec >= HONKI.atSec) return true;
+  if (match.players[1].kind === 'tsunagu') return b.grid.slice(1, 4).some(row => row.some(c => c !== 0));
+  for (let i = TOP * NCOLS; i < (TOP + 2) * NCOLS; i++) if (b.C[i] !== 0) return true;
+  return false;
+}
 
 // 広告の解禁: どちらかの道すじの 1 話を勝ち終えている
 export const firstStageCleared = p => ROUTES.some(r => p.routes[r].cleared.includes(IDS[r][0]));

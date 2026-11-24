@@ -1,10 +1,10 @@
 // 物語の会話の画面。createScene は DOM を使わない進み（テスト用にも）、playScene は画面に出して終わるまで待つ。
 // 会話は 1 場面 2〜4 行。クリック・タップ・Enter・Space で次、「とばす」でその場面を終える。話し手の立ち絵を明るく、他を暗く。
 import { t } from './i18n.js';
-import { CHAR } from './characters.js';
+import { CHAR, spritePath } from './characters.js';
 
 const BASE = new URL('./', import.meta.url).href;
-const sprite = (id, expr) => `${BASE}chara/${id}/${expr}.webp`;
+const sprite = (id, expr) => BASE + spritePath(id, expr);
 
 export function createScene(lines) {
   let i = 0, done = !lines || lines.length === 0;
@@ -20,6 +20,13 @@ export function createScene(lines) {
     get done() { return done; },
     get index() { return i; },
   };
+}
+
+// 右の立ち絵: 左（主人公）以外で、その行までに最後に話した人。まだいなければ、これから最初に話す人。だれもいなければ、いつもの相手（fallback）
+export function rightSpeaker(lines, i, left, fallback) {
+  for (let k = i; k >= 0; k--) if (lines[k].who !== left) return lines[k].who;
+  for (let k = i + 1; k < lines.length; k++) if (lines[k].who !== left) return lines[k].who;
+  return fallback;
 }
 
 // 次へ・とばすの約束（クリック・キー・コントローラーで同じ）。終わったあとは何もしない
@@ -47,12 +54,18 @@ export function playScene(root, lines, { left, right, onLine, bind, onKey: onKey
       const line = s.current();
       if (!line) return;
       const onLeft = line.who === left;
-      for (const [img, id] of [[imgL, left], [imgR, right]]) {
+      for (const [img, id] of [[imgL, left], [imgR, rightSpeaker(lines, s.index, left, right)]]) {
         if (!id) { img.hidden = true; continue; }
         img.hidden = false;
-        const speaking = line.who === id;
+        const speaking = line.who === id, swap = img.dataset.id !== id;
+        if (swap) {   // 人が入れ替わるときは、次の絵が読めるまで前の人の絵を見せない
+          img.style.visibility = 'hidden';
+          img.onload = () => { img.style.visibility = ''; };
+          img.onerror = () => { img.style.visibility = ''; };
+        }
         if (speaking) img.src = sprite(id, line.expr);
-        else if (!img.dataset.id || img.dataset.id !== id) img.src = sprite(id, 'normal');
+        else if (swap) img.src = sprite(id, 'normal');
+        if (img.complete && img.naturalWidth) img.style.visibility = '';
         img.dataset.id = id;
         img.classList.toggle('dim', !speaking);
       }
@@ -87,6 +100,7 @@ export function playScene(root, lines, { left, right, onLine, bind, onKey: onKey
     root.addEventListener('click', onClick);
     addEventListener('keydown', onKey, true);
     imgL.dataset.id = ''; imgR.dataset.id = '';
+    for (const l of lines) { const im = new Image(); im.src = sprite(l.who, l.expr); }   // この場面の絵を先に読む
     render();
     if (bind) bind({ next, skip: () => ctl.skip() });
   });

@@ -1,6 +1,6 @@
 // 設定の読み書き。localStorage が使えない環境でも既定値で動く。
 // 保存先 tn-settings-v2。古い tn-settings（kinds 形式）は読み替える。
-import { CHAR, CHARACTERS } from './characters.js';
+import { SELECTABLE, CHARACTERS } from './characters.js';
 import { LEVELS } from './config.js';
 
 export const KEY_V2 = 'tn-settings-v2';
@@ -63,7 +63,7 @@ const num = v => typeof v === 'number' && Number.isFinite(v);
 
 // 型は合っていても使えない値（知らない段・遊び方、範囲外の数、文字でないキー）を既定値・範囲内に直す
 function fixChars(s) {
-  s.chars = [0, 1].map(i => (CHAR[s.chars[i]] ? s.chars[i] : DEFAULTS.chars[i]));
+  s.chars = [0, 1].map(i => (SELECTABLE.has(s.chars[i]) ? s.chars[i] : DEFAULTS.chars[i]));
   if (!LEVELS[s.level]) s.level = DEFAULTS.level;
   if (!['cpu', '2p', 'practice'].includes(s.mode)) s.mode = DEFAULTS.mode;
   s.handicap = [0, 1].map(i => (num(s.handicap[i]) ? clamp(Math.round(s.handicap[i]), -2, 2) : 0));
