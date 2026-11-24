@@ -474,3 +474,43 @@ test('消えている最中も、せり上げボタンでせり上がる（消�
   assert.ok(b.riseCount >= 1, '消えている最中でもせり上がる');
   assert.ok(clearingRow(BOTTOM - 1 - b.riseCount), '消えているパネルも一緒に上がる');
 });
+
+// 手動せり上げで自滅しない（2026-11-24、Sandbox の実データ: 0.8 秒押し続けると天井に着き、約 5 秒で負けていた）
+const heightOf = b => { for (let y = 0; y <= BOTTOM; y++) for (let x = 0; x < 6; x++) if (b.C[y * 6 + x]) return BOTTOM - y + 1; return 0; };
+const RISE4 = ['GBYGBY', 'YPGBYP', 'GBYGBY', 'YPGBYP'];
+// せり上がった段が偶然そろって消えると高さが測れないので、上がってきた段はすぐ、そろわない並びに置きかえる
+function raiseRun(b, frames, held) {
+  for (let k = 0; k < frames; k++) {
+    const rc = b.riseCount;
+    b.step(inp({ bHeld: held(k) }));
+    if (b.riseCount > rc) RISE4[b.riseCount % 2 ? 0 : 1].split('').forEach((ch, x) => { b.C[BOTTOM * 6 + x] = { G: 2, B: 3, Y: 4, P: 5 }[ch]; });
+    const pv = RISE4[b.riseCount % 2 ? 1 : 0].split('').map(ch => ({ G: 2, B: 3, Y: 4, P: 5 }[ch]));
+    pv.forEach((c, x) => { b.preview[x] = c; });
+  }
+}
+
+test('手動せり上げは 1 段 0.2 秒（12 刻み）', () => {
+  const b = board(RISE4, { naraberuRaiseGuardRows: 0 });
+  raiseRun(b, 37, () => true);
+  assert.equal(b.riseCount, 3);
+  assert.equal(CFG.naraberuManualRiseFrames, 12);
+});
+
+test('押しっぱなしのせり上げは、上の 2 段だけ空いた所で止まる。押し直すと 1 段だけ上がる', () => {
+  const b = board(RISE4);
+  raiseRun(b, 60 * 8, () => true);
+  assert.equal(heightOf(b), 10, '8 秒押し続けても 10 段で止まる');
+  assert.equal(b.isDead(), false);
+  raiseRun(b, 1, () => false);
+  raiseRun(b, 120, () => true);
+  assert.equal(heightOf(b), 11, '押し直すと 1 段だけ');
+  raiseRun(b, 1, () => false);
+  raiseRun(b, 120, () => true);
+  assert.equal(heightOf(b), 12, 'もう一度押し直すと、もう 1 段');
+});
+
+test('低い盤では、押しっぱなしで続けて上がる（押し直しはいらない）', () => {
+  const b = board(['GBYGBY']);
+  raiseRun(b, 12 * 5 + 1, () => true);
+  assert.equal(b.riseCount, 5);
+});

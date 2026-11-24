@@ -8,6 +8,7 @@ export const COLS = 6;
 export const GARBAGE = 6;
 const IRS_FRAMES = 36; // 回転の先行入力が効く、出現前の刻み数（0.6秒）
 const MAX_FLOOR_KICKS = 8; // 床で持ち上がる回転の上限（1組あたり）
+const RESCUE_ROWS = 6; // 物語の手助けではじける段（上から。見えている 12 段の半分）
 const DX = [0, 1, 0, -1];
 const DY = [-1, 0, 1, 0];
 
@@ -168,6 +169,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
     pieceId: 0,
     isDead: () => B.phase === 'dead',
     step,
+    rescue,
   };
 
   function spawn(ev) {
@@ -279,6 +281,18 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
     if (!B.piece) return;
     while (!pieceFits(B.grid, B.piece) && B.piece.y > 0) B.piece.y--;
     if (!pieceFits(B.grid, B.piece)) { B.piece = null; B.phase = 'spawn'; }
+  }
+
+  // 物語の手助け（match の helps）: 上半分（隠し行と見えている 6 段）をはじけさせ、次の組から続ける。返り値: 消えたつぶ [[x, y, 色]...]（隠し行は除く）
+  function rescue() {
+    const cells = [];
+    for (let y = 0; y <= RESCUE_ROWS; y++) for (let x = 0; x < COLS; x++) {
+      if (B.grid[y][x] && y > 0) cells.push([x, y, B.grid[y][x]]);
+      B.grid[y][x] = 0;
+    }
+    B.piece = null; B.phase = 'spawn'; B.popping = null; B.poppingGarbage = null;
+    endLinger();
+    return cells;
   }
 
   // 猶予が過ぎた: 連鎖は終わり（次にそろったら 1 連鎖から）
