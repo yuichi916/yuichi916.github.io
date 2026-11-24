@@ -250,9 +250,11 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
       return;
     }
     if (!fromLock && B.piece) {
-      // 連鎖の最後の段が終わった。組を操作中なら、猶予のうちに置いてそろえば続き
+      // 連鎖の最後の段が終わった。組を操作中なら、猶予のうちに置いてそろえば続き。
+      // おじゃまは今までどおり連鎖が終わったときに降る（組が空中でも。重なれば組を上へずらす）
       B.lingerUntil = B.frame + lingerFrames(B.chain, cfg);
       B.phase = 'fall';
+      landGarbage(ev);
       return;
     }
     // 連鎖が終わった（組を置いて何も消えなかった・操作中の組がない）: おじゃまの着弾
@@ -268,15 +270,17 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
     spawn(ev);
   }
 
-  // 猶予が過ぎた（組は空中）: 連鎖は終わり。おじゃまはいま着地する（組と重なったら、組を上へずらす）
-  function endLinger(ev) {
-    B.chain = 0; B.lingerUntil = 0;
+  // 組が空中のときのおじゃまの着地（組と重なったら、組を上へずらす）
+  function landGarbage(ev) {
     const n = takeGarbage();
     if (n > 0) {
       ev.push({ type: 'garbage', n: dropGarbage(n) });
       while (B.piece && !pieceFits(B.grid, B.piece) && B.piece.y > 0) B.piece = { ...B.piece, y: B.piece.y - 1 };
     }
   }
+
+  // 猶予が過ぎた: 連鎖は終わり（次にそろったら 1 連鎖から）
+  function endLinger() { B.chain = 0; B.lingerUntil = 0; }
 
   function dropGarbage(n) {
     const per = Math.floor(n / COLS);
@@ -318,7 +322,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
       } else if (!B.piece) spawn(ev);   // 出口が空くのを待っていた組
     } else if (B.phase === 'garbage') {
       if (--B.timer <= 0) { B.phase = 'spawn'; spawn(ev); }
-    } else if (B.phase === 'fall' && B.chain > 0 && B.frame > B.lingerUntil) endLinger(ev);
+    } else if (B.phase === 'fall' && B.chain > 0 && B.frame > B.lingerUntil) endLinger();
     if (B.phase === 'dead') return ev;
     // 組の操作（この刻みに出た組は動かさない）
     if (B.piece && B.piece === had) {

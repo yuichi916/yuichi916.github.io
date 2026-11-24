@@ -332,13 +332,17 @@ test('アクティブ連鎖: 猶予を過ぎてからそろえると 1 連鎖か
   assert.deepEqual(pops(ev).slice(0, 2), [1, 1]);
 });
 
-test('アクティブ連鎖: おじゃまは連鎖の最中と猶予の間は降らず、猶予が過ぎると（組が空中でも）降る', () => {
+test('アクティブ連鎖: おじゃまは連鎖の最中は降らず、連鎖が終わったとき（組が空中でも）降る', () => {
   let given = false;
   const b = chainBoard(ROWS_AC, NEXT_AC, () => (given ? 0 : ((given = true), 6)));
-  const during = [...b.step(inp({ up: true })), ...untilCalm(b), ...runT(b, 40)];
-  assert.equal(during.filter(e => e.type === 'garbage').length, 0, '連鎖と猶予の間は降らない');
-  const after = runT(b, 20);
-  assert.equal(after.filter(e => e.type === 'garbage').length, 1, '猶予が過ぎたら降る');
+  const first = b.step(inp({ up: true }));
+  const during = [];
+  for (let i = 0; i < 60 && b.phase === 'pop'; i++) {
+    const ev = b.step(inp({}));
+    if (b.phase === 'pop') during.push(...ev); else { during.length = 0; during.push(...ev); break; }
+  }
+  assert.equal(first.filter(e => e.type === 'garbage').length, 0, '連鎖の最中は降らない');
+  assert.equal(during.filter(e => e.type === 'garbage').length, 1, '連鎖が終わった刻みに降る');
   assert.ok(b.piece, '組は空中のまま');
 });
 
