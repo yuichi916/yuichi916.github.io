@@ -117,5 +117,5 @@ def export(cid):
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
-    for cid in (["hinata", "momo", "rin", "suzu"] if which == "all" else [which]):
+    for cid in (["hinata", "momo", "rin", "suzu", "yui"] if which == "all" else [which]):
         export(cid)
