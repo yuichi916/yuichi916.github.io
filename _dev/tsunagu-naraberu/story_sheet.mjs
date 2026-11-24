@@ -30,7 +30,7 @@ export function buildSheet({ STORY, FINALE, ENDINGS, JA, EN }) {
     '',
     '直すときは「h3.pre.1 を〜に」のように番号で言ってください。この表は `node _dev/tsunagu-naraberu/story_sheet.mjs` で、ゲームの中の文（text-ja.js・text-en.js）から作っています。',
     '',
-    '1 つの道すじ = 3 話 → 終章（ユイと 2 戦）→ 結末。どちらの道すじから遊んでも話が通じるように書いています。終章と結末は、ユイの絵と声ができてから遊べるようになります（M2c）。',
+    '1 つの道すじ = 3 話 → 終章（ユイと 2 戦）→ 結末。どちらの道すじから遊んでも話が通じるように書いています。終章と結末は実装済みで、ユイの絵が入ったら公開します（ユイの声は台本が決まってから）。',
     '',
   ];
   for (const r of Object.keys(ROUTE)) {
