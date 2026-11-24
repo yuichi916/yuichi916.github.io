@@ -7,6 +7,8 @@ const SPAWN_COL = 2;   // 組が出てくる列
 const HOVER_ROW = 6;   // 手が動く高さ（盤の中ほど）
 const LEAD = 0.35, TAIL = 0.9;
 const DUR = { move: 1.0, key: 0.45, click: 0.5, flick: 0.55, drag: 1.1 };
+// タッチのせり上げは画面の下の「押してる間 せり上げ」ボタン（盤の外）。手本の指と丸はそのボタンの真ん中に置く
+const RAISE_BTN = '#raiseBtn, #padN .wide';
 
 const ICON = {
   mouse: '<svg viewBox="0 0 24 24" width="36" height="36" aria-hidden="true"><path d="M5 2.5l14.5 8.3-6.2 1.6-3.6 6.8z" fill="#fff" stroke="#140f26" stroke-width="1.7" stroke-linejoin="round"/></svg>',
@@ -37,7 +39,7 @@ function build(demo, device, padLabel) {
     } else if (d.act === 'raise') {
       const dur = Math.max(0.9, (d.frames || 40) / 60);
       if (keyLike) segs.push({ kind: 'key', glyph: btn('G', 'RT'), col: 2.5, row: 12, dur });
-      else segs.push({ kind: 'hold', icon: device === 'touch' ? 'touch' : 'mouseR', col: 2.5, row: device === 'touch' ? 13.3 : 12.4, dur });
+      else segs.push({ kind: 'hold', icon: device === 'touch' ? 'touch' : 'mouseR', col: 2.5, row: device === 'touch' ? 13.3 : 12.4, dur, el: device === 'touch' ? RAISE_BTN : null });
     }
   }
   return segs.map(s => ({ ...s, dur: s.dur ?? DUR[s.kind] }));
@@ -56,7 +58,7 @@ function poseAt(segs, u) {
         const m = k < 0.2 ? 0 : k > 0.85 ? 1 : ease((k - 0.2) / 0.65);
         return { col: s.from + (s.to - s.from) * m, row: s.row, press: k < 0.12 ? k / 0.12 : k > 0.9 ? (1 - k) / 0.1 : 1, ring: true, ringCol: s.from };
       }
-      if (s.kind === 'hold') return { col: s.col, row: s.row, press: 1, ring: true, icon: s.icon };
+      if (s.kind === 'hold') return { col: s.col, row: s.row, press: 1, ring: true, icon: s.icon, el: s.el };
       return { col: s.col, row: s.row ?? HOVER_ROW, press: Math.sin(Math.PI * k), ring: true };
     }
     t += s.dur;
@@ -66,6 +68,13 @@ function poseAt(segs, u) {
   return { col, row: last && last.kind === 'flick' ? HOVER_ROW + 2.5 : (last && last.row) || HOVER_ROW, press: 0, glyph: last && last.glyph, icon: last && last.icon };
 }
 const ease = k => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+
+function elCenter(sel) {
+  const e = [...document.querySelectorAll(sel)].find(x => x.offsetParent);
+  if (!e) return null;
+  const b = e.getBoundingClientRect();
+  return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+}
 
 export function createHand(el) {
   el.innerHTML = '<div class="hand-ring"></div><div class="hand-icon"></div>';
@@ -79,7 +88,9 @@ export function createHand(el) {
     const pose = poseAt(segs, Math.min(u, total));
     const fade = u > total ? 1 - (u - total) / (TAIL * 0.6) : Math.min(1, (u + LEAD) / LEAD);
     el.style.opacity = String(Math.max(0, fade));
-    const p = where(pose.col, pose.row);
+    // 盤の外のボタンを指すときは、見えているそのボタンの真ん中（無ければ盤の座標）
+    const at = pose.el ? elCenter(pose.el) : null;
+    const p = at || where(pose.col, pose.row);
     if (!p) return;
     const sc = 1 - 0.16 * (pose.press || 0);
     if (device === 'key' || device === 'pad') {
@@ -95,7 +106,7 @@ export function createHand(el) {
       const off = name === 'touch' ? '-35%, -10%' : name === 'mouseR' ? '-50%, -30%' : '-12%, -8%';
       icon.style.transform = `translate(${p.x}px, ${p.y}px) translate(${off}) scale(${sc})`;
     }
-    const r = where(pose.ringCol ?? pose.col, pose.row);
+    const r = at || where(pose.ringCol ?? pose.col, pose.row);
     ring.style.opacity = pose.ring || device === 'key' || device === 'pad' ? String(0.35 + 0.65 * (pose.press || 0)) : '0';
     if (r) ring.style.transform = `translate(${r.x}px, ${r.y}px) translate(-50%, -50%) scale(${0.7 + 0.5 * (pose.press || 0)})`;
   }

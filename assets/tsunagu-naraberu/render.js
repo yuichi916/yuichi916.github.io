@@ -841,7 +841,6 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       ctx.restore();
     }
     ctx.restore();
-    if (charas && charas.drawOverlay) charas.drawOverlay(ctx, W, H, now);
   }
 
   return { draw, onEvents, slideIn, setCalm(v) { CALM = !!v; }, get layout() { return layout; } };

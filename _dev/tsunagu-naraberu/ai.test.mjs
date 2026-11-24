@@ -196,3 +196,22 @@ test('つなぐ派AI: 計画が一度失敗しても、次の刻みで計画し�
   b.next = saved;
   assert.doesNotThrow(() => { for (let i = 0; i < 60; i++) ai.next(b, 0); });
 });
+
+test('つなぐ派AI: 連鎖の最中も組を動かす（アクティブ連鎖。落ち着いたあとの盤で置き場所を決める）', () => {
+  const b = createTsunagu({ cfg: CFG, seed: 1, takeGarbage: () => 0 });
+  b.step(NONE);
+  b.grid = emptyGrid();
+  for (let x = 0; x < 3; x++) b.grid[12][x] = 1;
+  b.piece = { x: 3, y: 1, rot: 0, a: 1, b: 2 };
+  b.step({ ...NONE, up: true });            // R が 4 つ消え始め、次の組が出る
+  assert.equal(b.phase, 'pop');
+  assert.ok(b.piece);
+  const ai = createTsunaguAI('おに', CFG, {});
+  let acted = false;
+  for (let i = 0; i < 40 && b.phase === 'pop'; i++) {
+    const inp = ai.next(b, 0);
+    if (Object.values(inp).some(Boolean)) acted = true;
+    b.step(inp);
+  }
+  assert.ok(acted, '連鎖の最中に何か操作する');
+});

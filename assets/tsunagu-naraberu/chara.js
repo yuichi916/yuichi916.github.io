@@ -1,5 +1,5 @@
 // 盤の横のキャラ: 女の子の立ち絵（表情7種）と、足元の相棒マスコット（ぷにまる／カクたん）。
-// ゲームの出来事（連鎖・おじゃま・ピンチ・勝ち負け）で表情と動きが変わり、吹き出しでしゃべる。4連鎖以上でカットイン。
+// ゲームの出来事（連鎖・おじゃま・ピンチ・勝ち負け）で表情と動きが変わり、吹き出しでしゃべる。4連鎖以上は星と「すごい」顔（盤の上を横切るカットインは、連鎖中の操作の邪魔になるのでやめた：2026-11-24）。
 // 見た目だけで、ゲームの中身は変えない。キャラ定義は characters.js。
 import { CHAR, EXPRESSIONS, spritePath } from './characters.js';
 import { t } from './i18n.js';
@@ -23,7 +23,7 @@ const cache = new Map();
 export function loadCharacter(id) {
   if (cache.has(id)) return cache.get(id).ready;
   const imgs = {};
-  const names = [...EXPRESSIONS, 'select', 'cutin'];
+  const names = [...EXPRESSIONS, 'select'];
   const ready = Promise.all(names.map(n => new Promise(res => {
     const im = new Image();
     im.onload = () => { imgs[n] = im; res(); };
@@ -38,10 +38,9 @@ export const charImage = (id, name) => (cache.get(id) || { imgs: {} }).imgs[name
 export function createCharas({ onSay, effects = () => 'high' } = {}) {
   let ids = [null, null];
   const st = [mk(), mk()];
-  const cutins = [];
   let calm = false, dupTag = '2P';
   function mk() { return { mood: 'idle', until: 0, t0: 0, bubble: null, dangerSaid: 0, stars: [], expr: 'normal', prev: null, swT: -9 }; }
-  function reset() { st[0] = mk(); st[1] = mk(); cutins.length = 0; }
+  function reset() { st[0] = mk(); st[1] = mk(); }
   function setChars(list) { ids = list.slice(); ids.forEach(id => id && loadCharacter(id)); }
 
   function say(p, key, now, dur = 1.1) {
@@ -65,7 +64,6 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
         set(e.p, e.chain >= 4 ? 'super' : 'happy', now, 1.0, `c${k}`);
         if (e.chain >= 4) {
           for (let i = 0; i < 10; i++) st[e.p].stars.push({ a: Math.random() * 6.28, sp: 0.6 + Math.random() * 0.8, t0: now, r: 0.06 + Math.random() * 0.06 });
-          if (effects() !== 'low') cutins.splice(0, cutins.length, { p: e.p, t0: now, id: ids[e.p], text: (CHAR[ids[e.p]] || { lines: {} }).lines[`c${k}`] || '' });
         }
       }
       if (e.type === 'garbage') {
@@ -252,42 +250,5 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     });
   }
 
-  // カットイン（盤や時計より手前に描く）: 帯が横切り、顔と台詞が流れ込む
-  function drawOverlay(ctx, W, H, now) {
-    for (let i = cutins.length - 1; i >= 0; i--) {
-      const c = cutins[i], u = (now - c.t0) / 0.85;
-      if (u > 1) { cutins.splice(i, 1); continue; }
-      const im = charImage(c.id, 'cutin'), col = (CHAR[c.id] || { color: { main: '#fff', sub: '#fff' } }).color;
-      const ease = u < 0.18 ? u / 0.18 : u > 0.82 ? (1 - u) / 0.18 : 1;
-      const bh = Math.min(H * 0.26, 220) * ease, by = H * 0.42;
-      const dir = c.p === 0 ? 1 : -1;
-      ctx.save();
-      ctx.globalAlpha = 0.92;
-      ctx.fillStyle = 'rgba(10,8,26,.88)'; ctx.fillRect(0, by - bh / 2, W, bh);
-      ctx.beginPath(); ctx.rect(0, by - bh / 2, W, bh); ctx.clip();
-      // 集中線
-      ctx.strokeStyle = col.main; ctx.globalAlpha = 0.45; ctx.lineWidth = 3;
-      for (let k = 0; k < 26; k++) {
-        const yy = by - bh / 2 + ((k * 37 + now * 900 * dir) % bh + bh) % bh;
-        const len = 80 + (k * 53) % 160, xx = ((k * 97 + now * 1600 * dir) % (W + 400) + W + 400) % (W + 400) - 200;
-        ctx.beginPath(); ctx.moveTo(xx, yy); ctx.lineTo(xx + len * dir, yy); ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-      if (im) {
-        const ih = bh * 1.05, iw = im.width * ih / im.height;
-        const slide = (1 - Math.min(1, u / 0.25)) * W * 0.4 * -dir;
-        const ix = (c.p === 0 ? W * 0.08 : W * 0.92 - iw) + slide;
-        ctx.drawImage(im, ix, by - ih / 2, iw, ih);
-      }
-      const fs = Math.round(Math.max(20, bh * 0.22));
-      ctx.font = `900 ${fs}px "M PLUS Rounded 1c",sans-serif`;
-      ctx.textAlign = c.p === 0 ? 'left' : 'right'; ctx.textBaseline = 'middle';
-      const tx = c.p === 0 ? W * 0.5 : W * 0.5;
-      ctx.lineWidth = Math.max(4, fs * 0.16); ctx.strokeStyle = 'rgba(10,8,26,.95)'; ctx.strokeText(c.text, tx, by);
-      ctx.fillStyle = col.sub === '#fff1d6' ? '#fff3a8' : '#fff'; ctx.fillText(c.text, tx, by);
-      ctx.restore();
-    }
-  }
-
-  return { reset, setChars, start, say, onEvents, finish, draw, drawOverlay, setCalm(v) { calm = !!v; }, get ids() { return ids.slice(); } };
+  return { reset, setChars, start, say, onEvents, finish, draw, setCalm(v) { calm = !!v; }, get ids() { return ids.slice(); } };
 }

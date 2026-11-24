@@ -163,16 +163,28 @@ test('床で回し続けても、組はいつまでも着地を引き延ばせ�
   assert.ok(locked, '20秒回し続けても着地しない');
 });
 
-test('先行入力（IRS）: 出現の0.8秒以上前（長い連鎖の最初）に押した回転はかからない', () => {
+test('アクティブ連鎖: 連鎖の最中は次の組がもう出ているので、押した回転はその組にかかる', () => {
   const b = freshBoard();
   b.grid = gridOf(['G.....', 'RG....', 'RG....', 'RRG...']);
   b.piece = { x: 5, y: 1, rot: 0, a: 3, b: 4 };
-  b.step(inp({ up: true }));        // 置く → 2連鎖が始まる
-  b.step(inp({ b: true }));         // 連鎖の最初に右回転
-  let spawned = false, frames = 0;
-  for (; frames < 300 && !spawned; frames++) { b.step(inp({})); spawned = b.phase === 'fall'; }
-  assert.ok(spawned && frames >= 48, `${frames}刻みで出現`);
-  assert.equal(b.piece.rot, 0);
+  b.step(inp({ up: true }));        // 置く → 2連鎖が始まり、次の組が出る
+  assert.equal(b.phase, 'pop');
+  b.step(inp({ b: true }));         // 連鎖の最中に右回転
+  assert.equal(b.piece.rot, 1);
+});
+
+test('先行入力（IRS）: おじゃまの着地中（組が出ていない間）に押した回転は、次の組が出た瞬間にかかる', () => {
+  let given = false;
+  const b = freshBoard(1, () => (given ? 0 : ((given = true), 6)));
+  b.grid = gridOf(['......']);
+  b.piece = { x: 0, y: 1, rot: 0, a: 1, b: 2 };
+  b.step(inp({ up: true }));        // 置いて何も消えない → おじゃまが降る
+  assert.equal(b.phase, 'garbage');
+  assert.equal(b.piece, null);
+  b.step(inp({ b: true }));
+  for (let i = 0; i < 60 && !b.piece; i++) b.step(inp({}));
+  assert.ok(b.piece);
+  assert.equal(b.piece.rot, 1);
 });
 
 test('おじゃまの合図の個数は、実際に置けた数（列が埋まっていたら少ない）', () => {
@@ -252,4 +264,158 @@ test('landingOf: 置けない組は null', () => {
   const g = gridOf(['......']);
   for (let y = 0; y < 13; y++) g[y][2] = 2;
   assert.equal(landingOf(g, { x: 2, y: 1, rot: 0, a: 1, b: 1 }), null);
+});
+
+test('アクティブ連鎖の猶予: 0.8 秒から 1 段ごとに 0.1 秒短く、最短 0.2 秒（刻み）', async () => {
+  const { lingerFrames } = await import('../../assets/tsunagu-naraberu/tsunagu.js');
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(c => lingerFrames(c, CFG)), [48, 42, 36, 30, 24, 18, 12, 12, 12]);
+});
+
+// ---- アクティブ連鎖（2026-11-24）: 連鎖の最中も組を操作でき、置いた組でそろえば連鎖の続き ----
+function chainBoard(rows, next, takeGarbage = () => 0) {
+  const b = freshBoard(1, takeGarbage);
+  b.grid = gridOf(rows);
+  b.next = next.map(([a, c]) => ({ a, b: c }));
+  b.piece = { x: 3, y: 1, rot: 0, a: 1, b: 2 };   // 親 R が下、子 G が上
+  return b;
+}
+const runT = (b, n, o = {}) => { const ev = []; for (let i = 0; i < n; i++) ev.push(...b.step(inp(o))); return ev; };
+const untilCalm = b => { const ev = []; for (let i = 0; i < 60 && b.phase === 'pop'; i++) ev.push(...b.step(inp({}))); return ev; };
+// 組を x 列へ動かして、すぐ落とす（回さない）
+function dropAt(b, x) {
+  const ev = [];
+  for (let i = 0; i < 6 && b.piece && b.piece.x !== x; i++) ev.push(...b.step(inp(b.piece.x < x ? { right: true } : { left: true })));
+  ev.push(...b.step(inp({ up: true })));
+  return ev;
+}
+const pops = ev => ev.filter(e => e.type === 'pop').map(e => e.chain);
+// 下の段 R R R . G G、組 R/G を 4 列目に落とすと R が 4 つ消える。次の組は G/G
+const ROWS_AC = ['RRR.GG'];
+const NEXT_AC = [[2, 2], [3, 4], [3, 4]];
+
+test('アクティブ連鎖: 置いて消えると、その刻みで次の組が出て動かせる', () => {
+  const b = chainBoard(ROWS_AC, NEXT_AC);
+  const ev = b.step(inp({ up: true }));
+  assert.deepEqual(pops(ev), [1]);
+  assert.equal(b.phase, 'pop');
+  assert.ok(b.piece, '連鎖の最中にもう次の組が出ている');
+  assert.deepEqual([b.piece.a, b.piece.b], [2, 2]);
+  const x0 = b.piece.x;
+  b.step(inp({ right: true }));
+  assert.equal(b.piece.x, x0 + 1, '連鎖の最中も動かせる');
+});
+
+test('アクティブ連鎖: 連鎖の最中に置いた組でそろえば、連鎖の続き（2 連鎖）', () => {
+  const b = chainBoard(ROWS_AC, NEXT_AC);
+  const ev = [...b.step(inp({ up: true }))];
+  ev.push(...dropAt(b, 4));      // まだ消えている最中に G/G を 5 列目へ
+  ev.push(...runT(b, 90));
+  assert.deepEqual(pops(ev).slice(0, 2), [1, 2]);
+});
+
+test('アクティブ連鎖: 最後の段のあと、猶予のうちに置いてそろえば続き', () => {
+  const b = chainBoard(ROWS_AC, NEXT_AC);
+  const ev = [...b.step(inp({ up: true })), ...untilCalm(b)];
+  assert.notEqual(b.phase, 'pop');
+  ev.push(...dropAt(b, 4));      // 落ち着いてすぐ（猶予 48 刻みのうち）
+  ev.push(...runT(b, 60));
+  assert.deepEqual(pops(ev).slice(0, 2), [1, 2]);
+});
+
+test('アクティブ連鎖: 猶予を過ぎてからそろえると 1 連鎖から', () => {
+  const b = chainBoard(ROWS_AC, NEXT_AC);
+  const ev = [...b.step(inp({ up: true })), ...untilCalm(b)];
+  ev.push(...runT(b, 60));       // 猶予（1 連鎖のあとは 48 刻み）を過ぎる
+  assert.equal(b.chain, 0, '猶予が過ぎたら連鎖は終わり');
+  ev.push(...dropAt(b, 4));
+  ev.push(...runT(b, 60));
+  assert.deepEqual(pops(ev).slice(0, 2), [1, 1]);
+});
+
+test('アクティブ連鎖: おじゃまは連鎖の最中は降らず、連鎖が終わったとき（組が空中でも）降る', () => {
+  let given = false;
+  const b = chainBoard(ROWS_AC, NEXT_AC, () => (given ? 0 : ((given = true), 6)));
+  const first = b.step(inp({ up: true }));
+  const during = [];
+  for (let i = 0; i < 60 && b.phase === 'pop'; i++) {
+    const ev = b.step(inp({}));
+    if (b.phase === 'pop') during.push(...ev); else { during.length = 0; during.push(...ev); break; }
+  }
+  assert.equal(first.filter(e => e.type === 'garbage').length, 0, '連鎖の最中は降らない');
+  assert.equal(during.filter(e => e.type === 'garbage').length, 1, '連鎖が終わった刻みに降る');
+  assert.ok(b.piece, '組は空中のまま');
+});
+
+test('組を置いて何も消えなかったときは、おじゃまが降る（今と同じ）', () => {
+  let given = false;
+  const b = chainBoard(['......'], NEXT_AC, () => (given ? 0 : ((given = true), 6)));
+  const ev = b.step(inp({ up: true }));
+  assert.equal(ev.filter(e => e.type === 'garbage').length, 1);
+  assert.equal(b.phase, 'garbage');
+});
+
+test('アクティブ連鎖: 連鎖の最中は出口がふさがっていても負けにせず、消えたら次の組を出す', () => {
+  // 3 列目: 上 4 マスが R（そろっている）、その下は色ちがいで埋まっている
+  const rows = [];
+  const fill = [2, 3, 4, 5, 2, 3, 4, 5];
+  for (let y = 1; y <= 12; y++) rows.push('..' + (y <= 4 ? 'R' : '.') + '...');
+  const b = chainBoard(['......'], NEXT_AC);
+  b.grid = gridOf(rows);
+  for (let y = 5; y <= 12; y++) b.grid[y][2] = fill[y - 5];
+  b.piece = { x: 0, y: 1, rot: 0, a: 3, b: 4 };
+  b.step(inp({ up: true }));
+  assert.equal(b.phase, 'pop');
+  assert.equal(b.isDead(), false, '出口のつぶは消えている最中なので負けにしない');
+  runT(b, 40);
+  assert.equal(b.isDead(), false);
+  assert.ok(b.piece, '消えたあと次の組が出る');
+});
+
+test('アクティブ連鎖: 同じ種・同じ入力なら同じ結果', () => {
+  const play = () => {
+    const b = createTsunagu({ cfg, seed: 7, takeGarbage: () => 0 });
+    let s = 12345;
+    const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+    for (let i = 0; i < 3000 && !b.isDead(); i++) {
+      const r = rnd();
+      b.step(inp(r < 0.08 ? { left: true } : r < 0.16 ? { right: true } : r < 0.2 ? { b: true } : r < 0.26 ? { up: true } : {}));
+    }
+    return JSON.stringify([b.grid, b.frame, b.chain]);
+  };
+  assert.equal(play(), play());
+});
+
+// 連鎖が終わっておじゃまが降り、空中の組と重なったとき（2026-11-24 レビュー）
+const fitsOn = (g, p) => [[p.x, p.y], [p.x + [0, 1, 0, -1][p.rot], p.y + [-1, 0, 1, 0][p.rot]]]
+  .every(([x, y]) => x >= 0 && x < 6 && y < 13 && (y < 0 || g[y][x] === 0));
+const garbageCells = g => g.flat().filter(v => v === 6).length;
+
+function overlapBoard(n) {
+  // 1 列目は 3〜11 段が色ちがいで埋まり、下の段 R R R . G G。組 R/G を 4 列目に落とすと R が消えて 1 列目が 1 段落ちる
+  let given = false;
+  const b = chainBoard(ROWS_AC, NEXT_AC, () => (given ? 0 : ((given = true), n)));
+  for (let y = 3; y <= 11; y++) b.grid[y][0] = y % 2 ? 3 : 4;
+  b.step(inp({ up: true }));
+  b.piece = { ...b.piece, x: 0, y: 2, rot: 0 };   // 次の組を 1 列目のすぐ上に浮かせておく
+  return b;
+}
+
+test('アクティブ連鎖: 降ったおじゃまが空中の組と重なったら、組を上へずらす', () => {
+  const b = overlapBoard(6);
+  const ev = untilCalm(b);
+  const g = ev.find(e => e.type === 'garbage');
+  assert.ok(g, 'おじゃまが降る');
+  assert.ok(b.piece && fitsOn(b.grid, b.piece), `組は盤の空いた所にいる ${JSON.stringify(b.piece)}`);
+  assert.equal(garbageCells(b.grid), g.n);
+});
+
+test('アクティブ連鎖: ずらしても組が入らないときは、組を出し直す（おじゃまを上書きしない・つぶを消さない）', () => {
+  const b = overlapBoard(30);
+  const ev = untilCalm(b);
+  const g = ev.find(e => e.type === 'garbage');
+  assert.ok(g);
+  assert.ok(!b.piece || fitsOn(b.grid, b.piece), `組が盤のつぶと重なっている ${JSON.stringify(b.piece)}`);
+  const after = runT(b, 40);
+  assert.equal(garbageCells(b.grid), g.n, 'おじゃまの数は降った数のまま');
+  assert.equal(after.filter(e => e.type === 'garbage').length, 0);
 });

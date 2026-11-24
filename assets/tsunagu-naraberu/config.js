@@ -2,7 +2,7 @@
 // 値の決め方と測定結果: docs/tsunagu-naraberu-balance.md
 
 // 版の印。独自のイベント（platform.ev）に必ず付け、どの版で帰ったかを見分ける
-export const BUILD = '2026-11-23a';
+export const BUILD = '2026-11-24a';
 
 export const CFG = {
   // 盤
@@ -16,7 +16,7 @@ export const CFG = {
   convN: 0.22, // つなぐ派の攻撃 → ならべる派のおじゃまブロック（マス）
 
   // 攻撃力
-  atkMulT: 1.0,
+  atkMulT: 0.7, /* アクティブ連鎖（2026-11-24）で手数が増えた分、つなぐ派の攻撃を弱める（人の代わりで測って決めた） */
   atkMulN: 1.0,
   chainStepN: 6, // ならべる派: 連鎖1段ごとのD
   CP: [0, 0, 8, 16, 32, 64, 96, 128, 160], // つなぐ派: 連鎖ボーナス（添字=連鎖段、以降+32）
@@ -26,6 +26,8 @@ export const CFG = {
   tsunaguSoftFrames: 2,
   tsunaguPopSec: 0.5,
   tsunaguGarbageFrames: 20,
+  // アクティブ連鎖（2026-11-24）: 連鎖の最後の段のあと、組を置いてそろえば続きになる猶予（刻み）。長い連鎖ほど短く
+  tsunaguLingerFrames: 48, tsunaguLingerStep: 6, tsunaguLingerMin: 12,
   tsunaguMaxGarbage: 30,
   tsunaguLandSec: 3, // 予告が出てから降るまでの待ち（ならべる派の naraberuLandSec と同じ。少量が降り続けて形を崩されないように）
 
@@ -43,6 +45,7 @@ export const CFG = {
   topGraceSec: 3, // 天井に着いてから負けるまで（消去・浮遊・落下・停止時間の間は減らない）
   naraberuHoverFrames: 12, // 消えたあと上のパネルが浮いている刻み（アクティブ連鎖の受け止めどき）
   naraberuSwapHoverFrames: 3, // 入れ替えで宙に出たパネルが浮く刻み
+  naraberuHoverStep: 1, naraberuHoverMin: 4, // 連鎖の浮きは 1 段ごとに短く、最短 4 刻み（長い連鎖を無限に続けにくく）
   naraberuStopCombo: 60, // 4つ同時消しでもらえる停止時間（刻み）
   naraberuStopComboPer: 10, // 5つ以上は1つごとに追加
   naraberuStopChain: 60, // 連鎖1段ごとの停止時間（刻み）
@@ -79,12 +82,13 @@ export const AI_T = {
   col3: 300, // 出現列が9段以上
   urgentCol3: 8, // 出現列がこの高さ以上なら、考える間を置かず横移動を先にする
   // 段の設定（LEVELS の act・think・depth・lookahead）を、つなぐ派CPUだけ上書きする（人が相手のときの難しさを派ごとに合わせる）
-  speed: { はじめて: {}, かんたん: {}, やさしい: {}, ふつう: { act: 12, think: 31 }, つよい: {}, おに: {} },
+  speed: { はじめて: {}, かんたん: {}, やさしい: {}, ふつう: { act: 12, think: 31 }, つよい: {}, おに: { act: 5, think: 14 } },
   garbage: 0.5,
   noise: { はじめて: 6, かんたん: 4, やさしい: 1, ふつう: 2, つよい: 2, おに: 2 },
   minChain: { はじめて: 1, かんたん: 1, やさしい: 2, ふつう: 2, つよい: 3, おに: 3 },
   // CPUの攻撃補正（人が操作する側にはかからない）。段ごとに両派のCPUの強さを揃える
-  atk: { はじめて: 0.4, かんたん: 1.15, やさしい: 1.45, ふつう: 1, つよい: 1.2, おに: 1.05 },
+  // 2026-11-24 アクティブ連鎖のあと、人の代わり（harness matrix）で 10/17 の勝率に合わせ直した
+  atk: { はじめて: 0.4, かんたん: 0.85, やさしい: 0.8, ふつう: 0.75, つよい: 0.8, おに: 0.8 },
 };
 export const AI_N = {
   D: 20,
@@ -108,7 +112,7 @@ export const AI_N = {
   noise: { はじめて: 26, かんたん: 20, やさしい: 12, ふつう: 14, つよい: 6, おに: 2 },
   minChain: { はじめて: 1, かんたん: 1, やさしい: 1, ふつう: 2, つよい: 2, おに: 2 },
   // CPUの攻撃補正（人が操作する側にはかからない）。段ごとに両派のCPUの強さを揃える
-  atk: { はじめて: 0.4, かんたん: 0.6, やさしい: 1.1, ふつう: 1, つよい: 1, おに: 1 },
+  atk: { はじめて: 0.4, かんたん: 0.6, やさしい: 1.4, ふつう: 1.35, つよい: 1.15, おに: 1.15 },   /* 2026-11-24 合わせ直し */
 };
 
 // CPUの攻撃補正（その派・その段）
