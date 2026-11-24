@@ -1194,7 +1194,13 @@ window.__tn = {
   startStory,
   autopilot(on) { autopilot = !!on; autoFor = null; },
   // 検証用: 物語の遊び方の課題を、いまの課題から最後まで済ませる（通し遊びで試合から先の流れを見るため）
-  finishTut() { if (!stut || stut.done) return false; stut.idx = stut.steps.length - 1; storyStepDone(stut.steps[stut.idx]); return true; },
+  // to を渡すと、その課題の手前まで済ませて、その課題から始める
+  finishTut(to = null) {
+    if (!stut || stut.done) return false;
+    const i = to ? stut.steps.findIndex(s => s.id === to) : stut.steps.length;
+    if (i <= stut.idx) return false;
+    stut.idx = i - 1; storyStepDone(stut.steps[stut.idx]); return true;
+  },
   // 検証用: 盤の位置（ページの座標。X・Y=左上、s=1 マス）
   boardBox(p = 0) { const L = renderer.layout?.boards[p]; if (!L) return null; const r = canvas.getBoundingClientRect(); return { X: r.left + L.X, Y: r.top + L.Y, s: L.s }; },
 };

@@ -377,9 +377,83 @@ def run_ui_sound(browser, out):
 
 
 
+# りんの遊び方の「せり上げ」: タッチの手本の丸と指は、見えている「押してる間 せり上げ」ボタンの上（2026-11-24 依頼主「丸の位置がずれている」）
+def run_raise_ring(browser, out):
+    rep = report('raise_ring')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, ('phone', 390, 844, True))
+    try:
+        pg.goto(f'{BASE}?lang=ja')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        pg.tap('[data-hero="rin"]')
+        for _ in range(14):
+            if pg.evaluate('window.__tn.screen') != 'story':
+                break
+            pg.wait_for_timeout(250)
+            pg.tap('#story .sttext')
+        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.stut', timeout=8000)
+        pg.evaluate("window.__tn.finishTut('raise')")
+        pg.wait_for_function("window.__tn.story.stut && window.__tn.story.stut.step === 'raise' && !window.__tn.story.stut.hold", timeout=6000)
+        best = None
+        for _ in range(40):
+            pg.wait_for_timeout(100)
+            info = pg.evaluate("""() => { const ringEl = document.querySelector('.hand-ring'), hand = document.getElementById('hand');
+              const r = ringEl.getBoundingClientRect();
+              const shown = !hand.hidden && +getComputedStyle(hand).opacity > 0.5 && ringEl.style.transform;
+              const op = shown ? +getComputedStyle(ringEl).opacity : 0;
+              const btn = [...document.querySelectorAll('#raiseBtn, #padN .wide')].find(e => e.offsetParent);
+              const b = btn.getBoundingClientRect();
+              return { op, x: r.x + r.width / 2, y: r.y + r.height / 2, b: [b.left, b.top, b.right, b.bottom] }; }""")
+            if info['op'] > 0.5:
+                best = info
+                break
+        rep['notes'].append(str(best))
+        if not best:
+            fail('the hold ring never showed')
+        else:
+            l, t, r, b = best['b']
+            if not (l <= best['x'] <= r and t <= best['y'] <= b):
+                pg.screenshot(path=os.path.join(out, 'raise_ring_zz.png'))
+                fail(f"ring center {best['x']:.0f},{best['y']:.0f} is not on the raise button {best['b']}")
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+    finish(rep, pg, errs, out)
+    ctx.close()
+    return rep
+
+
+# 4 連鎖以上でも、盤の上を横切るカットインの帯を出さない（2026-11-24 依頼主「連鎖中のカットインが邪魔」）
+def run_no_cutin(browser, out):
+    rep = report('no_cutin')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        pg.goto(f'{BASE}?lang=ja')
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        pg.evaluate("window.__tn.settings.mode = 'cpu'; window.__tn.startMatch()")
+        pg.wait_for_function('window.__tn.screen === "play" && window.__tn.match && window.__tn.match.frame > 5', timeout=10000)
+        # 描画を記録: 画面幅いっぱいで、高さが画面の半分より小さい塗り＝横切る帯
+        pg.evaluate("""() => { const c = document.getElementById('stage'), x = c.getContext('2d'), W = c.width, H = c.height;
+          window.__bands = 0; const f = x.fillRect.bind(x);
+          x.fillRect = (a, b, w, h) => { if (w >= W * 0.9 && h > 4 && h < H * 0.5) window.__bands++; return f(a, b, w, h); }; }""")
+        pg.evaluate("window.__tn.charas.onEvents([{ type: 'pop', p: 0, chain: 5 }], window.__tn.match, performance.now() / 1000)")
+        for _ in range(6):
+            pg.wait_for_timeout(90)
+            pg.evaluate('window.__tn.advance(1)')
+        n = pg.evaluate('window.__bands')
+        rep['notes'].append(f'band fills after a 5 chain: {n}')
+        if n:
+            fail(f'a cut-in band was drawn across the screen after a 5 chain ({n} fills)')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+    finish(rep, pg, errs, out)
+    ctx.close()
+    return rep
+
 
 SCENARIOS = [('esc_free', run_esc_free), ('icons', run_icons), ('nolinks', run_nolinks), ('logo_en', run_logo_en),
-             ('pg_text', run_pg_text), ('pg_states', run_pg_states), ('ui_sound', run_ui_sound)]
+             ('pg_text', run_pg_text), ('pg_states', run_pg_states), ('ui_sound', run_ui_sound),
+             ('raise_ring', run_raise_ring), ('no_cutin', run_no_cutin)]
 
 
 def main():
