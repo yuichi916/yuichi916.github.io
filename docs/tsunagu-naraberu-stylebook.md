@@ -24,10 +24,10 @@
 | hinata | ひなた | つなぐ派 | 元気・負けず嫌い | `orange hair, twintails, star hair ornament, yellow hairclip, amber eyes, coral hoodie, white shirt, black shorts, energetic, fang` |
 | momo | もも | つなぐ派 | おっとり・天然 | `pink hair, long hair, wavy hair, cream beret, droopy eyes, pink eyes, white cardigan, pastel ribbon, long pink skirt, gentle smile` |
 | rin | りん | ならべる派 | クール・秀才 | `cyan hair, bob cut, square hair ornament, block hairclip, blue eyes, tsurime, navy blazer, white shirt, blue necktie, pleated skirt, calm` |
-| yui | ユイ | 両方（終章から） | 無邪気・さびしがり。どちらの派のルールも使える | `split-color hair, two-tone hair, coral hair, aqua hair, medium hair, side braid, ahoge, heterochromia, amber eyes, aqua eyes, white parka, coral and aqua two-tone hood, striped scarf, petite` |
+| yui | ユイ | 両方（終章から） | 無邪気・さびしがり。どちらの派のルールも使える | `(split-color hair:1.2), (light orange-red hair:1.1), light blue hair, medium hair, side braid, ahoge, heterochromia, amber eyes, aqua eyes, white parka, open parka, pale yellow shirt, orange and aqua striped scarf, black shorts` |
 | suzu | すず | ならべる派 | いたずら好き（髪は青緑のメッシュ入り。紫のメッシュは生成で出なかったため基本の1枚に合わせた） | `mint green hair, short hair, purple streaked hair, cat ear hood, oversized purple hoodie, denim shorts, green eyes, fang, mischievous smile` |
 
-ユイの色は、つなぐ派のコーラルとならべる派のシアンを左右で半分ずつ（髪と目とフード）。どちらの派にも入れなかった子なので、服は白を主にして、どちらの派の制服とも違う形にする。名札の色は `#d7b3ff`（2 色のあいだの薄紫）。
+ユイの色は、つなぐ派のコーラルとならべる派のシアンを左右で半分ずつ（髪と目とマフラー）。どちらの派にも入れなかった子なので、服は白を主にして、どちらの派の制服とも違う形にする。名札の色は `#d7b3ff`（2 色のあいだの薄紫）。
 
 ## 表情（inpaint で顔だけ描き直す）
 | キー | 使う場面 | 足すタグ |

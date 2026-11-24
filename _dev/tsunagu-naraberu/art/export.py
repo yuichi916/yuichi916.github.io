@@ -20,6 +20,8 @@ ERODE = {"suzu": 2}
 STICKER_BAND = {"suzu": 18}
 # 下端を切り落とす高さ（基本の1枚の画素。崩れた手を写さない）
 CROP_BOTTOM = {"rin": 1000}
+# 白い背景を外からの塗りつぶしで抜くキャラ（輪郭の黒い線を残す。rembg は線の外側を削る）
+FLOOD = {"yui"}
 
 
 def alpha_of(img, erode=0, band=0):
@@ -45,6 +47,32 @@ def alpha_of(img, erode=0, band=0):
         a[np.isin(lab, touch[touch > 0])] = 0
     a = Image.fromarray(a.clip(0, 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3 + 2 * erode)).filter(ImageFilter.GaussianBlur(0.8))
     return a
+
+
+def flood_rgba(img, holes=300):
+    """真っ白な背景を、絵の外側とつながっている部分（と、囲まれた真っ白なすき間）だけ透明にする。
+    線と背景の境の画素は、いちばん濃い隣の画素を基準に透け具合を決め、白を引いた色に戻す。"""
+    from scipy import ndimage
+    rgb = np.asarray(img.convert("RGB")).astype(np.float32)
+    mn = rgb.min(axis=2)
+    lab, n = ndimage.label(mn >= 248)
+    edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+    bg = np.isin(lab, edge[edge > 0])
+    # 囲まれたすき間（髪の房のあいだなど）: 広くて真っ白なものだけ（目や髪のつやは小さく、少し色がある）
+    lab2, n2 = ndimage.label((mn >= 250) & ~bg)
+    for i, sl in enumerate(ndimage.find_objects(lab2), 1):
+        m = lab2[sl] == i
+        if m.sum() >= holes and rgb[sl][m].mean() >= 254.4:
+            bg[sl] |= m
+    near = ndimage.binary_dilation(bg, iterations=3) & ~bg
+    ref = ndimage.minimum_filter(mn, size=7)
+    al = np.ones_like(mn)
+    al[bg] = 0
+    al[near] = np.clip((255 - mn[near]) / np.maximum(255 - ref[near], 1), 0, 1)
+    out = rgb.copy()
+    k = near & (al > 0.02)
+    out[k] = np.clip((rgb[k] - (1 - al[k])[:, None] * 255) / al[k][:, None], 0, 255)
+    return Image.fromarray(np.dstack([out, al * 255]).round().astype(np.uint8), "RGBA")
 
 
 def defringe(img, a):
@@ -80,7 +108,9 @@ def export(cid):
     picks_p = out / "picks.json"
     picks = json.loads(picks_p.read_text(encoding="utf-8")) if picks_p.exists() else {}
     base = Image.open(out / "base.png").convert("RGB")
-    a = alpha_of(base, ERODE.get(cid, 0), STICKER_BAND.get(cid, 0))
+    flood = cid in FLOOD
+    a = flood_rgba(base).getchannel("A") if flood else alpha_of(base, ERODE.get(cid, 0), STICKER_BAND.get(cid, 0))
+    cut_out = (lambda im: flood_rgba(im)) if flood else (lambda im: to_rgba(im, a))
     box = crop_box(a)
     if cid in CROP_BOTTOM: box = (box[0], box[1], box[2], min(box[3], CROP_BOTTOM[cid]))
     dest = DEST / cid
@@ -88,12 +118,12 @@ def export(cid):
     checks = []
     for ex in EXPR:
         src = Image.open(out / picks.get(ex, f"{ex}_0.png")).convert("RGB")
-        rgba = to_rgba(src, a).crop(box)
+        rgba = cut_out(src).crop(box)
         rgba = rgba.resize((round(rgba.width * H / rgba.height), H), Image.LANCZOS)
         rgba.save(dest / f"{ex}.webp", "WEBP", quality=86, method=6)
         checks.append(rgba)
     # 選択画面用: 基本の1枚の全体（normal と同じ切り抜き）
-    sel = to_rgba(base, a).crop(box)
+    sel = cut_out(base).crop(box)
     sel.resize((round(sel.width * 900 / sel.height), 900), Image.LANCZOS).save(dest / "select.webp", "WEBP", quality=86, method=6)
     # カットイン用: attack の顔まわりを横長に
     fx0, fy0, fx1, fy1 = json.loads((HERE / "faces.json").read_text(encoding="utf-8"))[cid]
@@ -102,7 +132,7 @@ def export(cid):
     cw, ch = fw * 2.6, fh * 1.25
     cbox = (int(cx - cw / 2), int(cy - ch * 0.48), int(cx + cw / 2), int(cy + ch * 0.52))
     att = Image.open(out / picks.get("attack", "attack_0.png")).convert("RGB")
-    cut = to_rgba(att, a).crop(cbox)
+    cut = cut_out(att).crop(cbox)
     cut.resize((720, round(cut.height * 720 / cut.width)), Image.LANCZOS).save(dest / "cutin.webp", "WEBP", quality=86, method=6)
     # 暗い背景に重ねた確認画像（白い縁が残っていないか）
     w = sum(c.width for c in checks)
