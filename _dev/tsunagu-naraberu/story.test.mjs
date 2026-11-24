@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import JA from '../../assets/tsunagu-naraberu/text-ja.js';
 import EN from '../../assets/tsunagu-naraberu/text-en.js';
 import { CHAR, EXPRESSIONS } from '../../assets/tsunagu-naraberu/characters.js';
-import { LEVELS, MENU_LEVELS, AI_T, AI_N } from '../../assets/tsunagu-naraberu/config.js';
+import { CFG, LEVELS, MENU_LEVELS, AI_T, AI_N } from '../../assets/tsunagu-naraberu/config.js';
 import {
-  ROUTES, STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip,
+  ROUTES, STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, stageHelp, helpFor, FAST_WIN_SEC,
   nextStageId, stageById, routeOf, isFresh, firstStageCleared,
 } from '../../assets/tsunagu-naraberu/story.js';
 
@@ -45,12 +45,55 @@ test('story v2: 3 話に勝つと done・次は null・もう一方は変わら�
   assert.equal(p.routes.hinata.current, 'h1');
 });
 
-test('story v2: 2 回負けで手加減、3 回でとばせる', () => {
+test('story v2: 1 回負けで手加減 1 段・2 回で 2 段（それより先は増えない）、2 回でとばせる', () => {
   let p = loadStory(mem());
-  p = recordStage(p, 'hinata', 'h1', 'lose'); assert.equal(assistFor(p, 'hinata', 'h1'), 0);
+  assert.equal(assistFor(p, 'hinata', 'h1'), 0);
   p = recordStage(p, 'hinata', 'h1', 'lose'); assert.equal(assistFor(p, 'hinata', 'h1'), 1); assert.equal(canSkip(p, 'hinata', 'h1'), false);
-  p = recordStage(p, 'hinata', 'h1', 'lose'); assert.equal(canSkip(p, 'hinata', 'h1'), true);
+  p = recordStage(p, 'hinata', 'h1', 'lose'); assert.equal(assistFor(p, 'hinata', 'h1'), 2); assert.equal(canSkip(p, 'hinata', 'h1'), true);
+  p = recordStage(p, 'hinata', 'h1', 'lose'); assert.equal(assistFor(p, 'hinata', 'h1'), 2);
   assert.equal(assistFor(p, 'rin', 'r1'), 0);
+});
+
+test('手助けの量: 1 話は 2 回助かる・開幕の弱めなし・消すたびに届く・時間で強くなる。2・3 話は助けと少しの攻撃だけ。負けるたびに増える', () => {
+  for (const id of ['h1', 'r1']) {
+    const h = stageHelp(stageById(id), 0);
+    assert.equal(h.rescue, 2, id); assert.equal(h.opening, false, id); assert.ok(h.clear > 0, id); assert.ok(h.boost.length > 0, id);
+  }
+  for (const id of ['h2', 'h3', 'r2', 'r3']) {
+    const st = stageById(id), zero = stageHelp(st, 0), one = stageHelp(st, 1), two = stageHelp(st, 2);
+    assert.ok(zero.rescue >= 1 && zero.clear > 0, id); assert.equal(zero.opening, undefined, id); assert.deepEqual(zero.boost, [], id);
+    assert.equal(one.rescue, zero.rescue + 1, id); assert.equal(two.rescue, zero.rescue + 2, id);
+    assert.ok(one.clear > zero.clear && two.clear > one.clear, id); assert.equal(one.opening, false, id);
+  }
+  assert.equal(stageHelp(stageById('h1'), 2).rescue, 4, '1 話で負けたら、その分も足す');
+});
+
+test('うまい人（1 話を 45 秒かからず、助けなしで勝った）には、2 話から手助けをつけない。負けたらつく', () => {
+  let p = loadStory(mem());
+  assert.ok(helpFor(p, 'hinata', 'h1').rescue === 2);
+  p = recordStage(p, 'hinata', 'h1', 'win', { sec: FAST_WIN_SEC - 1, rescued: 0 });
+  assert.equal(p.routes.hinata.strong, true);
+  assert.equal(helpFor(p, 'hinata', 'h2'), null, 'うまい人は手助けなし');
+  const s = mem(); saveStory(s, p);
+  assert.equal(loadStory(s).routes.hinata.strong, true, '保存にも残る');
+  p = recordStage(p, 'hinata', 'h2', 'lose', { sec: 30, rescued: 0 });
+  assert.equal(p.routes.hinata.strong, false);
+  assert.ok(helpFor(p, 'hinata', 'h2').rescue >= 2, '負けたら、話の助け＋負けた分');
+  // ゆっくり勝った・助けられて勝った・負けてから勝った人は、うまい人ではない
+  const win = o => recordStage(loadStory(mem()), 'rin', 'r1', 'win', o).routes.rin.strong;
+  assert.equal(win({ sec: 60, rescued: 0 }), false); assert.equal(win({ sec: 30, rescued: 1 }), false); assert.equal(win(), false);
+  let q = recordStage(loadStory(mem()), 'rin', 'r1', 'lose', { sec: 30, rescued: 2 });
+  q = recordStage(q, 'rin', 'r1', 'win', { sec: 20, rescued: 0 });
+  assert.equal(q.routes.rin.strong, false);
+  // 1 話を遊び直して速く勝っても、あとから変えない
+  assert.equal(helpFor(loadStory(mem()), 'rin', 'r3').rescue >= 1, true);
+});
+
+test('消すたびの攻撃は「相手に届くマスの数」で決める（相手の派の変換率で割って D にする）', () => {
+  // h1 はつなぐ派どうし（1 マス = 1/convT）、r1 はならべる派どうし（1 マス = 1/convN）
+  const h1 = stageById('h1'), r1 = stageById('r1');
+  assert.ok(Math.abs(stageHelp(h1, 0).clear * CFG.convT - h1.help.clearCells) < 1e-9);
+  assert.ok(Math.abs(stageHelp(r1, 0).clear * CFG.convN - r1.help.clearCells) < 1e-9);
 });
 
 test('story v2: 引き分けは負けに数えない', () => {
