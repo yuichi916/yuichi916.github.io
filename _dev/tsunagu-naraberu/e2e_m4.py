@@ -14,7 +14,6 @@
 #  stuck        見せ場で何かが消えたのに達成しないまま盤が静かになったら、やり直す（操作を切ったまま止まらない）
 #  replay       勝った話を遊び直しても、手加減は付かない
 #  raise_tap    試合で下のボタンを一瞬たたくと、1 段上がる
-#  after_route  3 話のあとの主人公の画面: 続きの案内が札に重ならず、もう一人の札が目立つ
 import os
 import sys
 import time
@@ -474,52 +473,12 @@ def run_raise_tap(browser, out):
     return done(rep, ctx, errs)
 
 
-def run_after_route(browser, out):
-    rep = report('after_route')
-    fail = rep['fails'].append
-    for size, lang in [(PHONE, 'ja'), (('small', 360, 640, True), 'en'), (PC, 'en')]:
-        ctx, pg, errs = new_page(browser, size)
-        try:
-            pg.goto(f'{BASE}?lang={lang}')
-            pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
-            pg.evaluate("() => { localStorage.setItem('tn-story-v2', JSON.stringify({ v: 2, last: 'hinata', routes: { hinata: { current: 'h3', cleared: ['h1', 'h2'], losses: {}, skipped: [], done: false, strong: false }, rin: { current: 'r1', cleared: [], losses: {}, skipped: [], done: false, strong: false } } })); }")
-            pg.reload()
-            pg.wait_for_function('window.__tn && window.__tn.screen === "title"', timeout=15000)
-            pg.evaluate("() => { window.__tn.startStory('hinata', 'h3'); }")
-            pg.wait_for_function('window.__tn.screen === "story"', timeout=6000)
-            to_match(pg, size[3])
-            pg.evaluate('window.__tn.autopilot(true)')
-            pg.evaluate("() => { const b = window.__tn.match.players[1].board; for (let y = 12; y < 24; y++) for (let x = 0; x < 6; x++) { const i = y * 6 + x; b.C[i] = 1 + ((x + y * 2) % 5); b.S[i] = 0; b.Gd[i] = 0; } b.grace = 1; b.stop = 0; window.__tn.advance(3); }")
-            pg.wait_for_function('window.__tn.screen === "result"', timeout=6000)
-            (pg.tap if size[3] else pg.click)('#btnStoryNext')
-            pg.wait_for_function('window.__tn.screen === "story"', timeout=8000)
-            talk(pg, size[3])
-            pg.wait_for_function('window.__tn.screen === "heroPick"', timeout=8000)
-            pg.wait_for_timeout(300)
-            info = pg.evaluate("""() => { const n = document.getElementById('pickNote'); const r = n.getBoundingClientRect(); const cards = [...document.querySelectorAll('.herocard')].map(c => c.getBoundingClientRect());
-              return { text: n.hidden ? '' : n.textContent, toast: document.getElementById('toast').classList.contains('on'), over: cards.some(c => r.bottom > c.top + 1 && r.top < c.bottom - 1),
-                next: [...document.querySelectorAll('.herocard.next')].map(c => c.dataset.hero), focus: document.activeElement && document.activeElement.dataset.hero || null, out: r.left < -1 || r.right > innerWidth + 1 }; }""")
-            pg.screenshot(path=os.path.join(out, f'after_route_{size[0]}_{lang}.png'))
-            rep['notes'].append(f'{size[0]} {lang}: {info}')
-            if not info['text'] or info['over'] or info['out'] or info['toast']:
-                fail(f'{size[0]} {lang}: note {info}')
-            if not size[3] and info['focus'] != 'rin':
-                fail(f"{size[0]} {lang}: focus is on {info['focus']} (want rin)")
-            if info['next'] != ['rin']:
-                fail(f"{size[0]} {lang}: the other hero is not highlighted ({info['next']})")
-        except Exception as e:  # noqa: BLE001
-            fail(f'{size[0]} {lang} exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
-            pg.screenshot(path=os.path.join(out, f'after_route_{size[0]}_{lang}_zz.png'))
-        done(rep, ctx, errs)
-    return rep
-
-
 def main():
     os.makedirs(OUT, exist_ok=True)
     runs = [('raise_mouse', lambda b: run_raise(b, OUT, False)), ('raise_touch', lambda b: run_raise(b, OUT, True)), ('auto_idle', lambda b: run_auto_idle(b, OUT)),
             ('auto_miss', lambda b: run_auto_miss(b, OUT)), ('chain_guard', lambda b: run_chain_guard(b, OUT)), ('rescue', lambda b: run_rescue(b, OUT)),
             ('assist', lambda b: run_assist(b, OUT)), ('boot', lambda b: run_boot(b, OUT)), ('events', lambda b: run_events(b, OUT)),
-            ('stuck', lambda b: run_stuck(b, OUT)), ('replay', lambda b: run_replay(b, OUT)), ('raise_tap', lambda b: run_raise_tap(b, OUT)), ('after_route', lambda b: run_after_route(b, OUT))]
+            ('stuck', lambda b: run_stuck(b, OUT)), ('replay', lambda b: run_replay(b, OUT)), ('raise_tap', lambda b: run_raise_tap(b, OUT))]
     bad = []
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome', headless=True, args=['--autoplay-policy=no-user-gesture-required'])

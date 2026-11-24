@@ -37,11 +37,11 @@ test('story v2: v2 があれば v1 は見ない', () => {
   assert.equal(p.routes.rin.current, 'r2'); assert.equal(p.routes.hinata.current, 'h1'); assert.equal(p.last, 'rin');
 });
 
-test('story v2: 3 話に勝つと done・次は null・もう一方は変わらない', () => {
+test('story v2: 終章 2 まで勝つと done・次は null・もう一方は変わらない', () => {
   let p = loadStory(mem());
-  for (const id of ['r1', 'r2', 'r3']) p = recordStage(p, 'rin', id, 'win');
-  assert.equal(p.routes.rin.done, true); assert.deepEqual(p.routes.rin.cleared, ['r1', 'r2', 'r3']);
-  assert.equal(nextStageId('rin', 'r3'), null); assert.equal(nextStageId('hinata', 'h1'), 'h2');
+  for (const id of ['r1', 'r2', 'r3', 'rf1', 'rf2']) p = recordStage(p, 'rin', id, 'win');
+  assert.equal(p.routes.rin.done, true); assert.deepEqual(p.routes.rin.cleared, ['r1', 'r2', 'r3', 'rf1', 'rf2']);
+  assert.equal(nextStageId('rin', 'rf2'), null); assert.equal(nextStageId('hinata', 'h1'), 'h2');
   assert.equal(p.routes.hinata.current, 'h1');
 });
 
@@ -160,7 +160,7 @@ test('story v2: 全部の Line の key が ja/en にあり、話し手・表情�
       }
     }
   }
-  assert.ok('story.m2end' in JA && 'story.m2end' in EN);
+  for (const k of ['story.otherHero', 'story.yuiOpen', 'story.over', 'pick.contFinale', 'title.contFinale']) assert.ok(k in JA && k in EN, k);
 });
 
 test('story v2: 1 話は遊び方つき・はじめての CPU、h2 はすずのいたずら', () => {

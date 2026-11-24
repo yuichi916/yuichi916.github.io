@@ -21,6 +21,7 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
     attackMul,
     applyAttack,
     step,
+    setCpuAtk(p, v) { cpuAtk = cpuAtk.map((x, i) => (i === p ? v : x)); },   // 終章の「本気」（CPU の攻撃を途中で上げる）
   };
 
   for (let p = 0; p < 2; p++) {

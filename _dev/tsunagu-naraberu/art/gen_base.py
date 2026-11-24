@@ -12,6 +12,7 @@ CHARS = {
     "hinata": "orange hair, twintails, star hair ornament, yellow hairclip, amber eyes, coral hoodie, white shirt, black shorts, energetic, fang, smile, closed mouth",
     "momo": "pink hair, long hair, wavy hair, cream beret, droopy eyes, pink eyes, white cardigan, pastel ribbon, long pink skirt, gentle smile, closed mouth",
     "rin": "cyan hair, bob cut, square hair ornament, block hairclip, blue eyes, tsurime, navy blazer, white shirt, blue necktie, pleated skirt, calm, slight smile, closed mouth",
+    "yui": "(split-color hair:1.2), (light orange-red hair:1.1), light blue hair, medium hair, side braid, ahoge, heterochromia, amber eyes, aqua eyes, white parka, open parka, pale yellow shirt, orange and aqua striped scarf, black shorts, hand on own chest, gentle smile, closed mouth",
     "suzu": "mint green hair, short hair, purple streaked hair, cat ear hood, oversized purple hoodie, denim shorts, green eyes, fang, mischievous smile, closed mouth",
 }
 

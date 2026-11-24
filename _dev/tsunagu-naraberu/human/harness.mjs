@@ -18,7 +18,7 @@ const { createTsunagu } = await import(BASE + 'tsunagu.js');
 const { createNaraberu } = await import(BASE + 'naraberu.js');
 const { createTsunaguAI } = await import(BASE + 'ai-tsunagu.js');
 const { createNaraberuAI } = await import(BASE + 'ai-naraberu.js');
-const { STORY, stageById, stageCpuAtk, stageHelp, FAST_WIN_SEC } = await import(BASE + 'story.js');
+const { STORY, ROUTES, stagesOf, stageById, stageCpuAtk, stageHelp, honkiDue, FAST_WIN_SEC } = await import(BASE + 'story.js');
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const CPU_LEVELS = ['かんたん', 'やさしい', 'ふつう', 'つよい', 'おに'];
@@ -99,7 +99,10 @@ function match({ kinds, levels, seed, human, raiseIdle, stage, losses = 0, stron
   const m = createMatch({ cfg: CFG, kinds, seeds: [seed * 2 + 1, seed * 2 + 2], handicap: st ? [0, -assist] : [0, 0], cpuAtk, setups, helps: st ? [stageHelp(strong && !assist ? { ...st, help: null } : st, assist), null] : [null, null] });
   const ais = kinds.map((k, p) => mkAI(k, levels[p], seed * 3 + p));
   const maxChain = [0, 0], acts = [0, 0];
+  let honki = false;
   while (!m.result) {
+    // 終章 2 戦目の「本気」（ゲームと同じ: CPU の段と攻撃が上がる。2 秒の止まりは勝ち負けに関係ない）
+    if (st && st.honki && !honki && honkiDue(m)) { honki = true; m.setCpuAtk(1, cpuAtkOf(st.oppKind, st.honkiLevel) * st.honkiAtk); ais[1] = mkAI(st.oppKind, st.honkiLevel, m.frame + 17); }
     const ev = m.step(ais.map((ai, p) => ai.next(m.players[p].board, m.players[p].pending.D)));
     for (const e of ev) {
       if (e.type === 'pop' && e.chain > maxChain[e.p]) maxChain[e.p] = e.chain;
@@ -150,7 +153,7 @@ async function runJobs(jobs, profiles, aiSet, threads = Math.max(1, os.cpus().le
 
 function parseArgs() {
   const a = process.argv.slice(3);
-  const o = { profiles: HERE + 'profiles.json', games: 200, sessions: 60, secs: 180, ai: {}, json: null, who: null, levels: CPU_LEVELS, factions: ['tsunagu', 'naraberu'], losses: [0], stages: Object.values(STORY).flat().map(s => s.id) };
+  const o = { profiles: HERE + 'profiles.json', games: 200, sessions: 60, secs: 180, ai: {}, json: null, who: null, levels: CPU_LEVELS, factions: ['tsunagu', 'naraberu'], losses: [0], stages: ROUTES.flatMap(stagesOf).map(s => s.id) };
   for (let i = 0; i < a.length; i++) {
     if (a[i] === '--profiles') o.profiles = a[++i];
     else if (a[i] === '--games') o.games = +a[++i];

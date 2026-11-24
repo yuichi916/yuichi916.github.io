@@ -1,6 +1,8 @@
 // 音。BGM（タイトル／対戦／ピンチ）と効果音は Suno で作った曲・音、キャラの声は ElevenLabs。
 // どれも WebAudio のバッファで鳴らす。読み込めない・まだ読み込み中の音は鳴らさない（コードで合成した音は使わない：
 // Playgama の要件 3.3.2。glint〜ui の 7 つは Kenney の CC0 素材から make_se_kenney.py で作った）。最初の操作のあとで有効になる。
+import { voicePath } from './characters.js';
+
 const BASE = new URL('./', import.meta.url).href;
 const BGM = { title: 'sound/bgm_title.mp3', battle: 'sound/bgm_battle.mp3', pinch: 'sound/bgm_pinch.mp3' };
 const SE = ['pop', 'clear', 'chain', 'land', 'swap', 'garbage', 'attack', 'win', 'lose', 'glint', 'reveal', 'thaw', 'break', 'sparkle', 'clash', 'ui'];
@@ -126,7 +128,7 @@ export function createAudio({ store = null } = {}) {
     if (!ac) return;
     for (const id of new Set(ids)) for (const k of VOICE_KEYS) {
       const name = `v_${id}_${k}`;
-      if (!buf.has(name) && !pendingLoad.has(name)) { pendingLoad.add(name); load(name, `voice/${id}_${k}.mp3`); }
+      if (!buf.has(name) && !pendingLoad.has(name)) { pendingLoad.add(name); load(name, voicePath(id, k)); }
     }
   }
   const INTERRUPT = new Set(['c1', 'c2', 'c3', 'c4', 'c5', 'win', 'lose']);
@@ -174,6 +176,7 @@ export function createAudio({ store = null } = {}) {
     // ボタン・選ぶ・課題を終えたときの音。場が音を止めているあいだは鳴らさない
     ui() { if (!silent()) play('se_ui', seBus, { vol: 0.6, gap: 0.05 }); },
     move() { if (!silent()) play('se_ui', seBus, { vol: 0.45, gap: 0.05 }); },
+    honki() { play('se_attack', seBus, { vol: 1 }); play('se_sparkle', seBus, { vol: 0.8, when: 0.12 }); },   // 終章の「本気」
     win() { bgm(null); play('se_win', seBus, { gap: 0.5 }); },
     lose() { bgm(null); play('se_lose', seBus, { gap: 0.5 }); },
     get muted() { return muted; },
