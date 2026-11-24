@@ -698,6 +698,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     const target = computeLayout(W, H, opts.mobile, match ? match.players.length : 2, opts.topReserve || 0, opts.bottomReserve || 0);
     if (tween && (!match || now - tween.t0 >= tween.dur || tween.from.mobile !== target.mobile)) tween = null;
     layout = tween ? tweenLayout(tween.from, target, easeInOut(Math.max(0, (now - tween.t0) / tween.dur))) : target;
+    SPR.direct = !!tween;   // 盤の大きさが動いている間は、絵を作り置かずにその場に描く
     const enter = layout.enter ?? 1;
     // 入ってくる相手の盤: 右から寄りながら濃くなる
     const enterDx = tween && tween.slide ? (1 - enter) * Math.max(0, W - layout.boards[1].X) * 0.55 : 0;

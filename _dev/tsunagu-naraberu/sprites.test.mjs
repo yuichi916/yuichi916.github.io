@@ -51,7 +51,30 @@ test('大きさ 0 の絵は描かない', () => {
   assert.equal(f.drawn.length, 0);
 });
 
+test('盤の大きさが毎コマ変わる間（direct）は、置き場を使わずその場に描く', () => {
+  const f = fake(), sp = createSprites({ make: f.make });
+  const log = [];
+  const ctx = { drawImage: () => log.push('image'), save: () => log.push('save'), restore: () => log.push('restore'), translate: (x, y) => log.push(`t${x},${y}`) };
+  sp.direct = true;
+  sp.put(ctx, 'b1', 7, 9, 40.3, 40.3, 2, c => { assert.equal(c, ctx); log.push('paint'); });
+  assert.deepEqual(log, ['save', 't7,9', 'paint', 'restore']);
+  assert.equal(f.made.length, 0);
+  sp.direct = false;
+  sp.put(ctx, 'b1', 7, 9, 40, 40, 2, () => {});
+  assert.equal(f.made.length, 1);
+});
+
+test('捨てた絵は大きさを 0 にして、記憶をすぐ返す', () => {
+  const f = fake(), sp = createSprites({ make: f.make, limit: 2 });
+  for (let k = 0; k < 3; k++) sp.put(f.ctx, `b${k}`, 0, 0, 40, 40, 2, () => {});
+  assert.deepEqual(f.made.map(c => c.width), [0, 0, undefined]);
+  sp.clear();
+  assert.equal(f.made[2].width, 0);
+  assert.equal(f.made[2].height, 0);
+});
+
 // ---- 画面の細かさ ----
+// 遊び始めの 1.5 秒は見ない。2 秒の平均が 2 回続けて重いときだけ 1 段下げる
 const run = (q, ms, sec, on = true) => { for (let t = 0; t < sec * 1000; t += ms) q.frame(ms, on); };
 
 test('細かさは 2 倍が上限。画素の少ない画面はそのまま', () => {
@@ -69,7 +92,7 @@ test('60fps で動いていれば、細かさは変えない', () => {
 
 test('重いと 1 段ずつ下げ、軽くなったらそこで止める', () => {
   const q = createQuality();
-  run(q, 28, 2.2);
+  run(q, 28, 6);
   assert.equal(q.scale(3), 1.5);
   run(q, 17, 20);
   assert.equal(q.scale(3), 1.5);
@@ -85,7 +108,7 @@ test('いちばん下まで下げても変わらないなら（30fps で固定�
 
 test('下げて軽くなった分は、いちばん下でも戻さない', () => {
   const q = createQuality();
-  run(q, 50, 2.2); run(q, 40, 2.2); run(q, 30, 10);
+  run(q, 50, 6); run(q, 40, 4.6); run(q, 30, 12);
   assert.equal(q.scale(3), 1.2);
 });
 
@@ -100,6 +123,13 @@ test('試合の外のコマ・隠れていたあとの長いコマは数えな�
 test('下げても意味のない段は飛ばす（画素の少ない画面で、見た目の変わらない段を試さない）', () => {
   const q = createQuality();
   q.scale(1.5);
-  run(q, 28, 2.2);
+  run(q, 28, 6);
   assert.equal(q.scale(1.5), 1.2);
+});
+
+test('遊び始めの重さ（絵の用意・入れ替わりの動き）や、一度だけの重さでは下げない', () => {
+  const q = createQuality();
+  for (let k = 0; k < 8; k++) { run(q, 40, 1.4); run(q, 16.7, 3); q.frame(16, false); assert.equal(q.scale(3), 2, `始まり ${k}`); }   // 毎回の始まりだけ重い
+  run(q, 16.7, 4);
+  for (let k = 0; k < 6; k++) { run(q, 40, 1.8); run(q, 16.7, 4.2); assert.equal(q.scale(3), 2, `途中 ${k}`); }   // ところどころ 2 秒ほどだけ重い
 });
