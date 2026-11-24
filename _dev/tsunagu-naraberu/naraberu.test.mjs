@@ -452,3 +452,25 @@ test('連鎖で浮いたパネルの受け止めどき: 0.2 秒から 1 段ご�
   const { hoverFramesFor } = await import('../../assets/tsunagu-naraberu/naraberu.js');
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(c => hoverFramesFor(c, CFG)), [12, 11, 10, 9, 8, 7, 6, 5, 4, 4, 4]);
 });
+
+test('長い連鎖の段では、連鎖で浮いたパネルが早く落ちる（猶予が短い）', () => {
+  const fallen = chain => {
+    const b = board(['G.....', 'RRR...'], { naraberuHoverFrames: 12 });
+    run(b, 54);
+    b.chain = chain;            // 5 段目の連鎖の消去が終わったところ、とみなす
+    run(b, 1 + 8);    /* 1 段目は 55 刻み目から 12 刻み浮いて 67 刻み目に落ちる。5 段目は 8 刻みなので 63 刻み目までに落ちる */
+    return b.C[BOTTOM * 6] === G;
+  };
+  assert.equal(fallen(1), false, '1 段目は 12 刻み浮く');
+  assert.equal(fallen(5), true, '5 段目は 8 刻みで落ちはじめる');
+});
+
+test('消えている最中も、せり上げボタンでせり上がる（消えているパネルも一緒に上がる）', () => {
+  const b = board(['RRR...', 'GBGBGB']);
+  run(b, 1);
+  const clearingRow = y => [0, 1, 2].every(x => b.S[y * 6 + x] !== 0);
+  assert.ok(clearingRow(BOTTOM - 1), '下から 2 段目が消えている');
+  run(b, 12, { bHeld: true });
+  assert.ok(b.riseCount >= 1, '消えている最中でもせり上がる');
+  assert.ok(clearingRow(BOTTOM - 1 - b.riseCount), '消えているパネルも一緒に上がる');
+});

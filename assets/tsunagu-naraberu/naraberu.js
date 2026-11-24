@@ -57,7 +57,7 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
   const FL = cfg.naraberuClearFlash, FA = cfg.naraberuClearFace, PO = cfg.naraberuClearPop;
   const clearTime = n => FL + FA + n * PO;
   const graceMax = Math.round(cfg.topGraceSec * 60);
-  const hoverChain = cfg.naraberuHoverFrames, hoverSwap = cfg.naraberuSwapHoverFrames;
+  const hoverSwap = cfg.naraberuSwapHoverFrames;   /* 連鎖の浮きは hoverFramesFor（段が進むほど短い） */
 
   const B = {
     kind: 'naraberu',
@@ -222,7 +222,7 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
           continue;
         }
         if (B.S[i] === 2 || vacated[below]) fall(i);
-        else if (B.S[i] === 0) startHover(i, B.F[i] ? hoverChain : hoverSwap);
+        else if (B.S[i] === 0) startHover(i, B.F[i] ? hoverFramesFor(B.chain, cfg) : hoverSwap);
         else if (B.S[i] === 3 && --B.T[i] <= 0) fall(i);
       }
       for (const b of blocksByBottom.get(y) || []) {
@@ -392,13 +392,16 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
     }
 
     if (B.stop > 0 && !act.clearing) B.stop--;
-    // 手動せり上げは停止時間を打ち切る（天井に届いてせり上がれないときは打ち切らない＝停止時間を無駄にしない）
-    if (inp.bHeld && !act.clearing && !act.thawing && !topOccupied()) B.stop = 0;
+    // 手動せり上げは、消えている最中も効く（2026-11-24。連鎖しながら材料を出せる）。解けている最中と、天井に届いて
+    // せり上がれないときは効かない。押すと停止時間を打ち切る（天井のときは打ち切らない＝停止時間を無駄にしない）
+    const manual = inp.bHeld && !act.thawing && !topOccupied();
+    if (manual) B.stop = 0;
 
-    // せり上がり（停止時間中は止まる）
-    if (!act.clearing && !act.thawing && B.stop === 0 && !topOccupied()) {
-      B.rise += 1 / riseFramesNow();
-      if (inp.bHeld) B.rise += 1 / cfg.naraberuManualRiseFrames;
+    // せり上がり: 自動は、消えている間・解けている間・停止時間中は止まる
+    const auto = !act.clearing && !act.thawing && B.stop === 0 && !topOccupied();
+    if (auto || manual) {
+      if (auto) B.rise += 1 / riseFramesNow();
+      if (manual) B.rise += 1 / cfg.naraberuManualRiseFrames;
       if (B.rise >= 1) {
         if (hiddenTopBusy()) B.rise = 1;
         else { B.rise -= 1; shiftUp(); ev.push({ type: 'rise' }); }
