@@ -5,10 +5,10 @@ import { createMatch } from './match.js';
 import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
 import { createRenderer } from './render.js';
-import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, startNaraberuPointer, mouseButtonsChange, borderPressResult } from './input.js';
+import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, createRaiseTap, startNaraberuPointer, mouseButtonsChange, borderPressResult } from './input.js';
 import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
-import { createCharas, loadCharacter, loadSelect } from './chara.js';
+import { createCharas, loadCharacter, loadSelect, preloadSprites } from './chara.js';
 import { CHAR, CHARACTERS, hasVoice, charsOf } from './characters.js';
 import { TOP, BOTTOM } from './naraberu.js';
 import { loadSettings, saveSettings, KEY_V2 } from './settings.js';
@@ -20,7 +20,7 @@ import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
-import { STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
+import { ROUTES, STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createDemoPlay } from './demoplay.js';
 import { createPerf } from './perf.js';
 import { createShowcase } from './showcase.js';
@@ -79,11 +79,13 @@ setInterval(() => {
   while (playMinNext < PLAY_MIN.length && performance.now() - T0 >= PLAY_MIN[playMinNext] * 60000) pf.ev('play_min', { m: PLAY_MIN[playMinNext++] });
 }, 5000);
 // 隠した（離れた）ときの場面（5 回まで）と、遊んでいる間の動きの重さ（約 30 秒ごと）
-let hides = 0;
+let hides = 0, pausedAt = -1e9;   // pausedAt: 試合が一時停止になった時刻
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'hidden' || hides >= 5) return;
   hides++;
-  pf.ev('hide', { sc: screen, stage: story ? story.stage.id : '', ph: story ? story.phase : '', step: stut ? stut.steps[stut.idx].id : '' });
+  // 窓の blur が先に来て一時停止に変わっていたら、その前の場面（自分で一時停止していた人と分ける）
+  const sc = screen === 'pause' && performance.now() - pausedAt < 500 ? 'play' : screen;
+  pf.ev('hide', { sc, stage: story ? story.stage.id : '', ph: story ? story.phase : '', step: stut ? stut.steps[stut.idx].id : '' });
 }, { capture: true });   // 場の一時停止（screen が pause に変わる）より先に
 const perf = createPerf({ send: d => pf.ev('performance_sample', { ...d, build_version: BUILD }) });
 const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 600;
@@ -171,7 +173,7 @@ function show(id) {
   else if (el && !mobile) {
     // 隠れているボタン（物語の結果の「もう一回」など）は飛ばし、見えている最初のボタンに当てる
     setTimeout(() => {
-      const primary = [...el.querySelectorAll('.big, .mbtn, .ccard.sel, button')].find(b => !b.hidden && b.offsetParent !== null);
+      const primary = el.querySelector('.herocard.next') || [...el.querySelectorAll('.big, .mbtn, .ccard.sel, button')].find(b => !b.hidden && b.offsetParent !== null);   // すすめる主人公の札があれば、そこに
       if (primary) primary.focus({ preventScroll: true });
     }, 30);
   }
@@ -199,9 +201,11 @@ function heroInfo() {
   }
   return out;
 }
-function openHeroPick() {
+// note: 札の上に出す案内（3 話を終えたあと）、next: すすめる主人公
+function openHeroPick({ note = '', next = null } = {}) {
   clearTimeout(tutTimer); hand.stop();
-  ui.renderHeroPick($('heroCards'), heroInfo());
+  ui.renderHeroPick($('heroCards'), heroInfo(), next);
+  $('pickNote').textContent = note; $('pickNote').hidden = !note;
   show('heroPick');
   pf.ready();
 }
@@ -279,8 +283,15 @@ async function boot() {
   const step = () => { done++; $('loadFill').style.width = `${Math.round((done / ids.length) * 100)}%`; };
   await Promise.race([Promise.all(ids.map(id => loadSelect(id).then(step))), new Promise(res => setTimeout(res, 2500))]);
   $('loadText').textContent = t('load.ready');
-  if (freshStart) openHeroPick();
-  else { openScreen('title'); pf.ready(); }
+  if (!freshStart) { openScreen('title'); pf.ready(); loadRest(); return; }
+  openHeroPick();
+  // 選ぶ画面にいる間に、どちらを選んでも最初の会話に出る絵だけ。残りは選んだあと（startStory）
+  for (const r of ROUTES) { const st = STORY[r][0]; preloadSprites([...st.intro.map(l => [l.who, l.expr]), [st.hero, 'normal'], [st.opp, 'normal']]); }
+}
+let restStarted = false;
+async function loadRest() {
+  if (restStarted) return;
+  restStarted = true;
   for (const id of ['hinata', 'momo', 'rin', 'suzu']) await loadCharacter(id);
 }
 
@@ -431,7 +442,7 @@ async function adBreak(place) {
 }
 
 // ---- 物語 ----
-// 流れ: 会話（intro）→ 遊び方の課題（1 話だけ）→ 会話（preMatch）→ 試合 → 結果 →「つぎへ」で会話（outroWin）→ 次の話
+// 流れ: 会話（intro）→ 遊び方の課題（1 話と、りんの 2 話のせり上げ）→ 会話（preMatch）→ 試合 → 結果 →「つぎへ」で会話（outroWin）→ 次の話
 const storyLabels = st => [CHAR[st.hero].name, CHAR[st.opp].name];
 async function talk(lines, part) {
   if (!story || !lines || !lines.length) return 'done';
@@ -452,7 +463,7 @@ async function startStory(route = progress.last || 'hinata', id = progress.route
   progress = startStage(progress, st.route, st.id); saveStory(store, progress);
   const me = { stage: st, phase: 'talk', tries: 0, busy: true, go: null };
   story = me;
-  loadCharacter(st.hero); loadCharacter(st.opp);
+  Promise.all([loadCharacter(st.hero), loadCharacter(st.opp)]).then(loadRest);
   audio.loadVoices([st.hero, st.opp].filter(hasVoice));
   await talk(st.intro, 'intro');
   if (story !== me) return;   // 会話の途中でメニューへ戻った
@@ -484,7 +495,7 @@ function startStoryStep({ retry = false, auto = false } = {}) {
   const cfg = storyTutorialCfg(CFG, st);
   const seed = 11 + stut.idx;
   match = st.showcase ? createShowcase({ cfg, kind: stut.kind, oppKind: sg.oppKind, seed, setup: st.setup }) : createPractice({ cfg, kind: stut.kind, seed, setup: st.setup });
-  Object.assign(stut, { events: [], done: false, locked: false, popped: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), dev: null, holdUntil: 0, raiseLatch: true, demo: demo ? createDemoPlay(st.demo) : null, demoFrames: 0 });
+  Object.assign(stut, { events: [], done: false, locked: false, popped: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), dev: null, holdUntil: 0, raiseLatch: true, calm: 0, demo: demo ? createDemoPlay(st.demo) : null, demoFrames: 0 });
   const ids = st.showcase ? [sg.hero, sg.opp] : [sg.hero, null];
   ais = st.showcase ? [null, null] : [null];
   labels = st.showcase ? storyLabels(sg) : [CHAR[sg.hero].name];
@@ -542,6 +553,11 @@ function checkStoryTut(ev, humanInput) {
   if (stut.kind === 'naraberu' && stut.lastSwapAt && !stut.retryAt && now - stut.lastSwapAt > 2000 && !b.S.some(v => v)) stut.retryAt = now;
   // お手本の自動: やり終えて 8 秒たっても達成しない（起きないはず）ときは、止めずに次へ
   if (stut.demo) { if (++stut.demoFrames > 60 * 8) storyStepDone(st); return; }
+  // 見せ場で何かが消えたのに達成しないまま、盤が 2 秒静か: やり直す（連鎖のあとは操作を切っているので、ここで止まらないように）
+  if (st.showcase && stut.popped && !stut.retryAt) {
+    stut.calm = (stut.kind === 'tsunagu' ? b.phase === 'pop' : b.S.some(v => v)) ? 0 : stut.calm + 1;
+    if (stut.calm > 120) stut.retryAt = now;
+  }
   if (stut.retryAt && now >= stut.retryAt) { startStoryStep({ retry: true }); return; }
   // 時間がかかりすぎ: お手本が実際に動かして見せる（連鎖の最中・置いて落ち着くのを待つ間は始めない）
   if (stut.frames > TUT_HELP.sec * 60 && !stut.locked && !stut.popped && !stut.retryAt) startStoryStep({ auto: true });
@@ -565,7 +581,7 @@ function storyStepDone(st) {
   }, st.showcase ? 2800 : 900);
 }
 
-// 試合。2 回負けたら相手の攻撃を 1 段弱く（手加減）、s1 は VS を出さずに よーい だけ
+// 試合。負けるたびに 1 段（2 段まで）、相手の攻撃を弱く・助けを増やす（手加減）。1 話は VS を出さずに よーい だけ
 function runStoryMatch() {
   const st = story.stage;
   clearTimeout(vsTimer);
@@ -614,7 +630,7 @@ function finishStage(r) {
   setResultMode('story', res);
   setTimeout(() => { if (story && story.phase === 'result') show('result'); }, 900);
 }
-// 結果の画面のボタン: 物語（勝ち→つぎへ、負け→コツ・もう一回・3 回負けたら とばす）と、ふつうの対戦
+// 結果の画面のボタン: 物語（勝ち→つぎへ、負け→コツ・もう一回・2 回負けたら とばす）と、ふつうの対戦
 function setResultMode(mode, res) {
   const isStory = mode === 'story';
   $('btnAgain').hidden = isStory; $('btnSetup').hidden = isStory;
@@ -639,8 +655,8 @@ function goNextStage(id) {
   if (next) { startStory(route, next); return; }
   // M2a はここまで（3 話のあと。終章は M2c）。主人公を選ぶ画面へ戻り、もう一人の物語を勧める
   quitToMenu();
-  openHeroPick();
-  ui.toast(t('story.m2end'), 3600);
+  const other = ROUTES.find(r => r !== route && !progress.routes[r].done) || null;
+  openHeroPick({ note: t(other ? 'story.m2end' : 'story.allend'), next: other });
 }
 async function storyRetry() {
   if (!story || story.busy || story.phase !== 'result') return;
@@ -718,7 +734,7 @@ function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
   input.setMode(twoP);
   stats = [{ maxChain: 0 }, { maxChain: 0 }];
   countdown = cd;
-  drag = null; gesture = null; mouse.cancel(); raiseHold.clear();
+  drag = null; gesture = null; mouse.cancel(); raiseHold.clear(); raiseTap.forEach(r => r.clear());
   input.reset();
   acc = 0; last = performance.now();
   phys.reset(); charas.reset(); charas.setChars(ids); audio.loadVoices(ids.filter(id => id && hasVoice(id)));
@@ -736,7 +752,7 @@ function makeAI(kind, level, seed) {
   return kind === 'tsunagu' ? createTsunaguAI(level, CFG, { seed }) : createNaraberuAI(level, CFG, { seed });
 }
 
-function pause() { if (!match || match.result) return; show('pause'); }
+function pause() { if (!match || match.result) return; pausedAt = performance.now(); show('pause'); }
 function resume() { show(null); input.reset(); last = performance.now(); acc = 0; if (stut && !stut.done) refreshStoryHelp(); }
 
 // ---- チュートリアル ----
@@ -1081,6 +1097,7 @@ canvas.addEventListener('pointermove', e => {
 const endDrag = () => { if (drag) drag.active = false; updateCursor(); };
 // せり上げ: 右ボタン・盤の横のボタンを離したら止める（盤の外で離しても・窓を離れても）
 const raiseHold = createRaiseHold();
+const raiseTap = [createRaiseTap(CFG.naraberuManualRiseFrames), createRaiseTap(CFG.naraberuManualRiseFrames)];   // 一瞬の押しでも 1 段・押し直しを盤に伝える
 addEventListener('blur', () => { raiseHold.clear(); mouseBtns = 0; borderPress = null; });
 $('raiseBtn').addEventListener('pointerdown', e => { e.preventDefault(); audio.ensure(); raiseHold.down('button'); $('raiseBtn').classList.add('down'); });
 for (const type of ['pointerup', 'pointercancel', 'pointerleave']) $('raiseBtn').addEventListener(type, () => { raiseHold.up('button'); $('raiseBtn').classList.remove('down'); });
@@ -1126,9 +1143,14 @@ function simulate(n, t) {
       const m = mouse.next(match.players[0].board), o = inputs[0];
       for (const k2 of ['left', 'right', 'up', 'a', 'b']) o[k2] = o[k2] || m[k2];
     }
-    if (raiseHold.held && humans.length === 1 && match.players[0].kind === 'naraberu') inputs[0].bHeld = true;
-    // 遊び方の課題が変わった時点で押していたせり上げは、一度離すまで効かせない（前の課題から押しっぱなしで次の盤が崩れないように）
-    if (stut && stut.raiseLatch) { if (inputs[0].bHeld) inputs[0].bHeld = false; else stut.raiseLatch = false; }
+    for (const p of humans) {
+      if (!match.players[p] || match.players[p].kind !== 'naraberu' || ais[p]) continue;
+      const solo = p === 0 && humans.length === 1;
+      let held = inputs[p].bHeld || (solo && raiseHold.held), presses = (inputs[p].b ? 1 : 0) + (solo ? raiseHold.takePresses() : 0);
+      // 遊び方の課題が変わった時点で押していたせり上げは、一度離すまで効かせない（前の課題から押しっぱなしで次の盤が崩れないように）
+      if (p === 0 && stut && stut.raiseLatch) { if (held) { held = false; presses = 0; } else stut.raiseLatch = false; }
+      inputs[p].bHeld = raiseTap[p].next(presses, held);
+    }
     // お手本の自動の間と、見せ場の大連鎖が始まったあとは、人の操作を効かせない（せっかくの連鎖を崩さない）
     if (tutHandsOff()) {
       for (const n2 of Object.keys(inputs[0])) inputs[0][n2] = false;

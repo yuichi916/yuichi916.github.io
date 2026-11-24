@@ -191,3 +191,20 @@ test('話ごとの CPU の攻撃: 段の補正に、話の倍率（atk、無け�
   assert.equal(stageCpuAtk({ ...st, atk: 0.5 }), cpuAtkOf('tsunagu', 'かんたん') * 0.5);
   for (const s of Object.values(STORY).flat()) assert.ok(stageCpuAtk(s) > 0 && stageCpuAtk(s) <= 2, s.id);
 });
+
+test('勝ったら、その話の負けの回数は 0 に戻る（遊び直しがずっと手加減にならない）', () => {
+  let p = loadStory(mem());
+  p = recordStage(p, 'hinata', 'h1', 'win', { sec: 60, rescued: 0 });
+  for (let k = 0; k < 2; k++) p = recordStage(p, 'hinata', 'h2', 'lose', { sec: 30, rescued: 1 });
+  p = recordStage(p, 'hinata', 'h2', 'win', { sec: 90, rescued: 1 });
+  assert.equal(assistFor(p, 'hinata', 'h2'), 0); assert.equal(canSkip(p, 'hinata', 'h2'), false);
+  assert.equal(p.routes.hinata.losses.h2 ?? 0, 0);
+});
+
+test('壊れた負けの回数（負の数・小数・大きすぎる数）でも、手加減は 0〜2 段', () => {
+  for (const [v, want] of [[-1, 0], [0.5, 0], [1.7, 1], [99, 2], ['3', 0], [null, 0]]) {
+    const s = mem(), p0 = loadStory(mem());
+    saveStory(s, { ...p0, last: 'rin', routes: { ...p0.routes, rin: { ...p0.routes.rin, losses: { r1: v } } } });
+    assert.equal(assistFor(loadStory(s), 'rin', 'r1'), want, String(v));
+  }
+});

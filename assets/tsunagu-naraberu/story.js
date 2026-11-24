@@ -160,7 +160,7 @@ function cleanRoute(route, o) {
   if (!o || typeof o !== 'object' || !IDS[route].includes(o.current)) return null;
   const ids = a => (Array.isArray(a) ? [...new Set(a.filter(id => IDS[route].includes(id)))] : []);
   const losses = {};
-  if (o.losses && typeof o.losses === 'object') for (const id of IDS[route]) if (Number.isFinite(o.losses[id])) losses[id] = o.losses[id];
+  if (o.losses && typeof o.losses === 'object') for (const id of IDS[route]) if (Number.isFinite(o.losses[id]) && o.losses[id] >= 1) losses[id] = Math.floor(o.losses[id]);
   return { current: o.current, cleared: ids(o.cleared), losses, skipped: ids(o.skipped), done: o.done === true, strong: o.strong === true };
 }
 
@@ -214,7 +214,8 @@ export function recordStage(p, route, id, result, info = {}) {
     return withRoute(p, route, r => {
       const next = nextStageId(route, id);
       const fast = id === IDS[route][0] && !r.losses[id] && info.rescued === 0 && info.sec < FAST_WIN_SEC;
-      return { ...r, cleared: addOnce(r.cleared, id), current: next ?? id, done: r.done || next === null, strong: r.strong || fast };
+      const { [id]: _, ...losses } = r.losses;   // 勝ったら負けの回数は 0 に戻す（遊び直しがずっと手加減にならない）
+      return { ...r, cleared: addOnce(r.cleared, id), current: next ?? id, done: r.done || next === null, strong: r.strong || fast, losses };
     });
   }
   if (result === 'draw') return withRoute(p, route, r => ({ ...r }));
@@ -229,7 +230,7 @@ export function skipStage(p, route, id) {
 }
 
 // 同じ話で負けるたびに手加減を 1 段（2 段まで）、2 回負けたらとばせる（Sandbox の実データと、一筆花火2 で 2 回負けた人の 7 割が帰ったことから早めた）
-export const assistFor = (p, route, id) => Math.min(2, p.routes[route].losses[id] || 0);
+export const assistFor = (p, route, id) => Math.min(2, Math.max(0, p.routes[route].losses[id] || 0));
 // その話の手助け。うまい人には 2 話から話の手助けをつけない（負けたら印が消えて、つく）
 export function helpFor(p, route, id) {
   const st = stageById(id), off = p.routes[route].strong && id !== IDS[route][0];

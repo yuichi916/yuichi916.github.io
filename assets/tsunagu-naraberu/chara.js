@@ -33,6 +33,10 @@ export function loadCharacter(id) {
   cache.set(id, { imgs, ready });
   return ready;
 }
+// 会話に出る絵だけを先に読む（[[キャラ, 表情]...]。選ぶ画面にいる間に）
+export function preloadSprites(list) {
+  for (const key of new Set(list.map(([id, expr]) => spritePath(id, expr)))) { const im = new Image(); im.src = BASE + key; }
+}
 // 札の絵だけを先に読む（起動を待たせない）
 export function loadSelect(id) {
   return new Promise(res => { const im = new Image(); im.onload = im.onerror = () => res(); im.src = BASE + spritePath(id, 'select'); });

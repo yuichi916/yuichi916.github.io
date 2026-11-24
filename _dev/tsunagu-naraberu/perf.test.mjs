@@ -45,3 +45,9 @@ test('次の 30 秒は数え直す', () => {
   assert.equal(sent.length, 2);
   assert.ok(Math.abs(sent[1].fps_avg - 20) < 1.5); assert.ok(sent[0].fps_avg > 59);
 });
+
+test('眠りからの復帰などの大きすぎる間（5 秒超）は数えない', () => {
+  const { sent } = run([[1000 / 60, true, 900], [3600000, true, 1], [1000 / 60, true, 910]]);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].frame_time_max_ms < 100, String(sent[0].frame_time_max_ms)); assert.ok(sent[0].fps_avg > 59);
+});

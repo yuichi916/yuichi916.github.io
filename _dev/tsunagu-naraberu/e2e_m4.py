@@ -10,7 +10,11 @@
 #  rescue       1 話の試合で盤があふれると、上半分がはじけて試合が続く（2 回まで）。3 回目は負け
 #  assist       負けると次の挑戦は手加減（助けが増える）。2 回負けると「とばす」が出る
 #  boot         遅い回線でも、主人公を選ぶ画面が 4 秒以内（ほかの絵を待たない）
-#  events       performance_sample・hide・tut（auto）・stage_end の項目が場へ送られる
+#  events       performance_sample・hide・tut（auto）・stage_end の項目が場へ送られる（窓が先に blur しても、hide は遊んでいた場面）
+#  stuck        見せ場で何かが消えたのに達成しないまま盤が静かになったら、やり直す（操作を切ったまま止まらない）
+#  replay       勝った話を遊び直しても、手加減は付かない
+#  raise_tap    試合で下のボタンを一瞬たたくと、1 段上がる
+#  after_route  3 話のあとの主人公の画面: 続きの案内が札に重ならず、もう一人の札が目立つ
 import os
 import sys
 import time
@@ -367,8 +371,8 @@ def run_events(browser, out):
             fail('no performance_sample after 31 s of play')
         else:
             rep['notes'].append(f"fps_avg {ps[0]['fps_avg']} p95 {ps[0]['frame_time_p95_ms']}ms build {ps[0].get('build_version')}")
-        # 離れた（隠した）ときの場面
-        pg.evaluate("""() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange'));
+        # 離れた（隠した）ときの場面（窓の blur で先に一時停止になっても）
+        pg.evaluate("""() => { window.dispatchEvent(new Event('blur')); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange'));
           Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); }""")
         hd = pg.evaluate(evs, 'hide')
         rep['notes'].append(f'hide {hd}')
@@ -389,11 +393,133 @@ def run_events(browser, out):
     return done(rep, ctx, errs)
 
 
+def run_stuck(browser, out):
+    rep = report('stuck')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        open_hero(pg, 'rin')
+        click_talk_mouse(pg)
+        wait_step(pg, 'swap')
+        pg.evaluate("window.__tn.finishTut('bigchain')")
+        wait_step(pg, 'bigchain')
+        # 1 連鎖だけ起きて、それきり静かな盤にする
+        pg.evaluate("""() => { const b = window.__tn.match.players[0].board; b.C.fill(0); b.S.fill(0); b.Gd.fill(0);
+          [[0, 1], [1, 1], [2, 1], [3, 2], [4, 3], [5, 4]].forEach(([x, c]) => { b.C[23 * 6 + x] = c; }); }""")
+        try:
+            pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.misses === 1', timeout=8000)
+        except Exception:  # noqa: BLE001
+            fail(f'the show step stayed stuck after a short chain ({stut(pg)})')
+        rep['notes'].append(str(stut(pg)))
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+    return done(rep, ctx, errs)
+
+
+def run_replay(browser, out):
+    rep = report('replay')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PC)
+    try:
+        open_hero(pg, 'hinata')
+        to_match(pg)
+        pg.wait_for_timeout(1800)
+        for _ in range(2):
+            pg.evaluate(LOSE)
+            pg.wait_for_function('window.__tn.screen === "result"', timeout=5000)
+            pg.click('#btnStoryRetry')
+            pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.phase === "match" && !window.__tn.match.result', timeout=8000)
+            pg.wait_for_timeout(1800)
+        # 相手の盤をあふれさせて勝つ → 同じ話を遊び直す
+        pg.evaluate("""() => { const b = window.__tn.match.players[1].board; for (let y = 1; y < 13; y++) for (let x = 0; x < 6; x++) b.grid[y][x] = 1 + ((x + y * 2) % 4);
+          b.piece = null; b.phase = 'spawn'; window.__tn.advance(2); }""")
+        pg.wait_for_function('window.__tn.screen === "result"', timeout=5000)
+        pg.evaluate("() => { window.__tn.startStory('hinata', 'h1'); }")
+        pg.wait_for_function('window.__tn.screen === "story"', timeout=6000)
+        to_match(pg)
+        r = pg.evaluate('window.__tn.story.rescues')
+        rep['notes'].append(f'rescues on replay {r}')
+        if r[0] != 2:
+            fail(f'replaying a won chapter still has the assist ({r})')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+        pg.screenshot(path=os.path.join(out, 'replay_zz.png'))
+    return done(rep, ctx, errs)
+
+
+def run_raise_tap(browser, out):
+    rep = report('raise_tap')
+    fail = rep['fails'].append
+    ctx, pg, errs = new_page(browser, PHONE)
+    cdp = ctx.new_cdp_session(pg)
+    try:
+        open_hero(pg, 'rin')
+        to_match(pg, True)
+        pg.wait_for_timeout(2200)
+        bb = pg.evaluate("(() => { const r = document.querySelector('#padN button').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        rc = [pg.evaluate('window.__tn.match.players[0].board.riseCount')]
+        for _ in range(2):
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': bb[0], 'y': bb[1]}]})
+            pg.wait_for_timeout(60)
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+            pg.wait_for_timeout(700)
+            rc.append(pg.evaluate('window.__tn.match.players[0].board.riseCount'))
+        rep['notes'].append(f'riseCount {rc}')
+        if rc[1] - rc[0] < 1 or rc[2] - rc[1] < 1:
+            fail(f'a short tap did not raise one row ({rc})')
+        if rc[2] - rc[0] > 3:
+            fail(f'short taps raised too much ({rc})')
+    except Exception as e:  # noqa: BLE001
+        fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+    return done(rep, ctx, errs)
+
+
+def run_after_route(browser, out):
+    rep = report('after_route')
+    fail = rep['fails'].append
+    for size, lang in [(PHONE, 'ja'), (('small', 360, 640, True), 'en'), (PC, 'en')]:
+        ctx, pg, errs = new_page(browser, size)
+        try:
+            pg.goto(f'{BASE}?lang={lang}')
+            pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+            pg.evaluate("() => { localStorage.setItem('tn-story-v2', JSON.stringify({ v: 2, last: 'hinata', routes: { hinata: { current: 'h3', cleared: ['h1', 'h2'], losses: {}, skipped: [], done: false, strong: false }, rin: { current: 'r1', cleared: [], losses: {}, skipped: [], done: false, strong: false } } })); }")
+            pg.reload()
+            pg.wait_for_function('window.__tn && window.__tn.screen === "title"', timeout=15000)
+            pg.evaluate("() => { window.__tn.startStory('hinata', 'h3'); }")
+            pg.wait_for_function('window.__tn.screen === "story"', timeout=6000)
+            to_match(pg, size[3])
+            pg.evaluate('window.__tn.autopilot(true)')
+            pg.evaluate("() => { const b = window.__tn.match.players[1].board; for (let y = 12; y < 24; y++) for (let x = 0; x < 6; x++) { const i = y * 6 + x; b.C[i] = 1 + ((x + y * 2) % 5); b.S[i] = 0; b.Gd[i] = 0; } b.grace = 1; b.stop = 0; window.__tn.advance(3); }")
+            pg.wait_for_function('window.__tn.screen === "result"', timeout=6000)
+            (pg.tap if size[3] else pg.click)('#btnStoryNext')
+            pg.wait_for_function('window.__tn.screen === "story"', timeout=8000)
+            talk(pg, size[3])
+            pg.wait_for_function('window.__tn.screen === "heroPick"', timeout=8000)
+            pg.wait_for_timeout(300)
+            info = pg.evaluate("""() => { const n = document.getElementById('pickNote'); const r = n.getBoundingClientRect(); const cards = [...document.querySelectorAll('.herocard')].map(c => c.getBoundingClientRect());
+              return { text: n.hidden ? '' : n.textContent, toast: document.getElementById('toast').classList.contains('on'), over: cards.some(c => r.bottom > c.top + 1 && r.top < c.bottom - 1),
+                next: [...document.querySelectorAll('.herocard.next')].map(c => c.dataset.hero), focus: document.activeElement && document.activeElement.dataset.hero || null, out: r.left < -1 || r.right > innerWidth + 1 }; }""")
+            pg.screenshot(path=os.path.join(out, f'after_route_{size[0]}_{lang}.png'))
+            rep['notes'].append(f'{size[0]} {lang}: {info}')
+            if not info['text'] or info['over'] or info['out'] or info['toast']:
+                fail(f'{size[0]} {lang}: note {info}')
+            if not size[3] and info['focus'] != 'rin':
+                fail(f"{size[0]} {lang}: focus is on {info['focus']} (want rin)")
+            if info['next'] != ['rin']:
+                fail(f"{size[0]} {lang}: the other hero is not highlighted ({info['next']})")
+        except Exception as e:  # noqa: BLE001
+            fail(f'{size[0]} {lang} exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+            pg.screenshot(path=os.path.join(out, f'after_route_{size[0]}_{lang}_zz.png'))
+        done(rep, ctx, errs)
+    return rep
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     runs = [('raise_mouse', lambda b: run_raise(b, OUT, False)), ('raise_touch', lambda b: run_raise(b, OUT, True)), ('auto_idle', lambda b: run_auto_idle(b, OUT)),
             ('auto_miss', lambda b: run_auto_miss(b, OUT)), ('chain_guard', lambda b: run_chain_guard(b, OUT)), ('rescue', lambda b: run_rescue(b, OUT)),
-            ('assist', lambda b: run_assist(b, OUT)), ('boot', lambda b: run_boot(b, OUT)), ('events', lambda b: run_events(b, OUT))]
+            ('assist', lambda b: run_assist(b, OUT)), ('boot', lambda b: run_boot(b, OUT)), ('events', lambda b: run_events(b, OUT)),
+            ('stuck', lambda b: run_stuck(b, OUT)), ('replay', lambda b: run_replay(b, OUT)), ('raise_tap', lambda b: run_raise_tap(b, OUT)), ('after_route', lambda b: run_after_route(b, OUT))]
     bad = []
     with sync_playwright() as p:
         browser = p.chromium.launch(channel='chrome', headless=True, args=['--autoplay-policy=no-user-gesture-required'])

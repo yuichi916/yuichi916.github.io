@@ -326,6 +326,10 @@ def run_combo(browser, size, lang, mode, out, hero='hinata'):
         pg.wait_for_timeout(200)
         pg.evaluate("() => document.getElementById('btnStoryNext').click()")
         talk_through(20)
+        if hero == 'rin' and screen() == 'play' and (story().get('stut') or {}).get('step') == 'raise':   # 2 話の試合の前のせり上げ（本物の操作は e2e_m4）
+            pg.evaluate('window.__tn.finishTut()')
+            pg.wait_for_function('!window.__tn.story.stut && window.__tn.screen !== "play"', timeout=8000)
+            talk_through(20)
         if screen() == 'vs':
             pg.wait_for_function('window.__tn.screen === "play"', timeout=6000)
         pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.phase === "match" && window.__tn.story.stage === "' + stage2 + '"', timeout=10000)

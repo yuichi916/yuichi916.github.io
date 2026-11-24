@@ -2,6 +2,7 @@
 // 読み込み・メニュー・一時停止・隠れている間は入れない（その前後の大きな間も、固まったコマとして数えない）
 const WINDOW_MS = 30000;
 const OVER = [50, 100, 250, 500, 1000];
+const GAP_MS = 5000;   // これより長い間は、眠りからの復帰など（遊んでいる間の重さではない）
 
 export function createPerf({ send, target = 60, windowMs = WINDOW_MS }) {
   let last = 0, active = false, start = 0, sum = 0, list = [];
@@ -27,7 +28,7 @@ export function createPerf({ send, target = 60, windowMs = WINDOW_MS }) {
       last = now;
       const counted = on && active;
       active = on;
-      if (!counted || dt <= 0) return;
+      if (!counted || dt <= 0 || dt > GAP_MS) return;
       if (!list.length && !sum) start = now - dt;
       list.push(dt); sum += dt;
       if (sum >= windowMs) flush(now);

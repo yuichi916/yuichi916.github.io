@@ -18,7 +18,7 @@ const { createTsunagu } = await import(BASE + 'tsunagu.js');
 const { createNaraberu } = await import(BASE + 'naraberu.js');
 const { createTsunaguAI } = await import(BASE + 'ai-tsunagu.js');
 const { createNaraberuAI } = await import(BASE + 'ai-naraberu.js');
-const { STORY, stageById, stageCpuAtk, stageHelp } = await import(BASE + 'story.js');
+const { STORY, stageById, stageCpuAtk, stageHelp, FAST_WIN_SEC } = await import(BASE + 'story.js');
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 export const CPU_LEVELS = ['かんたん', 'やさしい', 'ふつう', 'つよい', 'おに'];
@@ -273,9 +273,9 @@ async function story(o, P) {
       let k = 0;
       for (const r of rs) { if (r.winner === 0) k++; else if (r.winner === -1) k += 0.5; }
       const [lo, hi] = wilson(k, rs.length);
-      const avgSec = mean(rs.map(r => r.frames / 60)), resc = mean(rs.map(r => r.rescued)), fast = rs.filter(r => r.winner === 0 && !r.rescued && r.frames < 50 * 60).length / rs.length;
+      const avgSec = mean(rs.map(r => r.frames / 60)), resc = mean(rs.map(r => r.rescued)), fast = rs.filter(r => r.winner === 0 && !r.rescued && r.frames < FAST_WIN_SEC * 60).length / rs.length;
       report[`${id}/${w}${losses ? `/負け${losses}` : ''}`] = { n: rs.length, rate: k / rs.length, ci: [lo, hi], avgSec, rescued: resc };
-      cells.push(`${w}${o.losses.length > 1 ? `(負け${losses})` : ''} ${pct(k / rs.length)} [${(lo * 100).toFixed(0)}–${(hi * 100).toFixed(0)}] ${avgSec.toFixed(0)}s${resc ? ` 助け${resc.toFixed(1)}` : ''}${fast ? ` 50秒以内に勝ち${pct(fast)}` : ''}`);
+      cells.push(`${w}${o.losses.length > 1 ? `(負け${losses})` : ''} ${pct(k / rs.length)} [${(lo * 100).toFixed(0)}–${(hi * 100).toFixed(0)}] ${avgSec.toFixed(0)}s${resc ? ` 助け${resc.toFixed(1)}` : ''}${fast ? ` ${FAST_WIN_SEC}秒かからず勝ち${pct(fast)}` : ''}`);
     }
     console.log(`${id}（${st.heroKind} vs ${st.oppKind} ${st.level}）\t${cells.join('\t')}`);
   }
