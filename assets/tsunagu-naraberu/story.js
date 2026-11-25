@@ -1,11 +1,9 @@
-// 物語モード: 主人公ごとの道すじ（ひなた＝つなぐ派／りん＝ならべる派）の話のデータと、進みの読み書き。DOM は使わない。
-// 会話の文は辞書（text-*.js の story.<話>.<場面>.<番号>）。Line = { who: キャラ, expr: 表情, key: 辞書のキー }
-// 各道すじは 3 話（1 話目に遊び方）→ 終章（ユイと 2 戦）→ 結末。設計: docs/superpowers/specs/2026-11-23-tsunarabe-hero-controller-mouse-design.md
+// 物語モード「あと十二段」: 主人公ごとの道すじ（ひなた h1〜h12／りん r1〜r12）の話のデータと、進みの読み書き。DOM は使わない。
+// 会話と題は台本（script/story.txt → story-script.js と辞書の story.*）。設計: docs/superpowers/specs/2026-11-26-tsunarabe-twelve-steps-design.md
 import { GARBAGE } from './tsunagu.js';
 import { TOP, BOTTOM, COLS as NCOLS } from './naraberu.js';
 import { CFG, cpuAtkOf } from './config.js';
-
-const line = (who, expr, key) => ({ who, expr, key });
+import { SCRIPT } from './story-script.js';
 
 // 話の CPU の攻撃: 段の補正（config の atk）に、話ごとの倍率 atk（無ければ 1）をかける。
 // 段そのもの（CPU 戦・CPU どうしの釣り合い）は変えずに、その話だけを人の代わりの勝率に合わせるつまみ
@@ -25,145 +23,92 @@ export function stageHelp(st, assist = 0) {
     boost: (h && h.boost) || [],
   };
 }
-const lines = (id, part, specs) => specs.map(([who, expr], i) => line(who, expr, `story.${id}.${part}.${i}`));
 
-// すずの「いたずら」: 人の盤の下 2 段におじゃまを 6 つ（組が出てくる 3 列目・4 列目は空ける）
-function suzuPrank(board) {
+// 灰が降ったあとの盤: 人の盤の下 2 段におじゃまを 6 つ（組が出てくる 3 列目・4 列目は空ける）
+function fallenGray(board) {
   const g = board.grid;
   for (const [x, y] of [[0, 12], [1, 12], [4, 12], [5, 12], [0, 11], [5, 11]]) g[y][x] = GARBAGE;
 }
 
 export const ROUTES = ['hinata', 'rin'];
+const HERO = { hinata: { hero: 'hinata', heroKind: 'tsunagu' }, rin: { hero: 'rin', heroKind: 'naraberu' } };
+
+// 話: opp 相手、level・atk 相手の段と攻撃の倍率、help 手助け、bg 試合の背景、cfg その試合だけの決まりの数、setup 盤の仕込み、
+// rules 仕掛け（match・render・app が読む）: flip 相手の盤がさかさ／breakSec 雲が割れる秒／fill 始めから積む段／shield 小さい攻撃をはね返す盾／
+// slow 連鎖の間だけ時間がゆっくり／low 空が低い（使える段が減る）／coop 共闘
+const stage = (route, id, o) => ({
+  id, route, ...HERO[route], help: null, rules: {}, tipsKey: `tip.story.${id}`, title: SCRIPT[id].title,
+  intro: SCRIPT[id].intro, preMatch: SCRIPT[id].pre || [], mid: SCRIPT[id].mid || null, honki: SCRIPT[id].honki || null, outroWin: SCRIPT[id].win, ...o,
+});
+const BOOST = [[40, 1.5], [70, 2.2], [100, 3]];
+const LONG_WARN = { tsunaguLandSec: 6, naraberuLandSec: 6 };   // 予告が長い（打ち消し合いになりやすい）
+const RUSH = { openingSec: 25, feverStartSec: 50 };            // 早くから激しい
 
 export const STORY = {
   hinata: [
-    {
-      id: 'h1', route: 'hinata', hero: 'hinata', opp: 'momo', heroKind: 'tsunagu', oppKind: 'tsunagu', level: 'はじめて',
-      help: { rescue: 2, opening: false, clearCells: 2, boost: [[40, 1.5], [70, 2.2], [100, 3]] },
-      intro: lines('h1', 'intro', [['hinata', 'attack'], ['momo', 'happy']]),
-      tutorial: 'tsunagu',
-      preMatch: lines('h1', 'pre', [['momo', 'happy'], ['hinata', 'attack']]),
-      outroWin: lines('h1', 'win', [['momo', 'happy'], ['hinata', 'win'], ['momo', 'happy']]),
-      tipsKey: 'tip.story.h1',
-    },
-    {
-      id: 'h2', route: 'hinata', hero: 'hinata', opp: 'suzu', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'かんたん',
-      help: { rescue: 1, clearCells: 0.8 },
-      intro: lines('h2', 'intro', [['suzu', 'happy'], ['hinata', 'attack'], ['suzu', 'win']]),
-      preMatch: lines('h2', 'pre', [['suzu', 'happy'], ['hinata', 'ouch'], ['suzu', 'happy']]),
-      outroWin: lines('h2', 'win', [['suzu', 'lose'], ['hinata', 'pinch'], ['suzu', 'normal']]),
-      tipsKey: 'tip.story.h2',
-      setup: suzuPrank,
-    },
-    {
-      id: 'h3', route: 'hinata', hero: 'hinata', opp: 'rin', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'やさしい', atk: 0.8,
-      help: { rescue: 1, clearCells: 1 },
-      intro: lines('h3', 'intro', [['hinata', 'attack'], ['rin', 'normal'], ['hinata', 'attack'], ['rin', 'pinch']]),
-      // 相殺はここで教える（盤の上の一言は出さない）
-      preMatch: lines('h3', 'pre', [['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
-      outroWin: lines('h3', 'win', [['rin', 'lose'], ['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
-      tipsKey: 'tip.story.h3',
-    },
-  ],
+    ['h1', { opp: 'momo', oppKind: 'tsunagu', level: 'はじめて', bg: 'akane_roof', tutorial: 'tsunagu', help: { rescue: 2, opening: false, clearCells: 2, boost: BOOST } }],
+    ['h2', { opp: 'suzu', oppKind: 'naraberu', level: 'かんたん', bg: 'akane_roof', help: { rescue: 1, clearCells: 0.8 }, setup: fallenGray, shade: true, rules: { flip: true } }],
+    ['h3', { opp: 'rin', oppKind: 'naraberu', level: 'やさしい', atk: 0.7, bg: 'akane_roof', help: { rescue: 1, clearCells: 1 }, shade: true, rules: { flip: true } }],
+    ['h4', { opp: 'rin', oppKind: 'naraberu', level: 'やさしい', atk: 0.85, bg: 'akane_roof', breakBg: 'sky_break_asagi', help: { rescue: 2, clearCells: 1.2 }, shade: true, rules: { flip: true, breakSec: 35 } }],
+    ['h5', { opp: 'yuiN', oppKind: 'naraberu', level: 'やさしい', atk: 1, bg: 'awai_shop', help: { rescue: 2, clearCells: 1.2 }, rules: { fill: 4 } }],
+    ['h6', { opp: 'komaT', oppKind: 'tsunagu', level: 'かんたん', atk: 0.9, bg: 'awai_clock', tutorial: 'gapT', help: { rescue: 2, clearCells: 0 }, rules: { shield: { chain: 2, open: 8 }, slow: 0.4 } }],
+    ['h7', { opp: 'rin', oppKind: 'naraberu', level: 'やさしい', atk: 1.1, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1 }, cfg: LONG_WARN }],
+    ['h8', { opp: 'suzu', oppKind: 'naraberu', level: 'ふつう', atk: 0.8, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1 }, cfg: RUSH }],
+    ['h9', { opp: 'momo', oppKind: 'tsunagu', level: 'ふつう', atk: 0.9, bg: 'akane_dusk', help: { rescue: 2, clearCells: 1 }, rules: { low: 2 } }],
+    ['h10', { opp: 'akari', oppKind: 'tsunagu', level: 'ふつう', atk: 0.85, bg: 'akane_home', help: { rescue: 2, clearCells: 0 }, rules: { shield: { chain: 2, open: 10 }, low: 2 } }],
+    ['h11', { opp: 'nanashiN', ally: 'rin', oppKind: 'naraberu', level: 'ふつう', atk: 1, bg: 'bridge_star', help: { rescue: 2, clearCells: 0 }, rules: { coop: { hp: 260 } } }],
+    ['h12', { opp: 'nanashiT', oppKind: 'tsunagu', level: 'かんたん', atk: 0.6, honkiLevel: 'やさしい', honkiAtk: 0.9, bg: 'gray_storm', help: { rescue: 2, clearCells: 1.5 }, rules: { low: 2 } }],
+  ].map(([id, o]) => stage('hinata', id, o)),
   rin: [
-    {
-      id: 'r1', route: 'rin', hero: 'rin', opp: 'suzu', heroKind: 'naraberu', oppKind: 'naraberu', level: 'はじめて',
-      help: { rescue: 2, opening: false, clearCells: 1.5, boost: [[40, 1.5], [70, 2.2], [100, 3]] },
-      intro: lines('r1', 'intro', [['rin', 'pinch'], ['suzu', 'happy']]),
-      tutorial: 'naraberu',
-      preMatch: lines('r1', 'pre', [['suzu', 'happy'], ['suzu', 'win'], ['rin', 'normal']]),
-      outroWin: lines('r1', 'win', [['suzu', 'happy'], ['rin', 'attack'], ['suzu', 'win']]),
-      tipsKey: 'tip.story.r1',
-    },
-    {
-      id: 'r2', route: 'rin', hero: 'rin', opp: 'momo', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'かんたん', atk: 0.75,
-      help: { rescue: 1, clearCells: 1.5 },
-      intro: lines('r2', 'intro', [['rin', 'pinch'], ['rin', 'normal'], ['momo', 'happy'], ['rin', 'pinch']]),
-      tutorial: 'raise',
-      preMatch: lines('r2', 'pre', [['momo', 'happy'], ['rin', 'normal']]),
-      outroWin: lines('r2', 'win', [['momo', 'normal'], ['rin', 'attack'], ['momo', 'happy']]),
-      tipsKey: 'tip.story.r2',
-    },
-    {
-      id: 'r3', route: 'rin', hero: 'rin', opp: 'hinata', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'やさしい', atk: 0.8,
-      help: { rescue: 2, clearCells: 1.5 },
-      // 出会いと試合の前は、ひなたの 3 話（同じ場面の反対側）と同じ文
-      intro: lines('r3', 'intro', [['hinata', 'attack'], ['rin', 'normal'], ['hinata', 'attack'], ['rin', 'pinch']]),
-      preMatch: lines('r3', 'pre', [['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
-      outroWin: lines('r3', 'win', [['hinata', 'lose'], ['rin', 'normal'], ['hinata', 'pinch'], ['rin', 'attack']]),
-      tipsKey: 'tip.story.r3',
-    },
-  ],
+    ['r1', { opp: 'suzu', oppKind: 'naraberu', level: 'はじめて', bg: 'asagi_tide', tutorial: 'naraberu', help: { rescue: 2, opening: false, clearCells: 1.5, boost: BOOST } }],
+    ['r2', { opp: 'momo', oppKind: 'tsunagu', level: 'かんたん', atk: 0.75, bg: 'asagi_town', tutorial: 'raise', help: { rescue: 1, clearCells: 1.5 }, shade: true, rules: { flip: true } }],
+    ['r3', { opp: 'hinata', oppKind: 'tsunagu', level: 'やさしい', atk: 0.75, bg: 'asagi_tide', help: { rescue: 2, clearCells: 1.5 }, shade: true, rules: { flip: true } }],
+    ['r4', { opp: 'hinata', oppKind: 'tsunagu', level: 'やさしい', atk: 0.85, bg: 'asagi_tide', breakBg: 'sky_break_akane', help: { rescue: 2, clearCells: 1.5 }, shade: true, rules: { flip: true, breakSec: 35 } }],
+    ['r5', { opp: 'yuiT', oppKind: 'tsunagu', level: 'やさしい', atk: 1, bg: 'awai_shop', help: { rescue: 2, clearCells: 1.5 }, rules: { fill: 4 } }],
+    ['r6', { opp: 'komaN', oppKind: 'naraberu', level: 'かんたん', atk: 1, bg: 'awai_clock', tutorial: 'gapN', help: { rescue: 2, clearCells: 0 }, rules: { shield: { chain: 2, open: 8 }, slow: 0.4 } }],
+    ['r7', { opp: 'hinata', oppKind: 'tsunagu', level: 'やさしい', atk: 1.1, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1.2 }, cfg: LONG_WARN }],
+    ['r8', { opp: 'momo', oppKind: 'tsunagu', level: 'ふつう', atk: 0.8, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1.2 }, cfg: RUSH }],
+    ['r9', { opp: 'suzu', oppKind: 'naraberu', level: 'ふつう', atk: 1, bg: 'asagi_town', help: { rescue: 2, clearCells: 1 }, rules: { low: 2 } }],
+    ['r10', { opp: 'shizuku', oppKind: 'naraberu', level: 'ふつう', atk: 1, bg: 'asagi_attic', help: { rescue: 2, clearCells: 0 }, rules: { shield: { chain: 2, open: 10 }, low: 2 } }],
+    ['r11', { opp: 'nanashiT', ally: 'hinata', oppKind: 'tsunagu', level: 'ふつう', atk: 1, bg: 'bridge_star', help: { rescue: 2, clearCells: 0 }, rules: { coop: { hp: 200 } } }],
+    ['r12', { opp: 'nanashiN', oppKind: 'naraberu', level: 'ふつう', atk: 1.15, honkiLevel: 'ふつう', honkiAtk: 2.1, bg: 'gray_storm', help: { rescue: 2, clearCells: 1.2 }, rules: { low: 2 } }],
+  ].map(([id, o]) => stage('rin', id, o)),
 };
 
-// 会話に出る 5 人（ユイは終章から）
-export const SPEAKERS = ['hinata', 'rin', 'momo', 'suzu', 'yui'];
+// 結末（場面の並び）: 片方だけ終えた・両方を終えた（一度だけ）。おまけの一戦は両方を終えてから
+export const ENDINGS = Object.fromEntries(['hinata', 'rin', 'true'].map(k => [k, [SCRIPT[`end.${k}`].s0, SCRIPT[`end.${k}`].s1]]));
+export const BONUS = { id: 'bonus', title: SCRIPT.bonus.title, intro: SCRIPT.bonus.intro, outroWin: SCRIPT.bonus.win, bg: 'bridge_star', level: 'ふつう' };
 
-// 終章: ユイと 2 戦（2 戦目の途中で一度だけ「本気」: CPU の段と攻撃が honkiLevel・honkiAtk に上がる）。もう一人の主人公も会話に出る
-export const FINALE = {
-  hinata: [
-    {
-      id: 'hf1', route: 'hinata', hero: 'hinata', opp: 'yuiN', heroKind: 'tsunagu', oppKind: 'naraberu', level: 'やさしい', atk: 1,
-      help: { rescue: 2, clearCells: 1.2 }, tipsKey: 'tip.story.hf1',
-      intro: lines('hf1', 'intro', [['rin', 'normal'], ['hinata', 'attack'], ['yui', 'happy'], ['hinata', 'ouch']]),
-      preMatch: lines('hf1', 'pre', [['yui', 'attack'], ['hinata', 'attack']]),
-      outroWin: lines('hf1', 'win', [['yui', 'happy'], ['rin', 'normal'], ['yui', 'attack']]),
-    },
-    {
-      id: 'hf2', route: 'hinata', hero: 'hinata', opp: 'yuiT', heroKind: 'tsunagu', oppKind: 'tsunagu', level: 'かんたん', atk: 0.6, honkiLevel: 'やさしい', honkiAtk: 0.9,
-      help: { rescue: 2, clearCells: 1.5 }, tipsKey: 'tip.story.hf2',
-      intro: lines('hf2', 'intro', [['hinata', 'attack'], ['yui', 'normal'], ['rin', 'pinch']]),
-      preMatch: lines('hf2', 'pre', [['yui', 'attack'], ['hinata', 'attack']]),
-      honki: lines('hf2', 'honki', [['yui', 'attack']]),
-      outroWin: lines('hf2', 'win', [['yui', 'lose'], ['yui', 'pinch'], ['yui', 'normal'], ['hinata', 'happy']]),
-    },
-  ],
-  rin: [
-    {
-      id: 'rf1', route: 'rin', hero: 'rin', opp: 'yuiT', heroKind: 'naraberu', oppKind: 'tsunagu', level: 'やさしい', atk: 1,
-      help: { rescue: 2, clearCells: 1.5 }, tipsKey: 'tip.story.rf1',
-      intro: lines('rf1', 'intro', [['rin', 'normal'], ['hinata', 'attack'], ['yui', 'happy'], ['rin', 'pinch']]),
-      preMatch: lines('rf1', 'pre', [['yui', 'attack'], ['rin', 'attack']]),
-      outroWin: lines('rf1', 'win', [['yui', 'happy'], ['hinata', 'attack'], ['yui', 'attack']]),
-    },
-    {
-      id: 'rf2', route: 'rin', hero: 'rin', opp: 'yuiN', heroKind: 'naraberu', oppKind: 'naraberu', level: 'ふつう', atk: 1.15, honkiLevel: 'ふつう', honkiAtk: 2.1,
-      help: { rescue: 2, clearCells: 1.2 }, tipsKey: 'tip.story.rf2',
-      intro: lines('rf2', 'intro', [['rin', 'normal'], ['yui', 'normal'], ['hinata', 'pinch']]),
-      preMatch: lines('rf2', 'pre', [['yui', 'attack'], ['rin', 'attack']]),
-      honki: lines('rf2', 'honki', [['yui', 'attack']]),
-      outroWin: lines('rf2', 'win', [['yui', 'lose'], ['yui', 'pinch'], ['yui', 'normal'], ['rin', 'normal']]),
-    },
-  ],
-};
-
-// 結末: 片方の道すじだけ終えたとき（道すじごと。もう一人の話へ誘う）と、2 本目を終えたときに一度だけ出る本当の結末（2 場面）
-export const ENDINGS = {
-  hinata: lines('end', 'hinata', [['rin', 'normal'], ['hinata', 'happy'], ['yui', 'happy']]),
-  rin: lines('end', 'rin', [['hinata', 'happy'], ['rin', 'normal'], ['yui', 'happy']]),
-  true: [
-    lines('end', 'true0', [['suzu', 'happy'], ['momo', 'happy'], ['rin', 'normal'], ['hinata', 'attack']]),
-    lines('end', 'true1', [['yui', 'pinch'], ['hinata', 'happy'], ['rin', 'happy'], ['yui', 'win']]),
-  ],
-};
-
-export const STORY_KEY = 'tn-story-v2';
-const OLD_KEY = 'tn-story-v1';
-// 道すじの話の並び: 3 話 → 終章 2 戦
-export const stagesOf = route => [...STORY[route], ...FINALE[route]];
+export const STORY_KEY = 'tn-story-v3';
+const OLD_KEYS = ['tn-story-v2', 'tn-story-v1'];
+export const stagesOf = route => STORY[route];
 const ALL = ROUTES.flatMap(stagesOf);
 const IDS = Object.fromEntries(ROUTES.map(r => [r, stagesOf(r).map(s => s.id)]));
-const FINALE_IDS = new Set(ROUTES.flatMap(r => FINALE[r].map(s => s.id)));
-export const isFinale = id => FINALE_IDS.has(id);
-// 何話目か（1〜3）。終章は null
-export const chapterNo = id => { const st = stageById(id); return st && !isFinale(id) ? IDS[st.route].indexOf(id) + 1 : null; };
-
 export const stageById = id => ALL.find(s => s.id === id) || null;
 export const routeOf = id => (stageById(id) ? stageById(id).route : null);
 export const nextStageId = (route, id) => IDS[route][IDS[route].indexOf(id) + 1] ?? null;
+export const stageIndex = id => (routeOf(id) ? IDS[routeOf(id)].indexOf(id) : -1);
+// 何章の何話か（章 1〜3、話 1〜12）
+export const chapterOf = id => { const i = stageIndex(id); return i < 0 ? null : { chapter: Math.floor(i / 4) + 1, n: i + 1 }; };
+
+// はかり塔の段: その場面の合図（!steps 前 後）から。話を終えたところの段（99 は、ひらいた空）
+const stepsIn = list => (list || []).filter(e => e.cue === 'steps').map(e => Number(e.a[1]));
+export function stepsAfter(id) {
+  let now = 12;
+  for (const st of stagesOf(routeOf(id))) {
+    for (const v of [...stepsIn(st.intro), ...stepsIn(st.outroWin)]) now = v;
+    if (st.id === id) break;
+  }
+  return now;
+}
+// その道すじで、いま何段か（終えたいちばん先の話まで。何も終えていなければ 12）
+export function stepsNow(p, route) {
+  const done = IDS[route].filter(id => p.routes[route].cleared.includes(id) || p.routes[route].skipped.includes(id));
+  return done.length ? stepsAfter(done[done.length - 1]) : 12;
+}
 
 const freshRoute = route => ({ current: IDS[route][0], cleared: [], losses: {}, skipped: [], done: false, strong: false });
-const fresh = () => ({ v: 2, last: null, seenTrue: false, routes: Object.fromEntries(ROUTES.map(r => [r, freshRoute(r)])) });
+const fresh = () => ({ v: 3, last: null, seenTrue: false, bonus: false, legacyYui: false, routes: Object.fromEntries(ROUTES.map(r => [r, freshRoute(r)])) });
 
 // 道すじ 1 つ分の保存を確かめて直す（知らない話・壊れた値は捨てる）
 function cleanRoute(route, o) {
@@ -173,36 +118,27 @@ function cleanRoute(route, o) {
   if (o.losses && typeof o.losses === 'object') for (const id of IDS[route]) if (Number.isFinite(o.losses[id]) && o.losses[id] >= 1) losses[id] = Math.floor(o.losses[id]);
   const cleared = ids(o.cleared), skipped = ids(o.skipped), last = IDS[route][IDS[route].length - 1];
   const done = o.done === true && (cleared.includes(last) || skipped.includes(last));
-  // 終章が無かったころに 3 話で終えていた人は、終章 1 から
-  const current = o.done === true && !done ? FINALE[route][0].id : o.current;
-  return { current, cleared, losses, skipped, done, strong: o.strong === true };
+  return { current: o.current, cleared, losses, skipped, done, strong: o.strong === true };
 }
 
 const parse = (store, key) => { try { return JSON.parse(store.getItem(key) || 'null'); } catch { return null; } };
 
-// v2 が無く M1 の v1（s1・s2）があれば、ひなたの道すじの h1・h2 として読み替える
-function fromV1(o) {
-  if (!o || typeof o !== 'object' || o.v !== 1) return null;
-  const map = id => ({ s1: 'h1', s2: 'h2' }[id] || null);
-  const losses = {};
-  if (o.losses && typeof o.losses === 'object') for (const [k, v] of Object.entries(o.losses)) if (map(k) && Number.isFinite(v)) losses[map(k)] = v;
-  const cleared = (Array.isArray(o.cleared) ? o.cleared : []).map(map), skipped = (Array.isArray(o.skipped) ? o.skipped : []).map(map);
-  // M1 は 2 話までだったので、勝ち終えた・とばした話にいたら次の話から（2 話まで終えた人は 3 話から）
-  let current = map(o.current) || 'h1';
-  while ((cleared.includes(current) || skipped.includes(current)) && nextStageId('hinata', current)) current = nextStageId('hinata', current);
-  const hin = cleanRoute('hinata', { current, cleared, skipped, losses });
-  return { ...fresh(), last: 'hinata', routes: { ...fresh().routes, hinata: hin } };
+// 前の物語（v1・v2）の保存: 新しい物語は始めから。前の物語を終えていた人は、ユイが使えるまま
+function fromOld(store) {
+  const old = parse(store, 'tn-story-v2');
+  const done = !!old && typeof old === 'object' && !!old.routes && typeof old.routes === 'object' && ROUTES.every(r => old.routes[r] && old.routes[r].done === true);
+  return { ...fresh(), legacyYui: done };
 }
 
 export function loadStory(store) {
   const o = parse(store, STORY_KEY);
-  if (o && typeof o === 'object' && o.v === 2 && o.routes && typeof o.routes === 'object') {
+  if (o && typeof o === 'object' && o.v === 3 && o.routes && typeof o.routes === 'object') {
     const routes = {};
     for (const r of ROUTES) routes[r] = cleanRoute(r, o.routes[r]) || freshRoute(r);   // 壊れているのが片方だけなら、もう片方は残す
-    return { v: 2, last: ROUTES.includes(o.last) ? o.last : null, seenTrue: o.seenTrue === true, routes };
+    return { v: 3, last: ROUTES.includes(o.last) ? o.last : null, seenTrue: o.seenTrue === true, bonus: o.bonus === true, legacyYui: o.legacyYui === true, routes };
   }
   if (o) return fresh();
-  return fromV1(parse(store, OLD_KEY)) || fresh();
+  return fromOld(store);
 }
 
 export function saveStory(store, p) {
@@ -254,8 +190,18 @@ export function endingFor(p, route) {
   return p.seenTrue ? 'none' : 'true';
 }
 export const markTrueSeen = p => ({ ...p, seenTrue: true });
-// 両方の道すじを終えると、ユイが使える
-export const yuiUnlocked = p => ROUTES.every(r => p.routes[r].done);
+export const markBonus = p => ({ ...p, bonus: true });
+// おまけの一戦は、本当の結末を見てから
+export const bonusOpen = p => p.seenTrue === true;
+const reached = (p, n) => ROUTES.some(r => { const id = IDS[r][n - 1]; return p.routes[r].cleared.includes(id) || p.routes[r].skipped.includes(id); });
+// 使えるようになったキャラ: コマ（時計番の話を越えた）・ユイ（どちらかを終えた・前の物語を終えていた）・祖母の二人（両方を終えた）
+export function unlocks(p) {
+  const u = new Set();
+  if (reached(p, 6)) u.add('koma');
+  if (p.legacyYui || ROUTES.some(r => p.routes[r].done)) u.add('yui');
+  if (ROUTES.every(r => p.routes[r].done)) u.add('elders');
+  return u;
+}
 
 // 終章 2 戦目の「本気」: 20 秒より後で、90 秒たつか、ユイ（2 人目）の盤が追い込まれたとき（1 試合に一度だけ。呼ぶ側が数える）。
 // 追い込まれた: つなぐ派は盤が 40 マス以上埋まり、出口の列にはまだ余裕がある。ならべる派は隙間なく積まれた高さが 10 段（降ってくる途中のおじゃまは
@@ -279,10 +225,17 @@ export function honkiDue(match) {
   return h >= HONKI.nHeight && h < BOTTOM - TOP + 1;
 }
 
+// 雲が割れる（h4・r4）: 20 秒より後で、2 連鎖以上が決まったか、決めた秒を過ぎたとき（1 試合に一度。呼ぶ側が数える）
+export function breakDue(match, rules, maxChain) {
+  if (!rules || !rules.breakSec) return false;
+  const sec = match.frame / 60;
+  return sec >= 20 && (maxChain >= 2 || sec >= rules.breakSec);
+}
+
 // 広告の解禁: どちらかの道すじの 1 話を勝ち終えている
 export const firstStageCleared = p => ROUTES.some(r => p.routes[r].cleared.includes(IDS[r][0]));
 
 // 初めての人（物語の進みも設定も無い）は、主人公を選ぶ画面から
 export function isFresh(store) {
-  try { return !store.getItem(STORY_KEY) && !store.getItem(OLD_KEY) && !store.getItem('tn-settings-v2'); } catch { return true; }
+  try { return ![STORY_KEY, ...OLD_KEYS, 'tn-settings-v2'].some(k => store.getItem(k)); } catch { return true; }
 }

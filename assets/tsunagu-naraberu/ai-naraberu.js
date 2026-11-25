@@ -27,6 +27,7 @@ export function createNaraberuAI(levelName, cfg, opts = {}) {
   const rng = createRng(opts.seed ?? 77);
   const noise = AI_N.noise[levelName];
   const minChain = AI_N.minChain[levelName];
+  const low = cfg.lowRows || 0;   // 空が低い試合では、高さの目安を下げる
   let plan = null, wait = L.think, noMove = false;
   const recent = []; // 直近の入れ替え {x, y, rc, c0, c1}（c0・c1 は入れ替えたあとの並び）
   const buf = new Int8Array(24 * COLS), buf2 = new Int8Array(24 * COLS), buf3 = new Int8Array(24 * COLS);
@@ -49,7 +50,7 @@ export function createNaraberuAI(levelName, cfg, opts = {}) {
   }
 
   function shape(grid) {
-    let s = -(Math.max(0, stackHeight(grid) - 6) ** 2) * AI_N.high;
+    let s = -(Math.max(0, stackHeight(grid) + low - 6) ** 2) * AI_N.high;
     if (L.lookahead) s += pairs(grid) * AI_N.pair;
     return s;
   }
@@ -60,7 +61,7 @@ export function createNaraberuAI(levelName, cfg, opts = {}) {
     // 盤が止まっていない＝消去中・落下中・浮遊中・おじゃまの解凍中（先読みはどれも終わった先を計算する）
     const moving = board.S.some(v => v !== 0) || [...board.blocks.values()].some(b => b.thaw > 0);
     const { x: cx, y: cy } = board.cursor;
-    const danger = stackHeight(snap) >= AI_N.dangerHeight || pendingD * cfg.convN >= AI_N.dangerPending;
+    const danger = stackHeight(snap) + low >= AI_N.dangerHeight || pendingD * cfg.convN >= AI_N.dangerPending;
     const cands = [];
     for (let y = TOP; y <= BOTTOM; y++) for (let x = 0; x < COLS - 1; x++) {
       const i = y * COLS + x;
@@ -115,7 +116,7 @@ export function createNaraberuAI(levelName, cfg, opts = {}) {
     // （3マス未満の予告はたまるまで降らない。それを1段と数えると、盤が減っても棒立ちになる）
     const cells = Math.floor(pendingD * cfg.convN + 1e-9);
     const incomingRows = cells >= 3 ? Math.ceil(cells / 6) : 0;
-    const h = stackHeight(board.C) + incomingRows;
+    const h = stackHeight(board.C) + incomingRows + low;
     // 良い入れ替えが見つからない間は、安全な高さ（raiseIdle）までせり上げて材料を出す（人ならそうする）
     const raise = !clearing && (h < AI_N.raiseBelow[levelName] || (!plan && noMove && h < AI_N.raiseIdle));
     const idle = { ...NONE, bHeld: raise };

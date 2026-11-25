@@ -21,6 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tsunagu-naraberu/world.css">
 <style>
 :root{
   --bg:#0d0b1f; --ink:#e9ecff; --dim:#9aa0c4; --line:rgba(255,255,255,.12);
@@ -298,18 +299,6 @@ input[type=range]{accent-color:var(--gold)}
 @media (max-width:620px){ #levelRow .lvchips{display:grid;grid-template-columns:repeat(5,1fr);gap:4px} }
 
 /* ---- 物語（Playgama 版 M1）: 会話・盤の外の 1 行・手本の手・できたの光 ---- */
-#story.overlay{inset:56px 0 0 0;padding:0;background:linear-gradient(180deg,rgba(8,7,20,.25),rgba(8,7,20,.7));backdrop-filter:none;overflow:hidden;cursor:pointer}
-.stwrap{position:relative;width:100%;height:100%;max-width:1200px;margin:0 auto}
-.stp{position:absolute;bottom:0;height:min(80%,640px);width:auto;max-width:48%;object-fit:contain;object-position:bottom;transition:filter .2s ease,transform .2s ease;filter:drop-shadow(0 10px 24px rgba(0,0,0,.5));-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent);mask-image:linear-gradient(to bottom,#000 80%,transparent)}
-.stp.l{left:1%} .stp.r{right:1%}
-.stp.dim{filter:brightness(.42) saturate(.7) drop-shadow(0 10px 24px rgba(0,0,0,.5));transform:translateY(10px)}
-.stbox{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));width:min(760px,calc(100% - 24px));background:rgba(20,18,44,.94);border:2px solid var(--line);border-radius:18px;padding:22px 22px 20px;min-height:104px;box-shadow:0 16px 44px rgba(0,0,0,.5)}
-.stname{position:absolute;top:-17px;left:18px;padding:3px 16px;border-radius:999px;background:#1a1640;border:2px solid var(--cc,var(--gold));color:var(--cc,var(--gold));font-weight:900;font-size:16px}
-.stname.r{left:auto;right:18px}
-.sttext{font-size:clamp(17px,2.3vw,22px);line-height:1.6;font-weight:800;word-break:auto-phrase;text-wrap:pretty}
-.stnext{position:absolute;right:18px;bottom:10px;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid var(--gold);animation:stnext 1s ease-in-out infinite}
-@keyframes stnext{50%{transform:translateY(4px)}}
-.stskip{position:absolute;right:0;top:-58px;min-height:40px;padding:8px 18px;font-size:14px}
 .tutline{position:fixed;left:50%;transform:translateX(-50%);top:66px;z-index:27;max-width:calc(100% - 16px);background:rgba(10,8,26,.9);border:1px solid var(--gold);border-radius:999px;padding:8px 18px;font-weight:800;font-size:15px;line-height:1.45;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 body:not([data-screen="play"]) .tutline,body:not([data-screen="play"]) .honkibox{display:none}
 .honkibox{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:28;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(640px,calc(100% - 16px));background:rgba(26,16,48,.95);border:2px solid #d7b3ff;border-radius:18px;padding:6px 18px 6px 8px;box-shadow:0 0 28px rgba(215,179,255,.55);animation:honkiIn .22s ease-out}
@@ -335,11 +324,9 @@ body.calm .honkibox{animation:none}
 @media (max-height:900px) and (min-width:621px){ .cast{height:min(36vh,300px)} .logoimg{width:min(420px,60vw)} .lead{margin:8px auto 14px} }
 #resultTip{margin:0 0 12px;text-align:center;color:var(--gold);font-weight:800;font-size:15px}
 @media (max-width:620px){
-  .stp{height:min(52%,420px);max-width:56%}
-  .stbox{padding:20px 16px 18px;min-height:96px}
   .tutline{top:62px;font-size:13px;padding:6px 12px;border-radius:14px}
 }
-@media (prefers-reduced-motion: reduce){ .stnext,#okFlash.on{animation:none!important} }
+@media (prefers-reduced-motion: reduce){ #okFlash.on{animation:none!important} }
 
 /* ---- M2a: 主人公を選ぶ・コントローラーの札・盤の下の操作の絵・せり上げボタン ---- */
 .heropick{max-width:820px}
@@ -599,11 +586,20 @@ body:not([data-screen="play"]) #ctlBar{display:none}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <section class="overlay" id="story">
-  <div class="stwrap">
-    <img class="stp l" alt=""><img class="stp r" alt="">
-    <div class="stbox"><b class="stname"></b><p class="sttext" aria-live="polite"></p><span class="stnext"></span>
-      <button class="btn2 stskip" type="button" data-i18n="common.skip">とばす</button></div>
+  <div class="stworld">
+    <div class="stbg a"></div><div class="stbg b on"></div>
+    <img class="stp top" alt="" hidden>
+    <canvas class="stfx"></canvas>
+    <div class="stshade"></div>
+    <img class="stp l" alt="" hidden><img class="stp r" alt="" hidden>
   </div>
+  <div class="stprop" hidden></div>
+  <div class="sttower" hidden></div>
+  <div class="stcard" hidden></div>
+  <div class="stflash"></div>
+  <div class="stbox"><b class="stname"></b><p class="sttext" aria-live="polite"></p><span class="stnext"></span></div>
+  <div class="sttools"><button class="stlogbtn" type="button" data-i18n="story.log">ログ</button><button class="stauto" type="button" aria-pressed="false" data-i18n="story.auto">自動</button><button class="stskip" type="button" data-i18n="common.skip">とばす</button></div>
+  <div class="stlog" hidden></div>
 </section>
 <p class="tutline" id="tutLine" hidden></p>
 <div class="honkibox" id="honkiBox" hidden><img id="honkiFace" alt=""><span id="honkiText"></span></div>

@@ -1,6 +1,6 @@
 // 設定の読み書き。localStorage が使えない環境でも既定値で動く。
 // 保存先 tn-settings-v2。古い tn-settings（kinds 形式）は読み替える。
-import { SELECTABLE, CHARACTERS, YUI } from './characters.js';
+import { SELECTABLE, CHARACTERS, EXTRA } from './characters.js';
 import { LEVELS } from './config.js';
 
 export const KEY_V2 = 'tn-settings-v2';
@@ -101,9 +101,10 @@ export function loadSettings(storage) {
   return fixChars(s);
 }
 
-// まだ使えないキャラ（解禁前のユイ。進みの保存だけが消えたときなど）が選ばれていたら、既定のキャラに直す
+// まだ使えないキャラ（解禁前。進みの保存だけが消えたときなど）が選ばれていたら、既定のキャラに直す。unlocked: 解禁した名前の集まり
 export function unlockedChars(chars, unlocked) {
-  return chars.map((id, i) => (!unlocked && YUI.some(c => c.id === id) ? DEFAULTS.chars[i] : id));
+  const shut = id => EXTRA.some(c => c.id === id && !(unlocked && unlocked.has(c.unlock)));
+  return chars.map((id, i) => (shut(id) ? DEFAULTS.chars[i] : id));
 }
 
 export function saveSettings(storage, s) {

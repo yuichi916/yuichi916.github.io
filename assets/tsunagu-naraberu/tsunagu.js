@@ -150,6 +150,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
   const randPiece = () => ({ a: rng.int(cfg.colorsT) + 1, b: rng.int(cfg.colorsT) + 1 });
   const fallFrames = Math.round(cfg.tsunaguFallSec * 60);
   const popFrames = Math.round(cfg.tsunaguPopSec * 60);
+  const exitRow = 1 + (cfg.lowRows || 0);   // 組の出口（空が低い試合では、この段がふさがったら負け）
 
   const B = {
     kind: 'tsunagu',
@@ -173,7 +174,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
   };
 
   function spawn(ev) {
-    if (B.grid[1][2] !== 0) {
+    if (B.grid[exitRow][2] !== 0 || B.grid[1][2] !== 0) {
       if (B.phase === 'pop') return false;   // 連鎖の最中は負けにしない（消えたあとにもう一度出す）
       B.phase = 'dead'; B.piece = null; ev.push({ type: 'dead' }); return false;
     }
