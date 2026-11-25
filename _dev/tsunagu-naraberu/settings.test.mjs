@@ -60,7 +60,7 @@ test('型は合っていても範囲外・知らない値は既定値に直す�
   assert.equal(s.level, DEFAULTS.level);
   assert.equal(s.mode, DEFAULTS.mode);
   assert.deepEqual(s.handicap, [2, 0]);
-  assert.deepEqual(s.volume, { bgm: 100, se: 0, voice: DEFAULTS.volume.voice });
+  assert.deepEqual(s.volume, { master: 100, bgm: 100, se: 0, voice: DEFAULTS.volume.voice });
   assert.deepEqual(s.keys.p1.left, ['KeyQ']);
   assert.deepEqual(s.keys.p1.right, DEFAULTS.keys.p1.right);
   assert.equal(s.das, 20); assert.equal(s.arr, 1);

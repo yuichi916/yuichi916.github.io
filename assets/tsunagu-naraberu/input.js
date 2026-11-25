@@ -277,10 +277,10 @@ export function createTsunaguMouse() {
 // つなぐ派のスマホ操作: 盤の上で指を動かした様子 → 1刻みぶんの入力に足すもの。
 // 横に1マス分すべるごとに1列（1刻みに1列ずつ出す）／半マス未満の動きで離したらタップ（左半分=左回転・右半分=右回転）
 // ／下へ速くはじく=すぐ落とす／ゆっくり下へ1マス以上=離すまで速く落とす
-export function createTsunaguGesture({ cell, width }) {
+export function createTsunaguGesture({ cell, width, flick = 12 }) {
   const queue = [];
   let g = null, soft = false;
-  const FLICK = 12; // はじく速さのしきい値（マス/秒）。1.2マスを0.1秒
+  const FLICK = flick; // はじく速さのしきい値（マス/秒）。ふつうは 12（1.2マスを0.1秒）
 
   function down(x, y, t) { g = { x0: x, y0: y, t0: t, ax: x, moved: false }; soft = false; }
   function move(x, y, t) {

@@ -28,11 +28,13 @@ export const DEFAULTS = Object.freeze({
   touch: 'gesture', // スマホのつなぐ派: gesture（指でなぞる）/ buttons
   vibrate: true,
   // 第3部（設定画面）で使う
-  volume: { bgm: 70, se: 80, voice: 90 },
+  volume: { master: 100, bgm: 70, se: 80, voice: 90 },
   effects: 'high',
   reduceMotion: false,
   // 会話と遊び方
-  textSpeed: 'normal', autoTalk: false, demoFirst: true,
+  textSpeed: 'normal', autoTalk: false, demoFirst: true, storyHelp: true, gameSpeed: 1,
+  // 画面と操作
+  arenaDim: 'mid', ghost: true, marks: true, gapLight: true, quality: 'auto', mouseDrop: true, leftHand: false, padSize: 'm', flick: 'mid',
 });
 
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -71,6 +73,9 @@ function fixChars(s) {
   s.handicap = [0, 1].map(i => (num(s.handicap[i]) ? clamp(Math.round(s.handicap[i]), -2, 2) : 0));
   for (const k of Object.keys(DEFAULTS.volume)) s.volume[k] = num(s.volume[k]) ? clamp(s.volume[k], 0, 100) : DEFAULTS.volume[k];
   s.das = num(s.das) ? clamp(Math.round(s.das), 4, 20) : DEFAULTS.das;
+  const oneOf = (k, list) => { if (!list.includes(s[k])) s[k] = DEFAULTS[k]; };
+  oneOf('textSpeed', ['slow', 'normal', 'fast', 'instant']); oneOf('arenaDim', ['bright', 'mid', 'dark', 'off']); oneOf('quality', ['auto', 'high', 'low']);
+  oneOf('padSize', ['s', 'm', 'l']); oneOf('flick', ['soft', 'mid', 'hard']); oneOf('gameSpeed', [0.8, 1]); oneOf('effects', ['high', 'low']); oneOf('touch', ['gesture', 'buttons']);
   s.arr = num(s.arr) ? clamp(Math.round(s.arr), 1, 6) : DEFAULTS.arr;
   for (const p of ['p1', 'p2']) for (const a of ACTIONS) {
     const v = Array.isArray(s.keys[p][a]) ? s.keys[p][a].filter(c => typeof c === 'string' && c) : [];

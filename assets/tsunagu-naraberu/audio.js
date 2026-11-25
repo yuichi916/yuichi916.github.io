@@ -19,8 +19,8 @@ export function createAudio({ store = null } = {}) {
   const buf = new Map();          // 名前 → AudioBuffer
   let want = null, cur = null;    // 鳴らしたい曲／鳴っている曲 {name, src, g}
   const lastSe = new Map(), voiceEnd = [0, 0], pendingLoad = new Set();
-  let vols = { bgm: 70, se: 80, voice: 90 }; // 設定画面の音量（0〜100）
-  const applyVols = () => { if (!ac) return; bgmBus.gain.value = VOL.bgm * vols.bgm / 70; seBus.gain.value = VOL.se * vols.se / 80; voiceBus.gain.value = VOL.voice * vols.voice / 90; };
+  let vols = { master: 100, bgm: 70, se: 80, voice: 90 }; // 設定画面の音量（0〜100）
+  const applyVols = () => { if (!ac) return; const m = (vols.master ?? 100) / 100; bgmBus.gain.value = m * VOL.bgm * vols.bgm / 70; seBus.gain.value = m * VOL.se * vols.se / 80; voiceBus.gain.value = m * VOL.voice * vols.voice / 90; };
 
   function ensure() {
     if (ac) { if (ac.state === 'suspended' && !held) ac.resume(); return; }

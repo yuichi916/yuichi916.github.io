@@ -213,7 +213,7 @@ export function playScene(root, entries, { hero, bg = null, title = null, onLine
     async function showCard({ chapter, n, text }) {
       el.card.hidden = false;
       el.card.innerHTML = chapter ? `<small>${esc(t(`chapter.${chapter}.no`))}</small><b>${esc(t(`chapter.${chapter}`))}</b>` : `<small>${esc(t('story.no', { n }))}</small><b>${esc(text)}</b>`;
-      el.card.className = 'stcard'; void el.card.offsetWidth; el.card.classList.add(chapter ? 'big' : 'mini', 'on');
+      el.card.className = 'stcard'; void el.card.offsetWidth; el.card.classList.add(chapter ? 'chap' : 'ep', 'on');
       if (chapter) sfx('sparkle');
       await sleep(chapter ? effectMs({ type: 'chapter' }, { calm }) : calm ? 800 : 1250);
       el.card.hidden = true; el.card.classList.remove('on');

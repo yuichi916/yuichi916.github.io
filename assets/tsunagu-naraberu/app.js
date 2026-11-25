@@ -20,13 +20,14 @@ import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
-import { ROUTES, STORY, ENDINGS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
+import { ROUTES, STORY, ENDINGS, BONUS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, bonusOpen, stepsNow, stageHelp, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createCoop } from './coop.js';
 import { createDemoPlay } from './demoplay.js';
 import { createPerf } from './perf.js';
 import { createQuality } from './quality.js';
 import { createShowcase } from './showcase.js';
-import { playScene, bgUrl } from './storyui.js';
+import { playScene, bgUrl, createRain } from './storyui.js';
+import { setWorld, renderMap, renderOptions } from './screens.js';
 import { createHand } from './hand.js';
 import { padKind, glyphHtml, glyphText } from './padglyph.js';
 
@@ -137,6 +138,10 @@ function showMute() { setIcon($('btnMute'), audio.muted ? 'soundOff' : 'soundOn'
 function applyInputSettings() { input.setKeys(settings.keys); input.setTiming(settings.das, settings.arr); input.setPadMap(settings.pad); }
 function applyLook() {
   renderer.setCalm(settings.reduceMotion);
+  renderer.setMarks(settings.marks !== false);
+  $('arena').style.setProperty('--arena', { bright: 0.78, mid: 0.62, dark: 0.42 }[settings.arenaDim] ?? 0.62);
+  document.body.classList.toggle('lefthand', !!settings.leftHand);
+  document.body.dataset.pad = settings.padSize || 'm';
   charas.setCalm(settings.reduceMotion);
   phys.setLevel(calmOrLow() ? 0.5 : 1);
   document.body.classList.toggle('calm', settings.reduceMotion);
@@ -162,11 +167,13 @@ const hand = createHand($('hand'));
 
 // ---- 画面の切り替え ----
 const BACK = { menu: 'title', setup: 'menu', records: 'menu', options: 'menu', tutpick: 'menu', heroPick: 'menu' };
+let optTab = 'sound', optBack = 'menu';   // 設定の見出し・設定から戻る先（一時停止から開いたら pause）
 function show(id) {
   if (id !== 'controls' && cancelRebind) cancelRebind();
   for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('on', el.id === id);
   screen = id || 'play';
   document.body.dataset.screen = screen;
+  document.body.classList.toggle('inmatch', !!match && !match.result && ['pause', 'options', 'controls'].includes(screen));
   // 曲: 試合以外はタイトル曲、試合中は対戦曲（ピンチで切り替え）、結果はジングルだけ
   if (['title', 'menu', 'setup', 'records', 'options', 'tutpick', 'controls', 'story'].includes(screen)) audio.bgm('title');
   else if (screen === 'play' && !audio.bgmName) { pinchUntil = 0; audio.bgm('battle'); }
@@ -184,17 +191,46 @@ function show(id) {
 }
 function back() {
   if (screen === 'controls') { openScreen(ctrlBack); return; }
+  if (screen === 'options') { if (optBack === 'pause') show('pause'); else openScreen(optBack); return; }
   if (screen === 'pause') { resume(); return; }
   if (BACK[screen]) openScreen(BACK[screen]);
 }
 function openScreen(id) {
   if (id === 'setup') renderSetup();
   if (id === 'records') ui.renderRecords($('recBody'), records, LEVEL_NAMES, roster(unlocks(progress)));
-  if (id === 'options') ui.renderOptions($('optBody'), settings);
-  if (id === 'title') { ui.renderTitleCast($('titleCast')); renderContinue(); }
-  if (id === 'menu') renderContinue();
+  if (['options', 'records', 'setup', 'tutpick'].includes(id)) worldFor('dim');
+  if (id === 'options') renderOptions($('optBody'), settings, optTab, { mobile });
+  if (id === 'title') { renderContinue(); worldFor('title'); }
+  if (id === 'menu') { renderContinue(); renderMapNow(); worldFor('map'); }
   show(id);
 }
+// ---- 世界の背景（題名・主人公を選ぶ・地図）----
+const worldRain = createRain(document.querySelector('#world .wfx'), { calm: () => settings.reduceMotion });
+function worldFor(mode) {
+  const steps = Math.min(...ROUTES.map(r => stepsNow(progress, r)));
+  setWorld($('world'), progress.seenTrue ? 'open' : mode, { steps: Math.min(12, steps) });
+  worldRain.set(mode === 'map' ? 'light' : 'color', mode === 'map' ? 1 : 0.6);
+}
+let mapRoute = null;
+function renderMapNow() {
+  const r = mapRoute || progress.last || 'hinata';
+  const routes = Object.fromEntries(ROUTES.map(k => [k, { ...progress.routes[k], cleared: new Set(progress.routes[k].cleared), skipped: new Set(progress.routes[k].skipped) }]));
+  renderMap($('mapBody'), {
+    route: r, routes, stages: Object.fromEntries(ROUTES.map(k => [k, STORY[k]])), steps: Object.fromEntries(ROUTES.map(k => [k, stepsNow(progress, k)])),
+    endings: progress.routes[r].done, bonus: bonusOpen(progress),
+  });
+  const cur = $('mapBody').querySelector('.rung2.cur') || [...$('mapBody').querySelectorAll('.rung2.done')][0];
+  const lad = $('mapBody').querySelector('.ladder');
+  if (cur && lad) lad.scrollTop = Math.max(0, cur.offsetTop - lad.clientHeight / 2);
+}
+$('mapBody').addEventListener('click', e => {
+  const tab = e.target.closest('[data-maproute]'), st = e.target.closest('[data-mapstage]'), end = e.target.closest('[data-mapend]'), bonus = e.target.closest('[data-mapbonus]');
+  if (tab) { audio.move(); mapRoute = tab.dataset.maproute; renderMapNow(); return; }
+  if (st) { audio.ensure(); const id = st.dataset.mapstage; startStory(routeOf(id), id); return; }
+  if (end) { audio.ensure(); resumeEnding(end.dataset.mapend); return; }
+  if (bonus) { audio.ensure(); startBonus(); }
+});
+
 // ---- 主人公を選ぶ（物語の入口。初めての人もここから）----
 function heroInfo() {
   const out = {};
@@ -210,6 +246,8 @@ function openHeroPick({ note = '', next = null } = {}) {
   clearTimeout(tutTimer); hand.stop();
   ui.renderHeroPick($('heroCards'), heroInfo(), next);
   $('pickNote').textContent = note; $('pickNote').hidden = !note;
+  $('heroPick').classList.remove('go');
+  worldFor('pick'); $('world').classList.remove('flip');
   show('heroPick');
   pf.ready();
 }
@@ -218,10 +256,18 @@ $('heroCards').addEventListener('click', e => {
   if (!c) return;
   audio.ensure();
   const route = c.dataset.hero;
+  if ($('heroPick').classList.contains('go')) return;
   pf.ev('hero_pick', { hero: route });
-  // 両方を終えて本当の結末をまだ見ていない人は結末から、終えた道すじは 1 話から、ほかは続きから
-  if (ROUTES.every(r => progress.routes[r].done) && endingFor(progress, route) === 'true') resumeEnding(route);
-  else startStory(route, progress.routes[route].done ? STORY[route][0].id : undefined);
+  // 選んだ子が下に来るように、世界がまわる（りん）。ひなたはそのまま
+  $('heroPick').classList.add('go');
+  if (route === 'rin') $('world').classList.add('flip');
+  audio.sfx('sparkle');
+  setTimeout(() => {
+    $('world').classList.remove('flip');
+    // 両方を終えて本当の結末をまだ見ていない人は結末から、終えた道すじは 1 話から、ほかは続きから
+    if (ROUTES.every(r => progress.routes[r].done) && endingFor(progress, route) === 'true') resumeEnding(route);
+    else startStory(route, progress.routes[route].done ? STORY[route][0].id : undefined);
+  }, settings.reduceMotion ? 150 : route === 'rin' ? 1150 : 450);
 });
 $('btnPickMenu').onclick = () => { audio.move(); openScreen('menu'); };
 
@@ -352,6 +398,7 @@ for (const b of document.querySelectorAll('[data-menu]')) {
     if (m === 'cpu' || m === '2p' || m === 'practice') { settings.mode = m; save(); openScreen('setup'); }
     else if (m === 'story') openHeroPick();
     else if (m === 'tutorial') openScreen('tutpick');
+    else if (m === 'options') openOptions('menu');
     else openScreen(m);
   };
 }
@@ -360,6 +407,8 @@ for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => { au
 for (const b of document.querySelectorAll('[data-tut]')) b.onclick = () => { audio.ensure(); startTutorial(b.dataset.tut); };
 
 // ---- 設定 ----
+function openOptions(from = 'menu') { optBack = from; openScreen('options'); }
+const rerenderOptions = () => renderOptions($('optBody'), settings, optTab, { mobile });
 $('optBody').addEventListener('input', e => {
   const r = e.target.closest('[data-vol]');
   if (!r) return;
@@ -368,23 +417,43 @@ $('optBody').addEventListener('input', e => {
   applyLook();
 });
 $('optBody').addEventListener('change', e => { if (e.target.closest('[data-vol]')) save(); });
+let armed = null, armedTimer = 0;   // 消す操作は 2 回押し
 $('optBody').addEventListener('click', e => {
+  const tab = e.target.closest('[data-otab]');
+  if (tab) { optTab = tab.dataset.otab; audio.move(); rerenderOptions(); const b = $('optBody').querySelector(`[data-otab="${optTab}"]`); if (b && !mobile) b.focus(); return; }
   const lg = e.target.closest('[data-lang]');
-  if (lg) {
-    setLang(lg.dataset.lang); store.setItem('tn-lang', getLang());
-    applyTexts(); audio.move(); ui.renderOptions($('optBody'), settings);
+  if (lg) { setLang(lg.dataset.lang); store.setItem('tn-lang', getLang()); applyTexts(); audio.move(); rerenderOptions(); return; }
+  const test = e.target.closest('[data-test]');
+  if (test) { audio.ensure(); const k = test.dataset.test; if (k === 'bgm') audio.bgm('title'); else if (k === 'se') audio.sfx('chain', 1); else audio.voice(0, 'hinata', 'c3'); return; }
+  const open = e.target.closest('[data-open]');
+  if (open) {
+    audio.move();
+    if (open.dataset.open === 'controls') { ctrlBack = 'options'; controls.render(); show('controls'); }
+    else if (optBack !== 'pause') { settings.mode = 'practice'; save(); playChars = settings.chars.slice(); startMatch(); }
     return;
   }
+  const rs = e.target.closest('[data-reset]');
+  if (rs) {
+    const k = rs.dataset.reset;
+    if (armed !== k) { armed = k; rs.classList.add('armed'); rs.textContent = t('opt.confirm'); clearTimeout(armedTimer); armedTimer = setTimeout(() => { armed = null; rerenderOptions(); }, 4000); return; }
+    armed = null; clearTimeout(armedTimer);
+    if (k === 'story') { const keep = progress; progress = { ...loadStory({ getItem: () => null }), legacyYui: keep.legacyYui || unlocks(keep).has('yui') }; saveStory(store, progress); }
+    else { for (const x of Object.keys(records)) delete records[x]; Object.assign(records, loadRecords({ getItem: () => null })); saveRecords(store, records); }
+    ui.toast(t('opt.done'), 1200); rerenderOptions(); renderContinue();
+    return;
+  }
+  const n = e.target.closest('[data-optn]');
+  if (n) { const [key, val] = n.dataset.optn.split(':'); settings[key] = +val; save(); applyLook(); audio.move(); rerenderOptions(); return; }
   const o = e.target.closest('[data-opt]');
   if (!o) return;
   const [key, val] = o.dataset.opt.split(':');
   settings[key] = val === 'true' ? true : val === 'false' ? false : val;
-  save(); applyLook(); audio.move(); ui.renderOptions($('optBody'), settings);
+  save(); applyLook(); applyInputSettings(); audio.move(); rerenderOptions();
 });
 const controls = mountControls({ root: $('ctrlBody'), settings, save, onChange: applyInputSettings, mobile, padKindNow: () => padKind(input.pads[0] && input.pads[0].id) });
 cancelRebind = () => controls.cancel();
 $('btnCtrl').onclick = () => { ctrlBack = 'setup'; controls.render(); show('controls'); };
-$('btnOptCtrl').onclick = () => { ctrlBack = 'options'; controls.render(); show('controls'); };
+$('btnPauseOpt').onclick = () => { audio.move(); openOptions('pause'); };
 $('btnCtrlClose').onclick = () => back();
 $('btnCtrlReset').onclick = () => controls.resetDefaults();
 
@@ -636,7 +705,8 @@ function runStoryMatch() {
   clearTimeout(vsTimer);
   story.phase = 'match'; story.tries++; story.busy = false; breakDone = false;
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
-  const assist = assistFor(progress, st.route, st.id), help = helpFor(progress, st.route, st.id);
+  const assist = assistFor(progress, st.route, st.id);
+  const help = settings.storyHelp === false ? (assist ? stageHelp({ ...st, help: null }, assist) : null) : helpFor(progress, st.route, st.id);
   const cfg = st.cfg ? { ...CFG, ...st.cfg } : CFG;
   if (st.rules.coop) {
     // 共闘: 左が自分、右が仲間。負けるたびに灰の体力を減らす
@@ -761,9 +831,25 @@ async function storySkip() {
   goNextStage(id);
 }
 
+// おまけの一戦: 五十年おくれのアカリ対シズク。会話は物語と同じ画面、試合はふつうの段のCPU戦（どちらで遊ぶかは、いま選んでいる派）
+async function startBonus() {
+  match = null; tut = null; stut = null; starting = false; sceneBg = null; arena(null);
+  const me = { stage: { ...BONUS, hero: 'akari', route: 'bonus', rules: {}, opp: 'shizuku' }, phase: 'talk', tries: 0, busy: true, go: null };
+  story = me;
+  await Promise.all(['akari', 'shizuku'].map(loadCharacter));
+  await talk(BONUS.intro, 'intro', { hero: 'akari' });
+  if (story !== me) return;
+  story = null;
+  settings.mode = 'cpu'; settings.level = BONUS.level; settings.chars = ['akari', 'shizuku']; save();
+  playChars = ['akari', 'shizuku'];
+  pf.ev('bonus', {});
+  startFlow();
+}
+
 // 試合の背景（盤の後ろ）。id が無ければ消す。会話・メニューの画面は自分の背景を持つ
 function arena(id) {
   const el = $('arena');
+  if (settings.arenaDim === 'off') id = null;
   if (!id) { el.classList.remove('on'); el.dataset.bg = ''; return; }
   if (el.dataset.bg === id) { el.classList.add('on'); return; }
   el.dataset.bg = id;
@@ -813,8 +899,9 @@ function timeScale() {
     if (stut.watch && st.slow) return st.slow;
     return st.gapSlow && (inGap(pl) || pl.board.phase === 'pop') ? st.gapSlow : 1;
   }
-  if (story && story.phase === 'match' && match.rules && match.rules.slow && humans.includes(0) && inGap(match.players[0])) return match.rules.slow;
-  return 1;
+  const k = (story || (match && match.practice)) ? settings.gameSpeed || 1 : 1;   // 物語・れんしゅうだけ、試合の速さの設定が効く
+  if (story && story.phase === 'match' && match.rules && match.rules.slow && humans.includes(0) && inGap(match.players[0])) return match.rules.slow * k;
+  return k;
 }
 
 // CPU戦の相手が「おまかせ」なら、試合ごとに選び直す
@@ -1120,7 +1207,7 @@ canvas.addEventListener('pointerdown', e => {
   const p = match.players[0].board.piece;
   const onPiece = p && [[p.x, p.y], [p.x + [0, 1, 0, -1][p.rot], p.y + [-1, 0, 1, 0][p.rot]]].some(([x, y]) => x === c.x && y === c.y);
   if (onPiece) mouse.rotate('b');
-  else { mouse.aim(c.x); mouse.drop(); }
+  else { mouse.aim(c.x); if (settings.mouseDrop !== false) mouse.drop(); }
 });
 canvas.addEventListener('contextmenu', e => { if (match && screen === 'play') e.preventDefault(); });
 let wheelAt = 0;
@@ -1162,7 +1249,7 @@ canvas.addEventListener('pointerdown', e => {
   const L = renderer.layout?.boards[0];
   if (!L) return;
   audio.ensure();
-  if (!gesture) gesture = createTsunaguGesture({ cell: L.s, width: canvas.clientWidth });
+  if (!gesture) gesture = createTsunaguGesture({ cell: L.s, width: canvas.clientWidth, flick: { soft: 8, mid: 12, hard: 17 }[settings.flick] || 12 });
   const r = canvas.getBoundingClientRect();
   gesture.down(e.clientX - r.left, e.clientY - r.top, e.timeStamp / 1000);
   try { canvas.setPointerCapture(e.pointerId); } catch { /* 指を追えない環境でも操作は続ける */ }
@@ -1363,7 +1450,7 @@ function frame(now) {
   quality.frame(now - lastDraw, playing); lastDraw = now;
   if (input.padActive && lastDevice !== 'pad') setDevice('pad');
   const aimCol = lastDevice === 'mouse' && mouseOn() ? mouse.aimCol : null;
-  renderer.draw(match, labels, t, { mobile, scale: quality.scale(devicePixelRatio), paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, flip: flipNow(t), shadeAlpha: $('arena').classList.contains('on') ? 0.84 : 0.72, bossImage: match && match.coop ? ex => charImage('nanashiT', ex) : null, aimCol, bottomReserve: !mobile && screen === 'play' && humans.length === 1 ? 46 : 0 });   // 盤の下の操作の絵の場所は、出ていなくても空けておく（出たときに盤が動かないように）
+  renderer.draw(match, labels, t, { mobile, scale: drawScale(), paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, noGhost: settings.ghost === false, gapLight: settings.gapLight !== false, flip: flipNow(t), shadeAlpha: $('arena').classList.contains('on') ? 0.84 : 0.72, bossImage: match && match.coop ? ex => charImage('nanashiT', ex) : null, aimCol, bottomReserve: !mobile && screen === 'play' && humans.length === 1 ? 46 : 0 });   // 盤の下の操作の絵の場所は、出ていなくても空けておく（出たときに盤が動かないように）
   placeCtlBar();
   if (screen === 'play' && countdown > 0) drawCountdown();
 }
@@ -1405,6 +1492,12 @@ function updatePinch(t) {
   if (watch.some(p => inDanger(match.players[p]))) pinchUntil = t + 3;
   const name = t < pinchUntil ? 'pinch' : 'battle';
   if (audio.bgmName !== name) audio.bgm(name);
+}
+
+// 画面の細かさ: 自動（重い機種では下げる）・細かい・軽い
+function drawScale() {
+  const dpr = devicePixelRatio || 1;
+  return settings.quality === 'high' ? Math.min(2, dpr) : settings.quality === 'low' ? 1 : quality.scale(dpr);
 }
 
 function drawCountdown() {

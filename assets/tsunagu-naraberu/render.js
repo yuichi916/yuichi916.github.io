@@ -1,6 +1,6 @@
 // 描画: 盤の状態を読むだけで、ゲームの中身は変えない。
-import { TOP, BOTTOM, COLS as NC, GARB } from './naraberu.js';
-import { landingOf } from './tsunagu.js';
+import { TOP, BOTTOM, COLS as NC, GARB, hoverFramesFor } from './naraberu.js';
+import { landingOf, lingerFrames } from './tsunagu.js';
 import { t as tr } from './i18n.js';
 import { createSprites } from './sprites.js';
 
@@ -54,6 +54,7 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function drawMark(ctx, c, cx, cy, s, alpha = 0.85) {
+  if (!MARKS) return;
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.fillStyle = 'rgba(255,255,255,.92)';
@@ -64,6 +65,7 @@ function drawMark(ctx, c, cx, cy, s, alpha = 0.85) {
 
 // 揺れや点滅を抑える設定（設定画面・OS の prefers-reduced-motion）。true なら点滅と画面の揺れを出さない
 let CALM = false;
+let MARKS = true;   // 粒とパネルの形の印（設定で消せる）
 
 // ひび: 中心から外へ、crack（0→1）に合わせて伸びる。seed でマスごとに形を変える
 function drawCracks(ctx, cx, cy, r, crack, seed) {
@@ -189,7 +191,7 @@ function drawNextAndScore(ctx, b, sc, X, Y, s, side, now) {
 }
 
 // ---- 盤 ----
-function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimCol = null, low = 0) {
+function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimCol = null, low = 0, noGhost = false) {
   const g = b.grid;
   const popping = new Set((b.popping || []).map(([x, y]) => y * 6 + x));
   const popGar = new Set((b.poppingGarbage || []).map(([x, y]) => y * 6 + x));
@@ -246,7 +248,7 @@ function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimC
     { const p = p2;
     // 落ちる場所: すぐ落としたときに 2 つのつぶが止まる場所（割れて片方が下まで落ちるのも含む）。
     // 人が動かす盤は、その色の細い輪郭も足して、マウスで狙っている列を分かりやすくする（文字は出さない）
-    const land = landingOf(g, p);
+    const land = noGhost ? null : landingOf(g, p);
     if (land) {
       ctx.save();
       for (const q of land.cells) {
@@ -421,6 +423,29 @@ function drawNaraberu(ctx, b, X, Y, s, t, p, fx, cfg) {
   ctx.restore();
   ctx.lineWidth = Math.max(1.5, s * 0.04); ctx.strokeStyle = 'rgba(20,16,50,.85)';
   roundRect(ctx, cx + s * 0.08, cy + s * 0.08, s * 2 - s * 0.16, s - s * 0.16, s * 0.16); ctx.stroke();
+}
+
+// 間の光: 連鎖の続きに差し込める残りの時間（0〜1）。差し込めないときは null
+export function gapLeft(pl, cfg) {
+  const b = pl.board;
+  if (pl.kind === 'tsunagu') {
+    if (b.phase === 'pop' && b.piece) return 1;
+    if (b.phase === 'fall' && b.chain > 0 && b.frame <= b.lingerUntil) return (b.lingerUntil - b.frame) / lingerFrames(b.chain, cfg);
+    return null;
+  }
+  let t = -1;
+  for (let i = TOP * NC; i < b.S.length; i++) if (b.S[i] === 3 && b.F[i] && b.T[i] > t) t = b.T[i];
+  if (t >= 0) return Math.min(1, t / hoverFramesFor(Math.max(1, b.chain), cfg));
+  for (let i = TOP * NC; i < b.S.length; i++) if (b.S[i] === 1 && b.K[i] !== undefined && b.F[i - NC]) return 1;
+  return null;
+}
+function drawGapLight(ctx, X, Y, s, frac, now) {
+  const w = s * 6 * Math.max(0, Math.min(1, frac)), h = Math.max(3, s * 0.14), y = Y + s * 12 + 2;
+  ctx.save();
+  ctx.shadowColor = '#fff0b8'; ctx.shadowBlur = s * 0.5;
+  ctx.fillStyle = `rgba(255,240,184,${CALM ? 0.95 : 0.75 + 0.25 * Math.sin(now * 18)})`;
+  roundRect(ctx, X + (s * 6 - w) / 2, y, Math.max(h, w), h, h / 2); ctx.fill();
+  ctx.restore();
 }
 
 // 低い空: 使えない上の段に、向こうの町の屋根と雲が下りてきている（盤の中身の後ろに描く）
@@ -815,11 +840,12 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       if (pl.kind === 'tsunagu') {
         const dt = pl.board.isDead() && deadAt[p] ? now - deadAt[p] : 0;
         if (dt > 0.35 && !CALM) ctx.translate(0, Math.min(s * 14, (dt - 0.35) ** 2 * s * 26));
-        drawTsunagu(ctx, pl.board, X, Y, s, now, p, phys, Math.round(match.cfg.tsunaguPopSec * 60), !!(opts.ghost && opts.ghost.includes(p)), p === 0 ? opts.aimCol ?? null : null, low);
+        drawTsunagu(ctx, pl.board, X, Y, s, now, p, phys, Math.round(match.cfg.tsunaguPopSec * 60), !!(opts.ghost && opts.ghost.includes(p)), p === 0 ? opts.aimCol ?? null : null, low, !!opts.noGhost && !!(opts.ghost && opts.ghost.includes(p)));
       }
       else drawNaraberu(ctx, pl.board, X, Y, s, now, p, phys, match.cfg);
       ctx.restore();
       if (pl.kind === 'naraberu') drawCeiling(ctx, pl.board, X, Y, s, small, now);
+      if (opts.gapLight && opts.ghost && opts.ghost.includes(p) && !pl.board.isDead()) { const g = gapLeft(pl, match.cfg); if (g !== null) drawGapLight(ctx, X, Y, s, g, now); }
       if (match.shield && match.shield.p === p) drawShield(ctx, match.shield, X, Y, s, small, now, shieldHitT);
       if (match.coop && match.boss.bell) { ctx.save(); ctx.strokeStyle = `rgba(255,220,120,${CALM ? 0.8 : 0.6 + 0.4 * Math.sin(now * 10)})`; ctx.lineWidth = Math.max(3, s * 0.16); roundRect(ctx, X - 10, Y - 10, s * 6 + 20, s * 12 + 20, 16); ctx.stroke(); ctx.restore(); }
       if (pl.board.isDead()) {
@@ -983,5 +1009,5 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
 
   // 盤のまわりを光らせる（終章の「本気」）
   function glowBoard(p, now, dur) { const L = layout && layout.boards[p]; if (L) fx.push({ kind: 'glow', p, t0: now, dur }); }
-  return { draw, onEvents, slideIn, glowBoard, clearFx() { fx.length = 0; shake = [0, 0]; }, setCalm(v) { CALM = !!v; }, get layout() { return layout; } };
+  return { draw, onEvents, slideIn, glowBoard, clearFx() { fx.length = 0; shake = [0, 0]; }, setCalm(v) { CALM = !!v; }, setMarks(v) { if (MARKS !== !!v) { MARKS = !!v; SPR.clear(); } }, get layout() { return layout; } };
 }

@@ -67,8 +67,8 @@ export function renderHeroPick(el, info, next = null) {
     const c = CHAR[id], r = info[h.route] || {};
     const prog = r.done ? t('pick.done') : r.started ? t('pick.cont', { n: r.n }) : t('pick.new');
     return `<button class="herocard ${h.kind === 'tsunagu' ? 't' : 'n'}${id === next ? ' next' : ''}" data-hero="${id}" type="button" style="--cc:${c.color.main}">
-      <img src="${img(id, 'select')}" alt=""><b>${esc(c.name)}</b><small>${faction(h.kind)}</small>
-      <span class="rule">${t(`pick.rule.${h.kind}`)}</span><span class="prog">${prog}</span></button>`;
+      <img src="${img(id, 'select')}" alt=""><span class="hctext"><b>${esc(c.name)}</b><small>${esc(t(`pick.town.${id}`))}</small>
+      <span class="rule">${t(`pick.rule.${h.kind}`)}</span><span class="prog">${prog}</span></span></button>`;
   }).join('');
 }
 
