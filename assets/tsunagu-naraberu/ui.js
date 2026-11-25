@@ -65,7 +65,7 @@ const HERO = { hinata: { route: 'hinata', kind: 'tsunagu' }, rin: { route: 'rin'
 export function renderHeroPick(el, info, next = null) {
   el.innerHTML = Object.entries(HERO).map(([id, h]) => {
     const c = CHAR[id], r = info[h.route] || {};
-    const prog = r.done ? t('pick.done') : r.started ? (r.n === null ? t('pick.contFinale') : t('pick.cont', { n: r.n })) : t('pick.new');
+    const prog = r.done ? t('pick.done') : r.started ? t('pick.cont', { n: r.n }) : t('pick.new');
     return `<button class="herocard ${h.kind === 'tsunagu' ? 't' : 'n'}${id === next ? ' next' : ''}" data-hero="${id}" type="button" style="--cc:${c.color.main}">
       <img src="${img(id, 'select')}" alt=""><b>${esc(c.name)}</b><small>${faction(h.kind)}</small>
       <span class="rule">${t(`pick.rule.${h.kind}`)}</span><span class="prog">${prog}</span></button>`;
@@ -79,15 +79,19 @@ export function renderResult({ title, win, lose, best, statsHtml }) {
   $('resWin').hidden = !win;
   $('resLose').src = lose ? img(lose.id, lose.expr) : '';
   $('resLose').hidden = !lose;
+  $('resWin').classList.toggle('shade', !!(win && win.shade)); $('resLose').classList.toggle('shade', !!(lose && lose.shade));
   $('resultBest').innerHTML = best.map(b => `<span class="badge">${esc(b)}</span>`).join('');
   $('resultStats').innerHTML = statsHtml;
 }
 
-export function setupVS([l, r], labels) {
+// shade: 相手は影（名前も出さない）、coop: 仲間と並ぶ
+export function setupVS([l, r], labels, { shade = false, coop = false } = {}) {
   const $ = id => document.getElementById(id);
   $('vsL').src = img(l, 'select'); $('vsR').src = img(r, 'select');
   $('vsNameL').innerHTML = `${esc(CHAR[l].name)}<small>${esc(labels[0])}</small>`;
-  $('vsNameR').innerHTML = `${esc(CHAR[r].name)}<small>${esc(labels[1])}</small>`;
+  $('vsNameR').innerHTML = `${esc(shade ? t('story.shadow') : CHAR[r].name)}<small>${esc(labels[1])}</small>`;
+  $('vsR').classList.toggle('shade', shade);
+  document.querySelector('#vs .vsmark').textContent = coop ? '＆' : 'VS';
   // アニメをやり直す
   const w = $('vsWrap'); w.style.display = 'none'; void w.offsetWidth; w.style.display = '';
 }

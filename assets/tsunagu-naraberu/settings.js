@@ -31,6 +31,8 @@ export const DEFAULTS = Object.freeze({
   volume: { bgm: 70, se: 80, voice: 90 },
   effects: 'high',
   reduceMotion: false,
+  // 会話と遊び方
+  textSpeed: 'normal', autoTalk: false, demoFirst: true,
 });
 
 const clone = o => JSON.parse(JSON.stringify(o));

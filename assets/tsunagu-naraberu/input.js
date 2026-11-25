@@ -175,6 +175,7 @@ export function touchDragStep(b, drag) {
   if (y < TOP) { drag.target = drag.col; drag.pending = null; return false; }
   if (drag.pending != null) {
     if (b.C[y * COLS + drag.pending] === drag.c) drag.col = drag.pending;
+    else if (b.swapBuf) return false;   // 浮いている・落ちている途中で断られた: 盤の先行入力が試し続けている間は待つ
     else drag.target = drag.col;
     drag.pending = null;
   }

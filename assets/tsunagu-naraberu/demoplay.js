@@ -28,6 +28,10 @@ export function createDemoPlay(demo) {
         // カーソルを合わせてから、ひと呼吸おいて入れ替える
         board.cursor = { x: d.x, y: TOP + d.row - 1 };
         if (!ready) { ready = true; wait = BEFORE; } else { ready = false; o.a = true; q.shift(); }
+      } else if (d.act === 'gapswap') {
+        // 上のパネルが浮いたら、その下へ差し込む
+        board.cursor = { x: d.x, y: TOP + d.row - 1 };
+        if (!ready) { if (board.S.some(v => v === 3)) { ready = true; wait = 8; } } else { ready = false; o.a = true; q.shift(); }
       } else if (d.act === 'raise') {
         o.bHeld = true;
         if (++held >= d.frames) { held = 0; q.shift(); }

@@ -110,6 +110,13 @@ export const STORY_TUTORIAL = {
       demo: [{ act: 'aim', col: 3 }, { act: 'drop' }],
     },
     {
+      // 2 連鎖の手ほどき: お手本をゆっくり見せて、消えるたびに数える（notes: 盤の外の 1 行を変える段の数）
+      id: 'chain2', line: 'stut.chain2', notes: 2, slow: 0.6,
+      setup(b) { b.grid = tsGrid(['..R..G', '.RR.GG']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
+      goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
+      demo: [{ act: 'aim', col: 3 }, { act: 'drop' }],
+    },
+    {
       // 左はしに赤緑の組を落とすだけで、赤→緑→青→黄→赤→緑の 6 連鎖が順に崩れる階段
       id: 'bigchain', line: 'stut.bigchain', showcase: true,
       setup(b) { b.grid = tsGrid(['.BYRG.', 'RGBYRG', 'RGBYRG', 'RGBYRG']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
@@ -132,6 +139,12 @@ export const STORY_TUTORIAL = {
       demo: [{ act: 'swap', x: 2, row: 11, grab: 'right' }],
     },
     {
+      id: 'chain2', line: 'stut.nchain2', notes: 2, slow: 0.6, waitMs: 4200,
+      setup(b) { fillFromRows(b, ['..G...', 'GGRR.R', 'BYPBYP']); b.cursor = { x: 4, y: BOTTOM - 1 }; },
+      goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
+      demo: [{ act: 'swap', x: 4, row: 11, grab: 'right' }],
+    },
+    {
       // 左の 2 枚（緑と赤）を入れ替えるだけで、赤→黄→青と緑の 3 連鎖が続く階段。
       // 見せる相手つきの課題はどちらの道も最後に置く（盤が 1 枚から 2 枚に変わるのは 1 度だけで、そのまま試合へ）
       id: 'bigchain', line: 'stut.nbigchain', showcase: true,
@@ -150,8 +163,40 @@ export const STORY_TUTORIAL = {
     },
   ],
 };
+// 時計番の手ほどき（6 話）: 3 連鎖の階段と、間に差し込む（アクティブ連鎖）。間のあいだは時間がゆっくり（gapSlow）
+STORY_TUTORIAL.gapT = [
+  {
+    id: 'chain3', line: 'stut.chain3', notes: 3, slow: 0.6,
+    setup(b) { b.grid = tsGrid(['.B....', 'RGB...', 'RGB...', 'RGB...']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
+    goal: (b, ev) => has(ev, 'pop', e => e.chain >= 3),
+    demo: [{ act: 'aim', col: 0 }, { act: 'drop' }],
+  },
+  {
+    // 赤を消している間に、次の緑の組を 3 列目へ置くと、落ちてきた緑とつながって 2 連鎖になる
+    id: 'gap', line: 'stut.gapt', notes: 2, slow: 0.45, gapSlow: 0.4, pieces: 2,
+    setup(b) { b.grid = tsGrid(['GG....', 'RRR...']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: B }; b.next = [{ a: G, b: G }, { a: B, b: B }]; },
+    goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
+    demo: [{ act: 'aim', col: 3 }, { act: 'drop' }, { act: 'aim', col: 2 }, { act: 'drop' }],
+  },
+];
+STORY_TUTORIAL.gapN = [
+  {
+    id: 'chain3', line: 'stut.nchain3', notes: 3, slow: 0.6, waitMs: 6200,
+    setup(b) { fillFromRows(b, ['Y.....', 'GRG...', 'RBBG..', 'RYYBRP']); b.cursor = { x: 0, y: BOTTOM - 2 }; },
+    goal: (b, ev) => has(ev, 'pop', e => e.chain >= 3),
+    demo: [{ act: 'swap', x: 0, row: 10, grab: 'right' }],
+  },
+  {
+    // 赤が消えて緑が浮いている間に、右の緑を下へ差し込むと 2 連鎖になる（始めから赤がそろっている）
+    id: 'gap', line: 'stut.gapn', notes: 2, slow: 0.45, gapSlow: 0.4, waitMs: 2600, auto: true,
+    cfg: { naraberuHoverFrames: 40 },
+    setup(b) { fillFromRows(b, ['..G...', '..G...', 'RRRG..']); b.cursor = { x: 2, y: BOTTOM }; },
+    goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
+    demo: [{ act: 'gapswap', x: 2, row: 12, grab: 'right' }],
+  },
+];
 // 課題のまとまり（話の tutorial）→ その盤の派
-export const TUTORIAL_KIND = { tsunagu: 'tsunagu', naraberu: 'naraberu', raise: 'naraberu' };
+export const TUTORIAL_KIND = { tsunagu: 'tsunagu', naraberu: 'naraberu', raise: 'naraberu', gapT: 'tsunagu', gapN: 'naraberu' };
 // お手本の自動に切りかえる目安: 失敗の回数か、課題を始めてからの遊んだ秒
 export const TUT_HELP = { misses: 2, sec: 14 };
 

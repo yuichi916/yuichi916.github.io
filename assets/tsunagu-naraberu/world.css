@@ -25,6 +25,7 @@
 .stp.ghost.dim{filter:brightness(.55) drop-shadow(0 0 20px rgba(190,196,224,.35))}
 .stp.top{top:0;bottom:auto;left:50%;right:auto;height:min(46%,400px);max-width:60%;transform:translateX(-50%) rotate(180deg)}
 .stp.top.dim{transform:translateX(-50%) rotate(180deg);filter:brightness(.62) saturate(.8)}
+.stp.top.shade,.stp.top.shade.dim{filter:brightness(0) drop-shadow(0 0 14px var(--cc,#fff)) drop-shadow(0 0 3px var(--cc,#fff));opacity:.92}
 #story.hastop .stp.l,#story.hastop .stp.r{height:min(60%,520px)}
 
 .stbox{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));width:min(860px,calc(100% - 28px));min-height:118px;padding:26px 30px 22px;
@@ -59,7 +60,7 @@
 /* 章・話の札 */
 .stcard{position:absolute;z-index:5;pointer-events:none;text-align:center;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.85)}
 .stcard[hidden]{display:none}
-.stcard.big{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(closest-side,rgba(6,4,20,.78),rgba(6,4,20,.28) 75%,transparent)}
+.stcard.big{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse 70% 60% at 50% 50%,rgba(6,4,20,.72),rgba(6,4,20,.18))}
 .stcard.big small{font-size:clamp(15px,2vw,20px);letter-spacing:.5em;text-indent:.5em;color:#ffe9b8;font-weight:800}
 .stcard.big b{font-size:clamp(38px,7vw,76px);font-weight:900;letter-spacing:.12em;text-indent:.12em;line-height:1.2;padding:.08em .5em;border-top:2px solid rgba(255,243,168,.6);border-bottom:2px solid rgba(255,243,168,.6)}
 .stcard.mini{left:0;top:14%;padding:12px 44px 12px 26px;text-align:left;background:linear-gradient(90deg,rgba(10,7,30,.86) 70%,transparent);display:flex;flex-direction:column;gap:2px}
@@ -140,3 +141,20 @@ body.calm .stworld{transition-duration:.5s}
   .stprop{padding-bottom:22vh}
   .pp-paper{scale:.72} .pp-halves{scale:.8}
 }
+
+/* 試合の背景（盤の後ろ） */
+#arena{position:fixed;inset:0;opacity:0;transition:opacity .6s ease;pointer-events:none;overflow:hidden}
+#arena.on{opacity:1}
+#arena .ar{position:absolute;inset:0;background-size:cover;background-position:50% 45%;opacity:0;transition:opacity .8s ease;filter:brightness(.62) saturate(.92)}
+#arena .ar.on{opacity:1}
+#arena::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 45%,rgba(10,8,26,.2),rgba(8,6,20,.62))}
+/* 遊び方の 1 行（おてほん／やってみよう の札つき） */
+.tutline{display:flex;align-items:center;gap:10px;border-radius:18px}
+.tutline[hidden]{display:none}
+.tutline b{flex:none;padding:2px 12px;border-radius:999px;background:#fff3a8;color:#241a3d;font-size:13px;font-weight:900;white-space:nowrap}
+.tutline.watch b{background:#8fe6f2}
+.tutline.watch{border-color:#8fe6f2}
+.tutline button{flex:none;pointer-events:auto;font:900 13px/1.2 "M PLUS Rounded 1c",sans-serif;color:#241a3d;background:linear-gradient(90deg,#ff8a65,#fff3a8,#4dd0e1);border:0;border-radius:999px;padding:8px 16px;min-height:34px;cursor:pointer;white-space:nowrap}
+.tutline button[hidden]{display:none}
+#vs img.shade,#result img.shade{filter:brightness(0) drop-shadow(0 0 12px #a9aec2)}
+@media (max-width:620px){ .tutline{flex-wrap:wrap;justify-content:center;gap:4px 8px;width:max-content;max-width:calc(100% - 12px)} .tutline button{padding:6px 12px;min-height:30px} }

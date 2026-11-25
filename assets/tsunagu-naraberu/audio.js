@@ -112,7 +112,11 @@ export function createAudio({ store = null } = {}) {
         case 'rescue': play('se_break', seBus, { vol: quiet }); play('se_sparkle', seBus, { vol: 0.9 * quiet, when: 0.08 }); break;
         case 'lock': if (mine) play('se_land', seBus, { vol: 0.55, gap: 0.06 }); break;
         case 'swap': if (mine) play('se_swap', seBus, { vol: 0.5, gap: 0.03 }); break;
+        case 'shieldBreak': play('se_break', seBus, { vol: 1 }); play('se_sparkle', seBus, { vol: 0.9, when: 0.1, gap: 0.2 }); break;
+        case 'bell': if (e.on) for (let k = 0; k < 3; k++) play('se_glint', seBus, { vol: 1, rate: 0.5, when: k * 0.5, gap: 0 }); break;
+        case 'bossAttack': if (e.p === 0) play('se_attack', seBus, { vol: 0.8, rate: 0.75, gap: 0.2 }); break;
         case 'attack':
+          if (e.blocked) { play('se_clash', seBus, { vol: 0.9 * quiet, when: 0.3, rate: 0.8, gap: 0.1 }); break; }
           // 相殺: 金属がぶつかる「キン」。玉が自分の予告に届くころ（0.3 秒あと）に鳴らす
           if ((e.offset ?? 0) > 0.05) play('se_clash', seBus, { vol: 0.9 * quiet, when: 0.3, gap: 0.1 });
           if ((e.sent ?? e.D) >= 6) play('se_attack', seBus, { vol: quiet, gap: 0.2 });

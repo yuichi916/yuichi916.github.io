@@ -189,7 +189,7 @@ function drawNextAndScore(ctx, b, sc, X, Y, s, side, now) {
 }
 
 // ---- 盤 ----
-function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimCol = null) {
+function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimCol = null, low = 0) {
   const g = b.grid;
   const popping = new Set((b.popping || []).map(([x, y]) => y * 6 + x));
   const popGar = new Set((b.poppingGarbage || []).map(([x, y]) => y * 6 + x));
@@ -235,10 +235,10 @@ function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimC
     ctx.restore();
   }
   // 窒息点
-  if (g[1][2] === 0) {
-    ctx.strokeStyle = g[3][2] ? 'rgba(255,80,80,.9)' : 'rgba(255,255,255,.18)';
+  if (g[1 + low][2] === 0) {
+    ctx.strokeStyle = g[3 + low][2] ? 'rgba(255,80,80,.9)' : 'rgba(255,255,255,.18)';
     ctx.lineWidth = Math.max(2, s * 0.08);
-    const cx = X + 2.5 * s, cy = Y + 0.5 * s, r = s * 0.22;
+    const cx = X + 2.5 * s, cy = Y + (0.5 + low) * s, r = s * 0.22;
     ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r); ctx.stroke();
   }
   if (b.piece) {
@@ -423,6 +423,74 @@ function drawNaraberu(ctx, b, X, Y, s, t, p, fx, cfg) {
   roundRect(ctx, cx + s * 0.08, cy + s * 0.08, s * 2 - s * 0.16, s - s * 0.16, s * 0.16); ctx.stroke();
 }
 
+// 低い空: 使えない上の段に、向こうの町の屋根と雲が下りてきている（盤の中身の後ろに描く）
+function drawLowSky(ctx, X, Y, s, low, now) {
+  const h = low * s, w = s * 6;
+  const g = ctx.createLinearGradient(0, Y, 0, Y + h);
+  g.addColorStop(0, 'rgba(96,84,150,.78)'); g.addColorStop(1, 'rgba(96,84,150,.34)');
+  ctx.fillStyle = g; ctx.fillRect(X, Y, w, h);
+  ctx.fillStyle = 'rgba(24,18,52,.85)';
+  for (let k = 0; k < 6; k++) {
+    const x = X + (k + 0.1) * s, rw = s * 0.8, rh = h * (0.5 + 0.28 * Math.abs(Math.sin(k * 2.7)));
+    ctx.beginPath(); ctx.moveTo(x, Y); ctx.lineTo(x, Y + rh * 0.55); ctx.lineTo(x + rw / 2, Y + rh); ctx.lineTo(x + rw, Y + rh * 0.55); ctx.lineTo(x + rw, Y); ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = `rgba(255,236,190,${CALM ? 0.75 : 0.6 + 0.2 * Math.sin(now * 3)})`; ctx.lineWidth = Math.max(2, s * 0.07);
+  ctx.beginPath(); ctx.moveTo(X, Y + h); ctx.lineTo(X + w, Y + h); ctx.stroke();
+}
+
+// 盾: 盤のまわりの光の枠（閉じている間は太く、開いている間は破線と残りの弧）と、右上の外の札（盾の絵と、割れる連鎖の数）
+function drawShield(ctx, sh, X, Y, s, small, now, hitT) {
+  const pad = s * 0.28, x = X - pad, y = Y - pad, w = s * 6 + pad * 2, h = s * 12 + pad * 2;
+  ctx.save();
+  const hit = Math.max(0, 1 - (now - hitT) / 0.35);
+  ctx.strokeStyle = sh.open ? 'rgba(160,236,255,.45)' : `rgba(${160 + 95 * hit},236,255,${0.75 + 0.25 * hit})`;
+  ctx.lineWidth = Math.max(2, s * (sh.open ? 0.07 : 0.16 + 0.16 * hit));
+  if (sh.open) ctx.setLineDash([s * 0.35, s * 0.35]);
+  roundRect(ctx, x, y, w, h, s * 0.55); ctx.stroke();
+  ctx.setLineDash([]);
+  const r = Math.max(small ? 9 : 14, s * (small ? 0.5 : 0.42)), bx = X + s * 6 - r * 0.6, by = Y - (small ? r * 2.6 : s * 1.28);
+  ctx.beginPath(); ctx.moveTo(bx, by - r); ctx.lineTo(bx + r * 0.86, by - r * 0.62); ctx.quadraticCurveTo(bx + r * 0.86, by + r * 0.5, bx, by + r); ctx.quadraticCurveTo(bx - r * 0.86, by + r * 0.5, bx - r * 0.86, by - r * 0.62); ctx.closePath();
+  ctx.fillStyle = sh.open ? 'rgba(40,52,78,.9)' : '#2c9fc4'; ctx.fill(); ctx.strokeStyle = '#d8faff'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 ${Math.round(r * 1.05)}px "M PLUS Rounded 1c",sans-serif`;
+  ctx.fillText(sh.open ? Math.ceil(sh.left) : sh.chain, bx, by + r * 0.04);
+  ctx.restore();
+}
+
+// 灰の子（共闘）: 盤のあいだに立ち、下に体力と鐘。スマホでは上に体力の帯
+function bossPlace(layout, W) {
+  if (layout.mobile) return { x: W / 2, y: layout.boards[0].Y + layout.boards[0].s * 2, w: 0 };
+  const a = layout.boards[0], b = layout.boards[1], left = a.X + a.s * 6, w = b.X - left;
+  return { x: left + w / 2, y: a.Y + a.s * 4.6, w };
+}
+function drawBoss(ctx, layout, match, now, W, img, hitT) {
+  const B = match.boss, at = bossPlace(layout, W), s = layout.boards[0].s, frac = Math.max(0, B.hp / B.max);
+  const hit = Math.max(0, 1 - (now - hitT) / 0.3);
+  let bx, by, bw, bh;
+  if (layout.mobile) { bx = 64; by = 60; bw = W - 64 - 16; bh = 12; }
+  else {
+    const size = Math.min(at.w * 1.28, s * 5.4);
+    if (img) {
+      const h = size, w = img.width * h / img.height;
+      ctx.save(); ctx.globalAlpha = 0.95; ctx.translate(at.x + (CALM ? 0 : Math.sin(now * 60) * s * 0.08 * hit), at.y + Math.sin(now * 1.6) * s * 0.1);
+      ctx.drawImage(img, -w / 2, -h * 0.42, w, h); ctx.restore();
+    }
+    bw = Math.max(60, at.w - s * 0.9); bx = at.x - bw / 2; by = at.y + size * 0.62; bh = Math.max(10, s * 0.3);
+  }
+  ctx.fillStyle = 'rgba(8,8,20,.85)'; roundRect(ctx, bx - 2, by - 2, bw + 4, bh + 4, bh / 2 + 2); ctx.fill();
+  ctx.fillStyle = hit > 0 ? '#ffffff' : '#a9aec2'; roundRect(ctx, bx, by, Math.max(bh, bw * frac), bh, bh / 2); ctx.fill();
+  if (layout.mobile && img) { ctx.save(); ctx.beginPath(); ctx.arc(38, by + 6, 18, 0, 6.28); ctx.fillStyle = '#23222f'; ctx.fill(); ctx.clip(); const h = 92, w = img.width * h / img.height; ctx.drawImage(img, 38 - w / 2, by + 6 - 27, w, h); ctx.restore(); }
+  // 鐘: 鳴っている間は揺れて光る。鳴るまでは残りの輪
+  const r = layout.mobile ? 13 : Math.max(16, s * 0.62), gx = layout.mobile ? W - 34 : at.x, gy = layout.mobile ? by + bh + 22 : by + bh + r * 1.7;
+  ctx.save(); ctx.translate(gx, gy);
+  if (B.bell) { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 3); g.addColorStop(0, 'rgba(255,226,140,.65)'); g.addColorStop(1, 'rgba(255,226,140,0)'); ctx.fillStyle = g; ctx.fillRect(-r * 3, -r * 3, r * 6, r * 6); if (!CALM) ctx.rotate(Math.sin(now * 16) * 0.28); }
+  ctx.fillStyle = B.bell ? '#ffd769' : '#7f7a94'; ctx.strokeStyle = '#2b2233'; ctx.lineWidth = Math.max(1.5, r * 0.1);
+  ctx.beginPath(); ctx.moveTo(-r * 0.85, r * 0.5); ctx.quadraticCurveTo(-r * 0.6, r * 0.3, -r * 0.58, -r * 0.2); ctx.quadraticCurveTo(-r * 0.5, -r * 0.95, 0, -r * 0.95); ctx.quadraticCurveTo(r * 0.5, -r * 0.95, r * 0.58, -r * 0.2); ctx.quadraticCurveTo(r * 0.6, r * 0.3, r * 0.85, r * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, r * 0.64, r * 0.2, 0, 6.28); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = B.bell ? '#fff0b8' : 'rgba(255,240,184,.55)'; ctx.lineWidth = Math.max(2, r * 0.14); ctx.beginPath();
+  ctx.arc(gx, gy, r * 1.42, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (B.bell ? B.bellLeft / 5 : 1 - B.bellIn / 14)); ctx.stroke();
+}
+
 const TIERS_T = [720, 360, 180, 30, 6, 1];
 
 // つなぐ派の予告アイコン1つ（中心 cx, cy、大きさ r）
@@ -569,6 +637,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
   let layout = null;
   // 試合ごとの見た目だけの記録: つなぐ派の点数と式、負けた時刻（盤が崩れ落ちる）
   let scoreMatch = null, scoreResets = undefined, scores = [], deadAt = [0, 0];
+  let shieldHitT = -9, bossHitT = -9, bossExpr = 'normal', bossExprT = -9;
   let trays = [{ units: 0, bumpT: -9, x: 0, y: 0, shownU: 0, holdU: 0, holdUntil: 0, hitT: -9 }, { units: 0, bumpT: -9, x: 0, y: 0, shownU: 0, holdU: 0, holdUntil: 0, hitT: -9 }];
   // 予告が減ったときに飛ぶかけら（画面の座標）
   const chips = [];
@@ -628,6 +697,13 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     for (const e of events) {
       const L = layout && layout.boards[e.p];
       if (!L) continue;
+      if (e.type === 'attack' && e.blocked) { shieldHitT = now; const R = layout.boards[1 - e.p]; fx.push({ kind: 'clash', x: R.X + R.s * 3, y: R.Y - R.s * 0.3, r: R.s * 1.6, t0: now + 0.3, dur: 0.4 }); }
+      if (e.type === 'shieldBreak') {
+        shieldHitT = now;
+        for (let k = 0; k < 5; k++) fx.push({ kind: 'clash', x: L.X + L.s * (0.6 + k * 1.2), y: L.Y + L.s * (k % 2 ? 0.2 : -0.4), r: L.s * 1.5, t0: now + 0.25 + k * 0.05, dur: 0.5 });
+      }
+      if (e.type === 'bossHit') { bossHitT = now + 0.4; bossExpr = 'ouch'; bossExprT = now + 0.4; }
+      if (e.type === 'bossAttack' && e.p === 0) { bossExpr = 'attack'; bossExprT = now; }
       if (e.type === 'pop' && match.players[e.p].kind === 'tsunagu' && e.bonus) {
         // 点数の式（消した数×10 × ボーナス）と、点数の合計
         const sc = scoreOf(e.p, match);
@@ -676,7 +752,8 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       if (e.type === 'attack' && (e.sent ?? e.D) > 0.2) {
         if (match.players.length < 2) continue; // 練習: 相手がいないので攻撃の弾は飛ばさない
         const a = boardCenter(e.p), b = boardCenter(1 - e.p), sent = e.sent ?? e.D;
-        fx.push({ kind: 'orb', x0: a.x, y0: L.Y + L.s * 2, x1: b.x, y1: layout.boards[1 - e.p].Y - layout.boards[1 - e.p].s * 0.6, t0: now + delay, dur: 0.45, r: Math.min(L.s * 0.9, L.s * (0.25 + sent / 40)), offset: false });
+        const boss = match.coop ? bossPlace(layout, canvas.clientWidth) : null;
+        fx.push({ kind: 'orb', x0: a.x, y0: L.Y + L.s * 2, x1: boss ? boss.x : b.x, y1: boss ? boss.y : layout.boards[1 - e.p].Y - layout.boards[1 - e.p].s * 0.6, t0: now + delay, dur: 0.45, r: Math.min(L.s * 0.9, L.s * (0.25 + sent / 40)), offset: false });
       }
       if (e.type === 'garbage') {
         const big = (e.n || (e.w * e.h)) >= 12;
@@ -714,11 +791,11 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       const entering = p === 1 && enter < 1;
       if (entering) { ctx.save(); ctx.globalAlpha = enter; ctx.translate(enterDx, 0); }
       // 枠
-      ctx.fillStyle = 'rgba(8,10,24,.72)';
+      ctx.fillStyle = `rgba(8,10,24,${opts.shadeAlpha ?? 0.72})`;
       roundRect(ctx, X - 6, Y - 6, s * 6 + 12, s * 12 + 12, 12); ctx.fill();
       let danger = false;
       if (pl.kind === 'naraberu') danger = pl.board.grace < pl.board.graceMax;
-      else danger = pl.board.grid[3][2] !== 0;
+      else danger = pl.board.grid[3 + (match.cfg.lowRows || 0)][2] !== 0;
       ctx.strokeStyle = danger ? `rgba(255,70,70,${CALM ? 0.9 : 0.6 + 0.4 * Math.sin(now * 12)})` : f.accent;
       ctx.lineWidth = small ? 2 : 3;
       roundRect(ctx, X - 6, Y - 6, s * 6 + 12, s * 12 + 12, 12); ctx.stroke();
@@ -727,17 +804,24 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       // 背景の目
       ctx.fillStyle = 'rgba(255,255,255,.025)';
       for (let x = 0; x < 6; x += 2) ctx.fillRect(X + x * s, Y, s, s * 12);
+      const low = match.cfg.lowRows || 0;
+      // 空の向こうの盤はさかさに見える（flip: 1 がふつう、-1 がさかさ。雲が割れるときに回る）
+      const fl = p === 1 && opts.flip != null ? opts.flip : 1;
+      if (fl !== 1) { ctx.translate(0, Y + s * 6); ctx.scale(1, Math.abs(fl) < 0.02 ? 0.02 : fl); ctx.translate(0, -(Y + s * 6)); }
+      if (low) drawLowSky(ctx, X, Y, s, low, now);
       const bsh = phys ? phys.shake(p) : 0;
       if (bsh && !CALM) ctx.translate(Math.sin(now * 90) * bsh * 0.4, Math.cos(now * 70) * bsh * 0.3);
       scoreOf(p, match);
       if (pl.kind === 'tsunagu') {
         const dt = pl.board.isDead() && deadAt[p] ? now - deadAt[p] : 0;
         if (dt > 0.35 && !CALM) ctx.translate(0, Math.min(s * 14, (dt - 0.35) ** 2 * s * 26));
-        drawTsunagu(ctx, pl.board, X, Y, s, now, p, phys, Math.round(match.cfg.tsunaguPopSec * 60), !!(opts.ghost && opts.ghost.includes(p)), p === 0 ? opts.aimCol ?? null : null);
+        drawTsunagu(ctx, pl.board, X, Y, s, now, p, phys, Math.round(match.cfg.tsunaguPopSec * 60), !!(opts.ghost && opts.ghost.includes(p)), p === 0 ? opts.aimCol ?? null : null, low);
       }
       else drawNaraberu(ctx, pl.board, X, Y, s, now, p, phys, match.cfg);
       ctx.restore();
       if (pl.kind === 'naraberu') drawCeiling(ctx, pl.board, X, Y, s, small, now);
+      if (match.shield && match.shield.p === p) drawShield(ctx, match.shield, X, Y, s, small, now, shieldHitT);
+      if (match.coop && match.boss.bell) { ctx.save(); ctx.strokeStyle = `rgba(255,220,120,${CALM ? 0.8 : 0.6 + 0.4 * Math.sin(now * 10)})`; ctx.lineWidth = Math.max(3, s * 0.16); roundRect(ctx, X - 10, Y - 10, s * 6 + 20, s * 12 + 20, 16); ctx.stroke(); ctx.restore(); }
       if (pl.board.isDead()) {
         ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(X, Y, s * 6, s * 12);
       }
@@ -782,7 +866,8 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     if (phys) for (const q of phys.parts) {
       const L = layout.boards[q.p], pl = match.players[q.p];
       const s = L.s, lift = pl.kind === 'naraberu' ? pl.board.rise * s : 0;
-      const x = L.X + q.x * s, y = pl.kind === 'naraberu' ? L.Y + (q.y - TOP) * s - lift : L.Y + q.y * s;
+      const x = L.X + q.x * s, y0 = pl.kind === 'naraberu' ? L.Y + (q.y - TOP) * s - lift : L.Y + q.y * s;
+      const y = q.p === 1 && opts.flip != null && opts.flip < 0 ? 2 * (L.Y + s * 6) - y0 : y0;
       const a = 1 - q.age / q.life;
       ctx.save(); ctx.globalAlpha = Math.max(0, a);
       if (q.kind === 'star') { star5(ctx, x, y, q.r * s * (0.6 + 0.4 * Math.sin(q.age * 0.5)), '#fffbe0', q.rot); }
@@ -808,6 +893,8 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       ctx.restore();
     }
     if (charas) charas.draw(ctx, layout, match, now, W, { paused: !!opts.paused, labels, enter, enterDx });
+
+    if (match.coop && opts.bossImage) drawBoss(ctx, layout, match, now, W, opts.bossImage(now - bossExprT < 0.7 && now >= bossExprT ? bossExpr : match.boss.hp < match.boss.max * 0.35 ? 'pinch' : 'normal'), bossHitT);
 
     // 中央表示
     const tsec = match.frame / 60;

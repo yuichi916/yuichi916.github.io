@@ -3,8 +3,8 @@ export const SCRIPT = {
   "h1": {
     title: "story.h1.title",
     intro: [
-      { cue: "chapter", a: ["1"] },
       { cue: "bg", a: ["akane_roof","cut"] },
+      { cue: "chapter", a: ["1"] },
       { cue: "fx", a: ["color","2"] },
       { who: "hinata", expr: "attack", key: "story.h1.intro.0" },
       { who: "momo", expr: "happy", key: "story.h1.intro.1" },
@@ -136,8 +136,8 @@ export const SCRIPT = {
   "h5": {
     title: "story.h5.title",
     intro: [
-      { cue: "chapter", a: ["2"] },
       { cue: "bg", a: ["akane_home","cut"] },
+      { cue: "chapter", a: ["2"] },
       { who: "hinata", expr: "attack", key: "story.h5.intro.0" },
       { who: "momo", expr: "pinch", key: "story.h5.intro.1" },
       { cue: "flash", a: ["white"] },
@@ -261,8 +261,8 @@ export const SCRIPT = {
   "h9": {
     title: "story.h9.title",
     intro: [
-      { cue: "chapter", a: ["3"] },
       { cue: "bg", a: ["akane_dusk","cut"] },
+      { cue: "chapter", a: ["3"] },
       { cue: "steps", a: ["9","4"] },
       { who: "-", expr: "normal", key: "story.h9.intro.0" },
       { who: "momo", expr: "normal", key: "story.h9.intro.1" },
@@ -412,8 +412,8 @@ export const SCRIPT = {
   "r1": {
     title: "story.r1.title",
     intro: [
-      { cue: "chapter", a: ["1"] },
       { cue: "bg", a: ["asagi_tide","cut"] },
+      { cue: "chapter", a: ["1"] },
       { cue: "fx", a: ["tide","2"] },
       { who: "rin", expr: "normal", key: "story.r1.intro.0" },
       { who: "suzu", expr: "happy", key: "story.r1.intro.1" },
@@ -544,8 +544,8 @@ export const SCRIPT = {
   "r5": {
     title: "story.r5.title",
     intro: [
-      { cue: "chapter", a: ["2"] },
       { cue: "bg", a: ["asagi_attic","cut"] },
+      { cue: "chapter", a: ["2"] },
       { who: "suzu", expr: "pinch", key: "story.r5.intro.0" },
       { who: "rin", expr: "normal", key: "story.r5.intro.1" },
       { cue: "flash", a: ["white"] },
@@ -672,8 +672,8 @@ export const SCRIPT = {
   "r9": {
     title: "story.r9.title",
     intro: [
-      { cue: "chapter", a: ["3"] },
       { cue: "bg", a: ["asagi_town","cut"] },
+      { cue: "chapter", a: ["3"] },
       { cue: "steps", a: ["9","4"] },
       { who: "-", expr: "normal", key: "story.r9.intro.0" },
       { who: "suzu", expr: "normal", key: "story.r9.intro.1" },

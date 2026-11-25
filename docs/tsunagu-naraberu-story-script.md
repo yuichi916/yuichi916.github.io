@@ -9,8 +9,8 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| | *章の札* | | *1* | |
 | | *背景* | | *akane_roof cut* | |
+| | *章の札* | | *1* | |
 | | *降るもの* | | *color 2* | |
 | h1.intro.0 | ひなた | やる気 | 来た来た、今夜の雨！ | Here it comes, tonight's rain! |
 | h1.intro.1 | もも | にこにこ | あかが多いね〜。りんごみた〜い | So much red~ Just like apples. |
@@ -174,8 +174,8 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| | *章の札* | | *2* | |
 | | *背景* | | *akane_home cut* | |
+| | *章の札* | | *2* | |
 | h5.intro.0 | ひなた | やる気 | ばあちゃんの古い凧。雲まで届くのは、これだけ | Gran's old kite. Nothing else reaches the clouds. |
 | h5.intro.1 | もも | こまり | ……いってらっしゃい。おなかすいたら、帰ってきてね | ...Be safe. Come home when you're hungry. |
 | | *光* | | *white* | |
@@ -328,8 +328,8 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| | *章の札* | | *3* | |
 | | *背景* | | *akane_dusk cut* | |
+| | *章の札* | | *3* | |
 | | *はかり塔* | | *9 4* | |
 | h9.intro.0 | （語り） |  | 帰ると、空は、屋根に手が届くほど低かった。 | When I got home, the sky was low enough to touch. |
 | h9.intro.1 | もも | ふつう | おかえり〜。おなか、すいた？ | Welcome home~ Are you hungry? |
@@ -514,8 +514,8 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| | *章の札* | | *1* | |
 | | *背景* | | *asagi_tide cut* | |
+| | *章の札* | | *1* | |
 | | *降るもの* | | *tide 2* | |
 | r1.intro.0 | りん | ふつう | 六時二分。潮が来た | Six-oh-two. The tide is in. |
 | r1.intro.1 | すず | にこにこ | りんちゃん、今朝もきっかり〜♪ | Right on the dot, Rin~♪ |
@@ -678,8 +678,8 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| | *章の札* | | *2* | |
 | | *背景* | | *asagi_attic cut* | |
+| | *章の札* | | *2* | |
 | r5.intro.0 | すず | こまり | りんちゃん、最上階はだめだって〜 | Rin, the top floor's off limits~ |
 | r5.intro.1 | りん | ふつう | れんがが一つ、ゆるい。……だれかが、外している | One brick is loose. ...Someone's been taking it out. |
 | | *光* | | *white* | |
@@ -835,8 +835,8 @@
 
 | 番号 | 話し手 | 表情 | 日本語 | English |
 |---|---|---|---|---|
-| | *章の札* | | *3* | |
 | | *背景* | | *asagi_town cut* | |
+| | *章の札* | | *3* | |
 | | *はかり塔* | | *9 4* | |
 | r9.intro.0 | （語り） |  | 帰ると、空は、煙突に触れるほど低かった。 | When I got home, the sky was brushing the chimneys. |
 | r9.intro.1 | すず | ふつう | おかえり、りんちゃん | Welcome back, Rin. |
