@@ -3,11 +3,19 @@
 入力: out/<id>/base.png、faces.json の顔の矩形 {"<id>": [x0, y0, x1, y1]}（base.png の画素座標）
 出力: out/<id>/<expr>_<k>.png
 """
-import json, pathlib, sys
+import json, pathlib, re, sys
 from PIL import Image, ImageDraw, ImageFilter
-from common import COMMON, NEG, LOOK, EXPR, DENOISE, DENOISE_DEFAULT, b64png, post
+from common import common_of, neg_of, LOOK, EXPR, DENOISE, DENOISE_DEFAULT, b64png, post
 
 HERE = pathlib.Path(__file__).parent
+# 目を閉じた笑顔（happy・win）は、目の色の語があると開いてしまう。あとから足した人たちでは、その語を外す
+EYES_OFF = {"yui", "akari", "shizuku", "koma", "akariY", "shizukuY"}
+
+
+def look_for(cid, ex):
+    if cid not in EYES_OFF or ex not in ("happy", "win"):
+        return LOOK[cid]
+    return ", ".join(w for w in LOOK[cid].split(", ") if not w.endswith("eyes") and w != "heterochromia")
 
 
 def face_mask(size, box, grow=0.18, blur=14):
@@ -30,7 +38,7 @@ def gen(cid, exprs, n, denoise):
         for k in range(n):
             payload = {
                 "init_images": [b64png(base)], "mask": b64png(mask),
-                "prompt": f"{COMMON}, {LOOK[cid]}, {EXPR[ex]}", "negative_prompt": NEG,
+                "prompt": f"{common_of(cid)}, {look_for(cid, ex)}, {EXPR[ex]}", "negative_prompt": neg_of(cid),
                 "denoising_strength": denoise if denoise else DENOISE.get(ex, DENOISE_DEFAULT), "inpainting_fill": 1, "inpaint_full_res": True,
                 "inpaint_full_res_padding": 64, "mask_blur": 8, "inpainting_mask_invert": 0,
                 "width": base.width, "height": base.height, "steps": 28, "cfg_scale": 6,
