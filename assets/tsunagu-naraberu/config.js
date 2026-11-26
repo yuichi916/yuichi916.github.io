@@ -2,7 +2,7 @@
 // 値の決め方と測定結果: docs/tsunagu-naraberu-balance.md
 
 // 版の印。独自のイベント（platform.ev）に必ず付け、どの版で帰ったかを見分ける
-export const BUILD = '2026-11-25a';
+export const BUILD = '2026-11-26a';
 
 export const CFG = {
   // 盤
@@ -28,6 +28,8 @@ export const CFG = {
   tsunaguGarbageFrames: 20,
   // アクティブ連鎖（2026-11-24）: 連鎖の最後の段のあと、組を置いてそろえば続きになる猶予（刻み）。長い連鎖ほど短く
   tsunaguLingerFrames: 48, tsunaguLingerStep: 6, tsunaguLingerMin: 12,
+  // 床に着いてから固まるまで（刻み）。速く落としている間は短め。床で動かす・回すと延びる（組ごとに回数まで）。出る直前の左右を覚える刻み
+  tsunaguLockFrames: 30, tsunaguLockSoft: 10, tsunaguLockResets: 8, tsunaguMoveBuffer: 8,
   tsunaguMaxGarbage: 30,
   tsunaguLandSec: 3, // 予告が出てから降るまでの待ち（ならべる派の naraberuLandSec と同じ。少量が降り続けて形を崩されないように）
 

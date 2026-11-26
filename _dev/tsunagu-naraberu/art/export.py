@@ -27,7 +27,12 @@ HOLES = {
     "yui": [(184, 268, 222, 414), (200, 443, 232, 505)],
     "hinata": [(678, 124, 740, 288), (70, 246, 110, 382), (490, 384, 546, 480), (283, 408, 412, 482), (606, 358, 626, 390), (581, 382, 600, 430), (590, 444, 630, 470)],
     "rin": [(560, 155, 600, 295), (215, 240, 236, 362), (232, 340, 252, 388), (285, 375, 398, 438), (234, 386, 272, 431), (552, 748, 575, 830), (474, 356, 490, 383)],
+    "akari": [], "shizuku": [], "koma": [(640, 420, 812, 655), (610, 640, 720, 860)], "akariY": [(100, 190, 250, 560), (560, 270, 760, 560)], "shizukuY": [],
 }
+# 顔の外に飛んだ汗・涙・きらめき（本体とつながっていない小さなかたまり）を消すキャラ
+ONE_PIECE = {"akari", "shizuku", "koma", "akariY", "shizukuY"}
+# 会話の回想にだけ出る人（表情は一部だけ。足りない分は picks で近い表情を当てる）
+FLASHBACK = {"akariY", "shizukuY"}
 
 
 def alpha_of(img, erode=0, band=0):
@@ -81,6 +86,17 @@ def flood_rgba(img, holes=()):
     return Image.fromarray(np.dstack([out, al * 255]).round().astype(np.uint8), "RGBA")
 
 
+def one_piece(rgba):
+    """いちばん大きいかたまりだけを残す"""
+    from scipy import ndimage
+    arr = np.asarray(rgba).copy()
+    lab, n = ndimage.label(arr[..., 3] > 8)
+    if n > 1:
+        area = np.bincount(lab.ravel()); area[0] = 0
+        arr[(lab > 0) & (lab != area.argmax()), 3] = 0
+    return Image.fromarray(arr, "RGBA")
+
+
 def defringe(img, a):
     """縁の白いにじみを消す: 半透明の縁は、内側の色を広げて塗り直す。"""
     rgb = np.array(img.convert("RGB"), dtype=np.float32)
@@ -125,12 +141,17 @@ def export(cid):
     for ex in EXPR:
         src = Image.open(out / picks.get(ex, f"{ex}_0.png")).convert("RGB")
         rgba = cut_out(src).crop(box)
+        if cid in ONE_PIECE: rgba = one_piece(rgba)
         rgba = rgba.resize((round(rgba.width * H / rgba.height), H), Image.LANCZOS)
         rgba.save(dest / f"{ex}.webp", "WEBP", quality=86, method=6)
         checks.append(rgba)
     # 選択画面用: 基本の1枚の全体（normal と同じ切り抜き）
     sel = cut_out(base).crop(box)
+    if cid in ONE_PIECE: sel = one_piece(sel)
     sel.resize((round(sel.width * 900 / sel.height), 900), Image.LANCZOS).save(dest / "select.webp", "WEBP", quality=86, method=6)
+    if cid in ONE_PIECE:   # 新しい人たちはカットインを使わない
+        dark_sheet(checks, out, cid, dest)
+        return
     # カットイン用: attack の顔まわりを横長に
     fx0, fy0, fx1, fy1 = json.loads((HERE / "faces.json").read_text(encoding="utf-8"))[cid]
     fw, fh = fx1 - fx0, fy1 - fy0
@@ -140,6 +161,10 @@ def export(cid):
     att = Image.open(out / picks.get("attack", "attack_0.png")).convert("RGB")
     cut = cut_out(att).crop(cbox)
     cut.resize((720, round(cut.height * 720 / cut.width)), Image.LANCZOS).save(dest / "cutin.webp", "WEBP", quality=86, method=6)
+    dark_sheet(checks, out, cid, dest)
+
+
+def dark_sheet(checks, out, cid, dest):
     # 暗い背景に重ねた確認画像（白い縁が残っていないか）
     w = sum(c.width for c in checks)
     sheet = Image.new("RGBA", (w, H), (13, 11, 31, 255))

@@ -1,5 +1,6 @@
 // 試合: 2つの盤と攻撃のやりとりを固定刻みで進める。盤の派の違いはここでは扱わない。
-import { createTsunagu } from './tsunagu.js';
+import { createTsunagu, findGroups } from './tsunagu.js';
+import { createRng } from './rng.js';
 import { createNaraberu } from './naraberu.js';
 import { sendAttack, landTsunagu, landNaraberu } from './damage.js';
 
@@ -8,9 +9,14 @@ import { sendAttack, landTsunagu, landNaraberu } from './damage.js';
 // helps: 物語の手助け（人の側だけ。無いとき・null のときは今と同じ）。
 //   { rescue: 盤があふれても上半分がはじけて助かる回数, opening: false=自分の攻撃に開幕の弱めをかけない,
 //     boost: [[秒, 倍率]...]=その秒を過ぎたら自分の攻撃がその倍率, clear: 1 回消すたびに足す攻撃（倍率の前の D） }
-export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1, 1], setups = [null, null], helps = [null, null] }) {
+// rules: 物語の仕掛け（無いときは今と同じ）。low=空が低い（使える段が減る）、fill=始めから積む段、
+//   shield={chain, open}=相手（1）の盾（この連鎖数より小さい攻撃は届かない。届いたら open 秒のあいだ開く）。flip・slow などの見た目は app と render が読む
+export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1, 1], setups = [null, null], helps = [null, null], rules = null }) {
+  if (rules && (rules.low || rules.fill)) cfg = { ...cfg, lowRows: rules.low || 0, naraberuStartRows: cfg.naraberuStartRows + (rules.fill ? 2 : 0) };
+  const shield = rules && rules.shield ? { p: 1, chain: rules.shield.chain, sec: rules.shield.open, openUntil: -1 } : null;
   const M = {
     cfg,
+    rules,
     frame: 0,
     result: null,
     players: [],
@@ -21,6 +27,8 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
     attackMul,
     applyAttack,
     step,
+    // 盾の様子（無ければ null）: open=開いている、left=閉じるまでの秒
+    get shield() { return shield && { p: shield.p, chain: shield.chain, open: M.frame < shield.openUntil, left: Math.max(0, (shield.openUntil - M.frame) / 60) }; },
     setCpuAtk(p, v) { cpuAtk = cpuAtk.map((x, i) => (i === p ? v : x)); },   // 終章の「本気」（CPU の攻撃を途中で上げる）
   };
 
@@ -29,6 +37,7 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
     const make = kinds[p] === 'tsunagu' ? createTsunagu : createNaraberu;
     const take = kinds[p] === 'tsunagu' ? () => landTsunagu(pending, cfg) : () => landNaraberu(pending, cfg);
     const board = make({ cfg, seed: seeds[p], takeGarbage: take });
+    if (rules && rules.fill && kinds[p] === 'tsunagu') fillColors(board, rules.fill, cfg, seeds[p]);
     if (setups && setups[p]) setups[p](board);
     M.players.push({ kind: kinds[p], pending, sent: 0, board });
   }
@@ -73,6 +82,15 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
       const fire = e => {
         if (owed !== null) { e.D += bonus; owed = null; }
         e.D *= attackMul(p);
+        if (shield && shield.p === 1 - p) {
+          if (e.chain >= shield.chain) {
+            if (M.frame >= shield.openUntil) out.push({ type: 'shieldBreak', p: shield.p, chain: e.chain });
+            shield.openUntil = M.frame + shield.sec * 60;
+          } else if (M.frame >= shield.openUntil) {   // はね返る: 自分の予告を打ち消す分だけは効く
+            e.offset = Math.min(e.D, pl.pending.D); pl.pending.D -= e.offset; e.sent = 0; e.blocked = true;
+            return;
+          }
+        }
         e.sent = applyAttack(p, e.D);
         e.offset = e.D - e.sent; // 自分の予告を打ち消した量（相殺）
       };
@@ -102,4 +120,13 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
   }
 
   return M;
+}
+
+// 始めから積む（つなぐ）: 下 rows 段を色で埋める。4 つ以上つながる並びは作らない
+function fillColors(board, rows, cfg, seed) {
+  const rng = createRng(seed + 4099), g = board.grid;
+  for (let y = g.length - 1; y > g.length - 1 - rows; y--) for (let x = 0; x < g[y].length; x++) {
+    const first = rng.int(cfg.colorsT);
+    for (let k = 0; k < cfg.colorsT; k++) { g[y][x] = ((first + k) % cfg.colorsT) + 1; if (!findGroups(g).length) break; }
+  }
 }

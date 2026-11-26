@@ -51,7 +51,7 @@ function potential(g, cfg) {
 }
 
 function evalGrid(g, cfg, withPot) {
-  const h = heights(g);
+  const h = heights(g), low = cfg.lowRows || 0;   // 空が低い試合では、高さの目安を下げる
   let conn = 0, garbage = 0;
   for (let y = 1; y <= 12; y++) for (let x = 0; x < 6; x++) {
     const c = g[y][x];
@@ -62,10 +62,10 @@ function evalGrid(g, cfg, withPot) {
   }
   let s = conn * AI_T.conn - garbage * AI_T.garbage;
   for (let x = 0; x < 6; x++) {
-    s -= Math.max(0, h[x] - 6) ** 2 * AI_T.high;
+    s -= Math.max(0, h[x] + low - 6) ** 2 * AI_T.high;
     if (x < 5) s -= Math.abs(h[x] - h[x + 1]) * AI_T.bump;
   }
-  if (h[2] >= 9) s -= AI_T.col3 * (h[2] - 8);
+  if (h[2] + low >= 9) s -= AI_T.col3 * (h[2] + low - 8);
   if (withPot) { const p = potential(g, cfg); s += p * p * AI_T.pot; }
   return s;
 }
@@ -116,13 +116,14 @@ export function createTsunaguAI(levelName, cfg, opts = {}) {
   function plan(board, pendingD) {
     const g0 = board.grid;
     const h = heights(g0);
-    const free = h.reduce((t, v) => t + 12 - v, 0);
+    const low = cfg.lowRows || 0;
+    const free = h.reduce((t, v) => t + 12 - low - v, 0);
     const danger = opts.danger || pendingD * cfg.convT > free * AI_T.dangerFree
-      || Math.max(...h) >= AI_T.dangerHeight || h[2] >= AI_T.dangerHeight;
+      || Math.max(...h) + low >= AI_T.dangerHeight || h[2] + low >= AI_T.dangerHeight;
     const { a, b } = board.piece;
     const nx = board.next[0];
     const fallFrames = Math.round(cfg.tsunaguFallSec * 60);
-    const urgent = h[2] >= AI_T.urgentCol3;
+    const urgent = h[2] + low >= AI_T.urgentCol3;
     const think = urgent ? 0 : L.think;
     // 間に合う候補だけを考える（間に合う候補がなければ、全部から選ぶ）
     let cands = CANDS.filter(c => reachable(g0, c.x, c.rot) && inTime(h, c.x, c.rot, think, L.act, fallFrames, board.fallTimer, urgent));

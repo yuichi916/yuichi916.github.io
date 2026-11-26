@@ -58,6 +58,7 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
   const FL = cfg.naraberuClearFlash, FA = cfg.naraberuClearFace, PO = cfg.naraberuClearPop;
   const clearTime = n => FL + FA + n * PO;
   const graceMax = Math.round(cfg.topGraceSec * 60);
+  const low = cfg.lowRows || 0;   // 空が低い試合: 天井がこの段だけ下がる
   const hoverSwap = cfg.naraberuSwapHoverFrames;   /* 連鎖の浮きは hoverFramesFor（段が進むほど短い） */
 
   const B = {
@@ -187,7 +188,7 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
   }
 
   function topOccupied() {
-    for (let x = 0; x < COLS; x++) if (B.C[TOP * COLS + x] !== 0) return true;
+    for (let i = TOP * COLS; i < (TOP + low + 1) * COLS; i++) if (B.C[i] !== 0) return true;
     return false;
   }
 
@@ -197,8 +198,8 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
     if (!guard) return false;
     for (let x = 0; x < COLS; x++) {
       let y = BOTTOM;
-      while (y >= TOP + guard && B.C[y * COLS + x] !== 0) y--;
-      if (y < TOP + guard) return true;
+      while (y >= TOP + low + guard && B.C[y * COLS + x] !== 0) y--;
+      if (y < TOP + low + guard) return true;
     }
     return false;
   }

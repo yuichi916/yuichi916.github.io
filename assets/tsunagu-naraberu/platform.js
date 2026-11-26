@@ -3,7 +3,7 @@
 // localStorage に直接触れるのはこのファイルだけ（Playgama の要件 3.2.1。platform.test が確かめる）。
 import { BUILD } from './config.js';
 
-export const STORE_KEYS = ['tn-settings-v2', 'tn-settings', 'tn-records-v1', 'tn-muted', 'tn-hint-offset', 'tn-story-v1', 'tn-story-v2', 'tn-lang'];
+export const STORE_KEYS = ['tn-settings-v2', 'tn-settings', 'tn-records-v1', 'tn-muted', 'tn-hint-offset', 'tn-story-v1', 'tn-story-v2', 'tn-story-v3', 'tn-more-v1', 'tn-lang'];
 
 function safeLocal() {
   try { const s = globalThis.localStorage; s.getItem('tn-lang'); return s; } catch { return null; }

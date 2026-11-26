@@ -1,44 +1,33 @@
+// 会話の画面の、DOM を使わない部分: 文字送り・自動送り・演出の長さ・とばすの約束・塔の絵
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createScene, sceneControls } from '../../assets/tsunagu-naraberu/storyui.js';
+import { typedCount, autoWait, effectMs, skipAllowed, towerHtml } from '../../assets/tsunagu-naraberu/storyui.js';
+import { SCRIPT } from '../../assets/tsunagu-naraberu/story-script.js';
+import { setLang, t } from '../../assets/tsunagu-naraberu/i18n.js';
 
-const L3 = [
-  { who: 'hinata', expr: 'attack', key: 'story.s1.intro.0' },
-  { who: 'momo', expr: 'happy', key: 'story.s1.intro.1' },
-  { who: 'hinata', expr: 'win', key: 'story.s1.win.1' },
-];
-
-test('scene: 行を順に出し、最後で done', () => {
-  const s = createScene(L3);
-  assert.equal(s.current().key, L3[0].key);
-  assert.equal(s.advance(), true); assert.equal(s.current().key, L3[1].key);
-  s.advance();
-  assert.equal(s.advance(), false);
-  assert.equal(s.done, true);
-  assert.equal(s.current(), null);
+test('文字送り: 速さに合わせて増え、最後は全部。一度に全部の設定・英語は倍', () => {
+  assert.equal(typedCount(20, 0, 'normal'), 0); assert.equal(typedCount(20, 0.25, 'normal'), 10); assert.equal(typedCount(20, 9, 'normal'), 20);
+  assert.equal(typedCount(20, 0, 'instant'), 20); assert.equal(typedCount(80, 0.25, 'normal', 'en'), 20); assert.equal(typedCount(20, 0.25, '知らない'), 10);
+  assert.ok(typedCount(99, 1, 'slow') < typedCount(99, 1, 'normal') && typedCount(99, 1, 'normal') < typedCount(99, 1, 'fast'));
 });
-
-test('scene: skip で即 done', () => {
-  const s = createScene(L3); s.skip();
-  assert.equal(s.done, true); assert.equal(s.current(), null);
-  assert.equal(s.advance(), false);
+test('自動送り: 短い文でも 1.1 秒は待ち、長い文ほど長い', () => { assert.equal(autoWait(3), 1.1); assert.ok(autoWait(40) > autoWait(20)); assert.ok(autoWait(60, 'en') < autoWait(60)); });
+test('演出の長さ: ひかえめでは揺れ・光を出さず、ほかも短い。すぐ替える背景は待たない', () => {
+  assert.equal(effectMs({ type: 'shake' }, { calm: true }), 0); assert.equal(effectMs({ type: 'flash' }, { calm: true }), 0); assert.ok(effectMs({ type: 'shake' }) > 0);
+  assert.equal(effectMs({ type: 'bg', cut: true }), 0); assert.ok(effectMs({ type: 'bg' }) > 0);
+  assert.ok(effectMs({ type: 'steps', from: 12, to: 12 }) < effectMs({ type: 'steps', from: 12, to: 11 }));
+  for (const s of Object.values(SCRIPT)) for (const list of Object.values(s)) if (Array.isArray(list)) for (const e of list) if (e.cue === 'prop') assert.ok(effectMs({ type: 'prop', name: e.a[0] }) > 0, e.a[0]);
 });
-
-test('scene: 行が無い場面は始めから done', () => {
-  const s = createScene([]);
-  assert.equal(s.done, true); assert.equal(s.current(), null);
+test('とばすは、場面が出た直後（0.3 秒）の 2 度押しでは効かない（一度きりの結末が消えないように）', () => {
+  assert.equal(skipAllowed(1000, 1080), false); assert.equal(skipAllowed(1000, 1299), false); assert.equal(skipAllowed(1000, 1301), true);
 });
-
-test('sceneControls: コントローラーの next で行を進め、最後で finish("done")・skip で finish("skipped")', () => {
-  const ends = [], shown = [];
-  const s = createScene(L3);
-  const c = sceneControls(s, how => ends.push(how), () => shown.push(s.current().key));
-  c.next(); assert.deepEqual(shown, [L3[1].key]);
-  c.next(); c.next();
-  assert.deepEqual(ends, ['done']);
-  c.next(); assert.deepEqual(ends, ['done'], '終わったあとは何もしない');
-  const ends2 = [];
-  const c2 = sceneControls(createScene(L3), how => ends2.push(how), () => {});
-  c2.skip(); c2.skip();
-  assert.deepEqual(ends2, ['skipped']);
+test('はかり塔の絵: 12 段のうち n 段が点く', () => {
+  const on = n => (towerHtml(n).match(/class="rung on"/g) || []).length;
+  assert.equal(on(12), 12); assert.equal(on(3), 3); assert.equal(on(0), 0);
+});
+test('会話の画面の文: 日英にある', () => {
+  for (const lang of ['ja', 'en']) {
+    setLang(lang);
+    for (const k of ['chapter.1', 'chapter.2', 'chapter.3', 'chapter.1.no', 'chapter.2.no', 'chapter.3.no', 'story.no', 'story.steps', 'story.stepsOpen', 'story.shadow', 'story.log', 'story.auto', 'prop.halfL', 'prop.halfR', 'prop.markTop', 'prop.markUnder']) assert.notEqual(t(k), k, `${lang} ${k}`);
+  }
+  setLang('ja');
 });

@@ -47,14 +47,16 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
   let ids = [null, null];
   const st = [mk(), mk()];
   let calm = false, dupTag = '2P';
+  let shade = [false, false];   // 影（空の向こうの人。だれか分からない間は、黒い形だけでしゃべらない）
   function mk() { return { mood: 'idle', until: 0, t0: 0, bubble: null, dangerSaid: 0, stars: [], expr: 'normal', prev: null, swT: -9 }; }
-  function reset() { st[0] = mk(); st[1] = mk(); }
+  function reset() { st[0] = mk(); st[1] = mk(); shade = [false, false]; }
+  function setShade(p, v) { shade[p] = !!v; }
   function setChars(list) { ids = list.slice(); ids.forEach(id => id && loadCharacter(id)); }
 
   function say(p, key, now, dur = 1.1) {
     const c = CHAR[ids[p]];
     const text = c ? c.lines[key] : null;
-    if (!text) return;
+    if (!text || shade[p]) return;
     st[p].bubble = { text, t0: now, dur: Math.max(0.9, dur) };
     onSay && onSay(p, key, ids[p]);
   }
@@ -84,7 +86,8 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     }
   }
 
-  function finish(match, now) {
+  function finish(match, now, both = false) {
+    if (both) { [0, 1].forEach(p => set(p, 'win', now, 999, p === 0 ? 'win' : null)); return; }
     const w = match.result.winner;
     [0, 1].forEach(p => set(p, w === p ? 'win' : w === -1 ? 'idle' : 'lose', now, 999, w === p ? 'win' : w === -1 ? null : 'lose'));
   }
@@ -146,7 +149,8 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     if (mood === 'lose') sink = Math.min(1, u / 0.6) * size * 0.04;
     const breathe = 1 + Math.sin(now * 2.4 + p) * 0.008;
     const id = ids[p];
-    const cur = id && charImage(id, s.expr);
+    const real = id && charImage(id, s.expr);
+    const cur = real && shade[p] ? silhouette(real, (CHAR[id] || { color: { main: '#fff' } }).color.main) : real;
     const x = cx + shakeX, y = baseY - jump + sink;
     ctx.save();
     // 足元の影
@@ -157,7 +161,7 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
       ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(1, breathe);
       if (dup) { ctx.shadowColor = 'rgba(160,140,255,.9)'; ctx.shadowBlur = size * 0.05; }
       const k = Math.min(1, (now - s.swT) / 0.12);
-      const prev = s.prev && k < 1 ? charImage(id, s.prev) : null;
+      const prev = s.prev && k < 1 && !shade[p] ? charImage(id, s.prev) : null;
       if (prev) { ctx.globalAlpha = 1 - k; ctx.drawImage(prev, -w / 2, -h, w, h); }
       ctx.globalAlpha = prev ? k : 1; ctx.drawImage(cur, -w / 2, -h, w, h);
       ctx.globalAlpha = 1; ctx.shadowBlur = 0;
@@ -179,10 +183,10 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     if (c) {
       const fs = Math.round(Math.max(12, size * 0.055));
       ctx.font = `900 ${fs}px "M PLUS Rounded 1c",sans-serif`;
-      const label = dup ? t('chara.dup', { name: c.name, tag: dupTag }) : c.name;
+      const label = shade[p] ? t('story.shadow') : dup ? t('chara.dup', { name: c.name, tag: dupTag }) : c.name;
       const tw = ctx.measureText(label).width + fs * 1.4, th = fs * 1.6;
       ctx.fillStyle = 'rgba(10,8,26,.82)'; rr(ctx, cx - tw / 2, baseY + 6, tw, th, th / 2); ctx.fill();
-      ctx.strokeStyle = c.color.main; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = shade[p] ? '#a9aec2' : c.color.main; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, cx, baseY + 6 + th / 2 + 1);
     }
     bubble(ctx, s, cx, baseY - size * 1.02 - jump, Math.max(13, size * 0.06), now);
@@ -216,9 +220,23 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
   }
   function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
+  // 黒い形と、ふちの光（絵ごとに 1 回だけ作る）
+  const shades = new Map();
+  function silhouette(img, col) {
+    const key = img.src + col;
+    if (shades.has(key)) return shades.get(key);
+    const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+    const q = cv.getContext('2d');
+    q.shadowColor = col; q.shadowBlur = img.width * 0.05; q.drawImage(img, 0, 0); q.drawImage(img, 0, 0);
+    q.shadowBlur = 0; q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(6,5,16,.93)'; q.fillRect(0, 0, cv.width, cv.height);
+    shades.set(key, cv);
+    return cv;
+  }
+
   // 相手の顔アイコン（スマホ）
-  function faceIcon(ctx, id, cx, cy, r, mood) {
-    const im = charImage(id, MOOD_EXPR[mood] || 'normal');
+  function faceIcon(ctx, id, cx, cy, r, mood, dark) {
+    const face = charImage(id, MOOD_EXPR[mood] || 'normal');
+    const im = face && dark ? silhouette(face, '#a9aec2') : face;
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(10,8,26,.9)'; ctx.fill();
     if (im) {
@@ -239,9 +257,9 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     const dup = match.players.length > 1 && ids[0] && ids[1] && CHAR[ids[0]] && CHAR[ids[1]] && CHAR[ids[0]].name === CHAR[ids[1]].name;
     match.players.forEach((pl, p) => {
       const L = layout.boards[p], s = L.s;
-      const danger = !opts.paused && (pl.kind === 'naraberu' ? pl.board.grace < pl.board.graceMax : pl.board.grid[3][2] !== 0);
+      const danger = !opts.paused && (pl.kind === 'naraberu' ? pl.board.grace < pl.board.graceMax : pl.board.grid[3 + (match.cfg.lowRows || 0)][2] !== 0);
       if (layout.mobile) {
-        if (p === 1) { faceIcon(ctx, ids[1], L.X + L.s * 6 - 14, L.Y - 22, 16, st[1].mood); return; }
+        if (p === 1) { faceIcon(ctx, ids[1], L.X + L.s * 6 - 14, L.Y - 22, 16, st[1].mood, shade[1]); return; }
         const colW = layout.boards[1].s * 6;
         // 立ち絵と名札が画面の下にはみ出さない大きさに（縦の短い画面）
         const size = Math.min(colW * 1.45, 200, ctx.canvas.clientHeight - layout.hud.y - 74 - 36);
@@ -261,5 +279,5 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     });
   }
 
-  return { reset, setChars, start, mood, say, onEvents, finish, draw, setCalm(v) { calm = !!v; }, get ids() { return ids.slice(); } };
+  return { reset, setChars, setShade, start, mood, say, onEvents, finish, draw, setCalm(v) { calm = !!v; }, get ids() { return ids.slice(); } };
 }

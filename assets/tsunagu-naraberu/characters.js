@@ -23,17 +23,35 @@ export const CHARACTERS = [
   chara({ id: 'suzu', voice: true, faction: 'naraberu', partner: 'kakutan', color: { main: '#7fdcb4', sub: '#a77bff' } }),
 ];
 
-// ユイ（物語の終章）: 両方のルールを使える子。絵と名前は 1 組で、つなぐ派・ならべる派の 2 人分のキャラになる。両方の道すじを終えると一覧に並ぶ
-const yui = (id, faction, partner) => chara({ id, key: 'yui', art: 'yui', voiceId: 'yui', voice: false, faction, partner, color: { main: '#d7b3ff', sub: '#7fe3ef' } });
-export const YUI = [yui('yuiT', 'tsunagu', 'punimaru'), yui('yuiN', 'naraberu', 'kakutan')];
+// 物語で会う人たち。条件を満たすと一覧に並ぶ（unlock）。ユイ・コマは 1 組の絵で、つなぐ・ならべるの 2 人分のキャラになる
+const two = (key, voice, color, unlock) => [
+  chara({ id: `${key}T`, key, art: key, voiceId: key, voice, faction: 'tsunagu', partner: 'punimaru', color, unlock }),
+  chara({ id: `${key}N`, key, art: key, voiceId: key, voice, faction: 'naraberu', partner: 'kakutan', color, unlock }),
+];
+const YUI_COLOR = { main: '#d7b3ff', sub: '#7fe3ef' }, KOMA_COLOR = { main: '#e0b96f', sub: '#8a6b3d' }, GRAY_COLOR = { main: '#a9aec2', sub: '#5b6076' };
+export const YUI = two('yui', false, YUI_COLOR, 'yui');
+export const EXTRA = [
+  ...YUI,
+  ...two('koma', false, KOMA_COLOR, 'koma'),
+  chara({ id: 'akari', voice: false, faction: 'tsunagu', partner: 'punimaru', color: { main: '#ff9a4d', sub: '#c9853f' }, unlock: 'elders' }),
+  chara({ id: 'shizuku', voice: false, faction: 'naraberu', partner: 'kakutan', color: { main: '#6fb7e0', sub: '#3a5f8c' }, unlock: 'elders' }),
+];
+// 戦う相手としてだけ出る（選べない）
+const NANASHI = two('nanashi', false, GRAY_COLOR, null);
+// 会話にだけ出る名前（派のない話し手と、回想の若いころ）
+const talkOnly = (id, key, art, color) => chara({ id, key, art, voiceId: key, voice: false, faction: 'tsunagu', partner: 'punimaru', color });
 
-export const CHAR = Object.fromEntries([...CHARACTERS, ...YUI].map(c => [c.id, c]));
-// 選べるキャラ（会話の話し手だけの yui は入らない）
-export const SELECTABLE = new Set([...CHARACTERS, ...YUI].map(c => c.id));
-CHAR.yui = yui('yui', 'tsunagu', 'punimaru');
+export const CHAR = Object.fromEntries([...CHARACTERS, ...EXTRA, ...NANASHI].map(c => [c.id, c]));
+// 選べるキャラ
+export const SELECTABLE = new Set([...CHARACTERS, ...EXTRA].map(c => c.id));
+CHAR.yui = talkOnly('yui', 'yui', 'yui', YUI_COLOR);
+CHAR.koma = talkOnly('koma', 'koma', 'koma', KOMA_COLOR);
+CHAR.nanashi = talkOnly('nanashi', 'nanashi', 'nanashi', GRAY_COLOR);
+CHAR.akariY = talkOnly('akariY', 'akari', 'akariY', CHAR.akari.color);
+CHAR.shizukuY = talkOnly('shizukuY', 'shizuku', 'shizukuY', CHAR.shizuku.color);
 export const charsOf = faction => CHARACTERS.filter(c => c.faction === faction);
-// 一覧に並べるキャラ（派ごとに。ユイは解禁してから、それぞれの派の最後に）
-export const roster = unlocked => ['tsunagu', 'naraberu'].flatMap(f => [...charsOf(f), ...(unlocked ? YUI.filter(c => c.faction === f) : [])]);
+// 一覧に並べるキャラ（派ごと。unlocked: 解禁した名前の集まり 'yui' 'koma' 'elders'。派の最後に並ぶ）
+export const roster = unlocked => ['tsunagu', 'naraberu'].flatMap(f => [...charsOf(f), ...EXTRA.filter(c => c.faction === f && unlocked && unlocked.has(c.unlock))]);
 const artOf = id => (CHAR[id] && CHAR[id].art) || id;
 export const spritePath = (id, expr) => `chara/${artOf(id)}/${expr}.webp`;
 export const voicePath = (id, key) => `voice/${(CHAR[id] && CHAR[id].voiceId) || id}_${key}.mp3`;

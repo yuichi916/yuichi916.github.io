@@ -19,8 +19,8 @@ export function createAudio({ store = null } = {}) {
   const buf = new Map();          // 名前 → AudioBuffer
   let want = null, cur = null;    // 鳴らしたい曲／鳴っている曲 {name, src, g}
   const lastSe = new Map(), voiceEnd = [0, 0], pendingLoad = new Set();
-  let vols = { bgm: 70, se: 80, voice: 90 }; // 設定画面の音量（0〜100）
-  const applyVols = () => { if (!ac) return; bgmBus.gain.value = VOL.bgm * vols.bgm / 70; seBus.gain.value = VOL.se * vols.se / 80; voiceBus.gain.value = VOL.voice * vols.voice / 90; };
+  let vols = { master: 100, bgm: 70, se: 80, voice: 90 }; // 設定画面の音量（0〜100）
+  const applyVols = () => { if (!ac) return; const m = (vols.master ?? 100) / 100; bgmBus.gain.value = m * VOL.bgm * vols.bgm / 70; seBus.gain.value = m * VOL.se * vols.se / 80; voiceBus.gain.value = m * VOL.voice * vols.voice / 90; };
 
   function ensure() {
     if (ac) { if (ac.state === 'suspended' && !held) ac.resume(); return; }
@@ -112,7 +112,11 @@ export function createAudio({ store = null } = {}) {
         case 'rescue': play('se_break', seBus, { vol: quiet }); play('se_sparkle', seBus, { vol: 0.9 * quiet, when: 0.08 }); break;
         case 'lock': if (mine) play('se_land', seBus, { vol: 0.55, gap: 0.06 }); break;
         case 'swap': if (mine) play('se_swap', seBus, { vol: 0.5, gap: 0.03 }); break;
+        case 'shieldBreak': play('se_break', seBus, { vol: 1 }); play('se_sparkle', seBus, { vol: 0.9, when: 0.1, gap: 0.2 }); break;
+        case 'bell': if (e.on) for (let k = 0; k < 3; k++) play('se_glint', seBus, { vol: 1, rate: 0.5, when: k * 0.5, gap: 0 }); break;
+        case 'bossAttack': if (e.p === 0) play('se_attack', seBus, { vol: 0.8, rate: 0.75, gap: 0.2 }); break;
         case 'attack':
+          if (e.blocked) { play('se_clash', seBus, { vol: 0.9 * quiet, when: 0.3, rate: 0.8, gap: 0.1 }); break; }
           // 相殺: 金属がぶつかる「キン」。玉が自分の予告に届くころ（0.3 秒あと）に鳴らす
           if ((e.offset ?? 0) > 0.05) play('se_clash', seBus, { vol: 0.9 * quiet, when: 0.3, gap: 0.1 });
           if ((e.sent ?? e.D) >= 6) play('se_attack', seBus, { vol: quiet, gap: 0.2 });
@@ -175,6 +179,7 @@ export function createAudio({ store = null } = {}) {
     get playing() { return cur ? cur.name : null; },
     // ボタン・選ぶ・課題を終えたときの音。場が音を止めているあいだは鳴らさない
     ui() { if (!silent()) play('se_ui', seBus, { vol: 0.6, gap: 0.05 }); },
+    sfx(name, vol = 0.8) { if (!silent()) play(`se_${name}`, seBus, { vol, gap: 0.05 }); },   // 会話の演出
     move() { if (!silent()) play('se_ui', seBus, { vol: 0.45, gap: 0.05 }); },
     honki() { play('se_attack', seBus, { vol: 1 }); play('se_sparkle', seBus, { vol: 0.8, when: 0.12 }); },   // 終章の「本気」
     win() { bgm(null); play('se_win', seBus, { gap: 0.5 }); },

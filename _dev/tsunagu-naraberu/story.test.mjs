@@ -1,51 +1,98 @@
+// 物語「あと十二段」: 話のデータ・進みの読み書き・手助け・結末・解禁・本気・雲が割れる条件
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import JA from '../../assets/tsunagu-naraberu/text-ja.js';
 import EN from '../../assets/tsunagu-naraberu/text-en.js';
-import { CHAR, EXPRESSIONS } from '../../assets/tsunagu-naraberu/characters.js';
-import { CFG, LEVELS, MENU_LEVELS, AI_T, AI_N } from '../../assets/tsunagu-naraberu/config.js';
+import { CHAR } from '../../assets/tsunagu-naraberu/characters.js';
+import { CFG, LEVELS, MENU_LEVELS, AI_T, AI_N, cpuAtkOf } from '../../assets/tsunagu-naraberu/config.js';
+import { createMatch } from '../../assets/tsunagu-naraberu/match.js';
+import { TOP } from '../../assets/tsunagu-naraberu/naraberu.js';
 import {
-  ROUTES, STORY, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, stageHelp, helpFor, FAST_WIN_SEC,
-  nextStageId, stageById, routeOf, isFresh, firstStageCleared,
+  ROUTES, STORY, ENDINGS, BONUS, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, stageHelp, helpFor, FAST_WIN_SEC,
+  nextStageId, stageById, routeOf, isFresh, firstStageCleared, stagesOf, chapterOf, stepsAfter, stepsNow, stageCpuAtk, endingFor, markTrueSeen, bonusOpen,
+  unlocks, honkiDue, breakDue, peopleMet, PEOPLE, resetStory,
 } from '../../assets/tsunagu-naraberu/story.js';
 
 function mem() {
   const m = new Map();
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+  return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) };
 }
-const ALL = () => ROUTES.flatMap((r) => STORY[r]);
+const ALL = () => ROUTES.flatMap(r => STORY[r]);
+const IDS = r => STORY[r].map(s => s.id);
+const winAll = (p, route, ids = IDS(route)) => ids.reduce((q, id) => recordStage(q, route, id, 'win', { sec: 90, rescued: 1 }), p);
 
-test('story v2: 新しい進みは両方の道すじが 1 話から', () => {
+test('話: 1 道すじ 12 話。id・主人公・派・段・背景・コツがそろう', () => {
+  for (const r of ROUTES) assert.deepEqual(IDS(r), Array.from({ length: 12 }, (_, i) => `${r[0]}${i + 1}`));
+  for (const st of ALL()) {
+    assert.equal(CHAR[st.hero].faction, st.heroKind, st.id); assert.equal(CHAR[st.opp].faction, st.oppKind, st.id);
+    assert.equal(st.hero, st.route); assert.ok(LEVELS[st.level], st.id); assert.ok(st.bg, st.id);
+    assert.ok(st.tipsKey in JA && st.tipsKey in EN, st.tipsKey); assert.ok(st.title in JA && st.title in EN, st.title);
+    assert.ok(st.intro.length && st.outroWin.length, st.id);
+    assert.ok(stageCpuAtk(st) > 0 && stageCpuAtk(st) <= 3, st.id);
+  }
+  assert.equal(routeOf('r2'), 'rin'); assert.equal(routeOf('zz'), null); assert.equal(stageById('h3').opp, 'rin');
+  assert.equal(nextStageId('hinata', 'h4'), 'h5'); assert.equal(nextStageId('rin', 'r12'), null);
+  assert.deepEqual(stagesOf('rin'), STORY.rin);
+});
+
+test('話: 続けて同じ相手・同じ仕掛けにならない', () => {
+  for (const r of ROUTES) for (let i = 1; i < STORY[r].length; i++) {
+    const a = STORY[r][i - 1], b = STORY[r][i];
+    const sig = s => JSON.stringify([s.opp, s.rules, s.cfg || null, !!s.setup, s.tutorial || null]);
+    assert.notEqual(sig(a), sig(b), `${a.id} と ${b.id}`);
+  }
+});
+
+test('話: 1 話は遊び方つき・はじめての CPU、6 話は間の手ほどき、4 話は雲が割れる、11 話は共闘、12 話は本気', () => {
+  for (const r of ROUTES) {
+    const s = STORY[r];
+    assert.equal(s[0].level, 'はじめて'); assert.equal(s[0].tutorial, r === 'hinata' ? 'tsunagu' : 'naraberu');
+    assert.equal(s[5].tutorial, r === 'hinata' ? 'gapT' : 'gapN'); assert.ok(s[5].rules.shield && s[5].rules.slow);
+    assert.ok(s[3].rules.breakSec && s[3].mid && s[3].breakBg); assert.ok(s[10].rules.coop && CHAR[s[10].ally]);
+    assert.ok(s[11].honki && LEVELS[s[11].honkiLevel] && s[11].honkiAtk > 0);
+    for (const i of [1, 2, 3]) assert.ok(s[i].rules.flip && s[i].shade, s[i].id);
+  }
+  assert.equal(typeof STORY.hinata[1].setup, 'function');
+});
+
+test('章: 4 話ずつ 3 章', () => {
+  assert.deepEqual(chapterOf('h1'), { chapter: 1, n: 1 }); assert.deepEqual(chapterOf('r5'), { chapter: 2, n: 5 }); assert.deepEqual(chapterOf('h12'), { chapter: 3, n: 12 });
+  assert.equal(chapterOf('zz'), null);
+});
+
+test('はかり塔: 話を終えるたびの段。何も終えていなければ 12、最後は 99（ひらいた空）', () => {
+  assert.equal(stepsAfter('h1'), 12); assert.equal(stepsAfter('h2'), 11); assert.equal(stepsAfter('r4'), 9); assert.equal(stepsAfter('h9'), 3); assert.equal(stepsAfter('r11'), 1); assert.equal(stepsAfter('h12'), 99);
+  let p = loadStory(mem()); assert.equal(stepsNow(p, 'rin'), 12);
+  p = winAll(p, 'rin', ['r1', 'r2', 'r3']); assert.equal(stepsNow(p, 'rin'), 10); assert.equal(stepsNow(p, 'hinata'), 12);
+});
+
+test('新しい進みは両方の道すじが 1 話から', () => {
   const p = loadStory(mem());
-  assert.equal(STORY_KEY, 'tn-story-v2');
-  assert.equal(p.routes.hinata.current, 'h1'); assert.equal(p.routes.rin.current, 'r1'); assert.equal(p.last, null);
-  assert.equal(p.routes.hinata.done, false);
+  assert.equal(STORY_KEY, 'tn-story-v3');
+  assert.equal(p.routes.hinata.current, 'h1'); assert.equal(p.routes.rin.current, 'r1'); assert.equal(p.last, null); assert.equal(p.legacyYui, false);
 });
 
-test('story v2: v1 の保存を読み替える', () => {
-  const s = mem(); s.setItem('tn-story-v1', JSON.stringify({ v: 1, current: 's2', cleared: ['s1'], losses: { s2: 1 }, skipped: [] }));
-  const p = loadStory(s);
-  assert.equal(p.routes.hinata.current, 'h2'); assert.deepEqual(p.routes.hinata.cleared, ['h1']); assert.equal(p.routes.hinata.losses.h2, 1);
-  assert.equal(p.routes.rin.current, 'r1'); assert.equal(p.last, 'hinata');
+test('前の物語の保存（v1・v2）: 新しい物語は始めから。両方を終えていた人は、ユイが使えるまま', () => {
+  const s = mem(); s.setItem('tn-story-v1', JSON.stringify({ v: 1, current: 's2', cleared: ['s1'], losses: {}, skipped: [] }));
+  assert.equal(loadStory(s).routes.hinata.current, 'h1'); assert.equal(isFresh(s), false);
+  const route = (cur, done) => ({ current: cur, cleared: [], losses: {}, skipped: [], done, strong: false });
+  const s2 = mem(); s2.setItem('tn-story-v2', JSON.stringify({ v: 2, last: 'rin', seenTrue: true, routes: { hinata: route('hf2', true), rin: route('rf2', true) } }));
+  const p = loadStory(s2);
+  assert.equal(p.legacyYui, true); assert.ok(unlocks(p).has('yui')); assert.equal(p.routes.rin.current, 'r1'); assert.equal(p.routes.rin.done, false); assert.equal(p.seenTrue, false);
+  const s3 = mem(); s3.setItem('tn-story-v2', JSON.stringify({ v: 2, last: 'rin', routes: { hinata: route('h2', false), rin: route('rf2', true) } }));
+  assert.equal(loadStory(s3).legacyYui, false);
+  for (const bad of ['{oops', '"x"', '{"v":2}', '{"v":2,"routes":null}', '{"v":2,"routes":{"hinata":3}}']) { const b = mem(); b.setItem('tn-story-v2', bad); assert.equal(loadStory(b).routes.hinata.current, 'h1', bad); }
+  const s4 = mem(); s4.setItem('tn-story-v2', s2.getItem('tn-story-v2')); saveStory(s4, startStage(loadStory(mem()), 'rin', 'r2'));
+  assert.equal(loadStory(s4).routes.rin.current, 'r2'); assert.equal(loadStory(s4).legacyYui, false, 'v3 があれば古いものは見ない');
 });
 
-test('story v2: v2 があれば v1 は見ない', () => {
-  const s = mem();
-  s.setItem('tn-story-v1', JSON.stringify({ v: 1, current: 's2', cleared: ['s1'], losses: {}, skipped: [] }));
-  saveStory(s, startStage(loadStory(mem()), 'rin', 'r2'));
-  const p = loadStory(s);
-  assert.equal(p.routes.rin.current, 'r2'); assert.equal(p.routes.hinata.current, 'h1'); assert.equal(p.last, 'rin');
+test('12 話まで勝つと done・次は null・もう一方は変わらない', () => {
+  const p = winAll(loadStory(mem()), 'rin');
+  assert.equal(p.routes.rin.done, true); assert.deepEqual(p.routes.rin.cleared, IDS('rin'));
+  assert.equal(p.routes.hinata.current, 'h1'); assert.equal(p.last, 'rin');
 });
 
-test('story v2: 終章 2 まで勝つと done・次は null・もう一方は変わらない', () => {
-  let p = loadStory(mem());
-  for (const id of ['r1', 'r2', 'r3', 'rf1', 'rf2']) p = recordStage(p, 'rin', id, 'win');
-  assert.equal(p.routes.rin.done, true); assert.deepEqual(p.routes.rin.cleared, ['r1', 'r2', 'r3', 'rf1', 'rf2']);
-  assert.equal(nextStageId('rin', 'rf2'), null); assert.equal(nextStageId('hinata', 'h1'), 'h2');
-  assert.equal(p.routes.hinata.current, 'h1');
-});
-
-test('story v2: 1 回負けで手加減 1 段・2 回で 2 段（それより先は増えない）、2 回でとばせる', () => {
+test('1 回負けで手加減 1 段・2 回で 2 段（それより先は増えない）、2 回でとばせる', () => {
   let p = loadStory(mem());
   assert.equal(assistFor(p, 'hinata', 'h1'), 0);
   p = recordStage(p, 'hinata', 'h1', 'lose'); assert.equal(assistFor(p, 'hinata', 'h1'), 1); assert.equal(canSkip(p, 'hinata', 'h1'), false);
@@ -54,157 +101,147 @@ test('story v2: 1 回負けで手加減 1 段・2 回で 2 段（それより先
   assert.equal(assistFor(p, 'rin', 'r1'), 0);
 });
 
-test('手助けの量: 1 話は 2 回助かる・開幕の弱めなし・消すたびに届く・時間で強くなる。2・3 話は助けと少しの攻撃だけ。負けるたびに増える', () => {
+test('手助けの量: 1 話は 2 回助かる・開幕の弱めなし・消すたびに届く・時間で強くなる。ほかの話は助けと少しの攻撃だけ。負けるたびに増える', () => {
   for (const id of ['h1', 'r1']) {
     const h = stageHelp(stageById(id), 0);
     assert.equal(h.rescue, 2, id); assert.equal(h.opening, false, id); assert.ok(h.clear > 0, id); assert.ok(h.boost.length > 0, id);
   }
-  for (const id of ['h2', 'h3', 'r2', 'r3']) {
-    const st = stageById(id), zero = stageHelp(st, 0), one = stageHelp(st, 1), two = stageHelp(st, 2);
-    assert.ok(zero.rescue >= 1 && zero.clear > 0, id); assert.equal(zero.opening, undefined, id); assert.deepEqual(zero.boost, [], id);
-    assert.equal(one.rescue, zero.rescue + 1, id); assert.equal(two.rescue, zero.rescue + 2, id);
-    assert.ok(one.clear > zero.clear && two.clear > one.clear, id); assert.equal(one.opening, false, id);
+  for (const st of ALL().filter(s => !['h1', 'r1'].includes(s.id))) {
+    const zero = stageHelp(st, 0), one = stageHelp(st, 1), two = stageHelp(st, 2);
+    assert.ok(zero.rescue >= 1, st.id); assert.equal(zero.opening, undefined, st.id); assert.deepEqual(zero.boost, [], st.id);
+    assert.equal(one.rescue, zero.rescue + 1, st.id); assert.equal(two.rescue, zero.rescue + 2, st.id);
+    assert.ok(one.clear > zero.clear && two.clear > one.clear, st.id); assert.equal(one.opening, false, st.id);
   }
-  assert.equal(stageHelp(stageById('h1'), 2).rescue, 4, '1 話で負けたら、その分も足す');
-});
-
-test('うまい人（1 話を 45 秒かからず、助けなしで勝った）には、2 話から手助けをつけない。負けたらつく', () => {
-  let p = loadStory(mem());
-  assert.ok(helpFor(p, 'hinata', 'h1').rescue === 2);
-  p = recordStage(p, 'hinata', 'h1', 'win', { sec: FAST_WIN_SEC - 1, rescued: 0 });
-  assert.equal(p.routes.hinata.strong, true);
-  assert.equal(helpFor(p, 'hinata', 'h2'), null, 'うまい人は手助けなし');
-  const s = mem(); saveStory(s, p);
-  assert.equal(loadStory(s).routes.hinata.strong, true, '保存にも残る');
-  p = recordStage(p, 'hinata', 'h2', 'lose', { sec: 30, rescued: 0 });
-  assert.equal(p.routes.hinata.strong, false);
-  assert.ok(helpFor(p, 'hinata', 'h2').rescue >= 2, '負けたら、話の助け＋負けた分');
-  // ゆっくり勝った・助けられて勝った・負けてから勝った人は、うまい人ではない
-  const win = o => recordStage(loadStory(mem()), 'rin', 'r1', 'win', o).routes.rin.strong;
-  assert.equal(win({ sec: 60, rescued: 0 }), false); assert.equal(win({ sec: 30, rescued: 1 }), false); assert.equal(win(), false);
-  let q = recordStage(loadStory(mem()), 'rin', 'r1', 'lose', { sec: 30, rescued: 2 });
-  q = recordStage(q, 'rin', 'r1', 'win', { sec: 20, rescued: 0 });
-  assert.equal(q.routes.rin.strong, false);
-  // 1 話を遊び直して速く勝っても、あとから変えない
-  assert.equal(helpFor(loadStory(mem()), 'rin', 'r3').rescue >= 1, true);
-});
-
-test('消すたびの攻撃は「相手に届くマスの数」で決める（相手の派の変換率で割って D にする）', () => {
-  // h1 はつなぐ派どうし（1 マス = 1/convT）、r1 はならべる派どうし（1 マス = 1/convN）
   const h1 = stageById('h1'), r1 = stageById('r1');
   assert.ok(Math.abs(stageHelp(h1, 0).clear * CFG.convT - h1.help.clearCells) < 1e-9);
   assert.ok(Math.abs(stageHelp(r1, 0).clear * CFG.convN - r1.help.clearCells) < 1e-9);
 });
 
-test('story v2: 引き分けは負けに数えない', () => {
-  const p = recordStage(loadStory(mem()), 'hinata', 'h2', 'draw');
-  assert.equal(p.routes.hinata.losses.h2 ?? 0, 0);
+test('うまい人（1 話を 45 秒かからず、助けなしで勝った）には、2 話から手助けをつけない。負けたらつく', () => {
+  let p = loadStory(mem());
+  p = recordStage(p, 'hinata', 'h1', 'win', { sec: FAST_WIN_SEC - 1, rescued: 0 });
+  assert.equal(p.routes.hinata.strong, true); assert.equal(helpFor(p, 'hinata', 'h2'), null); assert.equal(helpFor(p, 'hinata', 'h12'), null);
+  const s = mem(); saveStory(s, p); assert.equal(loadStory(s).routes.hinata.strong, true, '保存にも残る');
+  p = recordStage(p, 'hinata', 'h2', 'lose', { sec: 30, rescued: 0 });
+  assert.equal(p.routes.hinata.strong, false); assert.ok(helpFor(p, 'hinata', 'h2').rescue >= 2);
+  const win = o => recordStage(loadStory(mem()), 'rin', 'r1', 'win', o).routes.rin.strong;
+  assert.equal(win({ sec: 60, rescued: 0 }), false); assert.equal(win({ sec: 30, rescued: 1 }), false); assert.equal(win(), false);
 });
 
-test('story v2: とばすと印が残り、次の話へ', () => {
-  const p = skipStage(loadStory(mem()), 'rin', 'r1');
-  assert.deepEqual(p.routes.rin.skipped, ['r1']); assert.equal(p.routes.rin.current, 'r2');
+test('引き分けは負けに数えない・とばすと印が残り次へ・勝つと負けの回数は 0・物を変えない', () => {
+  assert.equal(recordStage(loadStory(mem()), 'hinata', 'h2', 'draw').routes.hinata.losses.h2 ?? 0, 0);
+  const p = skipStage(loadStory(mem()), 'rin', 'r1'); assert.deepEqual(p.routes.rin.skipped, ['r1']); assert.equal(p.routes.rin.current, 'r2');
+  let q = recordStage(loadStory(mem()), 'hinata', 'h2', 'lose'); q = recordStage(q, 'hinata', 'h2', 'win', { sec: 90, rescued: 1 }); assert.equal(assistFor(q, 'hinata', 'h2'), 0);
+  const p0 = loadStory(mem()); const p1 = recordStage(p0, 'hinata', 'h1', 'lose'); assert.notEqual(p0, p1); assert.deepEqual(p0.routes.hinata.losses, {});
 });
 
-test('story v2: reload mid-stage resumes same stage', () => {
-  const s = mem(); saveStory(s, startStage(loadStory(s), 'hinata', 'h2'));
-  const p = loadStory(s); assert.equal(p.routes.hinata.current, 'h2'); assert.equal(p.last, 'hinata');
-});
-
-test('story v2: 壊れた保存は新しい進み', () => {
-  for (const bad of ['{oops', '"str"', 'null', '{"v":9}', '{"v":2,"routes":{"hinata":{"current":"zz"}}}']) {
-    const s = mem(); s.setItem(STORY_KEY, bad);
-    const p = loadStory(s);
+test('途中で閉じたら同じ話から。壊れた保存は新しい進み。片方だけ壊れていれば、もう片方は残す', () => {
+  const s = mem(); saveStory(s, startStage(loadStory(s), 'hinata', 'h7')); assert.equal(loadStory(s).routes.hinata.current, 'h7'); assert.equal(loadStory(s).last, 'hinata');
+  for (const bad of ['{oops', '"str"', 'null', '{"v":9}', '{"v":3,"routes":{"hinata":{"current":"zz"}}}']) {
+    const b = mem(); b.setItem(STORY_KEY, bad); const p = loadStory(b);
     assert.equal(p.routes.hinata.current, 'h1', bad); assert.equal(p.routes.rin.current, 'r1', bad);
   }
-});
-
-test('story v2: 進みは物を変えずに新しい物を返す', () => {
-  const p0 = loadStory(mem()); const p1 = recordStage(p0, 'hinata', 'h1', 'lose');
-  assert.notEqual(p0, p1); assert.deepEqual(p0.routes.hinata.losses, {});
-});
-
-test('story v2: 広告の解禁はどちらかの 1 話を勝ち終えてから', () => {
-  let p = loadStory(mem()); assert.equal(firstStageCleared(p), false);
-  p = recordStage(p, 'rin', 'r1', 'win'); assert.equal(firstStageCleared(p), true);
-});
-
-test('story v2: 話の id と道すじ', () => {
-  assert.deepEqual(STORY.hinata.map((s) => s.id), ['h1', 'h2', 'h3']);
-  assert.deepEqual(STORY.rin.map((s) => s.id), ['r1', 'r2', 'r3']);
-  assert.equal(routeOf('r2'), 'rin'); assert.equal(routeOf('zz'), null); assert.equal(stageById('h3').opp, 'rin');
-});
-
-test('story v2: はじめての人の判定', () => {
-  const s = mem(); assert.equal(isFresh(s), true);
-  s.setItem('tn-settings-v2', '{}'); assert.equal(isFresh(s), false);
-  const s1 = mem(); s1.setItem('tn-story-v1', '{}'); assert.equal(isFresh(s1), false);
-  const s2 = mem(); s2.setItem(STORY_KEY, '{}'); assert.equal(isFresh(s2), false);
-});
-
-test('story v2: 全部の Line の key が ja/en にあり、話し手・表情・派・段が正しい', () => {
-  for (const st of ALL()) {
-    assert.ok(CHAR[st.hero] && CHAR[st.opp], st.id);
-    assert.equal(st.hero, st.route === 'hinata' ? 'hinata' : 'rin');
-    assert.equal(CHAR[st.hero].faction, st.heroKind);
-    assert.equal(CHAR[st.opp].faction, st.oppKind);
-    assert.ok(LEVELS[st.level], st.level);
-    assert.ok(st.tipsKey in JA && st.tipsKey in EN, st.tipsKey);
-    for (const part of ['intro', 'preMatch', 'outroWin']) {
-      const lines = st[part] || [];
-      if (part !== 'preMatch') assert.ok(lines.length >= 2 && lines.length <= 4, `${st.id}.${part} は 2〜4 行`);
-      for (const l of lines) {
-        assert.ok(l.key in JA && l.key in EN, l.key);
-        assert.ok([st.hero, st.opp].includes(l.who), `${l.key} の話し手`);
-        assert.ok(EXPRESSIONS.includes(l.expr), `${l.key} の表情`);
-      }
-    }
+  const b = mem(), p0 = winAll(loadStory(mem()), 'rin');
+  b.setItem(STORY_KEY, JSON.stringify({ ...p0, seenTrue: true, routes: { ...p0.routes, hinata: { current: 'zz' } } }));
+  const p = loadStory(b); assert.equal(p.routes.hinata.current, 'h1'); assert.equal(p.routes.rin.done, true); assert.equal(p.seenTrue, true);
+  for (const [v, want] of [[-1, 0], [0.5, 0], [1.7, 1], [99, 2], ['3', 0], [null, 0]]) {
+    const c = mem(), q = loadStory(mem()); saveStory(c, { ...q, last: 'rin', routes: { ...q.routes, rin: { ...q.routes.rin, losses: { r1: v } } } });
+    assert.equal(assistFor(loadStory(c), 'rin', 'r1'), want, String(v));
   }
-  for (const k of ['story.otherHero', 'story.yuiOpen', 'story.over', 'pick.contFinale', 'title.contFinale']) assert.ok(k in JA && k in EN, k);
 });
 
-test('story v2: 1 話は遊び方つき・はじめての CPU、h2 はすずのいたずら', () => {
-  const [h1, h2] = STORY.hinata, [r1] = STORY.rin;
-  assert.equal(h1.tutorial, 'tsunagu'); assert.equal(h1.level, 'はじめて'); assert.equal(h1.opp, 'momo');
-  assert.equal(r1.tutorial, 'naraberu'); assert.equal(r1.level, 'はじめて'); assert.equal(r1.opp, 'suzu');
-  assert.equal(h2.opp, 'suzu'); assert.equal(typeof h2.setup, 'function');
+test('結末: 片方だけ → その道すじ（2 場面）、両方の 1 回目 → 本当の結末、2 回目からは無し。おまけは本当の結末のあと', () => {
+  for (const k of ['hinata', 'rin', 'true']) { assert.equal(ENDINGS[k].length, 2); for (const sc of ENDINGS[k]) assert.ok(sc.some(e => e.key), k); }
+  let p = winAll(loadStory(mem()), 'hinata'); assert.equal(endingFor(p, 'hinata'), 'hinata'); assert.equal(bonusOpen(p), false);
+  p = winAll(p, 'rin', IDS('rin').slice(0, 11)); p = skipStage(p, 'rin', 'r12');
+  assert.equal(p.routes.rin.done, true); assert.equal(endingFor(p, 'rin'), 'true');
+  p = markTrueSeen(p); assert.equal(endingFor(p, 'rin'), 'none'); assert.equal(bonusOpen(p), true);
+  const s = mem(); saveStory(s, p); assert.equal(loadStory(s).seenTrue, true);
+  assert.ok(BONUS.intro.length && BONUS.outroWin.length && BONUS.title in JA);
+});
+
+test('解禁: コマは 6 話、ユイは道すじ 1 本、祖母の二人は両方', () => {
+  let p = loadStory(mem()); assert.deepEqual([...unlocks(p)], []);
+  p = winAll(p, 'rin', IDS('rin').slice(0, 6)); assert.deepEqual([...unlocks(p)], ['koma']);
+  p = winAll(p, 'rin'); assert.deepEqual([...unlocks(p)].sort(), ['koma', 'yui']);
+  p = winAll(p, 'hinata'); assert.deepEqual([...unlocks(p)].sort(), ['elders', 'koma', 'yui']);
+});
+
+test('広告の解禁・はじめての人の判定', () => {
+  let p = loadStory(mem()); assert.equal(firstStageCleared(p), false); p = recordStage(p, 'rin', 'r1', 'win'); assert.equal(firstStageCleared(p), true);
+  const s = mem(); assert.equal(isFresh(s), true); s.setItem('tn-settings-v2', '{}'); assert.equal(isFresh(s), false);
+  for (const k of [STORY_KEY, 'tn-story-v2', 'tn-story-v1']) { const a = mem(); a.setItem(k, '{}'); assert.equal(isFresh(a), false, k); }
+});
+
+test('話ごとの CPU の攻撃: 段の補正に、話の倍率（atk、無ければ 1）をかける', () => {
+  const st = { oppKind: 'tsunagu', level: 'かんたん' };
+  assert.equal(stageCpuAtk(st), cpuAtkOf('tsunagu', 'かんたん')); assert.equal(stageCpuAtk({ ...st, atk: 0.5 }), cpuAtkOf('tsunagu', 'かんたん') * 0.5);
 });
 
 test('MENU_LEVELS に はじめて は入らない', () => {
-  assert.ok(!MENU_LEVELS.includes('はじめて') && LEVELS['はじめて']);
   assert.deepEqual(MENU_LEVELS, ['かんたん', 'やさしい', 'ふつう', 'つよい', 'おに']);
   for (const tbl of [AI_T.noise, AI_T.minChain, AI_T.atk, AI_N.speed, AI_N.noise, AI_N.minChain, AI_N.raiseBelow, AI_N.atk]) assert.ok('はじめて' in tbl);
   assert.ok('level.はじめて' in JA && 'level.はじめて' in EN);
 });
 
-test('story v2: M1 で 2 話まで勝った人は 3 話から', () => {
-  const s = mem(); s.setItem('tn-story-v1', JSON.stringify({ v: 1, current: 's2', cleared: ['s1', 's2'], losses: {}, skipped: [] }));
-  const p = loadStory(s);
-  assert.equal(p.routes.hinata.current, 'h3'); assert.deepEqual(p.routes.hinata.cleared, ['h1', 'h2']);
+// ---- 本気・雲が割れる ----
+const mk = (kinds, opts = {}) => createMatch({ cfg: CFG, kinds, seeds: [1, 2], ...opts });
+test('本気の条件: 20 秒より後で、90 秒たつか、相手の盤が危ないとき', () => {
+  const m = mk(['tsunagu', 'tsunagu']);
+  m.frame = 89 * 60; assert.equal(honkiDue(m), false); m.frame = 90 * 60; assert.equal(honkiDue(m), true); m.frame = 30 * 60; assert.equal(honkiDue(m), false);
+  const g = m.players[1].board.grid, fill = n => { for (let y = 0; y < 13; y++) g[y].fill(0); for (let k = 0; k < n; k++) g[12 - Math.floor(k / 6)][k % 6] = 1; };
+  fill(39); assert.equal(honkiDue(m), false, '39 マス'); fill(40); assert.equal(honkiDue(m), true, '40 マス'); fill(54); assert.equal(honkiDue(m), false, '出口の列が高い');
+  fill(40); m.frame = 19 * 60; assert.equal(honkiDue(m), false, '20 秒より前は出ない');
+  const n = mk(['naraberu', 'naraberu']); n.frame = 30 * 60; assert.equal(honkiDue(n), false);
+  const C = n.players[1].board.C, col = h => { for (let y = 0; y < 24; y++) C[y * 6] = y >= 24 - h ? 1 : 0; };
+  for (let i = TOP * 6; i < (TOP + 2) * 6; i++) C[i] = 9; assert.equal(honkiDue(n), false, '降ってくる途中のおじゃま');
+  for (let i = TOP * 6; i < (TOP + 2) * 6; i++) C[i] = 0;
+  col(9); assert.equal(honkiDue(n), false); col(10); assert.equal(honkiDue(n), true); col(12); assert.equal(honkiDue(n), false, '天井');
+});
+test('本気: 途中で CPU の攻撃の倍率を変えられる（setCpuAtk）', () => {
+  const m = mk(['tsunagu', 'tsunagu'], { cpuAtk: [1, 0.8] }); m.frame = 120 * 60;
+  const before = m.attackMul(1); m.setCpuAtk(1, 1.2); assert.ok(Math.abs(m.attackMul(1) / before - 1.2 / 0.8) < 1e-9);
+});
+test('雲が割れる: 20 秒より後で、2 連鎖が決まったか、決めた秒を過ぎたとき。その仕掛けがない話では割れない', () => {
+  const m = mk(['tsunagu', 'naraberu']), r = { breakSec: 35 };
+  m.frame = 19 * 60; assert.equal(breakDue(m, r, 5), false); m.frame = 21 * 60; assert.equal(breakDue(m, r, 1), false); assert.equal(breakDue(m, r, 2), true);
+  m.frame = 36 * 60; assert.equal(breakDue(m, r, 0), true); assert.equal(breakDue(m, {}, 5), false); assert.equal(breakDue(m, undefined, 5), false);
 });
 
-test('話ごとの CPU の攻撃: 段の補正に、話の倍率（atk、無ければ 1）をかける', async () => {
-  const { stageCpuAtk, STORY } = await import('../../assets/tsunagu-naraberu/story.js');
-  const { cpuAtkOf } = await import('../../assets/tsunagu-naraberu/config.js');
-  const st = { oppKind: 'tsunagu', level: 'かんたん' };
-  assert.equal(stageCpuAtk(st), cpuAtkOf('tsunagu', 'かんたん'));
-  assert.equal(stageCpuAtk({ ...st, atk: 0.5 }), cpuAtkOf('tsunagu', 'かんたん') * 0.5);
-  for (const s of Object.values(STORY).flat()) assert.ok(stageCpuAtk(s) > 0 && stageCpuAtk(s) <= 2, s.id);
-});
-
-test('勝ったら、その話の負けの回数は 0 に戻る（遊び直しがずっと手加減にならない）', () => {
+test('人物帳: 会った話を越えると並び、本当のことが分かる話を越えると 2 行目。文は日英にある', () => {
   let p = loadStory(mem());
-  p = recordStage(p, 'hinata', 'h1', 'win', { sec: 60, rescued: 0 });
-  for (let k = 0; k < 2; k++) p = recordStage(p, 'hinata', 'h2', 'lose', { sec: 30, rescued: 1 });
-  p = recordStage(p, 'hinata', 'h2', 'win', { sec: 90, rescued: 1 });
-  assert.equal(assistFor(p, 'hinata', 'h2'), 0); assert.equal(canSkip(p, 'hinata', 'h2'), false);
-  assert.equal(p.routes.hinata.losses.h2 ?? 0, 0);
+  assert.deepEqual(peopleMet(p).map(x => x.id), ['hinata', 'rin']);
+  p = winAll(p, 'hinata', IDS('hinata').slice(0, 8));
+  const met = Object.fromEntries(peopleMet(p).map(x => [x.id, x.lines]));
+  assert.equal(met.momo, 2); assert.equal(met.suzu, 2); assert.equal(met.yui, 1); assert.equal(met.koma, 2); assert.equal(met.akari, 1); assert.equal(met.nanashi, undefined); assert.equal(met.shizuku, undefined);
+  for (const [id] of PEOPLE) for (const k of [0, 1]) assert.ok(`people.${id}.${k}` in JA && `people.${id}.${k}` in EN, `${id}.${k}`);
 });
 
-test('壊れた負けの回数（負の数・小数・大きすぎる数）でも、手加減は 0〜2 段', () => {
-  for (const [v, want] of [[-1, 0], [0.5, 0], [1.7, 1], [99, 2], ['3', 0], [null, 0]]) {
-    const s = mem(), p0 = loadStory(mem());
-    saveStory(s, { ...p0, last: 'rin', routes: { ...p0.routes, rin: { ...p0.routes.rin, losses: { r1: v } } } });
-    assert.equal(assistFor(loadStory(s), 'rin', 'r1'), want, String(v));
-  }
+test('地図から前の話を遊び直しても、栞（つづきから）は いちばん先のまま。勝っても戻らない・とばしても戻らない', () => {
+  let p = winAll(loadStory(mem()), 'hinata', IDS('hinata').slice(0, 7));
+  assert.equal(p.routes.hinata.current, 'h8');
+  p = startStage(p, 'hinata', 'h2');
+  assert.equal(p.routes.hinata.current, 'h8', '遊び直しを始めても栞は h8');
+  p = recordStage(p, 'hinata', 'h2', 'win', { sec: 90, rescued: 0 });
+  assert.equal(p.routes.hinata.current, 'h8', '遊び直しで勝っても栞は h8');
+  p = skipStage(p, 'hinata', 'h3');
+  assert.equal(p.routes.hinata.current, 'h8', '遊び直しの話をとばしても栞は h8');
+  p = startStage(p, 'hinata', 'h8');
+  p = recordStage(p, 'hinata', 'h8', 'win', { sec: 90, rescued: 0 });
+  assert.equal(p.routes.hinata.current, 'h9', '先の話を勝てば進む');
+});
+
+test('物語をはじめからにしても、使えるようになった人（コマ・ユイ・祖母の二人）はそのまま。保存して読み直しても残る', () => {
+  let p = winAll(loadStory(mem()), 'hinata');
+  p = winAll(p, 'rin');
+  assert.deepEqual([...unlocks(p)].sort(), ['elders', 'koma', 'yui']);
+  const r = resetStory(p);
+  assert.equal(r.routes.hinata.current, 'h1'); assert.equal(r.routes.rin.done, false); assert.equal(r.seenTrue, false);
+  assert.deepEqual([...unlocks(r)].sort(), ['elders', 'koma', 'yui']);
+  const s = mem(); saveStory(s, r);
+  assert.deepEqual([...unlocks(loadStory(s))].sort(), ['elders', 'koma', 'yui']);
+  const few = resetStory(winAll(loadStory(mem()), 'rin', IDS('rin').slice(0, 6)));
+  assert.deepEqual([...unlocks(few)], ['koma'], 'まだの人は増えない');
+  const s2 = mem(); s2.setItem(STORY_KEY, JSON.stringify({ ...r, legacyYui: false, kept: ['koma', 'nanashi', 3] }));
+  assert.deepEqual([...unlocks(loadStory(s2))], ['koma'], '知らない名前は捨てる');
 });

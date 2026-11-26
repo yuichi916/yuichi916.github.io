@@ -20,14 +20,18 @@ export function createDemoPlay(demo) {
       if (d.act === 'aim') {
         const x = board.piece.x;
         if (x === d.col) { q.shift(); wait = BEFORE; } else { o[d.col < x ? 'left' : 'right'] = true; wait = STEP; }
-      } else if (d.act === 'rotate') {
-        o.b = true; q.shift(); wait = BEFORE;
+      } else if (d.act === 'rotate' || d.act === 'rotateL') {
+        o[d.act === 'rotate' ? 'b' : 'a'] = true; q.shift(); wait = BEFORE;
       } else if (d.act === 'drop') {
         o.up = true; q.shift();
       } else if (d.act === 'swap') {
         // カーソルを合わせてから、ひと呼吸おいて入れ替える
         board.cursor = { x: d.x, y: TOP + d.row - 1 };
         if (!ready) { ready = true; wait = BEFORE; } else { ready = false; o.a = true; q.shift(); }
+      } else if (d.act === 'gapswap') {
+        // 上のパネルが浮いたら、その下へ差し込む
+        board.cursor = { x: d.x, y: TOP + d.row - 1 };
+        if (!ready) { if (board.S.some(v => v === 3)) { ready = true; wait = 8; } } else { ready = false; o.a = true; q.shift(); }
       } else if (d.act === 'raise') {
         o.bHeld = true;
         if (++held >= d.frames) { held = 0; q.shift(); }

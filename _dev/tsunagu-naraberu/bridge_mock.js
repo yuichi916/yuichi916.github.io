@@ -1,5 +1,6 @@
 // Playgama Bridge のまね役（検証用）。?pgmock=1 で app.js が読み込む。?pglang= で場の言語（既定 en）。?pglinks=1 で外のリンクを許す場。
 // 保存は localStorage の 'pgmock:' 付きのキー（再読み込みで残る）。本物と同じく、JSON の文字列は物に直して返す。
+// ?pgslow=<ミリ秒> で保存の読み込みの返事が遅れる（起動を待ちきれずに既定値で始まり、あとから届く場）。
 // ?pgaudio=0 で場が音を止めた状態で始まる。?pgadfail=1 で広告が失敗する。window.__pgEmit(名前, 値) で場の知らせを送る（検証用）。
 // 呼ばれたことは window.__pgLog に積む: {type: 'init'|'get'|'set'|'game_ready'|'message'|'interstitial'|'ev', ...}
 const q = new URLSearchParams(location.search);
@@ -70,11 +71,13 @@ globalThis.bridge = {
   storage: {
     get(keys) {
       log.push({ type: 'get', keys });
-      return Promise.resolve(keys.map((k) => {
+      const read = () => keys.map((k) => {
         const v = localStorage.getItem(PREFIX + k);
         if (v === null) return null;
         try { return JSON.parse(v); } catch { return v; }
-      }));
+      });
+      const slow = +(q.get('pgslow') || 0);
+      return slow ? new Promise((res) => setTimeout(() => res(read()), slow)) : Promise.resolve(read());
     },
     set(keys, values) {
       log.push({ type: 'set', keys });

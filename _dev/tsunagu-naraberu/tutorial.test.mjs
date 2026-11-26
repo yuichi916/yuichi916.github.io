@@ -102,8 +102,8 @@ STORY_TUTORIAL.tsunagu.forEach((st, i) => {
   });
 });
 test('物語の課題は 置く → つなげる → 大連鎖（大連鎖だけ見せる相手つき）', () => {
-  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => s.id), ['place', 'connect', 'bigchain']);
-  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => !!s.showcase), [false, false, true]);
+  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => s.id), ['place', 'connect', 'chain2', 'bigchain']);
+  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => !!s.showcase), [false, false, false, true]);
 });
 test('物語の課題の盤: 勝手に落ちるのは遅い', () => {
   assert.ok(storyTutorialCfg(CFG, STORY_TUTORIAL.tsunagu[0]).tsunaguFallSec > CFG.tsunaguFallSec);
@@ -135,8 +135,8 @@ function storyRunN(m, demo, frames) {
   });
 });
 test('物語の課題 naraberu は 入れ替え → 3 つ並べる → 大連鎖（見せる相手つき）。せり上げは r2 の試合の前に 1 つだけ', async () => {
-  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => s.id), ['swap', 'line3', 'bigchain']);
-  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => !!s.showcase), [false, false, true]);
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => s.id), ['swap', 'line3', 'chain2', 'bigchain']);
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => !!s.showcase), [false, false, false, true]);
   assert.deepEqual(STORY_TUTORIAL.raise.map(s => s.id), ['raise']);
   const { STORY } = await import('../../assets/tsunagu-naraberu/story.js');
   const { TUTORIAL_KIND } = await import('../../assets/tsunagu-naraberu/tutorial.js');
@@ -182,4 +182,22 @@ test('せり上げのボタンは盤の下にある（マウスの文がそう�
   assert.match(EN['tut.naraberu.4.textMouse'], /below/); assert.doesNotMatch(EN['tut.naraberu.4.textMouse'], /beside/);
   assert.match(JA['tut.naraberu.4.textMouse'], /盤の下/);
   assert.match(EN['stut.nraise.mouse'], /below/);
+});
+
+test('連鎖の手ほどき: お手本の間の一言・段ごとの一言・4 つの操作の文が、日英にある', () => {
+  for (const [name, steps] of Object.entries(STORY_TUTORIAL)) for (const st of steps) {
+    for (const dev of ['mouse', 'key', 'touch', 'pad']) assert.ok(`${st.line}.${dev}` in JA && `${st.line}.${dev}` in EN, `${st.line}.${dev}`);
+    if (!st.notes) continue;
+    for (const k of ['w', ...Array.from({ length: st.notes }, (_, i) => `n${i + 1}`)]) { assert.ok(`${st.line}.${k}` in JA && `${st.line}.${k}` in EN, `${name} ${st.line}.${k}`); assert.doesNotMatch(EN[`${st.line}.${k}`], /[぀-ヿ一-鿿]/); }
+  }
+  for (const k of ['stut.watch', 'stut.try', 'stut.skipWatch']) assert.ok(k in JA && k in EN, k);
+});
+test('間の手ほどき: つなぐは連鎖の途中に置いて、ならべるは浮いている間に差し込んで、2 連鎖になる（何もしなければならない）', () => {
+  for (const name of ['gapT', 'gapN']) {
+    const st = STORY_TUTORIAL[name][1];
+    assert.equal(st.id, 'gap'); assert.ok(st.gapSlow < 1 && st.slow < 1);
+    const m = createPractice({ cfg: storyTutorialCfg(CFG, st), kind: name === 'gapT' ? 'tsunagu' : 'naraberu', seed: 1, setup: st.setup });
+    const ev = []; for (let f = 0; f < 400; f++) ev.push(...m.step([NONE]));
+    assert.equal(st.goal(m.players[0].board, ev), false, name);
+  }
 });

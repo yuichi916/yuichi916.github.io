@@ -150,6 +150,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
   const randPiece = () => ({ a: rng.int(cfg.colorsT) + 1, b: rng.int(cfg.colorsT) + 1 });
   const fallFrames = Math.round(cfg.tsunaguFallSec * 60);
   const popFrames = Math.round(cfg.tsunaguPopSec * 60);
+  const exitRow = 1 + (cfg.lowRows || 0);   // 組の出口（空が低い試合では、この段がふさがったら負け）
 
   const B = {
     kind: 'tsunagu',
@@ -173,7 +174,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
   };
 
   function spawn(ev) {
-    if (B.grid[1][2] !== 0) {
+    if (B.grid[exitRow][2] !== 0 || B.grid[1][2] !== 0) {
       if (B.phase === 'pop') return false;   // 連鎖の最中は負けにしない（消えたあとにもう一度出す）
       B.phase = 'dead'; B.piece = null; ev.push({ type: 'dead' }); return false;
     }
@@ -185,6 +186,10 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
     if (B.phase !== 'pop') B.phase = 'fall';
     B.fallTimer = 0;
     B.floorKicks = 0;
+    B.lockT = 0; B.lockResets = 0;
+    // 出る直前（tsunaguMoveBuffer 刻み以内）に押した左右
+    if (B.mv && B.frame - B.mvT <= (cfg.tsunaguMoveBuffer ?? 0)) tryMove(B.mv, 0);
+    B.mv = 0;
     // 先行入力（IRS）: 組が出る直前（IRS_FRAMES 刻み以内）に押した回転をここでかける。
     // 長い連鎖の最初に押したものまで覚えていると、忘れたころに回って驚く
     if (B.irs && B.frame - B.irsT <= IRS_FRAMES) rotate(B.irs);
@@ -323,6 +328,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
     if (!B.piece) {
       if (inp.a) { B.irs = -1; B.irsT = B.frame; }
       if (inp.b) { B.irs = 1; B.irsT = B.frame; }
+      if (inp.left || inp.right) { B.mv = inp.left ? -1 : 1; B.mvT = B.frame; }
     }
     const had = B.piece;
     // 盤の段階
@@ -342,6 +348,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
     if (B.phase === 'dead') return ev;
     // 組の操作（この刻みに出た組は動かさない）
     if (B.piece && B.piece === had) {
+      const before = B.piece;
       if (inp.a) rotate(-1);
       if (inp.b) rotate(1);
       if (inp.left) tryMove(-1, 0);
@@ -351,11 +358,18 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
         lock(ev);
         return ev;
       }
-      B.fallTimer++;
-      const th = inp.downHeld ? cfg.tsunaguSoftFrames : fallFrames;
-      if (B.fallTimer >= th) {
+      // 床に着いている間は、猶予のあとで固まる。床で動かせた・回せたら猶予を数え直す（回数まで）
+      const grounded = !pieceFits(B.grid, { ...B.piece, y: B.piece.y + 1 });
+      if (grounded) {
+        if (B.piece !== before && B.lockT > 0 && B.lockResets < cfg.tsunaguLockResets) { B.lockT = 0; B.lockResets++; }
+        B.lockT++;
         B.fallTimer = 0;
-        if (!tryMove(0, 1)) lock(ev);
+        if (B.lockT >= (inp.downHeld ? cfg.tsunaguLockSoft : cfg.tsunaguLockFrames)) lock(ev);
+      } else {
+        B.lockT = 0;
+        B.fallTimer++;
+        const th = inp.downHeld ? cfg.tsunaguSoftFrames : fallFrames;
+        if (B.fallTimer >= th) { B.fallTimer = 0; tryMove(0, 1); }
       }
     }
     return ev;
