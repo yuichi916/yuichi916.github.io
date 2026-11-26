@@ -80,7 +80,18 @@ export function loadMore(store) {
   try { o = JSON.parse(store.getItem(MORE_KEY) || 'null'); } catch { o = null; }
   const dojo = {};
   if (o && typeof o === 'object' && o.dojo && typeof o.dojo === 'object') for (const [k, v] of Object.entries(o.dojo)) if (dojoById(k) && Number.isInteger(v) && v >= 1 && v <= 3) dojo[k] = v;
-  return { v: 1, dojo };
+  const out = { v: 1, dojo };
+  if (o && typeof o === 'object') {
+    const d = o.daily;
+    if (d && typeof d === 'object' && typeof d.key === 'string' && Array.isArray(d.done) && d.done.length === 3) {
+      const c = d.count && typeof d.count === 'object' ? d.count : {};
+      out.daily = { key: d.key, done: d.done.map(v => v === true), count: { offset: Number.isFinite(c.offset) ? c.offset : 0, wins: Number.isFinite(c.wins) ? c.wins : 0 } };
+    }
+    if (Number.isInteger(o.streak) && o.streak >= 0) out.streak = o.streak;
+    if (typeof o.last === 'string') out.last = o.last;
+    if (Number.isInteger(o.climbBest) && o.climbBest >= 0 && o.climbBest <= 12) out.climbBest = o.climbBest;
+  }
+  return out;
 }
 export function saveMore(store, m) { try { store.setItem(MORE_KEY, JSON.stringify(m)); } catch { /* 保存できなくても遊べる */ } }
 export const recordDojo = (m, id, stars) => ({ ...m, dojo: { ...m.dojo, [id]: Math.max(m.dojo[id] || 0, stars) } });

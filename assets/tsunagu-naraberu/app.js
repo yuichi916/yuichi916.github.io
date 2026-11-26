@@ -20,7 +20,7 @@ import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
-import { ROUTES, STORY, ENDINGS, BONUS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, bonusOpen, stepsNow, stageHelp, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
+import { PEOPLE, peopleMet, ROUTES, STORY, ENDINGS, BONUS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, bonusOpen, stepsNow, stageHelp, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createCoop } from './coop.js';
 import { createDemoPlay } from './demoplay.js';
 import { createPerf } from './perf.js';
@@ -29,6 +29,7 @@ import { createShowcase } from './showcase.js';
 import { playScene, bgUrl, createRain } from './storyui.js';
 import { setWorld, renderMap, renderOptions, renderDojo } from './screens.js';
 import { DOJO, TIER, starsFor, isOpen, loadMore, saveMore, recordDojo } from './dojo.js';
+import { climbFloor, newClimb, climbAfter, CLIMB_LIVES, dateKey, dailyTasks, dailyOf, dailyRecord, streakNow } from './climb.js';
 import { createHand } from './hand.js';
 import { padKind, glyphHtml, glyphText } from './padglyph.js';
 
@@ -198,7 +199,7 @@ function back() {
 }
 function openScreen(id) {
   if (id === 'setup') renderSetup();
-  if (id === 'records') ui.renderRecords($('recBody'), records, LEVEL_NAMES, roster(unlocks(progress)));
+  if (id === 'records') ui.renderRecords($('recBody'), records, LEVEL_NAMES, roster(unlocks(progress)), peopleMet(progress));
   if (['options', 'records', 'setup', 'tutpick', 'dojo'].includes(id)) worldFor('dim');
   if (id === 'dojo') renderDojoNow();
   if (id === 'options') renderOptions($('optBody'), settings, optTab, { mobile });
@@ -221,6 +222,8 @@ function renderMapNow() {
     route: r, routes, stages: Object.fromEntries(ROUTES.map(k => [k, STORY[k]])), steps: Object.fromEntries(ROUTES.map(k => [k, stepsNow(progress, k)])),
     endings: progress.routes[r].done, bonus: bonusOpen(progress),
   });
+  renderDaily();
+  $('climbSub').textContent = t('menu.climb.sub', { n: more.climbBest || 0 });
   const cur = $('mapBody').querySelector('.rung2.cur') || [...$('mapBody').querySelectorAll('.rung2.done')][0];
   const lad = $('mapBody').querySelector('.ladder');
   if (cur && lad) lad.scrollTop = Math.max(0, cur.offsetTop - lad.clientHeight / 2);
@@ -402,6 +405,7 @@ for (const b of document.querySelectorAll('[data-menu]')) {
     else if (m === 'tutorial') openScreen('tutpick');
     else if (m === 'options') openOptions('menu');
     else if (m === 'dojo') openScreen('dojo');
+    else if (m === 'climb') startClimb();
     else openScreen(m);
   };
 }
@@ -473,13 +477,16 @@ $('btnGo').onclick = () => { audio.ensure(); startFlow(); };
 $('btnAgain').onclick = async () => { if (tut || adWaiting) return; await adBreak('again'); rollOpponent(); startMatch(); };
 $('btnSetup').onclick = async () => { if (adWaiting) return; await adBreak('setup'); openScreen('setup'); };
 $('btnMenu').onclick = async () => { if (adWaiting) return; await adBreak('menu'); quitToMenu(); };
-$('btnStoryNext').onclick = () => storyNext();
-$('btnStoryRetry').onclick = () => storyRetry();
+const climbRetry = () => { if (climb && !climb.done) runClimbFloor(); };
+$('btnStoryNext').onclick = () => (climb && !climb.done && !story ? climbNext() : storyNext());
+$('btnStoryRetry').onclick = () => (climb && !climb.done && !story ? climbNext() : storyRetry());
+async function climbNext() { if (adWaiting) return; await adBreak('again'); if (climb && !climb.done) runClimbFloor(); }
 $('btnStorySkip').onclick = () => storySkip();
 $('btnResume').onclick = () => resume();
 $('btnRetry').onclick = () => {
   if (stut) startStoryStep();
   else if (story && story.phase === 'match') runStoryMatch();
+  else if (climb && !climb.done) climbRetry();
   else if (tut) startTutStep();
   else startMatch();
 };
@@ -497,7 +504,7 @@ $('btnTutSkip').onclick = () => tut && nextTutStep();
 $('btnTutQuit').onclick = () => quitToMenu();
 
 function quitToMenu() {
-  arena(null);
+  arena(null); climb = null;
   const fromDojo = !!(stut && stut.dojo);
   clearTimeout(tutTimer); clearTimeout(vsVoiceTimer); clearTimeout(vsTimer); audio.stopVoices();
   match = null; tut = null; starting = false; story = null; stut = null;
@@ -636,9 +643,78 @@ function refreshStoryHelp() {
 }
 // いまの遊び方・稽古の持ち主（物語の話か、稽古場）
 const tutStage = () => (stut && stut.stage) || story.stage;
+let more = loadMore(store);
+
+// ---- 毎日の約束 ----
+const esc2 = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function taskText(tk) {
+  if (tk.type === 'dojo') return t('daily.dojo', { title: t(tk.title, tk.vars), kind: t(`faction.${tk.kind}`) });
+  if (tk.type === 'cpu') return t('daily.cpu', { level: t(`level.${tk.level}`) });
+  return t(`daily.${tk.type}`, { n: tk.n });
+}
+function renderDaily() {
+  const key = dateKey(), tasks = dailyTasks(key), d = dailyOf(more, key), n = streakNow(more, key);
+  $('dailyBox').innerHTML = `<h3>${esc2(t('daily.title'))}${n ? `<small>${esc2(t('daily.streak', { n }))}</small>` : ''}</h3>`
+    + tasks.map((tk, i) => `<button class="dtask${d.done[i] ? ' ok' : ''}" type="button" data-task="${i}"><i>${d.done[i] ? '✓' : ''}</i><span>${esc2(taskText(tk))}</span></button>`).join('');
+}
+$('dailyBox').addEventListener('click', e => {
+  const b = e.target.closest('[data-task]');
+  if (!b) return;
+  audio.ensure(); audio.move();
+  const tk = dailyTasks(dateKey())[+b.dataset.task];
+  if (tk.type === 'dojo') { dojoKind = tk.kind; startDojo(tk.kind, DOJO[tk.kind].findIndex(x => x.id === tk.id)); return; }
+  settings.mode = 'cpu'; if (tk.type === 'cpu') settings.level = tk.level; save(); openScreen('setup');
+});
+// 出来事を毎日の約束に数える。3 つ果たした瞬間に、ユイの「また明日」
+function dailyEvent(ev) {
+  const r = dailyRecord(more, dateKey(), ev);
+  more = r.more; saveMore(store, more);
+  if (r.fresh) { pf.ev('daily_done', { streak: more.streak }); setTimeout(() => ui.toast(t('daily.done'), 2400), 1200); }
+}
+
+// ---- 十二段のぼり ----
+let climb = null;
+function startClimb() {
+  audio.ensure();
+  climb = newClimb((Date.now() ^ (Math.random() * 1e9)) >>> 0);
+  settings.mode = 'cpu'; save();
+  runClimbFloor();
+}
+function runClimbFloor() {
+  const me = settings.chars[0], f = climbFloor(climb.floor, climb.seed, roster(unlocks(progress)), me);
+  climb.cur = f;
+  story = null; stut = null; tut = null;
+  playChars = [me, f.opp];
+  settings.level = f.level;
+  const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, cfg = f.cfg ? { ...CFG, ...f.cfg } : CFG;
+  const kinds = [CHAR[me].faction, f.oppKind];
+  match = createMatch({ cfg, kinds, seeds: [seed, seed + 7919], cpuAtk: [1, cpuAtkOf(f.oppKind, f.level)], rules: f.rules });
+  ais = [null, makeAI(f.oppKind, f.level, seed, match.cfg)];
+  humans = [0]; labels = [t('setup.you'), 'CPU'];
+  arena(['akane_roof', 'asagi_tide', 'awai_bridge', 'awai_clock', 'bridge_star', 'gray_storm'][climb.floor % 6]);
+  pf.ev('climb', { floor: climb.floor, lives: climb.lives, g: f.gimmick });
+  const m0 = match;
+  ui.setupVS(playChars, [t('climb.floor', { n: climb.floor }), t('climb.lives', { n: climb.lives })]);
+  show('vs');
+  clearTimeout(vsTimer);
+  vsTimer = setTimeout(() => { if (match === m0 && screen === 'vs') { beginPlay(playChars, 1.6, false); } }, settings.reduceMotion ? 900 : 2000);
+}
+function finishClimb(r) {
+  const won = r.winner === 0;
+  climb = climbAfter(climb, won);
+  if (won) more = { ...more, climbBest: Math.max(more.climbBest || 0, climb.top ? 12 : climb.floor - 1) };
+  saveMore(store, more);
+  dailyEvent({ type: won ? 'win' : 'match', level: climb.cur.level, maxChain: stats[0].maxChain, offsets: stats[0].offsets || 0 });
+  if (won) audio.win(); else audio.lose();
+  charas.finish(match, performance.now() / 1000);
+  const title = climb.done ? t(climb.top ? 'climb.top' : 'climb.over', { n: more.climbBest || 0 }) : won ? t('climb.cleared', { n: climb.floor - 1 }) : t('climb.lost', { n: climb.lives });
+  ui.renderResult({ title, best: [], statsHtml: statsHtmlOf(r), win: { id: playChars[won ? 0 : 1], expr: 'win' }, lose: { id: playChars[won ? 1 : 0], expr: 'lose' } });
+  setResultMode('climb', won ? 'win' : 'lose');
+  setTimeout(() => show('result'), 900);
+}
 
 // ---- 稽古場 ----
-let more = loadMore(store), dojoKind = 'tsunagu', dojoSpeed = 'slow';
+let dojoKind = 'tsunagu', dojoSpeed = 'slow';
 function renderDojoNow() {
   renderDojo($('dojoBody'), { kind: dojoKind, speed: dojoSpeed, list: DOJO[dojoKind], tiers: TIER[dojoKind], stars: more.dojo, open: i => isOpen(more.dojo, dojoKind, i) });
 }
@@ -659,6 +735,7 @@ function startDojo(kind, i) {
 function dojoDone(st) {
   const d = stut.dojo, n = starsFor({ speed: d.speed, misses: stut.misses, auto: !!stut.demo });
   more = recordDojo(more, st.id, n); saveMore(store, more);
+  dailyEvent({ type: 'dojo', id: st.id });
   pf.ev('dojo', { step: st.id, s: 'done', stars: n, speed: d.speed, misses: stut.misses });
   const f = $('okFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
   audio.win();
@@ -787,6 +864,7 @@ function finishStage(r) {
   const sec = Math.round(r.frames / 60);
   const rescued = match.rescued ? match.rescued[0] : 0;
   progress = recordStage(progress, st.route, st.id, res, { sec: r.frames / 60, rescued }); saveStory(store, progress);
+  dailyEvent({ type: res === 'win' ? 'win' : 'match', level: st.level, maxChain: stats[0].maxChain, offsets: stats[0].offsets || 0 });
   pf.ev('stage_end', { id: st.id, res, sec, try: story.tries, mc: stats[0].maxChain, sent: Math.round(match.players[0].sent), got: Math.round(match.players[1].sent), resc: rescued });
   story.phase = 'result'; story.busy = false;
   if (res === 'win') audio.win(); else audio.lose();
@@ -804,6 +882,13 @@ function finishStage(r) {
 }
 // 結果の画面のボタン: 物語（勝ち→つぎへ、負け→コツ・もう一回・2 回負けたら とばす）と、ふつうの対戦
 function setResultMode(mode, res) {
+  if (mode === 'climb') {
+    $('btnAgain').hidden = true; $('btnSetup').hidden = true; $('btnStorySkip').hidden = true; $('resultTip').hidden = true;
+    $('btnStoryNext').hidden = climb.done || res !== 'win'; $('btnStoryRetry').hidden = climb.done || res === 'win';
+    $('btnStoryNext').textContent = t('climb.next'); $('btnStoryRetry').textContent = t('climb.again');
+    return;
+  }
+  $('btnStoryNext').textContent = t('story.next'); $('btnStoryRetry').textContent = t('story.retry');
   const isStory = mode === 'story';
   $('btnAgain').hidden = isStory; $('btnSetup').hidden = isStory;
   $('btnStoryNext').hidden = !(isStory && res === 'win');
@@ -1162,6 +1247,7 @@ function statsHtmlOf(r) {
 
 function finish() {
   if (story && story.phase === 'match') { finishStage(match.result); return; }
+  if (climb && !climb.done && climb.cur) { finishClimb(match.result); return; }
   const r = match.result;
   const cpu = settings.mode === 'cpu';
   cpuMatchesDone++;
@@ -1186,6 +1272,7 @@ function finish() {
   } else if (cpu && r.winner === 1) {
     badges.push(tipOf(match.players[0].kind));
   }
+  if (cpu) dailyEvent({ type: r.winner === 0 ? 'win' : 'match', level: settings.level, maxChain: stats[0].maxChain, offsets: stats[0].offsets || 0 });
   const statsHtml = statsHtmlOf(r);
   const w = r.winner === -1 ? null : r.winner;
   ui.renderResult({

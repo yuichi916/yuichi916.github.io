@@ -239,3 +239,14 @@ export const firstStageCleared = p => ROUTES.some(r => p.routes[r].cleared.inclu
 export function isFresh(store) {
   try { return ![STORY_KEY, ...OLD_KEYS, 'tn-settings-v2'].some(k => store.getItem(k)); } catch { return true; }
 }
+
+// 人物帳（戦績の画面）: 会った話を越えたら 1 行目、本当のことが分かる話を越えたら 2 行目
+export const PEOPLE = [
+  ['hinata', [], ['h4', 'r7']], ['rin', [], ['r4', 'h7']], ['momo', ['h1', 'r2'], ['h8', 'r8']], ['suzu', ['r1', 'h2'], ['h8', 'r8']],
+  ['akari', ['h2'], ['h10', 'h11', 'r11']], ['shizuku', ['r2'], ['r10', 'h11', 'r11']], ['yui', ['h5', 'r5'], ['h12', 'r12']], ['koma', ['h6', 'r6'], ['h6', 'r6']], ['nanashi', ['h11', 'r11'], ['h12', 'r12']],
+];
+// 会った人の一覧 [{id, lines: 1 か 2}]
+export function peopleMet(p) {
+  const passed = id => ROUTES.some(r => p.routes[r].cleared.includes(id) || p.routes[r].skipped.includes(id));
+  return PEOPLE.filter(([, meet]) => !meet.length || meet.some(passed)).map(([id, , deep]) => ({ id, lines: deep.some(passed) ? 2 : 1 }));
+}

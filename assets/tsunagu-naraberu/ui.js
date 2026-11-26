@@ -30,7 +30,7 @@ export function renderCards(el, { player, selected, random = false, showRandom =
 }
 
 const pct = (w, l) => (w + l ? `${Math.round((w / (w + l)) * 100)}%` : '―');
-export function renderRecords(el, rec, levels, list = CHARACTERS) {
+export function renderRecords(el, rec, levels, list = CHARACTERS, people = []) {
   const lv = levels.map(name => {
     const r = rec.cpu[name] || { win: 0, lose: 0, draw: 0 };
     return `<tr><th>${esc(t(`level.${name}`))}</th><td class="num">${t('rec.win', { n: r.win })}</td><td class="num">${t('rec.lose', { n: r.lose })}</td><td class="num">${pct(r.win, r.lose)}</td></tr>`;
@@ -43,7 +43,8 @@ export function renderRecords(el, rec, levels, list = CHARACTERS) {
     <div class="rbig"><div>${t('rec.plays')}<b>${rec.plays}</b></div><div>${t('rec.bestChain')}<b>${rec.bestChain}</b></div><div>${t('rec.bestAttack')}<b>${rec.bestAttack}</b></div></div>
     <table class="rtable"><thead><tr><th>${t('setup.level')}</th><th>${t('rec.h.win')}</th><th>${t('rec.h.lose')}</th><th>${t('rec.h.rate')}</th></tr></thead><tbody>${lv}</tbody></table>
     <table class="rtable"><thead><tr><th>${t('rec.h.char')}</th><th>${t('rec.h.played')}</th><th>${t('rec.h.cpu')}</th><th>${t('rec.h.rate')}</th></tr></thead><tbody>${ch}</tbody></table>
-    <p class="keys" style="margin:0 0 16px">${t('rec.note')}</p>`;
+    <p class="keys" style="margin:0 0 16px">${t('rec.note')}</p>
+    ${people.length ? `<h3 class="pphead">${t('people.title')}</h3><div class="people">${people.map(pp => `<div class="person" style="--cc:${CHAR[pp.id].color.main}"><img src="${img(pp.id, 'normal')}" alt=""><div><b>${esc(CHAR[pp.id].name)}</b><p>${esc(t(`people.${pp.id}.0`))}</p>${pp.lines > 1 ? `<p class="deep">${esc(t(`people.${pp.id}.1`))}</p>` : ''}</div></div>`).join('')}</div>` : ''}`;
 }
 
 export function renderOptions(el, s) {

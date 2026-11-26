@@ -10,7 +10,7 @@ import { TOP } from '../../assets/tsunagu-naraberu/naraberu.js';
 import {
   ROUTES, STORY, ENDINGS, BONUS, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, stageHelp, helpFor, FAST_WIN_SEC,
   nextStageId, stageById, routeOf, isFresh, firstStageCleared, stagesOf, chapterOf, stepsAfter, stepsNow, stageCpuAtk, endingFor, markTrueSeen, bonusOpen,
-  unlocks, honkiDue, breakDue,
+  unlocks, honkiDue, breakDue, peopleMet, PEOPLE,
 } from '../../assets/tsunagu-naraberu/story.js';
 
 function mem() {
@@ -206,4 +206,13 @@ test('雲が割れる: 20 秒より後で、2 連鎖が決まったか、決め�
   const m = mk(['tsunagu', 'naraberu']), r = { breakSec: 35 };
   m.frame = 19 * 60; assert.equal(breakDue(m, r, 5), false); m.frame = 21 * 60; assert.equal(breakDue(m, r, 1), false); assert.equal(breakDue(m, r, 2), true);
   m.frame = 36 * 60; assert.equal(breakDue(m, r, 0), true); assert.equal(breakDue(m, {}, 5), false); assert.equal(breakDue(m, undefined, 5), false);
+});
+
+test('人物帳: 会った話を越えると並び、本当のことが分かる話を越えると 2 行目。文は日英にある', () => {
+  let p = loadStory(mem());
+  assert.deepEqual(peopleMet(p).map(x => x.id), ['hinata', 'rin']);
+  p = winAll(p, 'hinata', IDS('hinata').slice(0, 8));
+  const met = Object.fromEntries(peopleMet(p).map(x => [x.id, x.lines]));
+  assert.equal(met.momo, 2); assert.equal(met.suzu, 2); assert.equal(met.yui, 1); assert.equal(met.koma, 2); assert.equal(met.akari, 1); assert.equal(met.nanashi, undefined); assert.equal(met.shizuku, undefined);
+  for (const [id] of PEOPLE) for (const k of [0, 1]) assert.ok(`people.${id}.${k}` in JA && `people.${id}.${k}` in EN, `${id}.${k}`);
 });
