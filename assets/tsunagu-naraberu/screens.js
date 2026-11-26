@@ -80,3 +80,17 @@ export function renderOptions(el, s, tab = 'sound', { mobile = false } = {}) {
   }
   el.innerHTML = `<nav class="otabs">${tabs}</nav><div class="obody" data-tab="${tab}">${body}</div>`;
 }
+
+// ---- 稽古場 ----
+// info: { kind, speed: 'slow'|'normal', list: [{id, title, vars}], tiers: [1..4], stars: {id: 1..3}, open: i => bool }
+export function renderDojo(el, info) {
+  const tab = k => `<button class="chip${info.kind === k ? ' sel' : ''}" type="button" data-dojokind="${k}">${esc(t(`faction.${k}`))}</button>`;
+  const sp = k => `<button class="chip${info.speed === k ? ' sel' : ''}" type="button" data-dojospeed="${k}">${esc(t(`dojo.${k}`))}</button>`;
+  const groups = {};
+  info.list.forEach((d, i) => { (groups[info.tiers[i]] = groups[info.tiers[i]] || []).push([d, i]); });
+  const tiers = Object.entries(groups).map(([tier, items]) => `<div class="dojotier"><h3>${esc(t(`dojo.tier.${tier}`))}</h3><div class="dojogrid">${items.map(([d, i]) => {
+    const open = info.open(i), n = info.stars[d.id] || 0;
+    return `<button class="dtrial" type="button" ${open ? `data-dojo="${i}"` : `disabled title="${esc(t('dojo.locked'))}"`}><em>${i + 1}</em><b>${open ? esc(t(d.title, d.vars)) : '？？？'}</b><span class="st">${'★'.repeat(n)}${'☆'.repeat(3 - n)}</span></button>`;
+  }).join('')}</div></div>`).join('');
+  el.innerHTML = `<div class="dojobar"><div class="dojotabs">${tab('tsunagu')}${tab('naraberu')}</div><div class="dojospeed">${sp('slow')}${sp('normal')}</div></div><div class="dojolist">${tiers}</div>`;
+}

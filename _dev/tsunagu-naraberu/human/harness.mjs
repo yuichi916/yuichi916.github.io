@@ -14,6 +14,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const BASE = new URL('../../../assets/tsunagu-naraberu/', import.meta.url).href; // リポジトリの中のゲーム本体
 const { CFG, AI_T, AI_N, LEVELS, cpuAtkOf } = await import(BASE + 'config.js');
 const { createMatch } = await import(BASE + 'match.js');
+const { createCoop } = await import(BASE + 'coop.js');
+const { CHAR } = await import(BASE + 'characters.js');
 const { createTsunagu } = await import(BASE + 'tsunagu.js');
 const { createNaraberu } = await import(BASE + 'naraberu.js');
 const { createTsunaguAI } = await import(BASE + 'ai-tsunagu.js');
@@ -51,8 +53,8 @@ export function applyAi(aiSet) {
   }
 }
 
-const mkAI = (kind, lv, seed) => (kind === 'tsunagu'
-  ? createTsunaguAI(lv, CFG, { seed }) : createNaraberuAI(lv, CFG, { seed }));
+const mkAI = (kind, lv, seed, cfg = CFG) => (kind === 'tsunagu'
+  ? createTsunaguAI(lv, cfg, { seed }) : createNaraberuAI(lv, cfg, { seed }));
 
 // 一人プレイ（おじゃまなし）。secs 秒か、負けるまで
 function solo({ kind, lv, seed, secs, raiseIdle }) {
@@ -96,13 +98,21 @@ function match({ kinds, levels, seed, human, raiseIdle, stage, losses = 0, stron
   const setups = [null, null];
   if (st && st.setup && human >= 0) setups[human] = st.setup;
   const assist = Math.min(2, losses);
-  const m = createMatch({ cfg: CFG, kinds, seeds: [seed * 2 + 1, seed * 2 + 2], handicap: st ? [0, -assist] : [0, 0], cpuAtk, setups, helps: st ? [stageHelp(strong && !assist ? { ...st, help: null } : st, assist), null] : [null, null] });
-  const ais = kinds.map((k, p) => mkAI(k, levels[p], seed * 3 + p));
+  // 話の決まり（ゲームと同じ）: その試合だけの数・仕掛け（手加減で盾は長く開く）・共闘
+  const cfg = st && st.cfg ? { ...CFG, ...st.cfg } : CFG;
+  const rules = st ? (assist && st.rules.shield ? { ...st.rules, shield: { ...st.rules.shield, open: st.rules.shield.open * (1 + assist) } } : st.rules) : null;
+  const helps = st ? [stageHelp(strong && !assist ? { ...st, help: null } : st, assist), null] : [null, null];
+  let m;
+  if (st && st.rules.coop) {
+    kinds = [st.heroKind, CHAR[st.ally].faction]; levels = [levels[0], st.level];
+    m = createCoop({ cfg, kinds, seeds: [seed * 2 + 1, seed * 2 + 2], boss: { hp: st.rules.coop.hp * (1 - 0.2 * assist), power: st.rules.coop.power ?? 1 }, helps });
+  } else m = createMatch({ cfg, kinds, seeds: [seed * 2 + 1, seed * 2 + 2], handicap: st ? [0, -assist] : [0, 0], cpuAtk, setups, helps, rules });
+  const ais = kinds.map((k, p) => mkAI(k, levels[p], seed * 3 + p, m.cfg));
   const maxChain = [0, 0], acts = [0, 0];
   let honki = false;
   while (!m.result) {
     // 終章 2 戦目の「本気」（ゲームと同じ: CPU の段と攻撃が上がる。2 秒の止まりは勝ち負けに関係ない）
-    if (st && st.honki && !honki && honkiDue(m)) { honki = true; m.setCpuAtk(1, cpuAtkOf(st.oppKind, st.honkiLevel) * st.honkiAtk); ais[1] = mkAI(st.oppKind, st.honkiLevel, m.frame + 17); }
+    if (st && st.honki && !honki && honkiDue(m)) { honki = true; m.setCpuAtk(1, cpuAtkOf(st.oppKind, st.honkiLevel) * st.honkiAtk); ais[1] = mkAI(st.oppKind, st.honkiLevel, m.frame + 17, m.cfg); }
     const ev = m.step(ais.map((ai, p) => ai.next(m.players[p].board, m.players[p].pending.D)));
     for (const e of ev) {
       if (e.type === 'pop' && e.chain > maxChain[e.p]) maxChain[e.p] = e.chain;

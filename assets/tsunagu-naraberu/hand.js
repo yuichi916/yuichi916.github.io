@@ -29,8 +29,9 @@ function build(demo, device, padLabel) {
       col = d.col;
     } else if (d.act === 'drop') {
       segs.push(keyLike ? { kind: 'key', glyph: '↑', col } : device === 'touch' ? { kind: 'flick', col } : { kind: 'click', col });
-    } else if (d.act === 'rotate') {
-      segs.push(keyLike ? { kind: 'key', glyph: btn('X', 'B'), col } : { kind: 'click', col, row: 1.5 });
+    } else if (d.act === 'rotate' || d.act === 'rotateL') {
+      const left = d.act === 'rotateL';
+      segs.push(keyLike ? { kind: 'key', glyph: left ? btn('Z', 'A') : btn('X', 'B'), col } : { kind: 'click', col, row: 1.5 });
     } else if (d.act === 'swap' || d.act === 'gapswap') {
       const from = d.grab === 'right' ? d.x + 1 : d.x, to = d.grab === 'right' ? d.x : d.x + 1;
       segs.push(keyLike ? { kind: 'key', glyph: btn('F', 'A'), col: d.x + 0.5, row: d.row } : { kind: 'drag', from, to, row: d.row });

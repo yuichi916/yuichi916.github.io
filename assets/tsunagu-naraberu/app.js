@@ -27,7 +27,8 @@ import { createPerf } from './perf.js';
 import { createQuality } from './quality.js';
 import { createShowcase } from './showcase.js';
 import { playScene, bgUrl, createRain } from './storyui.js';
-import { setWorld, renderMap, renderOptions } from './screens.js';
+import { setWorld, renderMap, renderOptions, renderDojo } from './screens.js';
+import { DOJO, TIER, starsFor, isOpen, loadMore, saveMore, recordDojo } from './dojo.js';
 import { createHand } from './hand.js';
 import { padKind, glyphHtml, glyphText } from './padglyph.js';
 
@@ -166,7 +167,7 @@ let cpuMatchesDone = 0;                   // 物語の外で最後まで終え�
 const hand = createHand($('hand'));
 
 // ---- 画面の切り替え ----
-const BACK = { menu: 'title', setup: 'menu', records: 'menu', options: 'menu', tutpick: 'menu', heroPick: 'menu' };
+const BACK = { menu: 'title', setup: 'menu', records: 'menu', options: 'menu', tutpick: 'menu', heroPick: 'menu', dojo: 'menu' };
 let optTab = 'sound', optBack = 'menu';   // 設定の見出し・設定から戻る先（一時停止から開いたら pause）
 function show(id) {
   if (id !== 'controls' && cancelRebind) cancelRebind();
@@ -198,7 +199,8 @@ function back() {
 function openScreen(id) {
   if (id === 'setup') renderSetup();
   if (id === 'records') ui.renderRecords($('recBody'), records, LEVEL_NAMES, roster(unlocks(progress)));
-  if (['options', 'records', 'setup', 'tutpick'].includes(id)) worldFor('dim');
+  if (['options', 'records', 'setup', 'tutpick', 'dojo'].includes(id)) worldFor('dim');
+  if (id === 'dojo') renderDojoNow();
   if (id === 'options') renderOptions($('optBody'), settings, optTab, { mobile });
   if (id === 'title') { renderContinue(); worldFor('title'); }
   if (id === 'menu') { renderContinue(); renderMapNow(); worldFor('map'); }
@@ -399,6 +401,7 @@ for (const b of document.querySelectorAll('[data-menu]')) {
     else if (m === 'story') openHeroPick();
     else if (m === 'tutorial') openScreen('tutpick');
     else if (m === 'options') openOptions('menu');
+    else if (m === 'dojo') openScreen('dojo');
     else openScreen(m);
   };
 }
@@ -495,13 +498,14 @@ $('btnTutQuit').onclick = () => quitToMenu();
 
 function quitToMenu() {
   arena(null);
+  const fromDojo = !!(stut && stut.dojo);
   clearTimeout(tutTimer); clearTimeout(vsVoiceTimer); clearTimeout(vsTimer); audio.stopVoices();
   match = null; tut = null; starting = false; story = null; stut = null;
   if (talkCtl) talkCtl.close();   // 出ている会話（と、そのキーの待ち）を残さない
   hand.stop(); $('tutLine').hidden = true;
   $('practiceBar').hidden = true; $('tutBar').hidden = true;
   setResultMode(null);
-  openScreen('menu');
+  openScreen(fromDojo ? 'dojo' : 'menu');
 }
 
 // 広告の区切り: 結果のあとのボタンを押した瞬間だけ。物語の 1 話を勝ち終えるまで（物語の外では試合を 1 回終えるまで）は呼ばない。
@@ -583,7 +587,7 @@ const wantsWatch = st => settings.demoFirst !== false && st.watch !== false && !
 // watch: お手本を見せる。retry: 失敗してのやり直し（2 回で お手本の自動）。auto: 時間がかかりすぎて お手本の自動
 function startStoryStep({ retry = false, auto = false, watch = false } = {}) {
   clearTimeout(tutTimer);
-  const st = stut.steps[stut.idx], sg = story.stage;
+  const st = stut.steps[stut.idx], sg = tutStage();
   if (retry) stut.misses++;
   else if (!auto) { stut.misses = 0; stut.frames = 0; }
   const demo = watch || auto || stut.misses >= TUT_HELP.misses;
@@ -591,7 +595,7 @@ function startStoryStep({ retry = false, auto = false, watch = false } = {}) {
   const entering = !!st.showcase && screen === 'play' && !!match && match.players.length === 1;
   const cfg = storyTutorialCfg(CFG, st);
   const seed = 11 + stut.idx;
-  match = st.showcase ? createShowcase({ cfg, kind: stut.kind, oppKind: sg.oppKind, seed, setup: st.setup }) : createPractice({ cfg, kind: stut.kind, seed, setup: st.setup });
+  match = st.showcase ? createShowcase({ cfg, kind: stut.kind, oppKind: sg.oppKind, seed, setup: st.setup }) : createPractice({ cfg, kind: stut.kind, seed, setup: st.setup, pending: st.pending || 0 });
   Object.assign(stut, { events: [], done: false, locked: false, popped: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), dev: null, holdUntil: 0, raiseLatch: true, calm: 0, demo: demo ? createDemoPlay(st.demo) : null, demoFrames: 0, watch, note: 0 });
   const ids = st.showcase ? [sg.hero, sg.opp] : [sg.hero, null];
   ais = st.showcase ? [null, null] : [null];
@@ -609,7 +613,7 @@ function startStoryStep({ retry = false, auto = false, watch = false } = {}) {
     tutTimer = setTimeout(() => { if (stut === keep) refreshStoryHelp(); }, holdMs);   // 手本の手は盤が止まってから
   }
   refreshStoryHelp();
-  pf.ev('tut', { stage: sg.id, step: st.id, s: watch ? 'watch' : demo ? 'auto' : 'show', n: stut.misses });
+  pf.ev(stut.dojo ? 'dojo' : 'tut', { stage: sg.id, step: st.id, s: watch ? 'watch' : demo ? 'auto' : 'show', n: stut.misses });
 }
 // 盤の外の 1 行（「おてほん」か「やってみよう」の札つき）と手本の手を、最後に触った入力に合わせて出し直す
 function refreshStoryHelp() {
@@ -620,20 +624,53 @@ function refreshStoryHelp() {
   tag.textContent = t(stut.watch ? 'stut.watch' : 'stut.try');
   $('tutLine').classList.toggle('watch', !!stut.watch);
   $('btnTutTry').hidden = !stut.watch;
-  const note = stut.note && st.notes ? t(`${st.line}.n${Math.min(stut.note, st.notes)}`) : null;
+  const note = stut.note && st.notes && !stut.dojo ? t(`${st.line}.n${Math.min(stut.note, st.notes)}`) : null;
   if (note) msg.textContent = note;
-  else if (stut.watch && st.notes) msg.textContent = t(`${st.line}.w`);
-  else if (lastDevice === 'pad') msg.innerHTML = glyphHtml(t(`${st.line}.pad`), curPadKind());
-  else msg.textContent = t(`${st.line}.${lastDevice}`);
+  else if (stut.watch && st.notes && !stut.dojo) msg.textContent = t(`${st.line}.w`);
+  else if (lastDevice === 'pad') msg.innerHTML = glyphHtml(t(`${st.line}.pad`, st.vars), curPadKind());
+  else msg.textContent = t(`${st.line}.${lastDevice}`, st.vars);
   $('tutLine').hidden = false;
   document.body.classList.toggle('teach-raise', st.id === 'raise' && !stut.done);   // せり上げのボタンを光らせる
   // 手本の手は、盤が動いている間と一時停止の画面の上には出さない。お手本の間は、盤を動かしている手として出す
   if (!stut.done && screen === 'play' && !(performance.now() < stut.holdUntil) && !(stut.watch && stut.popped)) hand.play(st.demo, lastDevice, handWhere, { padLabel: n => glyphText(n, curPadKind()) });
 }
+// いまの遊び方・稽古の持ち主（物語の話か、稽古場）
+const tutStage = () => (stut && stut.stage) || story.stage;
+
+// ---- 稽古場 ----
+let more = loadMore(store), dojoKind = 'tsunagu', dojoSpeed = 'slow';
+function renderDojoNow() {
+  renderDojo($('dojoBody'), { kind: dojoKind, speed: dojoSpeed, list: DOJO[dojoKind], tiers: TIER[dojoKind], stars: more.dojo, open: i => isOpen(more.dojo, dojoKind, i) });
+}
+$('dojoBody').addEventListener('click', e => {
+  const k = e.target.closest('[data-dojokind]'), sp = e.target.closest('[data-dojospeed]'), tr = e.target.closest('[data-dojo]');
+  if (k) { dojoKind = k.dataset.dojokind; audio.move(); renderDojoNow(); return; }
+  if (sp) { dojoSpeed = sp.dataset.dojospeed; audio.move(); renderDojoNow(); return; }
+  if (tr) { audio.ensure(); startDojo(dojoKind, +tr.dataset.dojo); }
+});
+function startDojo(kind, i) {
+  const st = DOJO[kind][i], mine = CHAR[settings.chars[0]];
+  const hero = mine && mine.faction === kind ? mine.id : kind === 'tsunagu' ? 'hinata' : 'rin';
+  clearTimeout(tutTimer); story = null; tut = null; arena('awai_clock');
+  stut = { kind, steps: [st], idx: 0, misses: 0, frames: 0, demo: null, watch: false, dojo: { i, speed: dojoSpeed }, stage: { id: 'dojo', hero, opp: 'komaT', oppKind: kind } };
+  loadCharacter(hero);
+  startStoryStep({ watch: !(more.dojo[st.id] >= 1) && settings.demoFirst !== false });
+}
+function dojoDone(st) {
+  const d = stut.dojo, n = starsFor({ speed: d.speed, misses: stut.misses, auto: !!stut.demo });
+  more = recordDojo(more, st.id, n); saveMore(store, more);
+  pf.ev('dojo', { step: st.id, s: 'done', stars: n, speed: d.speed, misses: stut.misses });
+  const f = $('okFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  audio.win();
+  ui.toast(`${t('dojo.clear')}　${'★'.repeat(n)}${'☆'.repeat(3 - n)}`, 1600);
+  const keep = stut;
+  tutTimer = setTimeout(() => { if (stut !== keep) return; stut = null; match = null; $('tutLine').hidden = true; arena(null); openScreen('dojo'); }, 1800);
+}
+
 // お手本を切り上げて、やってみる
 function endWatch() {
   if (!stut || !stut.watch) return;
-  pf.ev('tut', { stage: story.stage.id, step: stut.steps[stut.idx].id, s: stut.done ? 'watched' : 'watch_skip' });
+  pf.ev(stut.dojo ? 'dojo' : 'tut', { stage: tutStage().id, step: stut.steps[stut.idx].id, s: stut.done ? 'watched' : 'watch_skip' });
   startStoryStep({});
 }
 $('btnTutTry').onclick = e => { e.stopPropagation(); endWatch(); };
@@ -685,6 +722,7 @@ function storyStepDone(st) {
   const keep = stut;
   // お手本が終わった: ひと呼吸おいて、やってみる
   if (stut.watch) { tutTimer = setTimeout(() => { if (stut === keep && stut.watch) endWatch(); }, st.notes ? 1500 : 900); return; }
+  if (stut.dojo) { dojoDone(st); return; }
   pf.ev('tut', { stage: story.stage.id, step: st.id, s: 'done', auto: !!stut.demo, sec: Math.round(stut.frames / 60) });
   const f = $('okFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
   audio.move();
@@ -896,6 +934,7 @@ function inGap(pl) {
 function timeScale() {
   if (stut) {
     const st = stut.steps[stut.idx], pl = match.players[0];
+    if (stut.dojo && !stut.watch) return stut.dojo.speed === 'slow' ? (st.gapSlow && (inGap(pl) || pl.board.phase === 'pop') ? st.gapSlow : 0.6) : 1;
     if (stut.watch && st.slow) return st.slow;
     return st.gapSlow && (inGap(pl) || pl.board.phase === 'pop') ? st.gapSlow : 1;
   }

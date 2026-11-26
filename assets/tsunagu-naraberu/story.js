@@ -54,10 +54,10 @@ export const STORY = {
     ['h6', { opp: 'komaT', oppKind: 'tsunagu', level: 'かんたん', atk: 0.9, bg: 'awai_clock', tutorial: 'gapT', help: { rescue: 2, clearCells: 0 }, rules: { shield: { chain: 2, open: 8 }, slow: 0.4 } }],
     ['h7', { opp: 'rin', oppKind: 'naraberu', level: 'やさしい', atk: 1.1, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1 }, cfg: LONG_WARN }],
     ['h8', { opp: 'suzu', oppKind: 'naraberu', level: 'ふつう', atk: 0.8, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1 }, cfg: RUSH }],
-    ['h9', { opp: 'momo', oppKind: 'tsunagu', level: 'ふつう', atk: 0.9, bg: 'akane_dusk', help: { rescue: 2, clearCells: 1 }, rules: { low: 2 } }],
-    ['h10', { opp: 'akari', oppKind: 'tsunagu', level: 'ふつう', atk: 0.85, bg: 'akane_home', help: { rescue: 2, clearCells: 0 }, rules: { shield: { chain: 2, open: 10 }, low: 2 } }],
-    ['h11', { opp: 'nanashiN', ally: 'rin', oppKind: 'naraberu', level: 'ふつう', atk: 1, bg: 'bridge_star', help: { rescue: 2, clearCells: 0 }, rules: { coop: { hp: 260 } } }],
-    ['h12', { opp: 'nanashiT', oppKind: 'tsunagu', level: 'かんたん', atk: 0.6, honkiLevel: 'やさしい', honkiAtk: 0.9, bg: 'gray_storm', help: { rescue: 2, clearCells: 1.5 }, rules: { low: 2 } }],
+    ['h9', { opp: 'momo', oppKind: 'tsunagu', level: 'かんたん', atk: 0.95, bg: 'akane_dusk', help: { rescue: 2, clearCells: 1 }, rules: { low: 2 } }],
+    ['h10', { opp: 'akari', oppKind: 'tsunagu', level: 'やさしい', atk: 0.45, bg: 'akane_home', help: { rescue: 2, clearCells: 0.5 }, rules: { shield: { chain: 2, open: 12 }, low: 1 } }],
+    ['h11', { opp: 'nanashiN', ally: 'rin', oppKind: 'naraberu', level: 'ふつう', atk: 1, bg: 'bridge_star', help: { rescue: 2, clearCells: 0 }, rules: { coop: { hp: 150, power: 0.55 } } }],
+    ['h12', { opp: 'nanashiT', oppKind: 'tsunagu', level: 'かんたん', atk: 0.42, honkiLevel: 'やさしい', honkiAtk: 0.9, bg: 'gray_storm', help: { rescue: 2, clearCells: 1.5 }, rules: { low: 2 } }],
   ].map(([id, o]) => stage('hinata', id, o)),
   rin: [
     ['r1', { opp: 'suzu', oppKind: 'naraberu', level: 'はじめて', bg: 'asagi_tide', tutorial: 'naraberu', help: { rescue: 2, opening: false, clearCells: 1.5, boost: BOOST } }],
@@ -70,7 +70,7 @@ export const STORY = {
     ['r8', { opp: 'momo', oppKind: 'tsunagu', level: 'ふつう', atk: 0.8, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1.2 }, cfg: RUSH }],
     ['r9', { opp: 'suzu', oppKind: 'naraberu', level: 'ふつう', atk: 1, bg: 'asagi_town', help: { rescue: 2, clearCells: 1 }, rules: { low: 2 } }],
     ['r10', { opp: 'shizuku', oppKind: 'naraberu', level: 'ふつう', atk: 1, bg: 'asagi_attic', help: { rescue: 2, clearCells: 0 }, rules: { shield: { chain: 2, open: 10 }, low: 2 } }],
-    ['r11', { opp: 'nanashiT', ally: 'hinata', oppKind: 'tsunagu', level: 'ふつう', atk: 1, bg: 'bridge_star', help: { rescue: 2, clearCells: 0 }, rules: { coop: { hp: 200 } } }],
+    ['r11', { opp: 'nanashiT', ally: 'hinata', oppKind: 'tsunagu', level: 'ふつう', atk: 1, bg: 'bridge_star', help: { rescue: 2, clearCells: 0 }, rules: { coop: { hp: 180, power: 0.85 } } }],
     ['r12', { opp: 'nanashiN', oppKind: 'naraberu', level: 'ふつう', atk: 1.15, honkiLevel: 'ふつう', honkiAtk: 2.1, bg: 'gray_storm', help: { rescue: 2, clearCells: 1.2 }, rules: { low: 2 } }],
   ].map(([id, o]) => stage('rin', id, o)),
 };

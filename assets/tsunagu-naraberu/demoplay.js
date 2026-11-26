@@ -20,8 +20,8 @@ export function createDemoPlay(demo) {
       if (d.act === 'aim') {
         const x = board.piece.x;
         if (x === d.col) { q.shift(); wait = BEFORE; } else { o[d.col < x ? 'left' : 'right'] = true; wait = STEP; }
-      } else if (d.act === 'rotate') {
-        o.b = true; q.shift(); wait = BEFORE;
+      } else if (d.act === 'rotate' || d.act === 'rotateL') {
+        o[d.act === 'rotate' ? 'b' : 'a'] = true; q.shift(); wait = BEFORE;
       } else if (d.act === 'drop') {
         o.up = true; q.shift();
       } else if (d.act === 'swap') {
