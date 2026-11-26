@@ -10,7 +10,7 @@ import { TOP } from '../../assets/tsunagu-naraberu/naraberu.js';
 import {
   ROUTES, STORY, ENDINGS, BONUS, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, stageHelp, helpFor, FAST_WIN_SEC,
   nextStageId, stageById, routeOf, isFresh, firstStageCleared, stagesOf, chapterOf, stepsAfter, stepsNow, stageCpuAtk, endingFor, markTrueSeen, bonusOpen,
-  unlocks, honkiDue, breakDue, peopleMet, PEOPLE,
+  unlocks, honkiDue, breakDue, peopleMet, PEOPLE, resetStory,
 } from '../../assets/tsunagu-naraberu/story.js';
 
 function mem() {
@@ -215,4 +215,33 @@ test('人物帳: 会った話を越えると並び、本当のことが分かる
   const met = Object.fromEntries(peopleMet(p).map(x => [x.id, x.lines]));
   assert.equal(met.momo, 2); assert.equal(met.suzu, 2); assert.equal(met.yui, 1); assert.equal(met.koma, 2); assert.equal(met.akari, 1); assert.equal(met.nanashi, undefined); assert.equal(met.shizuku, undefined);
   for (const [id] of PEOPLE) for (const k of [0, 1]) assert.ok(`people.${id}.${k}` in JA && `people.${id}.${k}` in EN, `${id}.${k}`);
+});
+
+test('地図から前の話を遊び直しても、栞（つづきから）は いちばん先のまま。勝っても戻らない・とばしても戻らない', () => {
+  let p = winAll(loadStory(mem()), 'hinata', IDS('hinata').slice(0, 7));
+  assert.equal(p.routes.hinata.current, 'h8');
+  p = startStage(p, 'hinata', 'h2');
+  assert.equal(p.routes.hinata.current, 'h8', '遊び直しを始めても栞は h8');
+  p = recordStage(p, 'hinata', 'h2', 'win', { sec: 90, rescued: 0 });
+  assert.equal(p.routes.hinata.current, 'h8', '遊び直しで勝っても栞は h8');
+  p = skipStage(p, 'hinata', 'h3');
+  assert.equal(p.routes.hinata.current, 'h8', '遊び直しの話をとばしても栞は h8');
+  p = startStage(p, 'hinata', 'h8');
+  p = recordStage(p, 'hinata', 'h8', 'win', { sec: 90, rescued: 0 });
+  assert.equal(p.routes.hinata.current, 'h9', '先の話を勝てば進む');
+});
+
+test('物語をはじめからにしても、使えるようになった人（コマ・ユイ・祖母の二人）はそのまま。保存して読み直しても残る', () => {
+  let p = winAll(loadStory(mem()), 'hinata');
+  p = winAll(p, 'rin');
+  assert.deepEqual([...unlocks(p)].sort(), ['elders', 'koma', 'yui']);
+  const r = resetStory(p);
+  assert.equal(r.routes.hinata.current, 'h1'); assert.equal(r.routes.rin.done, false); assert.equal(r.seenTrue, false);
+  assert.deepEqual([...unlocks(r)].sort(), ['elders', 'koma', 'yui']);
+  const s = mem(); saveStory(s, r);
+  assert.deepEqual([...unlocks(loadStory(s))].sort(), ['elders', 'koma', 'yui']);
+  const few = resetStory(winAll(loadStory(mem()), 'rin', IDS('rin').slice(0, 6)));
+  assert.deepEqual([...unlocks(few)], ['koma'], 'まだの人は増えない');
+  const s2 = mem(); s2.setItem(STORY_KEY, JSON.stringify({ ...r, legacyYui: false, kept: ['koma', 'nanashi', 3] }));
+  assert.deepEqual([...unlocks(loadStory(s2))], ['koma'], '知らない名前は捨てる');
 });

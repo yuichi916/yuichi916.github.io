@@ -36,6 +36,26 @@ CHECK_JS = r"""
     return true;
   };
   const scroller = el => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) { const st = getComputedStyle(e); if (/(auto|scroll)/.test(st.overflowY) && e.scrollHeight > e.clientHeight + 1) return e; } return null; };
+  // スクロール枠の外に切れて見えない部分は、重なりに数えない
+  const clipped = (el, r) => {
+    let L = r.left, T = r.top, R = r.right, B = r.bottom;
+    for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+      const st = getComputedStyle(e);
+      if (st.overflowX === 'visible' && st.overflowY === 'visible') continue;
+      const c = e.getBoundingClientRect();
+      L = Math.max(L, c.left); T = Math.max(T, c.top); R = Math.min(R, c.right); B = Math.min(B, c.bottom);
+    }
+    return R - L > 0.5 && B - T > 0.5 ? { left: L, top: T, right: R, bottom: B } : null;
+  };
+  // 別の画面（overlay）や上の帯に覆われて見えない字も数えない
+  const layerOf = e => e && e.closest ? e.closest('section.overlay, header.bar') : null;
+  const pe = document.createElement('style'); pe.textContent = '*{pointer-events:auto!important}'; document.head.appendChild(pe);
+  const covered = (el, r) => {
+    const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    if (!hit || el.contains(hit) || hit.contains(el)) return false;
+    const a = layerOf(el), b = layerOf(hit);
+    return !!b && a !== b;
+  };
   const items = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -52,8 +72,10 @@ CHECK_JS = r"""
     for (const r of rects) {
       if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1) { out.push(`${scroller(el) ? 'scroll' : 'out'}: ${label} [${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}]`); break; }
     }
-    items.push({ el, label, rects });
+    const vis = rects.map(r => clipped(el, r)).filter(Boolean);
+    if (vis.length && !covered(el, vis[0])) items.push({ el, label, rects: vis });
   }
+  pe.remove();
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
     const A = items[i], B = items[j];
     if (A.el === B.el || A.el.contains(B.el) || B.el.contains(A.el)) continue;
@@ -140,7 +162,7 @@ def to_screen(pg, name):
     return name
 
 
-SCREENS = ['heroPick', 'story', 'tut', 'play', 'pause', 'result', 'title', 'menu', 'options']
+SCREENS = ['heroPick', 'story', 'tut', 'play', 'pause', 'result', 'title', 'menu', 'options', 'dojo', 'records']
 
 
 def main():

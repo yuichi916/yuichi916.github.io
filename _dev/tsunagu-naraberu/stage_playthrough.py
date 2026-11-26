@@ -1,4 +1,5 @@
 # ツナラベ！ 書き出した Playgama 用の版（stage）を、Bridge の場（CDN の Bridge が手元で使うまね役）で通しで遊ぶ。
+# ※ 2026-11-26 物語を「あと十二段」（24 話）に作り直したので、旧物語の 10 話の並びを前提にしたこの通しは通らない。書き出した版の通しは e2e_s1.py <出力> http://127.0.0.1:<port>/index.html route が引き継いだ。
 # 使い方: python _dev/tsunagu-naraberu/serve.py 8862 E:\tmp\tsunarabe_pg\stage  と  python _dev/tsunagu-naraberu/stage_playthrough.py <出力> [base]
 # 組み合わせ: PC 1280x720・スマホ 390x844（タッチ）× 言語 en-US / ja-JP（Bridge の言語はブラウザの言語）。
 # 各組で、ひなた → りん の順に 3 話＋終章 2 戦ずつ（結末の会話まで。りんのあとは本当の結末）。会話は本物のクリック、遊び方の課題は __tn.finishTut()（課題は e2e_m2a が本物の操作で確かめる）、

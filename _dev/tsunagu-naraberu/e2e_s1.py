@@ -12,6 +12,8 @@ from playwright.sync_api import sync_playwright
 
 OUT = sys.argv[1]
 BASE = sys.argv[2] if len(sys.argv) > 2 else 'http://127.0.0.1:8861'
+# 書き出した版（stage の index.html）も確かめられる。言語は Bridge が決めるので ?lang は効かない
+PAGE = BASE if BASE.endswith('.html') else BASE + '/tsunagu-naraberu.html'
 ONLY = sys.argv[3] if len(sys.argv) > 3 else ''
 os.makedirs(OUT, exist_ok=True)
 JP = re.compile('[぀-ヿ㐀-鿿]')
@@ -26,7 +28,7 @@ def page(browser, size=(1280, 720), mobile=False, lang='ja', save=None):
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
     pg.on('console', lambda c: errs.append('console ' + c.text[:200]) if c.type == 'error' and 'favicon' not in c.text else None)
-    pg.goto(f'{BASE}/tsunagu-naraberu.html?lang={lang}', timeout=90000)
+    pg.goto(f'{PAGE}?lang={lang}', timeout=90000)
     pg.wait_for_function('window.__tn && window.__tn.screen && window.__tn.screen !== "loading"', timeout=90000)
     return ctx, pg, errs
 
@@ -130,8 +132,10 @@ def run_route(browser, route):
     rep = {}
     ctx, pg, errs = page(browser, save={})
     ids = [f'{route[0]}{i}' for i in range(1, 13)]
-    pg.evaluate(f"window.__tn.startStory('{route}', '{ids[0]}')")
+    pg.evaluate(f"() => {{ window.__tn.startStory('{route}', '{ids[0]}'); }}")
+    pg.set_default_timeout(30000)
     for i, sid in enumerate(ids):
+        print('  ', sid, flush=True)
         pg.wait_for_function(f'window.__tn.story.stage === "{sid}"', timeout=30000)
         if not to_match(pg):
             fail(rep, f'{sid}: no match {st(pg)}')
@@ -171,7 +175,7 @@ def run_resume(browser):
     """途中で閉じても、同じ話の続きから（題名の「つづきから（第 5 話）」）"""
     rep = {}
     ctx, pg, errs = page(browser, save={})
-    pg.evaluate("window.__tn.startStory('rin', 'r5')")
+    pg.evaluate("() => { window.__tn.startStory('rin', 'r5'); }")
     pg.wait_for_timeout(1500)
     pg.reload()
     pg.wait_for_function('window.__tn && window.__tn.screen && window.__tn.screen !== "loading"', timeout=90000)
@@ -215,7 +219,7 @@ def run_settings(browser):
     s = pg.evaluate('[window.__tn.settings.textSpeed, window.__tn.settings.arenaDim]')
     if s != ['instant', 'dark']:
         fail(rep, f'settings not saved: {s}')
-    pg.evaluate("window.__tn.startStory('hinata', 'h2')")
+    pg.evaluate("() => { window.__tn.startStory('hinata', 'h2'); }")
     pg.wait_for_timeout(600)
     to_match(pg)
     pg.evaluate("document.querySelector('#btnPause').click()")
@@ -245,6 +249,10 @@ def run_dojo(browser):
         fail(rep, 'trial 2 open before trial 1')
     pg.click('[data-dojo="0"]')
     pg.wait_for_function('window.__tn.story.stut', timeout=15000)
+    if not st(pg)['stut']['watch']:
+        fail(rep, 'first try of a trial should start with the demo')
+    pg.evaluate('window.__tn.endWatch()')
+    pg.wait_for_timeout(400)
     pg.evaluate('window.__tn.finishTut()')
     pg.wait_for_function('window.__tn.screen === "dojo"', timeout=15000)
     pg.reload()
@@ -290,7 +298,7 @@ def run_english(browser):
     """英語: 会話・章の札・地図・設定に日本語が出ない"""
     rep = {}
     ctx, pg, errs = page(browser, lang='en', save={'tn-settings-v2': '{}'})
-    pg.evaluate("window.__tn.startStory('rin', 'r4')")
+    pg.evaluate("() => { window.__tn.startStory('rin', 'r4'); }")
     pg.wait_for_timeout(700)
     for _ in range(30):
         if scr(pg) != 'story':
@@ -318,9 +326,169 @@ def run_english(browser):
     done('english', rep, ctx, errs)
 
 
+FULL_DONE = lambda r, n: {'current': f'{r[0]}12', 'cleared': [f'{r[0]}{i}' for i in range(1, n + 1)], 'losses': {}, 'skipped': [], 'done': True, 'strong': False}
+
+
+def run_climb_skip(browser):
+    """十二段のぼり: VS を押してとばしても、その段の試合のまま始まる。遊ぶ人の強さの設定は書きかわらない"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={'tn-settings-v2': '{}'})
+    pg.evaluate("window.__tn.settings.level = 'つよい'")
+    pg.evaluate("window.__tn.openScreen('menu')")
+    pg.wait_for_timeout(300)
+    pg.click('[data-menu="climb"]')
+    pg.wait_for_function('window.__tn.screen === "vs"', timeout=8000)
+    pg.evaluate('window.__m0 = window.__tn.match')
+    pg.click('#vs')
+    pg.wait_for_function('window.__tn.screen === "play"', timeout=8000)
+    if not pg.evaluate('window.__tn.match === window.__m0'):
+        fail(rep, 'skipping the VS built a different match (the floor is lost)')
+    lv = pg.evaluate('window.__tn.settings.level')
+    if lv != 'つよい':
+        fail(rep, f'the climb changed the saved level: {lv}')
+    done('climb_skip', rep, ctx, errs)
+
+
+def run_late_more(browser):
+    """Playgama の保存が起動のあとに届いても、稽古の星・のぼりの記録が既定値で消されない"""
+    rep = {}
+    more = {'v': 1, 'dojo': {'t-c2a': 3}, 'streak': 4, 'last': '2026-11-25', 'climbBest': 7}
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 720})
+    ctx.add_init_script(script="if (!sessionStorage.getItem('seeded')) { localStorage.clear(); localStorage.setItem('pgmock:tn-more-v1', " + json.dumps(json.dumps(more)) + "); sessionStorage.setItem('seeded', '1'); }")
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
+    pg.goto(f'{PAGE}?pgmock=1&pgslow=6500', timeout=90000)
+    pg.wait_for_function('window.__tn && window.__tn.screen && window.__tn.screen !== "loading"', timeout=90000)
+    pg.wait_for_timeout(7500)   # 遅れた保存が届くまで
+    pg.evaluate("window.__tn.settings.mode = 'cpu'; window.__tn.startMatch()")
+    pg.wait_for_function('window.__tn.screen === "play"', timeout=8000)
+    pg.evaluate('window.__tn.win(0)')
+    pg.wait_for_timeout(1500)
+    raw = pg.evaluate("localStorage.getItem('pgmock:tn-more-v1')")
+    got = json.loads(raw) if raw else {}
+    if isinstance(got, str):
+        got = json.loads(got)
+    if (got.get('dojo') or {}).get('t-c2a') != 3 or got.get('climbBest') != 7 or got.get('streak', 0) < 4:
+        fail(rep, f'late save was overwritten: {str(got)[:160]}')
+    done('late_more', rep, ctx, errs)
+
+
+def run_focus_locked(browser):
+    """キーボード: 地図で下へ進むと、鍵のかかった段で止まらずに次のボタンへ行く"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={})
+    pg.evaluate("window.__tn.openScreen('menu')")
+    pg.wait_for_timeout(400)
+    pg.evaluate("document.querySelector('.maptab').focus()")   # 地図は上が 12 話。見出しのすぐ下から鍵のかかった段が並ぶ
+    seen = []
+    for _ in range(4):
+        pg.keyboard.press('ArrowDown')
+        pg.wait_for_timeout(120)
+        seen.append(pg.evaluate("(document.activeElement && (document.activeElement.dataset.mapstage || document.activeElement.dataset.menu || document.activeElement.textContent.trim().slice(0, 12))) || ''"))
+    if any(seen[i] == seen[i + 1] for i in range(len(seen) - 1)) or pg.evaluate('!!document.activeElement.disabled'):
+        fail(rep, f'focus got stuck: {seen}')
+    done('focus_locked', rep, ctx, errs)
+
+
+def run_tut_pause(browser):
+    """遊び方の途中で一時停止したら、次の課題へ勝手に進んで一時停止の画面から出されない"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={'tn-settings-v2': json.dumps({'demoFirst': False})})
+    pg.evaluate("() => { window.__tn.startStory('hinata', 'h1'); }")
+    skip_talk(pg)
+    pg.wait_for_function('window.__tn.story.stut && window.__tn.screen === "play"', timeout=15000)
+    pg.wait_for_timeout(600)
+    idx = pg.evaluate('window.__tn.story.stut.idx')
+    pg.evaluate("() => { const s = window.__tn.story.stut; window.__tn.finishTut(s.step === 'place' ? 'connect' : null); }")
+    pg.keyboard.press('p')
+    pg.wait_for_function('window.__tn.screen === "pause"', timeout=3000)
+    pg.wait_for_timeout(3000)
+    if scr(pg) != 'pause':
+        fail(rep, f'the tutorial moved on while paused: {scr(pg)}')
+    pg.keyboard.press('p')
+    pg.wait_for_timeout(2500)
+    now = pg.evaluate('window.__tn.story.stut && window.__tn.story.stut.idx')
+    if now is None or now <= idx:
+        fail(rep, f'the next step did not come after resuming: {idx} -> {now}')
+    done('tut_pause', rep, ctx, errs)
+
+
+def run_bonus(browser):
+    """おまけの一戦: 相手はいつもシズク（おまかせでも）、勝つと結びの会話としるし。遊ぶ人のキャラと強さは書きかわらない"""
+    rep = {}
+    story = {'v': 3, 'last': 'rin', 'seenTrue': True, 'bonus': False, 'legacyYui': False, 'routes': {'hinata': FULL_DONE('h', 12), 'rin': FULL_DONE('r', 12)}}
+    sets = {'chars': ['hinata', 'rin'], 'level': 'かんたん', 'oppRandom': True, 'mode': 'cpu'}
+    ctx, pg, errs = page(browser, save={'tn-story-v3': json.dumps(story), 'tn-settings-v2': json.dumps(sets)})
+    pg.evaluate("window.__tn.openScreen('menu')")
+    pg.wait_for_timeout(400)
+    pg.click('[data-mapbonus]')
+    pg.wait_for_function('window.__tn.screen === "story"', timeout=10000)
+    skip_talk(pg)
+    pg.wait_for_function('window.__tn.screen === "vs"', timeout=10000)
+    vs = pg.evaluate("document.querySelector('#vs').innerText")
+    pg.click('#vs')
+    pg.wait_for_function('window.__tn.screen === "play"', timeout=8000)
+    kinds = pg.evaluate('window.__tn.match.players.map(p => p.kind)')
+    rep_note = f'vs={vs[:40]!r} kinds={kinds}'
+    print('   ', rep_note)
+    if 'シズク' not in vs and 'しずく' not in vs:
+        fail(rep, f'the bonus opponent is not Shizuku: {vs[:60]!r}')
+    pg.evaluate('window.__tn.win(0)')
+    try:
+        pg.wait_for_function('window.__tn.screen === "story"', timeout=6000)
+    except Exception:
+        fail(rep, f'no closing talk after winning the bonus: {scr(pg)}')
+    skip_talk(pg)
+    pg.wait_for_timeout(600)
+    saved = json.loads(pg.evaluate("localStorage.getItem('tn-story-v3')") or '{}')
+    if saved.get('bonus') is not True:
+        fail(rep, 'winning the bonus was not saved')
+    s2 = json.loads(pg.evaluate("localStorage.getItem('tn-settings-v2')") or '{}')
+    if s2.get('chars') != ['hinata', 'rin'] or s2.get('level') != 'かんたん':
+        fail(rep, f"the bonus changed the saved settings: {s2.get('chars')} {s2.get('level')}")
+    done('bonus', rep, ctx, errs)
+
+
+def run_log_keys(browser):
+    """会話のログ: 開いたら、ログの「もどる」に当てて Enter で閉じられる"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={})
+    pg.evaluate("() => { window.__tn.startStory('hinata', 'h1'); }")
+    pg.wait_for_function('window.__tn.screen === "story"', timeout=10000)
+    pg.wait_for_timeout(2600)
+    for _ in range(3):
+        pg.keyboard.press('Enter')
+        pg.wait_for_timeout(250)
+    pg.click('#story .stlogbtn')
+    pg.wait_for_timeout(300)
+    if pg.evaluate("document.querySelector('#story .stlog').hidden"):
+        fail(rep, 'the log did not open')
+    pg.evaluate("document.querySelector('#story .stlog button').focus()")
+    pg.keyboard.press('Enter')
+    pg.wait_for_timeout(300)
+    if not pg.evaluate("document.querySelector('#story .stlog').hidden"):
+        fail(rep, 'Enter on the log back button did not close the log')
+    done('log_keys', rep, ctx, errs)
+
+
+def run_pick_leave(browser):
+    """りんを選んで世界が回っている間に「メニュー」を押したら、物語はメニューにかぶさって始まらない"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={})
+    pg.click('[data-hero="rin"]')
+    pg.wait_for_timeout(200)
+    pg.click('#btnPickMenu')
+    pg.wait_for_timeout(1800)
+    if scr(pg) != 'menu':
+        fail(rep, f'story took over after leaving the pick: {scr(pg)}')
+    done('pick_leave', rep, ctx, errs)
+
+
 def main():
     runs = [('first', run_first), ('route_hinata', lambda b: run_route(b, 'hinata')), ('route_rin', lambda b: run_route(b, 'rin')), ('resume', run_resume),
-            ('legacy', run_legacy), ('settings', run_settings), ('dojo', run_dojo), ('phone', run_phone), ('english', run_english)]
+            ('legacy', run_legacy), ('settings', run_settings), ('dojo', run_dojo), ('phone', run_phone), ('english', run_english), ('pick_leave', run_pick_leave),
+            ('climb_skip', run_climb_skip), ('late_more', run_late_more), ('focus_locked', run_focus_locked), ('tut_pause', run_tut_pause), ('bonus', run_bonus), ('log_keys', run_log_keys)]
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome', headless=True)
         for name, fn in runs:

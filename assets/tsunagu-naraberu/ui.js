@@ -107,7 +107,7 @@ export function toast(text, ms = 1100) {
 
 // キーボード・ゲームパッドで、表示中の画面のボタンを選ぶ（左右上下＝前後、決定、戻る）
 export function focusables(root) {
-  return [...root.querySelectorAll('button, input[type=range], summary')].filter(e => !e.hidden && e.offsetParent !== null && !e.closest('[hidden]'));
+  return [...root.querySelectorAll('button, input[type=range], summary')].filter(e => !e.hidden && !e.disabled && e.offsetParent !== null && !e.closest('[hidden]'));
 }
 export function moveFocus(root, dir) {
   const list = focusables(root);

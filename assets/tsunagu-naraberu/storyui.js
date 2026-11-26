@@ -305,7 +305,7 @@ export function playScene(root, entries, { hero, bg = null, title = null, onLine
     const onKey = e => {
       if (e.repeat) return;
       if (['Enter', 'Space', 'NumpadEnter'].includes(e.code)) {
-        if (e.target && e.target.closest && e.target.closest('.sttools')) return;
+        if (e.target && e.target.closest && (e.target.closest('.sttools') || e.target.closest('.stlog'))) return;
         e.preventDefault(); e.stopImmediatePropagation();
         if (onKeyUsed) onKeyUsed();
         next();

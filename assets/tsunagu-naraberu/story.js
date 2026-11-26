@@ -107,8 +107,9 @@ export function stepsNow(p, route) {
   return done.length ? stepsAfter(done[done.length - 1]) : 12;
 }
 
+const KEEPABLE = ['koma', 'yui', 'elders'];
 const freshRoute = route => ({ current: IDS[route][0], cleared: [], losses: {}, skipped: [], done: false, strong: false });
-const fresh = () => ({ v: 3, last: null, seenTrue: false, bonus: false, legacyYui: false, routes: Object.fromEntries(ROUTES.map(r => [r, freshRoute(r)])) });
+const fresh = () => ({ v: 3, last: null, seenTrue: false, bonus: false, legacyYui: false, kept: [], routes: Object.fromEntries(ROUTES.map(r => [r, freshRoute(r)])) });
 
 // 道すじ 1 つ分の保存を確かめて直す（知らない話・壊れた値は捨てる）
 function cleanRoute(route, o) {
@@ -135,11 +136,15 @@ export function loadStory(store) {
   if (o && typeof o === 'object' && o.v === 3 && o.routes && typeof o.routes === 'object') {
     const routes = {};
     for (const r of ROUTES) routes[r] = cleanRoute(r, o.routes[r]) || freshRoute(r);   // 壊れているのが片方だけなら、もう片方は残す
-    return { v: 3, last: ROUTES.includes(o.last) ? o.last : null, seenTrue: o.seenTrue === true, bonus: o.bonus === true, legacyYui: o.legacyYui === true, routes };
+    const kept = Array.isArray(o.kept) ? [...new Set(o.kept.filter(k => KEEPABLE.includes(k)))] : [];
+    return { v: 3, last: ROUTES.includes(o.last) ? o.last : null, seenTrue: o.seenTrue === true, bonus: o.bonus === true, legacyYui: o.legacyYui === true, kept, routes };
   }
   if (o) return fresh();
   return fromOld(store);
 }
+
+// 物語をはじめからにする: 進みは消すが、使えるようになった人はそのまま（設定の「物語をはじめから」の注のとおり）
+export const resetStory = p => { const u = unlocks(p); return { ...fresh(), legacyYui: p.legacyYui === true || u.has('yui'), kept: [...u] }; };
 
 export function saveStory(store, p) {
   try { store.setItem(STORY_KEY, JSON.stringify(p)); } catch { /* 保存できなくても遊べる */ }
@@ -148,7 +153,9 @@ export function saveStory(store, p) {
 const withRoute = (p, route, f) => ({ ...p, last: route, routes: { ...p.routes, [route]: f(p.routes[route]) } });
 const addOnce = (list, id) => (list.includes(id) ? list.slice() : [...list, id]);
 
-export function startStage(p, route, id) { return withRoute(p, route, r => ({ ...r, current: id })); }
+// 栞（つづきから）は先へだけ動く。地図から前の話を遊び直しても、いちばん先の話は閉じない
+const later = (route, a, b) => (IDS[route].indexOf(b) > IDS[route].indexOf(a) ? b : a);
+export function startStage(p, route, id) { return withRoute(p, route, r => ({ ...r, current: later(route, r.current, id) })); }
 
 // 1 話を、助けられず・負けずに、この秒数かからず勝った人は「うまい人」（人の代わりでは ふつうの人以上の 9 割強、はじめての人の 3% 未満）
 export const FAST_WIN_SEC = 45;
@@ -161,7 +168,7 @@ export function recordStage(p, route, id, result, info = {}) {
       const next = nextStageId(route, id);
       const fast = id === IDS[route][0] && !r.losses[id] && info.rescued === 0 && info.sec < FAST_WIN_SEC;
       const { [id]: _, ...losses } = r.losses;   // 勝ったら負けの回数は 0 に戻す（遊び直しがずっと手加減にならない）
-      return { ...r, cleared: addOnce(r.cleared, id), current: next ?? id, done: r.done || next === null, strong: r.strong || fast, losses };
+      return { ...r, cleared: addOnce(r.cleared, id), current: later(route, r.current, next ?? id), done: r.done || next === null, strong: r.strong || fast, losses };
     });
   }
   if (result === 'draw') return withRoute(p, route, r => ({ ...r }));
@@ -171,7 +178,7 @@ export function recordStage(p, route, id, result, info = {}) {
 export function skipStage(p, route, id) {
   return withRoute(p, route, r => {
     const next = nextStageId(route, id);
-    return { ...r, skipped: addOnce(r.skipped, id), current: next ?? id, done: r.done || next === null };
+    return { ...r, skipped: addOnce(r.skipped, id), current: later(route, r.current, next ?? id), done: r.done || next === null };
   });
 }
 
@@ -197,6 +204,7 @@ const reached = (p, n) => ROUTES.some(r => { const id = IDS[r][n - 1]; return p.
 // 使えるようになったキャラ: コマ（時計番の話を越えた）・ユイ（どちらかを終えた・前の物語を終えていた）・祖母の二人（両方を終えた）
 export function unlocks(p) {
   const u = new Set();
+  for (const k of p.kept || []) if (KEEPABLE.includes(k)) u.add(k);
   if (reached(p, 6)) u.add('koma');
   if (p.legacyYui || ROUTES.some(r => p.routes[r].done)) u.add('yui');
   if (ROUTES.every(r => p.routes[r].done)) u.add('elders');

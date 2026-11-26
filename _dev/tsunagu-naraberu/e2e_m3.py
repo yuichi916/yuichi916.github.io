@@ -78,7 +78,8 @@ def run_esc_free(browser, out):
         # 割り当て待ち: Backspace で取り消し（割り当ては変わらない）
         pg.click('[data-menu="options"]')
         pg.wait_for_function('window.__tn.screen === "options"', timeout=3000)
-        pg.click('#btnOptCtrl')
+        pg.click('[data-otab="play"]')   # 設定は 5 つの見出し。キーの割り当ては「遊び」の中
+        pg.click('[data-open="controls"]')
         pg.wait_for_function('window.__tn.screen === "controls"', timeout=3000)
         before = pg.evaluate('JSON.stringify(window.__tn.settings.keys)')
         pg.click('[data-bind]')
@@ -247,12 +248,16 @@ def run_pg_text(browser, out):
             pg.evaluate("window.__tn.openScreen('title')")
             pg.wait_for_function('window.__tn.screen === "title"', timeout=3000)
             hit = pg.evaluate(TM_JS)
-            lead = pg.evaluate("document.querySelector('#title .lead').textContent")
-            rep['notes'].append(f'{query}: lead={lead[:30]!r} hit={hit[:40]!r}')
+            # 題名の画面は題と絵と物語の一行だけ（2026-11-26 あと十二段）。遊びの種類はサイトの説明文（meta）に残す
+            tag = pg.evaluate("(document.querySelector('#title .tttag') || {}).textContent || ''")
+            desc = pg.evaluate("(document.querySelector('meta[name=description]') || {}).content || ''")
+            rep['notes'].append(f'{query}: tag={tag[:24]!r} desc={desc[:24]!r} hit={hit[:40]!r}')
+            if not tag.strip():
+                fail(f'{query}: the title lost its story line')
             if not want_tm and hit:
                 fail(f'{query}: trademark name in the page: {hit!r}')
-            if want_tm and 'ぷよぷよ風' not in lead:
-                fail(f'{query}: site lost its lead text: {lead!r}')
+            if want_tm and 'ぷよぷよ風' not in desc:
+                fail(f'{query}: site lost its description: {desc!r}')
         except Exception as e:  # noqa: BLE001
             fail(f'{query}: exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
         finish(rep, pg, errs, out)
@@ -282,7 +287,7 @@ def run_pg_states(browser, out):
         # ① 音を止めた場
         pg.goto(BASE + '?pgmock=1&pgaudio=0')
         pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
-        pg.mouse.click(5, 300)
+        pg.mouse.click(300, 25)   # 上の帯の空いた所（選ぶ画面の札は横いっぱいなので、端を押すと主人公を選んでしまう）
         if not pg.evaluate('window.__tn.audio.platformMuted'):
             fail('platform muted at start, but the game is not muted')
         pg.reload()
@@ -293,7 +298,7 @@ def run_pg_states(browser, out):
         if pg.evaluate('window.__tn.audio.platformMuted'):
             fail('platform allowed audio, but the game stays muted')
         # ② 一時停止の知らせ
-        pg.mouse.click(5, 300)
+        pg.mouse.click(300, 25)   # 上の帯の空いた所（選ぶ画面の札は横いっぱいなので、端を押すと主人公を選んでしまう）
         pg.evaluate("window.__tn.settings.mode = 'cpu'; window.__tn.startMatch()")
         pg.wait_for_function('window.__tn.screen === "play" && window.__tn.match && window.__tn.match.frame > 5', timeout=10000)
         pg.evaluate("window.__pgEmit('pause_state_changed', true)")

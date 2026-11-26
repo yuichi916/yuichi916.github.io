@@ -20,7 +20,7 @@ import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
-import { PEOPLE, peopleMet, ROUTES, STORY, ENDINGS, BONUS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, bonusOpen, stepsNow, stageHelp, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
+import { PEOPLE, peopleMet, ROUTES, STORY, ENDINGS, BONUS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, bonusOpen, markBonus, resetStory, stepsNow, stageHelp, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createCoop } from './coop.js';
 import { createDemoPlay } from './demoplay.js';
 import { createPerf } from './perf.js';
@@ -107,8 +107,10 @@ pf.onLateLoad(() => {
   const rec = loadRecords(store);
   for (const k of Object.keys(records)) delete records[k];
   Object.assign(records, rec);
-  applyInputSettings();
+  more = loadMore(store);
+  applyInputSettings(); applyLook();
   if (screen === 'title' || screen === 'menu') renderContinue();
+  if (screen === 'menu') { renderMapNow(); renderDaily(); }
 });
 const calmOrLow = () => settings.reduceMotion || settings.effects === 'low';
 const charas = createCharas({
@@ -164,6 +166,7 @@ let tutTimer = 0;                         // あそびかたの「できた！�
 let vsVoiceTimer = 0;                     // VS 画面の 2P の名乗り
 let story = null;                         // 物語の話の途中 {stage, phase: 'talk'|'tut'|'match'|'result', tries, busy, go}
 let stut = null;                          // 物語の遊び方の課題 {kind, steps, idx, done, events, locked, retryAt, lastInputAt, dev}
+let fixedMatch = null;                    // 設定を書きかえずに決まった顔ぶれで遊ぶ試合（おまけの一戦） {chars, level, bonus}
 let cpuMatchesDone = 0;                   // 物語の外で最後まで終えた試合（広告の区切りの判定）
 const hand = createHand($('hand'));
 
@@ -174,6 +177,7 @@ function show(id) {
   if (id !== 'controls' && cancelRebind) cancelRebind();
   for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('on', el.id === id);
   screen = id || 'play';
+  if (!['vs', 'play', 'pause', 'result', 'options', 'controls'].includes(screen)) fixedMatch = null;
   document.body.dataset.screen = screen;
   document.body.classList.toggle('inmatch', !!match && !match.result && ['pause', 'options', 'controls'].includes(screen));
   // 曲: 試合以外はタイトル曲、試合中は対戦曲（ピンチで切り替え）、結果はジングルだけ
@@ -269,6 +273,8 @@ $('heroCards').addEventListener('click', e => {
   audio.sfx('sparkle');
   setTimeout(() => {
     $('world').classList.remove('flip');
+    // 回っている間にメニューなどへ移ったら、物語はかぶせて始めない
+    if (screen !== 'heroPick') return;
     // 両方を終えて本当の結末をまだ見ていない人は結末から、終えた道すじは 1 話から、ほかは続きから
     if (ROUTES.every(r => progress.routes[r].done) && endingFor(progress, route) === 'true') resumeEnding(route);
     else startStory(route, progress.routes[route].done ? STORY[route][0].id : undefined);
@@ -444,7 +450,7 @@ $('optBody').addEventListener('click', e => {
     const k = rs.dataset.reset;
     if (armed !== k) { armed = k; rs.classList.add('armed'); rs.textContent = t('opt.confirm'); clearTimeout(armedTimer); armedTimer = setTimeout(() => { armed = null; rerenderOptions(); }, 4000); return; }
     armed = null; clearTimeout(armedTimer);
-    if (k === 'story') { const keep = progress; progress = { ...loadStory({ getItem: () => null }), legacyYui: keep.legacyYui || unlocks(keep).has('yui') }; saveStory(store, progress); }
+    if (k === 'story') { progress = resetStory(progress); saveStory(store, progress); }
     else { for (const x of Object.keys(records)) delete records[x]; Object.assign(records, loadRecords({ getItem: () => null })); saveRecords(store, records); }
     ui.toast(t('opt.done'), 1200); rerenderOptions(); renderContinue();
     return;
@@ -474,7 +480,7 @@ function goMenu() {
 }
 $('btnContinue').onclick = e => { e.stopPropagation(); audio.ensure(); startStory(); };
 $('btnGo').onclick = () => { audio.ensure(); startFlow(); };
-$('btnAgain').onclick = async () => { if (tut || adWaiting) return; await adBreak('again'); rollOpponent(); startMatch(); };
+$('btnAgain').onclick = async () => { if (tut || adWaiting) return; await adBreak('again'); if (!fixedMatch) rollOpponent(); startMatch(); };
 $('btnSetup').onclick = async () => { if (adWaiting) return; await adBreak('setup'); openScreen('setup'); };
 $('btnMenu').onclick = async () => { if (adWaiting) return; await adBreak('menu'); quitToMenu(); };
 const climbRetry = () => { if (climb && !climb.done) runClimbFloor(); };
@@ -685,7 +691,6 @@ function runClimbFloor() {
   climb.cur = f;
   story = null; stut = null; tut = null;
   playChars = [me, f.opp];
-  settings.level = f.level;
   const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, cfg = f.cfg ? { ...CFG, ...f.cfg } : CFG;
   const kinds = [CHAR[me].faction, f.oppKind];
   match = createMatch({ cfg, kinds, seeds: [seed, seed + 7919], cpuAtk: [1, cpuAtkOf(f.oppKind, f.level)], rules: f.rules });
@@ -697,7 +702,8 @@ function runClimbFloor() {
   ui.setupVS(playChars, [t('climb.floor', { n: climb.floor }), t('climb.lives', { n: climb.lives })]);
   show('vs');
   clearTimeout(vsTimer);
-  vsTimer = setTimeout(() => { if (match === m0 && screen === 'vs') { beginPlay(playChars, 1.6, false); } }, settings.reduceMotion ? 900 : 2000);
+  climb.go = () => { clearTimeout(vsTimer); if (match !== m0 || screen !== 'vs') return false; beginPlay(playChars, 1.6, false); return true; };
+  vsTimer = setTimeout(climb.go, settings.reduceMotion ? 900 : 2000);
 }
 function finishClimb(r) {
   const won = r.winner === 0;
@@ -741,7 +747,7 @@ function dojoDone(st) {
   audio.win();
   ui.toast(`${t('dojo.clear')}　${'★'.repeat(n)}${'☆'.repeat(3 - n)}`, 1600);
   const keep = stut;
-  tutTimer = setTimeout(() => { if (stut !== keep) return; stut = null; match = null; $('tutLine').hidden = true; arena(null); openScreen('dojo'); }, 1800);
+  tutLater(() => { if (stut !== keep) return; stut = null; match = null; $('tutLine').hidden = true; arena(null); openScreen('dojo'); }, 1800);
 }
 
 // お手本を切り上げて、やってみる
@@ -792,19 +798,25 @@ function checkStoryTut(ev, humanInput) {
   // 時間がかかりすぎ: お手本が実際に動かして見せる（連鎖の最中・置いて落ち着くのを待つ間は始めない）
   if (stut.frames > TUT_HELP.sec * 60 && !stut.locked && !stut.popped && !stut.retryAt) startStoryStep({ auto: true });
 }
+// 遊び方・稽古の「次へ」は、試合の画面にいるときだけ進める（一時停止・設定・Playgama の一時停止の間は待つ。ほかの画面へ移ったらやめる）
+function tutLater(fn, ms) {
+  clearTimeout(tutTimer);
+  const go = () => { if (screen === 'play') fn(); else if (['pause', 'options', 'controls'].includes(screen)) tutTimer = setTimeout(go, 300); };
+  tutTimer = setTimeout(go, ms);
+}
 function storyStepDone(st) {
   stut.done = true;
   hand.stop();
   document.body.classList.remove('teach-raise');
   const keep = stut;
   // お手本が終わった: ひと呼吸おいて、やってみる
-  if (stut.watch) { tutTimer = setTimeout(() => { if (stut === keep && stut.watch) endWatch(); }, st.notes ? 1500 : 900); return; }
+  if (stut.watch) { tutLater(() => { if (stut === keep && stut.watch) endWatch(); }, st.notes ? 1500 : 900); return; }
   if (stut.dojo) { dojoDone(st); return; }
   pf.ev('tut', { stage: story.stage.id, step: st.id, s: 'done', auto: !!stut.demo, sec: Math.round(stut.frames / 60) });
   const f = $('okFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
   audio.move();
   // 大連鎖は、相手におじゃまが降り切るまで見せてから
-  tutTimer = setTimeout(() => {
+  tutLater(() => {
     if (stut !== keep) return;
     stut.idx++;
     if (stut.idx < stut.steps.length) { startStoryStep({ watch: wantsWatch(stut.steps[stut.idx]) }); return; }
@@ -856,7 +868,11 @@ function runStoryMatch() {
   audio.voice(0, st.hero, 'select');
   vsTimer = setTimeout(go, settings.reduceMotion ? 900 : 2300);
 }
-const vsGo = () => (story && story.go ? story.go() : startMatch());
+const vsGo = () => {
+  if (story && story.go) { story.go(); return; }
+  if (climb && !climb.done && climb.go && climb.go()) return;
+  startMatch();
+};
 
 function finishStage(r) {
   const st = story.stage;
@@ -963,10 +979,27 @@ async function startBonus() {
   await talk(BONUS.intro, 'intro', { hero: 'akari' });
   if (story !== me) return;
   story = null;
-  settings.mode = 'cpu'; settings.level = BONUS.level; settings.chars = ['akari', 'shizuku']; save();
-  playChars = ['akari', 'shizuku'];
+  settings.mode = 'cpu';
+  fixedMatch = { chars: ['akari', 'shizuku'], level: BONUS.level, bonus: true };
   pf.ev('bonus', {});
   startFlow();
+}
+
+// おまけの一戦に勝った: しるしを付けて、結びの会話を流してから地図へ
+async function bonusWon() {
+  audio.win(); charas.finish(match, performance.now() / 1000);
+  fixedMatch = null;
+  progress = markBonus(progress); saveStory(store, progress);
+  pf.ev('bonus', { s: 'win' });
+  const me = { stage: { ...BONUS, hero: 'akari', route: 'bonus', rules: {}, opp: 'shizuku' }, phase: 'talk', tries: 0, busy: true, go: null };
+  story = me;
+  await new Promise(res => setTimeout(res, 900));
+  if (story !== me) return;
+  match = null;
+  await talk(BONUS.outroWin, 'win', { hero: 'akari' });
+  if (story !== me) return;
+  story = null;
+  openScreen('menu');
 }
 
 // 試合の背景（盤の後ろ）。id が無ければ消す。会話・メニューの画面は自分の背景を持つ
@@ -1039,8 +1072,8 @@ function startFlow() {
   if (starting) return;
   if (settings.mode === 'practice') { startMatch(); return; }
   starting = true;
-  playChars = settings.chars.slice();
-  rollOpponent();
+  playChars = fixedMatch ? fixedMatch.chars.slice() : settings.chars.slice();
+  if (!fixedMatch) rollOpponent();
   const cpu = settings.mode === 'cpu';
   ui.setupVS(playChars, cpu ? [t('setup.you'), 'CPU'] : ['1P', '2P']);
   show('vs');
@@ -1071,10 +1104,11 @@ function startMatch(demo = false, seedFix = null) {
     ais = [null];
     labels = [t('setup.you')];
   } else {
-    const cpuAtk = [demo ? cpuAtkOf(kinds[0], settings.level) : 1, cpu ? cpuAtkOf(kinds[1], settings.level) : 1];
+    const lv = !demo && fixedMatch ? fixedMatch.level : settings.level;
+    const cpuAtk = [demo ? cpuAtkOf(kinds[0], lv) : 1, cpu ? cpuAtkOf(kinds[1], lv) : 1];
     match = createMatch({ cfg: CFG, kinds, seeds: [seed, seed + 7919], handicap: settings.handicap.slice(), cpuAtk });
     labels = demo ? ['CPU', 'CPU'] : cpu ? [t('setup.you'), 'CPU'] : ['1P', '2P'];
-    ais = [demo ? makeAI(kinds[0], settings.level, seed + 1) : null, cpu ? makeAI(kinds[1], settings.level, seed) : null];
+    ais = [demo ? makeAI(kinds[0], lv, seed + 1) : null, cpu ? makeAI(kinds[1], lv, seed) : null];
   }
   humans = demo ? [] : cpu ? [0] : [0, 1];
   beginPlay(practice ? [playChars[0], null] : playChars, practice ? 0.8 : 1.6, !cpu);
@@ -1144,8 +1178,7 @@ function nextTutStep() {
   if (tut.idx >= TUTORIALS[tut.kind].length) {
     ui.toast(t('tut.clear'), 1600);
     audio.win();
-    clearTimeout(tutTimer);
-    tutTimer = setTimeout(() => quitToMenu(), 1700);
+    tutLater(() => quitToMenu(), 1700);
     tut.done = true;
     return;
   }
@@ -1159,8 +1192,7 @@ function checkTutorial(ev) {
     tut.done = true;
     ui.toast(t('tut.done'));
     audio.move();
-    clearTimeout(tutTimer);
-    tutTimer = setTimeout(() => { if (tut) nextTutStep(); }, 1400);
+    tutLater(() => { if (tut) nextTutStep(); }, 1400);
   }
 }
 
@@ -1260,19 +1292,21 @@ function finish() {
   charas.finish(match, performance.now() / 1000);
   // 戦績
   const result = r.winner === -1 ? 'draw' : r.winner === 0 ? 'win' : 'lose';
-  const best = recordResult(records, { mode: settings.mode, level: settings.level, chars: playChars, result, maxChain: stats[0].maxChain, attack: match.players[0].sent });
+  const lv = fixedMatch ? fixedMatch.level : settings.level;
+  const best = recordResult(records, { mode: settings.mode, level: lv, chars: playChars, result, maxChain: stats[0].maxChain, attack: match.players[0].sent });
   saveRecords(store, records);
+  if (fixedMatch && fixedMatch.bonus && r.winner === 0) { bonusWon(); return; }
   const badges = [];
   if (best.newBestChain) badges.push(t('badge.chain', { n: stats[0].maxChain }));
   if (best.newBestAttack) badges.push(t('badge.attack', { n: Math.round(match.players[0].sent) }));
   // CPU戦: 勝ったら次の段へ、負けたらひとことのコツ
-  if (cpu && r.winner === 0) {
-    const next = LEVEL_NAMES[LEVEL_NAMES.indexOf(settings.level) + 1];
+  if (cpu && r.winner === 0 && !fixedMatch) {
+    const next = LEVEL_NAMES[LEVEL_NAMES.indexOf(lv) + 1];
     if (next) badges.push(t('badge.next', { level: levelName(next) }));
   } else if (cpu && r.winner === 1) {
     badges.push(tipOf(match.players[0].kind));
   }
-  if (cpu) dailyEvent({ type: r.winner === 0 ? 'win' : 'match', level: settings.level, maxChain: stats[0].maxChain, offsets: stats[0].offsets || 0 });
+  if (cpu) dailyEvent({ type: r.winner === 0 ? 'win' : 'match', level: lv, maxChain: stats[0].maxChain, offsets: stats[0].offsets || 0 });
   const statsHtml = statsHtmlOf(r);
   const w = r.winner === -1 ? null : r.winner;
   ui.renderResult({
