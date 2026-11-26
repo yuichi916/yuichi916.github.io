@@ -43,6 +43,15 @@
 ## 相棒マスコット
 canvas で描く（絵ファイルにしない）。ぷにまる＝コーラルのしずく形スライム、カクたん＝シアンの角丸ブロック。どちらも目と頬だけのシンプルな顔。
 
+## 題名の一枚絵・全身（2026-11-27 追加。依頼主「タイトルの登場人物が小さい・チープ」）
+- 道具とモデル: reForge（`C:\Users\yuich\Downloads\stable-diffusion-webui-reForge-main_2\...`）、**waiIllustriousSDXL_v170**、Euler a・28 段・CFG 5.5（今の立ち絵と同じ。base.png に埋まった設定で確かめた）
+- 全身・立ち姿で、片手を上へ伸ばす。**2 人は別々に作り、白い背景を抜いて重ねる**（1 枚に 2 人を描かせると、顔・髪・服の色が混ざる）
+- 832x1216 で作り、1.5 倍に描き直して細かくする（hires、描き直しの強さ 0.4）。題名では画面の高さの 6〜7 割の大きさで使う
+- りんは上下を返して上に置く（浅葱町は、あかね町の空の向こうに逆さで浮かぶ。りんにとっての下は空の側）。2 人の手が画面の真ん中で、届きそうで届かない
+- 先頭: `masterpiece, best quality, amazing quality, anime style, cute, 1girl, solo, teenage, full body, standing, looking up, (reaching up:1.2), (outstretched arm:1.1), wind, hair blowing, simple background, white background, soft shading, thick outline, bright colors` ＋ 外見タグ（上の表）
+- ネガティブ: 共通のもの ＋ `cropped, out of frame, cut off feet, feet out of frame`
+- 生成の正本は `_dev/tsunagu-naraberu/art/gen_kv.py`
+
 ## 選んだ基本の1枚（2026-10-10、確認用エージェントの判定）
 | ID | 候補 | 顔の矩形 |
 |---|---|---|

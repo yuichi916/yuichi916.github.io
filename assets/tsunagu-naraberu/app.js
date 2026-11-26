@@ -119,7 +119,6 @@ const charas = createCharas({
 });
 const renderer = createRenderer(canvas, { phys, charas });
 document.body.classList.toggle('mobile', mobile);
-if (mobile) $('titleNote').dataset.i18n = 'title.noteTouch';
 
 const kindName = k => t(`faction.${k}`);
 // 負けたときのひとこと（派ごとに 4 つ。辞書の tip.<派>.0〜3）

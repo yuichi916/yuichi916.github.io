@@ -248,12 +248,13 @@ def run_pg_text(browser, out):
             pg.evaluate("window.__tn.openScreen('title')")
             pg.wait_for_function('window.__tn.screen === "title"', timeout=3000)
             hit = pg.evaluate(TM_JS)
-            # 題名の画面は題と絵と物語の一行だけ（2026-11-26 あと十二段）。遊びの種類はサイトの説明文（meta）に残す
-            tag = pg.evaluate("(document.querySelector('#title .tttag') || {}).textContent || ''")
+            # 題名の画面は題と絵とボタンだけ（2026-11-27 依頼主「選択画面の文字が多い・チープ」。物語の一行はオープニングへ）。
+            # 遊びの種類はサイトの説明文（meta）に残す
+            tag = pg.evaluate("[...document.querySelectorAll('#title p')].map(p => p.textContent.trim()).filter(Boolean).join('|')")
             desc = pg.evaluate("(document.querySelector('meta[name=description]') || {}).content || ''")
             rep['notes'].append(f'{query}: tag={tag[:24]!r} desc={desc[:24]!r} hit={hit[:40]!r}')
-            if not tag.strip():
-                fail(f'{query}: the title lost its story line')
+            if tag.strip():
+                fail(f'{query}: the title has explanatory text again: {tag[:60]!r}')
             if not want_tm and hit:
                 fail(f'{query}: trademark name in the page: {hit!r}')
             if want_tm and 'ぷよぷよ風' not in desc:
