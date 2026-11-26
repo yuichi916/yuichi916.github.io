@@ -391,6 +391,86 @@ def run_focus_locked(browser):
     done('focus_locked', rep, ctx, errs)
 
 
+def mock_page(browser, query=''):
+    """偽の Playgama（本物と同じく、一時停止を理由ごとに持つ）で開く。保存はまっさら"""
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 720})
+    ctx.add_init_script(script="if (!sessionStorage.getItem('seeded')) { localStorage.clear(); sessionStorage.setItem('seeded', '1'); }")
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
+    pg.goto(f'{PAGE}?pgmock=1&pglang=ja{query}', timeout=90000)
+    pg.wait_for_function('window.__tn && window.__tn.screen && window.__tn.screen !== "loading"', timeout=90000)
+    pg.mouse.click(300, 25)
+    return ctx, pg, errs
+
+
+def board_moving(pg, ms=1500):
+    """盤の時間が進んでいるか（課題がやり直しになると数え直すので、0.1 秒ごとに見て一度でも増えたら進んでいる）"""
+    last = None
+    for _ in range(ms // 100):
+        s = st(pg)['stut']
+        if s and s['done']:
+            return True
+        f = s['frames'] if s else None
+        if last is not None and f is not None and f > last:
+            return True
+        last = f
+        pg.wait_for_timeout(100)
+    return False
+
+
+def to_raise_step(pg):
+    for _ in range(80):
+        s = st(pg)
+        if s['stut'] and s['stut']['step'] == 'raise' and scr(pg) == 'play':
+            return True
+        if scr(pg) == 'story':
+            pg.evaluate("document.querySelector('#story .stskip').click()")
+        pg.wait_for_timeout(300)
+    return False
+
+
+def run_focus_lost(browser):
+    """2026-11-27 依頼主「せり上げの練習で進まない」: 枠の外を押して焦点が外れた（広告を閉じたあとも同じ）まま練習に入っても、盤が止まらない"""
+    rep = {}
+    ctx, pg, errs = mock_page(browser)
+    pg.evaluate("() => { window.__tn.startStory('rin', 'r2'); }")
+    pg.wait_for_function('window.__tn.screen === "story"', timeout=15000)
+    pg.evaluate("window.dispatchEvent(new Event('blur'))")   # 本物の Bridge は、これだけで理由 visibility の一時停止を出す
+    if not to_raise_step(pg):
+        fail(rep, f'did not reach the raise step: {scr(pg)} {st(pg)["stut"]}')
+    elif scr(pg) != 'play' or not board_moving(pg):
+        fail(rep, f'the practice board is frozen after the focus left: screen={scr(pg)} stut={st(pg)["stut"]}')
+    done('focus_lost', rep, ctx, errs)
+
+
+def run_pause_enter(browser):
+    """場が会話の間に一時停止を出したまま練習に入ったら、黙って止めずに一時停止の画面を出す。解けて「つづける」で動く"""
+    rep = {}
+    ctx, pg, errs = mock_page(browser)
+    pg.evaluate("() => { window.__tn.startStory('rin', 'r2'); }")
+    pg.wait_for_function('window.__tn.screen === "story"', timeout=15000)
+    pg.evaluate("window.__pgEmit('pause_state_changed', true)")
+    for _ in range(80):
+        s = st(pg)
+        if s['stut'] and s['stut']['step'] == 'raise' and scr(pg) in ('play', 'pause'):
+            break
+        if scr(pg) == 'story':
+            pg.evaluate("document.querySelector('#story .stskip').click()")
+        pg.wait_for_timeout(300)
+    pg.wait_for_timeout(1200)
+    if scr(pg) != 'pause':
+        fail(rep, f'entered the practice while the platform paused, but no pause screen: {scr(pg)}')
+    pg.evaluate("window.__pgEmit('pause_state_changed', false)")
+    pg.wait_for_timeout(300)
+    if scr(pg) == 'pause':
+        pg.click('#btnResume')
+    pg.wait_for_timeout(300)
+    if scr(pg) != 'play' or not board_moving(pg):
+        fail(rep, f'the practice did not move after resuming: screen={scr(pg)} stut={st(pg)["stut"]}')
+    done('pause_enter', rep, ctx, errs)
+
+
 def run_tut_pause(browser):
     """遊び方の途中で一時停止したら、次の課題へ勝手に進んで一時停止の画面から出されない"""
     rep = {}
@@ -488,7 +568,8 @@ def run_pick_leave(browser):
 def main():
     runs = [('first', run_first), ('route_hinata', lambda b: run_route(b, 'hinata')), ('route_rin', lambda b: run_route(b, 'rin')), ('resume', run_resume),
             ('legacy', run_legacy), ('settings', run_settings), ('dojo', run_dojo), ('phone', run_phone), ('english', run_english), ('pick_leave', run_pick_leave),
-            ('climb_skip', run_climb_skip), ('late_more', run_late_more), ('focus_locked', run_focus_locked), ('tut_pause', run_tut_pause), ('bonus', run_bonus), ('log_keys', run_log_keys)]
+            ('climb_skip', run_climb_skip), ('late_more', run_late_more), ('focus_locked', run_focus_locked), ('tut_pause', run_tut_pause), ('bonus', run_bonus), ('log_keys', run_log_keys),
+            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter)]
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome', headless=True)
         for name, fn in runs:
