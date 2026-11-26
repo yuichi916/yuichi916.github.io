@@ -9,15 +9,35 @@ const PREFIX = 'pgmock:';
 const handlers = {};
 const on = (name, cb) => { (handlers[name] ||= []).push(cb); };
 const emit = (name, v) => { for (const cb of handlers[name] || []) cb(v); };
-globalThis.__pgEmit = (name, v) => {
-  if (name === EVENT_NAME.AUDIO_STATE_CHANGED) globalThis.bridge.platform.isAudioEnabled = !!v;
-  if (name === EVENT_NAME.PAUSE_STATE_CHANGED) globalThis.bridge.platform.isPaused = !!v;
-  emit(name, v);
-};
 const EVENT_NAME = {
   AUDIO_STATE_CHANGED: 'audio_state_changed',
   PAUSE_STATE_CHANGED: 'pause_state_changed',
   INTERSTITIAL_STATE_CHANGED: 'interstitial_state_changed',
+};
+// 本物の Bridge と同じく、一時停止と音は理由ごと（interstitial・platform・visibility …）に持ち、まとめた値が変わったときだけ知らせる。
+// 理由 visibility は window の blur（枠の外を押しただけ）で立ち、focus で消える（2026-11-27 本物の playgama-bridge.js で確かめた）
+function aggregator(onChange) {
+  const st = {};
+  const any = () => Object.values(st).some(Boolean);
+  return {
+    getState: (k) => !!st[k],
+    getAggregatedState: any,
+    setState(k, v) { const was = any(); st[k] = !!v; if (any() !== was) onChange(any()); },
+  };
+}
+// 起動前（?pgaudio=0 の初めの状態）は bridge がまだ無いので、値を書くのは bridge ができてから
+const pauseAgg = aggregator((v) => { if (globalThis.bridge) globalThis.bridge.platform.isPaused = v; emit(EVENT_NAME.PAUSE_STATE_CHANGED, v); });
+const audioAgg = aggregator((v) => { if (globalThis.bridge) globalThis.bridge.platform.isAudioEnabled = !v; emit(EVENT_NAME.AUDIO_STATE_CHANGED, !v); });
+if (q.get('pgaudio') === '0') audioAgg.setState('platform', true);
+const setVisibility = (hidden) => { pauseAgg.setState('visibility', hidden); audioAgg.setState('visibility', hidden); };
+addEventListener('blur', () => setVisibility(true));
+addEventListener('focus', () => setVisibility(false));
+document.addEventListener('visibilitychange', () => setVisibility(document.visibilityState === 'hidden'));
+// 検証用: 場の指示（理由 platform）として一時停止・音を変える。ほかの名前はそのまま知らせる
+globalThis.__pgEmit = (name, v) => {
+  if (name === EVENT_NAME.PAUSE_STATE_CHANGED) pauseAgg.setState('platform', !!v);
+  else if (name === EVENT_NAME.AUDIO_STATE_CHANGED) audioAgg.setState('platform', !v);
+  else emit(name, v);
 };
 
 const ad = {
@@ -37,18 +57,17 @@ const ad = {
       setTimeout(() => { ad.interstitialState = 'failed'; log.push({ type: 'ad_failed' }); emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'failed'); }, 300);
       return;
     }
+    // 本物の順: 広告の状態の知らせが先、一時停止・音の理由の書き換えがあと
     setTimeout(() => {
       ad.interstitialState = 'opened';
       emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'opened');
-      emit(EVENT_NAME.PAUSE_STATE_CHANGED, true);
-      emit(EVENT_NAME.AUDIO_STATE_CHANGED, false);
+      pauseAgg.setState('interstitial', true); audioAgg.setState('interstitial', true);
     }, 400);
     setTimeout(() => {
       ad.interstitialState = 'closed';
       log.push({ type: 'ad_closed', at: Math.round(performance.now()) });
       emit(EVENT_NAME.INTERSTITIAL_STATE_CHANGED, 'closed');
-      emit(EVENT_NAME.PAUSE_STATE_CHANGED, false);
-      emit(EVENT_NAME.AUDIO_STATE_CHANGED, true);
+      pauseAgg.setState('interstitial', false); audioAgg.setState('interstitial', false);
     }, closeMs);
   },
 };
@@ -62,6 +81,7 @@ globalThis.bridge = {
     isAudioEnabled: q.get('pgaudio') !== '0',
     isPaused: false,
     isExternalLinksAllowed: q.get('pglinks') === '1',
+    _platformBridge: { _pauseStateAggregator: pauseAgg, _audioStateAggregator: audioAgg },
     sendMessage(message, data) {
       log.push(message === 'game_ready' ? { type: 'game_ready', at: Math.round(performance.now()) } : { type: 'message', message, data });
       return Promise.resolve();

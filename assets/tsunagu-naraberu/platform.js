@@ -31,17 +31,35 @@ export function withTimeout(promise, ms, fallback) {
   });
 }
 
+// 2026-11-27 依頼主「せり上げの練習で進まない」: Bridge は枠の外を押して焦点が外れただけ（window の blur）でも、理由 visibility で一時停止を出す。
+// 広告を閉じる操作は枠の外なので、閉じたあとも止まったままで、知らせも来ない。盤やボタンを押しても焦点は枠へ戻らず、練習の盤が黙って止まっていた。
+// 理由ごとに読み、広告・場の指示・評価の窓には従い、visibility はページが本当に隠れているときだけ従う（一筆花火 2 で本番に出した読み方）。
+// 音を消す知らせも同じ作り（広告のあと、焦点が戻るまで無音になる）。which: '_pauseStateAggregator' か '_audioStateAggregator'。said: 理由を読めない版の Bridge の値
+const HOLD_REASONS = ['interstitial', 'rewarded', 'platform', 'rate'];
+function bridgeHeld(bridge, which, said) {
+  try {
+    const a = bridge?.platform?._platformBridge?.[which];
+    if (!a || typeof a.getState !== 'function') return !!said;
+    return HOLD_REASONS.some(k => !!a.getState(k)) || (!!a.getState('visibility') && globalThis.document?.visibilityState === 'hidden');
+  } catch { return !!said; }
+}
+const bridgePaused = (bridge, said) => bridgeHeld(bridge, '_pauseStateAggregator', said);
+
 export async function createPlatform({ bridge = globalThis.bridge ?? null, local = safeLocal(), now = () => performance.now(), bootTimeoutMs = 4000 } = {}) {
   const audio = listeners(), pause = listeners();
   const stamp = data => ({ ...data, build: BUILD, t: Math.round(now() / 1000) });
   // 一時停止は「場（広告など）」と「タブを隠した」の 2 つの元を別に持ち、どちらかが止めている間は止まっている
-  const held = { bridge: bridge?.platform?.isPaused === true, hidden: false };
-  const isPaused = () => held.bridge || held.hidden;
-  const setPause = (src, v) => {
-    const was = isPaused();
-    held[src] = !!v;
-    if (isPaused() !== was) pause.fire(isPaused());
+  const held = { bridge: bridgePaused(bridge, bridge?.platform?.isPaused === true), hidden: false };
+  // まとめた値が変わらないと Bridge は知らせない（焦点が外にある間に広告・場の指示が来ても黙っている）。
+  // ゲームは毎コマここを読むので、そのたびに理由を読み直し、変わっていたら知らせる
+  let told = held.bridge;
+  const isPaused = () => {
+    if (bridge) held.bridge = bridgePaused(bridge, held.bridge);
+    const p = held.bridge || held.hidden;
+    if (p !== told) { told = p; pause.fire(p); }
+    return p;
   };
+  const setPause = (src, v) => { held[src] = !!v; isPaused(); };
   watchVisibility(h => setPause('hidden', h));
 
   if (!bridge) {
@@ -117,11 +135,24 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
   };
 
   const E = bridge.EVENT_NAME || {};
-  let audioOn = bridge.platform?.isAudioEnabled !== false;
+  // 音も一時停止と同じく理由ごとに読む。saidOn: 理由を読めない版の Bridge が知らせた値
+  let saidOn = bridge.platform?.isAudioEnabled !== false;
+  let audioOn = !bridgeHeld(bridge, '_audioStateAggregator', !saidOn);
+  const syncAudio = () => {
+    const on = !bridgeHeld(bridge, '_audioStateAggregator', !saidOn);
+    if (on !== audioOn) { audioOn = on; audio.fire(on); }
+    return on;
+  };
+  // 広告の状態・タブの見え方が変わったら、一時停止と音の両方を読み直す
+  const resync = () => { setPause('bridge', bridgePaused(bridge, held.bridge)); syncAudio(); };
   try {
-    bridge.platform.on?.(E.AUDIO_STATE_CHANGED, on => { audioOn = !!on; audio.fire(audioOn); });
-    bridge.platform.on?.(E.PAUSE_STATE_CHANGED, p => setPause('bridge', p));
+    bridge.platform.on?.(E.AUDIO_STATE_CHANGED, on => { saidOn = !!on; syncAudio(); });
+    bridge.platform.on?.(E.PAUSE_STATE_CHANGED, p => setPause('bridge', bridgePaused(bridge, p)));
+    // 広告が閉じても、焦点が外にあるあいだは まとめた一時停止が変わらず知らせが来ない → 広告の状態が変わるたびに読み直す。
+    // Bridge は広告の知らせを先に出し、理由はそのあとで書き換えるので、読み直しは書き換えのあと（次の小さな刻み）
+    bridge.advertisement?.on?.(E.INTERSTITIAL_STATE_CHANGED, () => queueMicrotask(resync));
   } catch { /* 知らせが無い版でも遊べる */ }
+  watchVisibility(resync);
 
   let readySent = false;
   return {
@@ -133,10 +164,11 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
       readySent = true;
       try { bridge.platform.sendMessage('game_ready')?.catch?.(() => {}); } catch { /* */ }
     },
-    audioEnabled: () => audioOn,
+    audioEnabled: syncAudio,
     onAudio: audio.add,
     onPause: pause.add,
-    paused: isPaused,
+    // 試合の間は毎コマ読まれる: 知らせの来ない変わり目（焦点が外にある間の場の指示）も、ここで音ごと拾う
+    paused: () => { syncAudio(); return isPaused(); },
     onLateLoad: late.add,   // 起動時に遅れていた保存が届いたとき（進み・設定を読み直す）
     // 区切りの広告。広告が閉じる（失敗する）まで待つ Promise を返す。Bridge が出さなかった（間隔が足りない・対応していない）ときはすぐ終わる。
     // 次の場面（試合など）は、これを待ってから始める（広告の裏で試合が進まないように）

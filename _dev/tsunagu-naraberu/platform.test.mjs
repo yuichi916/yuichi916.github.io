@@ -133,6 +133,64 @@ test('platform: 場の一時停止の状態を持つ（広告・タブ）', asyn
   b.emit('pause_state_changed', false); assert.equal(pf.paused(), false);
 });
 
+// 本物の Bridge は一時停止の理由を別々に持ち、まとめた値が変わったときだけ知らせる。理由 visibility は window の blur（枠の外を押しただけ）でも立つ
+function withReasons(b) {
+  const st = {};
+  const agg = { getState: (k) => !!st[k], getAggregatedState: () => Object.values(st).some(Boolean) };
+  b.platform._platformBridge = { _pauseStateAggregator: agg };
+  return (k, v) => {
+    const was = agg.getAggregatedState();
+    st[k] = v;
+    if (agg.getAggregatedState() !== was) b.emit('pause_state_changed', agg.getAggregatedState());
+  };
+}
+test('platform: 焦点が外れただけ（理由 visibility）では止めない。広告・場の指示では止める', async () => {
+  const b = fakeBridge({}); const set = withReasons(b);
+  const pf = await createPlatform({ bridge: b });
+  const seen = []; pf.onPause((p) => seen.push(p));
+  set('visibility', true);
+  assert.equal(pf.paused(), false, '枠の外を押しただけでは止めない（ページは見えている）');
+  // 本物の順: 広告の状態の知らせが先、理由の書き換えがあと（まとめた値は true のままなので PAUSE の知らせは来ない）
+  b.advertisement.interstitialState = 'opened'; b.emit('interstitial_state_changed', 'opened'); set('interstitial', true);
+  await tick(0);
+  assert.equal(pf.paused(), true, '広告の間は止める');
+  // 広告を閉じる操作は枠の外なので visibility は立ったまま＝まとめた値は true のまま、PAUSE の知らせは来ない
+  b.advertisement.interstitialState = 'closed'; b.emit('interstitial_state_changed', 'closed'); set('interstitial', false);
+  await tick(0);
+  assert.equal(pf.paused(), false, '広告が閉じたら、焦点が外にあっても動かす');
+  assert.deepEqual(seen, [true, false]);
+  set('platform', true);
+  assert.equal(pf.paused(), true, '場の一時停止の指示では止める');
+});
+test('platform: 焦点が外れただけでは音を消さない。広告の間・場の指示では消す', async () => {
+  const b = fakeBridge({});
+  const st = {};
+  const agg = { getState: (k) => !!st[k], getAggregatedState: () => Object.values(st).some(Boolean) };
+  b.platform._platformBridge = { _audioStateAggregator: agg };
+  const set = (k, v) => { const was = agg.getAggregatedState(); st[k] = v; if (agg.getAggregatedState() !== was) b.emit('audio_state_changed', !agg.getAggregatedState()); };
+  const pf = await createPlatform({ bridge: b });
+  set('visibility', true);
+  assert.equal(pf.audioEnabled(), true, '枠の外を押しただけでは音を消さない');
+  b.advertisement.interstitialState = 'opened'; b.emit('interstitial_state_changed', 'opened'); set('interstitial', true);
+  await tick(0);
+  assert.equal(pf.audioEnabled(), false, '広告の間は消す');
+  b.advertisement.interstitialState = 'closed'; b.emit('interstitial_state_changed', 'closed'); set('interstitial', false);
+  await tick(0);
+  assert.equal(pf.audioEnabled(), true, '広告が閉じたら、焦点が外にあっても音を戻す');
+  set('platform', true);
+  assert.equal(pf.audioEnabled(), false, '場が音を止めたら消す');
+});
+test('platform: 理由 visibility でも、ページが本当に隠れているときは止める', async () => {
+  const prev = globalThis.document;
+  globalThis.document = { visibilityState: 'hidden', addEventListener() {} };
+  try {
+    const b = fakeBridge({}); const set = withReasons(b);
+    const pf = await createPlatform({ bridge: b });
+    set('visibility', true);
+    assert.equal(pf.paused(), true);
+  } finally { globalThis.document = prev; }
+});
+
 test('platform: 物語の保存（v2 と読み替え前の v1）を起動時に読む', () => {
   assert.ok(STORE_KEYS.includes('tn-story-v2'));
   assert.ok(STORE_KEYS.includes('tn-story-v1'));

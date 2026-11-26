@@ -1589,7 +1589,9 @@ let lastDraw = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000;
-  // 場が止めている間（広告・タブを隠した）は試合を進めない（広告の裏で始まった試合も）
+  // 場が止めている間（広告・タブを隠した）は試合を進めない（広告の裏で始まった試合も）。
+  // 止まったのが会話・VS の間で、そのまま試合・遊び方に入ったときは、黙って盤を止めずに一時停止の画面を出す（2026-11-27）
+  if (screen === 'play' && match && !match.result && pf.paused()) pause();
   if (screen === 'play' && match && !match.result && !pf.paused()) {
     let dt = Math.min(0.1, (now - last) / 1000);
     last = now;
