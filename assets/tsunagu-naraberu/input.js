@@ -222,6 +222,7 @@ export function createRaiseHold() {
     down(src) { if (!on.has(src)) presses++; on.add(src); },
     up(src) { on.delete(src); },
     clear() { on.clear(); presses = 0; },
+    drop() { presses = 0; },   // 盤を止めている間: 押した回数だけ捨てる（押しっぱなしは残す。押したまま動きだしたら上がる）
     get held() { return on.size > 0; },
     takePresses() { const n = presses; presses = 0; return n; },   // 前に聞いてから新しく押した回数
   };

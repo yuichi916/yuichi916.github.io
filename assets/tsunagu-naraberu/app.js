@@ -1613,7 +1613,7 @@ function simulate(n, t) {
 // 盤を止めている間の操作を捨てる（解けた瞬間にまとめて効かないように）。コントローラーの Start の一時停止だけは効く
 function holdInputs() {
   mouse.cancel(); if (gesture) gesture.cancel();
-  drag = null; borderPress = null; raiseHold.clear(); raiseTap.forEach(r => r.clear());
+  drag = null; borderPress = null; raiseHold.drop(); raiseTap.forEach(r => r.clear());
   if (input.pollPads(() => (navigator.getGamepads ? navigator.getGamepads() : [])).pause) pause();
   input.endFrame();
 }
@@ -1718,7 +1718,7 @@ window.__tn = {
   // 検証用: 描画ループが止まる環境でも n 刻み進めて描く
   // reserve: 盤の上に空ける高さ（紹介動画の字幕の置き場所）
   advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, scale: quality.scale(devicePixelRatio), topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
-  get lastDevice() { return lastDevice; }, mouse, get raiseHeld() { return raiseHold.held; },
+  get lastDevice() { return lastDevice; }, mouse, get raiseHeld() { return raiseHold.held; }, get mouseState() { return { humans: humans.slice(), mobile, ais: ais.map(Boolean), naraberu: !!naraberuMouseOn(), btns: mouseBtns }; },
   // 検証用: 物語の進みと、いまの話・場面・課題
   get story() {
     return {

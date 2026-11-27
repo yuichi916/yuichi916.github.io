@@ -351,3 +351,15 @@ test('マウスのせり上げ（右ボタン・盤の下のボタン）: 押し
   h.down('mouse'); assert.equal(h.takePresses(), 0, '押したままの同じ押しは数えない');
   h.down('button'); h.clear(); assert.equal(h.takePresses(), 0); assert.equal(h.held, false);
 });
+
+// 2026-11-28 依頼主「右クリック押しっぱなしでせりあがらない」: よーい・本気の 2 秒・お手本の入れ替わりで盤を止める間に入力を捨てると、
+// 押しっぱなしまで消えて、押したまま試合が動いても上がらなかった。止める間は「新しく押した回数」だけ捨て、押している事実は残す
+test('せり上げ: 盤を止める間の drop() は、押した回数だけ捨てて、押しっぱなしは残す', () => {
+  const h = createRaiseHold();
+  h.down('mouse');
+  h.drop();
+  assert.equal(h.held, true, '押したまま');
+  assert.equal(h.takePresses(), 0, '止まっている間の押しは、動きだしてから効かない');
+  h.up('mouse');
+  assert.equal(h.held, false);
+});

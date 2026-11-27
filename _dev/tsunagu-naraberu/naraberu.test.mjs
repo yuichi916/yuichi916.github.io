@@ -496,17 +496,21 @@ test('手動せり上げは 1 段 0.2 秒（12 刻み）', () => {
   assert.equal(CFG.naraberuManualRiseFrames, 12);
 });
 
-test('押しっぱなしのせり上げは、上の 2 段だけ空いた所で止まる。押し直すと 1 段だけ上がる', () => {
+// 2026-11-28 依頼主「右クリック押しっぱなしでせりあがらない」: 上の 2 段の手前で止めていたのを、遅くするだけにした（押している間は上がり続ける）
+test('押しっぱなしのせり上げは、上の 2 段の手前から遅くなる（1 段 0.5 秒）が、止まらない', () => {
   const b = board(RISE4);
-  raiseRun(b, 60 * 8, () => true);
-  assert.equal(heightOf(b), 10, '8 秒押し続けても 10 段で止まる');
-  assert.equal(b.isDead(), false);
-  raiseRun(b, 1, () => false);
-  raiseRun(b, 120, () => true);
-  assert.equal(heightOf(b), 11, '押し直すと 1 段だけ');
-  raiseRun(b, 1, () => false);
-  raiseRun(b, 120, () => true);
-  assert.equal(heightOf(b), 12, 'もう一度押し直すと、もう 1 段');
+  let at10 = -1, at11 = -1, at12 = -1;
+  for (let k = 0; k < 60 * 6 && at12 < 0; k++) {
+    raiseRun(b, 1, () => true);
+    const h = heightOf(b);
+    if (h >= 10 && at10 < 0) at10 = k;
+    if (h >= 11 && at11 < 0) at11 = k;
+    if (h >= 12 && at12 < 0) at12 = k;
+  }
+  assert.ok(at12 > 0, '押し続けると天井まで上がる');
+  assert.ok(at11 - at10 >= CFG.naraberuGuardRiseFrames - 1, `上の 2 段は遅い（${at11 - at10} 刻み）`);
+  assert.ok(at12 - at11 >= CFG.naraberuGuardRiseFrames - 1, `最後の 1 段も遅い（${at12 - at11} 刻み）`);
+  assert.equal(CFG.naraberuGuardRiseFrames, 30);
 });
 
 test('低い盤では、押しっぱなしで続けて上がる（押し直しはいらない）', () => {
