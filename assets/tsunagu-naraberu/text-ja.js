@@ -189,6 +189,12 @@ export default {
   'stat.time': '試合時間 {m}分{s}秒',
   'count.ready': 'よーい',
   'count.go': 'スタート！',
+  'rule.coop': '共闘',
+  'rule.shield': '盾',
+  'rule.low': '空が低い',
+  'rule.fill': '積もった色',
+  'rule.flip': 'さかさの空',
+  'rule.slow': 'ゆっくり',
 
   // 盤のまわり（render.js・chara.js）
   'render.cells': '{n}マス',

@@ -6,6 +6,7 @@ import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
 import { createRenderer } from './render.js';
 import { createJuice } from './juice.js';
+import { ruleCards, introSec } from './rules_intro.js';
 import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, createRaiseTap, startNaraberuPointer, mouseButtonsChange, borderPressResult, nearestBorder } from './input.js';
 import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
@@ -1162,7 +1163,10 @@ function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
   applyInputSettings();
   input.setMode(twoP);
   stats = [{ maxChain: 0 }, { maxChain: 0 }];
-  countdown = cd; countdownMax = cd || 1.6; lampsLit = 0;
+  // 物語の仕掛けのある試合は、開始の合図の前に札と実演（28c-1）
+  const ist = cd > 0 && story && story.phase === 'match' ? story.stage : null;
+  introCards = ist ? ruleCards(ist.rules) : []; introDur = ist ? introSec(ist.rules) : 0; introSaid = -1;
+  countdown = cd + introDur; countdownMax = countdown || 1.6; lampsLit = 0;
   drag = null; gesture = null; mouse.cancel(); raiseHold.clear(); raiseTap.forEach(r => r.clear());
   honkiCount = 0; honkiLeft = 0; $('honkiBox').hidden = true;
   input.reset();
@@ -1678,7 +1682,9 @@ function frame(now) {
   quality.frame(now - lastDraw, playing); lastDraw = now;
   if (input.padActive && lastDevice !== 'pad') setDevice('pad');
   const aimCol = lastDevice === 'mouse' && mouseOn() ? mouse.aimCol : null;
-  renderer.draw(match, labels, t, { mobile, scale: drawScale(), paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, noGhost: settings.ghost === false, gapLight: settings.gapLight !== false, flip: flipNow(t), shadeAlpha: $('arena').classList.contains('on') ? 0.84 : 0.72, bossImage: match && match.coop ? ex => charImage('nanashiT', ex) : null, aimCol, bottomReserve: !mobile && screen === 'play' && humans.length === 1 ? 46 : 0 });   // 盤の下の操作の絵の場所は、出ていなくても空けておく（出たときに盤が動かないように）
+  const intro = screen === 'play' ? introState() : null;
+  const introFlip = intro && !intro.done && intro.cards[intro.idx] && intro.cards[intro.idx].key === 'flip' ? Math.cos(Math.min(1, intro.k * 1.6) * Math.PI) : null;
+  renderer.draw(match, labels, t, { mobile, scale: drawScale(), paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, noGhost: settings.ghost === false, gapLight: settings.gapLight !== false, flip: introFlip ?? flipNow(t), intro, shadeAlpha: $('arena').classList.contains('on') ? 0.84 : 0.72, bossImage: match && match.coop ? ex => charImage('nanashiT', ex) : null, aimCol, bottomReserve: !mobile && screen === 'play' && humans.length === 1 ? 46 : 0 });   // 盤の下の操作の絵の場所は、出ていなくても空けておく（出たときに盤が動かないように）
   placeCtlBar();
   if (screen === 'play' && countdown > 0) drawCountdown();
 }
@@ -1731,15 +1737,57 @@ function drawScale() {
 }
 
 // 開始の合図（2026-11-28 28b-10）: 文字はやめ、両方の盤の真ん中でランプ 3 つが音階で灯り、最後に枠が光って始まる
-let countdownMax = 1.6, lampsLit = 0;
+let countdownMax = 1.6, lampsLit = 0, introCards = [], introDur = 0, introSaid = -1;
+// 仕掛けの実演の進み（0〜1）と札。実演が無い・終わったら null
+function introState() {
+  if (!introDur || countdown <= 0) return null;
+  const e = countdownMax - countdown;
+  if (e >= introDur + (countdownMax - introDur)) return null;
+  const idx = e < 1.4 ? 0 : 1, k = idx === 0 ? Math.min(1, e / 1.4) : Math.min(1, (e - 1.4) / 0.8);
+  return { cards: introCards, idx: Math.min(idx, introCards.length - 1), k: e < introDur ? k : 1, done: e >= introDur, e };
+}
+// 札（盤と盤の間・絵と一語）。開始の合図の間も出しておき、始まりで消える
+function drawRuleCard(ctx, L, st, fade) {
+  const c = st.cards[st.idx];
+  if (!c) return;
+  const B = L.boards[0], s = B.s, cx = L.boards.length > 1 ? (B.X + s * 6 + L.boards[1].X) / 2 : B.X + s * 3;
+  const w = Math.min(s * 4.6, 260), h = s * 2.1, x = cx - w / 2, y = B.Y + s * 1.2;
+  const pop = st.done ? 1 : Math.min(1, st.k * 5);
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.translate(cx, y + h / 2); ctx.scale(0.8 + 0.2 * pop, 0.8 + 0.2 * pop); ctx.translate(-cx, -(y + h / 2));
+  ctx.fillStyle = 'rgba(14,12,34,.92)'; ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 3;
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, 12); else ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
+  drawRuleIcon(ctx, c.key, x + h * 0.55, y + h / 2, h * 0.34);
+  ctx.fillStyle = '#fff6d8'; ctx.font = `900 ${Math.round(Math.min(26, h * 0.36))}px "M PLUS Rounded 1c",sans-serif`;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(t(c.label), x + h * 1.05, y + h / 2 + 1, w - h * 1.2);
+  ctx.restore();
+}
+// 札の絵（canvas で描く小さな印）
+function drawRuleIcon(ctx, key, cx, cy, r) {
+  ctx.save(); ctx.strokeStyle = '#ffd84a'; ctx.fillStyle = '#ffd84a'; ctx.lineWidth = Math.max(2, r * 0.18); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (key === 'shield') { ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r * 0.85, cy - r * 0.6); ctx.lineTo(cx + r * 0.7, cy + r * 0.3); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r * 0.7, cy + r * 0.3); ctx.lineTo(cx - r * 0.85, cy - r * 0.6); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - r * 0.2, cy - r * 0.5); ctx.lineTo(cx + r * 0.1, cy); ctx.lineTo(cx - r * 0.15, cy + r * 0.45); ctx.stroke(); }
+  else if (key === 'low') { ctx.moveTo(cx - r, cy - r * 0.8); ctx.lineTo(cx + r, cy - r * 0.8); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.5); ctx.lineTo(cx, cy + r * 0.6); ctx.moveTo(cx - r * 0.45, cy + r * 0.15); ctx.lineTo(cx, cy + r * 0.6); ctx.lineTo(cx + r * 0.45, cy + r * 0.15); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - r, cy + r); ctx.lineTo(cx + r, cy + r); ctx.stroke(); }
+  else if (key === 'fill') { for (let i = 0; i < 3; i++) ctx.fillRect(cx - r, cy + r * (0.55 - i * 0.6), r * 2, r * 0.42); }
+  else if (key === 'flip') { ctx.arc(cx, cy, r * 0.8, Math.PI * 0.15, Math.PI * 0.95); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, r * 0.8, Math.PI * 1.15, Math.PI * 1.95); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - r * 0.95, cy + r * 0.05); ctx.lineTo(cx - r * 0.7, cy + r * 0.45); ctx.lineTo(cx - r * 0.45, cy + r * 0.05); ctx.moveTo(cx + r * 0.95, cy - r * 0.05); ctx.lineTo(cx + r * 0.7, cy - r * 0.45); ctx.lineTo(cx + r * 0.45, cy - r * 0.05); ctx.stroke(); }
+  else if (key === 'slow') { ctx.arc(cx, cy, r * 0.9, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - r * 0.6); ctx.moveTo(cx, cy); ctx.lineTo(cx + r * 0.4, cy + r * 0.2); ctx.stroke(); }
+  else if (key === 'coop') { ctx.arc(cx - r * 0.45, cy - r * 0.3, r * 0.35, 0, Math.PI * 2); ctx.moveTo(cx + r * 0.8, cy - r * 0.3); ctx.arc(cx + r * 0.45, cy - r * 0.3, r * 0.35, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - r, cy + r * 0.9); ctx.quadraticCurveTo(cx - r * 0.45, cy + r * 0.1, cx, cy + r * 0.55); ctx.quadraticCurveTo(cx + r * 0.45, cy + r * 0.1, cx + r, cy + r * 0.9); ctx.stroke(); }
+  ctx.restore();
+}
 function drawCountdown() {
   const L = renderer.layout;
   if (!L || !match) return;
-  const e = countdownMax - countdown, k = countdownMax / 1.6;
+  const st = introState();
+  if (st && !st.done && st.idx !== introSaid) { introSaid = st.idx; audio.rule && audio.rule(st.cards[st.idx].key); }
+  const e = countdownMax - countdown - introDur, k = (countdownMax - introDur) / 1.6;
   const lit = e >= 0.95 * k ? 3 : e >= 0.55 * k ? 2 : e >= 0.15 * k ? 1 : 0, go = e >= 1.35 * k;
   if (lit > lampsLit && lampsLit < 3) { lampsLit = lit; audio.count && audio.count(lit - 1); }
   if (go && lampsLit === 3) { lampsLit = 4; audio.count && audio.count(3); }
   const ctx = canvas.getContext('2d');
+  if (st) drawRuleCard(ctx, L, st, go ? Math.max(0, 1 - (e - 1.35 * k) / (0.25 * k)) : 1);
+  if (e < 0) return;   // 仕掛けの実演の間は、ランプを出さない
   ctx.save();
   match.players.forEach((pl, p) => {
     const B = L.boards[p];

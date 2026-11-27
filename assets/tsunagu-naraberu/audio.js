@@ -167,6 +167,14 @@ export function createAudio({ store = null } = {}) {
     if (k < 3) play('se_glint', seBus, { vol: 0.9, rate: semis([0, 4, 7][k]), gap: 0 });
     else { play('se_chain', seBus, { vol: 0.9, rate: semis(12), gap: 0 }); play('se_sparkle', seBus, { vol: 0.8, gap: 0, when: 0.03 }); }
   }
+  // 仕掛けの実演の音（札が出たとき）
+  function rule(key) {
+    play('se_glint', seBus, { vol: 0.8, rate: semis(7), gap: 0 });
+    if (key === 'low' || key === 'fill') play('se_garbage', seBus, { vol: 0.8, when: 0.35, gap: 0 });
+    else if (key === 'shield') play('se_clash', seBus, { vol: 0.9, when: 0.8, gap: 0 });
+    else if (key === 'coop') for (let k = 0; k < 3; k++) play('se_glint', seBus, { vol: 0.9, rate: 0.5, when: 0.2 + k * 0.35, gap: 0 });
+    else if (key === 'flip' || key === 'slow') play('se_sparkle', seBus, { vol: 0.7, when: 0.3, gap: 0 });
+  }
   // 決着: 重い 1 音と、BGM をこもらせる（0.7 秒。そのあと結果の曲）
   function ko() {
     play('se_break', seBus, { vol: 1, rate: 0.62, gap: 0.2 });
@@ -218,6 +226,7 @@ export function createAudio({ store = null } = {}) {
     onCues,
     ko,
     count,
+    rule,
     voice,
     stopVoices,
     loadVoices,

@@ -189,6 +189,12 @@ export default {
   'stat.time': 'Match time: {m}m {s}s',
   'count.ready': 'Ready',
   'count.go': 'Go!',
+  'rule.coop': 'Team up',
+  'rule.shield': 'Shield',
+  'rule.low': 'Low sky',
+  'rule.fill': 'Piled up',
+  'rule.flip': 'Upside down',
+  'rule.slow': 'Slow chains',
 
   // around the boards (render.js, chara.js)
   'render.cells': '×{n}',

@@ -927,7 +927,10 @@ export function createRenderer(canvas, { phys = null, charas = null, juice = nul
       // 空の向こうの盤はさかさに見える（flip: 1 がふつう、-1 がさかさ。雲が割れるときに回る）
       const fl = p === 1 && opts.flip != null ? opts.flip : 1;
       if (fl !== 1) { ctx.translate(0, Y + s * 6); ctx.scale(1, Math.abs(fl) < 0.02 ? 0.02 : fl); ctx.translate(0, -(Y + s * 6)); }
-      if (low) drawLowSky(ctx, X, Y, s, low, now);
+      const ik = opts.intro && !opts.intro.done ? opts.intro : null, ikey = ik && ik.cards[ik.idx] ? ik.cards[ik.idx].key : null;
+      const ie = ik ? 1 - (1 - Math.min(1, ik.k * 1.5)) ** 3 : 1;
+      if (low) { if (ikey === 'low') { ctx.save(); ctx.translate(0, -(1 - ie) * (low + 1) * s); drawLowSky(ctx, X, Y, s, low, now); ctx.restore(); } else drawLowSky(ctx, X, Y, s, low, now); }
+      if (ikey === 'fill') ctx.translate(0, (1 - ie) * s * 5);
       const bsh = phys ? phys.shake(p) : 0;
       if (bsh && !CALM) ctx.translate(Math.sin(now * 90) * bsh * 0.4, Math.cos(now * 70) * bsh * 0.3);
       scoreOf(p, match);
@@ -962,7 +965,27 @@ export function createRenderer(canvas, { phys = null, charas = null, juice = nul
       if (opts.gapLight && opts.ghost && opts.ghost.includes(p) && !pl.board.isDead()) { const g = gapLeft(pl, match.cfg); if (g !== null) drawGapLight(ctx, X, Y, s, g, now); }
       if (jfin) drawFinisherFrame(ctx, X, Y, s, jfin, f.accent, CALM);
       if (koWin) { ctx.save(); ctx.strokeStyle = f.accent; ctx.lineWidth = Math.max(4, s * 0.18); if (!CALM) { ctx.shadowColor = f.accent; ctx.shadowBlur = s * (0.6 + 0.4 * Math.sin(now * 9)); } roundRect(ctx, X - 8, Y - 8, s * 6 + 16, s * 12 + 16, 14); ctx.stroke(); ctx.restore(); }
-      if (match.shield && match.shield.p === p) drawShield(ctx, match.shield, X, Y, s, small, now, shieldHitT);
+      if (match.shield && match.shield.p === p) {
+        const sk = opts.intro && !opts.intro.done && opts.intro.cards[opts.intro.idx] && opts.intro.cards[opts.intro.idx].key === 'shield' ? opts.intro.k : null;
+        if (sk !== null) {
+          ctx.save(); ctx.globalAlpha = Math.min(1, sk * 4); drawShield(ctx, match.shield, X, Y, s, small, now, sk > 0.55 && sk < 0.7 ? now : shieldHitT); ctx.restore();
+          if (!CALM && sk > 0.25 && sk < 0.85) {
+            const O = layout.boards[1 - p] || layout.boards[p], u = (sk - 0.25) / 0.6, bx = O.X + O.s * 3, by = O.Y - O.s * 0.8, tx = X + s * 3, ty = Y - s * 0.4;
+            const k2 = u < 0.5 ? u * 2 : 2 - u * 2, x = bx + (tx - bx) * k2, y = by + (ty - by) * k2 - Math.sin(k2 * Math.PI) * s * 1.5;
+            const g = ctx.createRadialGradient(x, y, 0, x, y, s * 0.6); g.addColorStop(0, 'rgba(255,245,200,1)'); g.addColorStop(1, 'rgba(255,150,60,0)');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, s * 0.6, 0, Math.PI * 2); ctx.fill();
+          }
+        } else drawShield(ctx, match.shield, X, Y, s, small, now, shieldHitT);
+      }
+      // ゆっくり: 自分の盤に時計の輪が広がる／共闘: 盤のまわりに鐘の光
+      if (opts.intro && !opts.intro.done && !CALM && opts.ghost && opts.ghost.includes(p)) {
+        const c = opts.intro.cards[opts.intro.idx], u = opts.intro.k;
+        if (c && (c.key === 'slow' || c.key === 'coop')) {
+          ctx.save(); ctx.strokeStyle = c.key === 'slow' ? '#bfe9ff' : '#ffd84a'; ctx.lineWidth = Math.max(2, s * 0.1);
+          for (let i = 0; i < 3; i++) { const v = (u * 1.5 - i * 0.25); if (v <= 0 || v >= 1) continue; ctx.globalAlpha = 1 - v; ctx.beginPath(); ctx.arc(X + s * 3, Y + s * 6, s * (0.5 + v * 5), 0, Math.PI * 2); ctx.stroke(); }
+          ctx.restore();
+        }
+      }
       if (match.coop && match.boss.bell) { ctx.save(); ctx.strokeStyle = `rgba(255,220,120,${CALM ? 0.8 : 0.6 + 0.4 * Math.sin(now * 10)})`; ctx.lineWidth = Math.max(3, s * 0.16); roundRect(ctx, X - 10, Y - 10, s * 6 + 20, s * 12 + 20, 16); ctx.stroke(); ctx.restore(); }
       if (pl.board.isDead()) {
         ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(X, Y, s * 6, s * 12);
