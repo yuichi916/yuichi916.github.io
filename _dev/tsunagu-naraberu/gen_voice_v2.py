@@ -34,7 +34,7 @@ READ = {"くっ…！": "くぅ…！", "きゃっ…！": "きゃあ…！", "�
         "立て直す": "たてなおす", "すずの勝ち": "すずのかち", "解析完了": "かいせきかんりょう", "最適解": "さいてきかい",
         "証明、終了": "しょうめい、しゅうりょう", "びっくり箱": "びっくりばこ", "大・爆・発": "だい、ばく、はつ",
         "計算ミス": "けいさんミス", "計算どおり": "けいさんどおり", "当然の結果": "とうぜんのけっか", "負けない": "まけない",
-        "勝ちっ": "かち", "勝っちゃった": "かっちゃった", "負けちゃった": "まけちゃった", "次は": "つぎは"}
+        "勝ちっ": "かち", "よろしくね": "ヨロシクね", "勝っちゃった": "かっちゃった", "負けちゃった": "まけちゃった", "次は": "つぎは"}
 MODELS = [("eleven_v4", 3), ("eleven_v3", 2)]
 
 
@@ -167,9 +167,19 @@ def judge(c, want, target):
     """読みが合うか（ok）と、選ぶ順（score 小さいほど良い）。11/28: もも「よろしくね」を CTC が 2 つとも「やらしくね」と聞いたのに通っていた
     → 2 つが同じ聞き取りで、台詞と 0.93 未満しか合わなければ読み違い（memory feedback_voice_kana_asr）"""
     k1, k2 = c["kana"]
-    same_wrong = bool(k1) and k1 == k2 and ratio(want, k1) < 0.93
+    # 2 つの聞き取りが、台詞の同じ所を同じ字に聞き違えた（「よろしく」→ 2 つとも「やらしく」）なら読み違い
+    def align(k):   # 台詞の 1 字ごとに、聞こえた字（同じ長さで置きかわった所だけ）
+        m = {}
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, want, k, autojunk=False).get_opcodes():
+            if op in ("equal", "replace") and i2 - i1 == j2 - j1:
+                for d in range(i2 - i1):
+                    m[i1 + d] = k[j1 + d]
+        return m
+    a1, a2 = align(k1), align(k2)
+    same_wrong = any(i in a2 and a1[i] == a2[i] != want[i] for i in a1)
     bad = bool(re.search(r"[A-Za-z]", c["whisper"]))
-    ok = c["w"] >= 0.75 and c["kr"] >= 0.7 and not bad and not same_wrong
+    short = len(want) <= 4   # 短いかけ声（えいっ・にひっ）は、かなの聞き取り自体が当てにならない
+    ok = (short or (c["w"] >= 0.75 and c["kr"] >= 0.7)) and not bad and not same_wrong
     return ok, round((0 if ok else 100) + abs(c["range"] - target) - 8 * c["kr"], 2)
 
 

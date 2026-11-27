@@ -18,7 +18,7 @@ def main():
         if p.name.startswith("_"):
             continue
         key = p.stem.split("_", 1)[1]
-        target = -13.0 if key in ("c4", "c5") else -15.0
+        target = -13.0 if key in ("c4", "c5", "f3", "f4") else -15.0
         i, tp = loudness(p)
         gain = target - i
         if abs(gain) < 0.3:
