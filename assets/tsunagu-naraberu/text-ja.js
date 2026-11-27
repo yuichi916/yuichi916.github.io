@@ -42,9 +42,9 @@ export default {
 
   // メニュー
   'menu.title': 'モードをえらぶ',
-  'menu.cpu': 'CPUと対戦',
+  'menu.cpu': 'CPU',
   'menu.cpu.sub': '5段階の強さのCPUと戦う',
-  'menu.2p': 'ふたりで対戦',
+  'menu.2p': 'ふたりで',
   'menu.2p.sub': '1台のPCで、ふたりで',
   'menu.practice': 'れんしゅう',
   'menu.practice.sub': '相手なしで、自分の盤だけ',
@@ -60,11 +60,12 @@ export default {
   'setup.you': 'あなた',
   'setup.opp': 'あいて',
   'setup.level': 'CPUの強さ',
-  'setup.hc': 'くわしく（ハンデ）',
+  'setup.hc': 'ハンデ',
   'setup.hc.note': '攻撃力を1段ごとに20%ずつ上げ下げします。腕に差があるときに。',
   'setup.go': '対戦スタート',
   'card.title': '{name}（{faction}・{trait}）',
   'card.random': '？ おまかせ（試合ごとにランダム）',
+  'card.randomShort': 'おまかせ',
   'keys.touch': '<b>つなぐ派</b>：盤の上で指を横にすべらせて移動・タップで回転（左半分は左回転）・下へはじいてすぐ落とす（画面下のボタンも使えます）<br><b>ならべる派</b>：パネルを左右になぞって入れ替え・下のボタンを押してる間せり上げ',
   'keys.kb': '<b>つなぐ派</b>：<kbd>A</kbd><kbd>D</kbd>(<kbd>←</kbd><kbd>→</kbd>) 移動・<kbd>S</kbd> 速く落とす・<kbd>W</kbd> すぐ落とす・<kbd>F</kbd>/<kbd>G</kbd>(<kbd>Z</kbd>/<kbd>X</kbd>) 回転<br><b>ならべる派</b>：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>(矢印) カーソル・<kbd>F</kbd>(<kbd>Z</kbd>) 入れ替え・<kbd>G</kbd>(<kbd>X</kbd>) 押してる間せり上げ<br><b>マウス</b>：つなぐ派は盤の上で動かすと組が付いてくる・クリックで落とす・右クリックかホイールで回す／ならべる派はパネルを押したまま左右に動かして入れ替え',
   'keys.kb2p': '<b>ふたりで対戦</b>：左は <kbd>WASD</kbd>＋<kbd>F</kbd><kbd>G</kbd>、右は 矢印＋<kbd>;</kbd><kbd>\'</kbd>（「操作の設定」で変えられます）',
@@ -301,7 +302,20 @@ export default {
   // 道すじ（M2a。h3・r1〜r3 は仮の文。会話の全文は M2b で依頼主が読んで直す）
 
   // 物語の画面
-  'menu.story': 'ストーリー',
+  'menu.story': '物語',
+  'menu.versus': '対戦',
+  'op.rain': 'あかね町には、夜ごと色の雨が降る。',
+  'op.tide': '浅葱町には、朝ごと色の潮が満ちる。',
+  'op.sky': '雲の向こうに、逆さの町。',
+  'op.duel': '空に映る影と、撃ち合う毎日。',
+  'op.steps': 'ふたつの町のあいだは、あと十二段。',
+  'title.opening': 'オープニングを見る',
+  'daily.short': 'きょうの約束',
+  'map.ep': '第{n}話',
+  'map.go': 'はじめる',
+  'map.clear': '十二段を、のぼりきった',
+  'map.other.hinata': 'あかね町の話へ',
+  'map.other.rin': '浅葱町の話へ',
   'menu.story.new': 'ひなたとりんの物語（遊び方もここで）',
   'menu.story.cont': 'つづきから（第{n}話）',
   'title.continue': 'つづきから（第{n}話）',
@@ -321,7 +335,7 @@ export default {
   'chara.yui.line.win': 'やった、わたしの勝ち！',
   'chara.yui.line.lose': '…楽しかった。もう一回！',
   'story.otherHero': '結末まで遊んでくれてありがとう！次は、もう一人の主人公の物語をどうぞ',
-  'story.over': '物語はこれでおしまい。札を選ぶと、1話から遊び直せるよ',
+  'story.over': '物語はこれでおしまい。物語の地図から、どの話も遊び直せるよ',
   'rec.nameFaction': '{name}（{faction}）',
   'story.skip': 'この話をとばす',
   'story.assist': '相手の攻撃を少し弱くしたよ',
@@ -626,7 +640,7 @@ export default {
   'opt.credits': '音楽・効果音: Suno（一部は Kenney の CC0 素材）／声: ElevenLabs／絵と背景: Stable Diffusion（WAI-Illustrious）／作: Views Engineer',
 
   // 稽古場
-  'menu.dojo': '稽古場',
+  'menu.dojo': '稽古',
   'menu.dojo.sub': '時計番コマの修行（連鎖・間・達人）',
   'dojo.title': '稽古場',
   'dojo.lead': '刻みを、手に覚えさせるのである。',
@@ -684,7 +698,7 @@ export default {
   'dojo.noff.pad': '上の予告を、2連鎖で打ち消そう',
 
   // 十二段のぼり・毎日の約束
-  'menu.climb': '十二段のぼり',
+  'menu.climb': 'のぼり',
   'menu.climb.sub': '勝ち抜き。いままでの最高 {n} 段',
   'climb.floor': '{n} 段目',
   'climb.lives': '灯 {n}',

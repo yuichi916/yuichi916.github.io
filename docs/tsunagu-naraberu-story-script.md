@@ -38,11 +38,12 @@
 | h1.win.4 | ひなた | にこにこ | はかり塔、よーし。今夜も、あと十二段！ | Measuring Tower, check. Twelve steps, same as ever! |
 | | *はかり塔* | | *12 12* | |
 | | *小道具* | | *blink-coral* | |
-| h1.win.5 | ひなた | にこにこ | おーい。ちか、ちか、ちか | Heeey. Blink, blink, blink. |
-| h1.win.6 | もも | ふつう | それ、だれにしてるの〜？ | Who are you waving at~? |
-| h1.win.7 | ひなた | にこにこ | わかんない。でも、もしだれかいたら、さみしいじゃん | Dunno. But if someone's up there, they'd be lonely, right? |
+| h1.win.5 | ひなた | にこにこ | おーい。ちか、ちか、ちか。……だれかいたら、さみしいじゃん | Heeey. Blink, blink, blink. ...If someone's up there, they'd be lonely. |
 | | *降るもの* | | *none* | |
-| h1.win.8 | （語り） |  | 雲の上で、だれかが、その光を数えていた。 | Above the clouds, someone was counting those lights. |
+| | *出る* | | *rin* top* | |
+| | *光* | | *white* | |
+| h1.win.6 | （語り） |  | 雲の上で、だれかが、その光を数えていた。 | Above the clouds, someone was counting those lights. |
+| | *去る* | | *rin** | |
 
 ## h2 空の影 / The Shadow in the Sky
 
@@ -547,6 +548,10 @@
 | r1.win.6 | りん | ふつう | 空に橙の光、三回。今夜も。……原因は、わからない | Orange light in the sky, three times. Again. ...Cause unknown. |
 | r1.win.7 | すず | ふつう | それ、二年も書いてるよね | You've been writing that down for two years. |
 | r1.win.8 | りん | ふつう | 書かないと、無かったことになるから | If I don't write it down, it never happened. |
+| | *出る* | | *hinata* top* | |
+| | *光* | | *white* | |
+| r1.win.9 | （語り） |  | 空の向こうで、だれかが、手をふっていた。 | Beyond the sky, someone was waving. |
+| | *去る* | | *hinata** | |
 
 ## r2 降る灰 / Falling Gray
 

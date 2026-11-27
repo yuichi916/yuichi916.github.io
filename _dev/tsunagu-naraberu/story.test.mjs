@@ -10,7 +10,7 @@ import { TOP } from '../../assets/tsunagu-naraberu/naraberu.js';
 import {
   ROUTES, STORY, ENDINGS, BONUS, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, stageHelp, helpFor, FAST_WIN_SEC,
   nextStageId, stageById, routeOf, isFresh, firstStageCleared, stagesOf, chapterOf, stepsAfter, stepsNow, stageCpuAtk, endingFor, markTrueSeen, bonusOpen,
-  unlocks, honkiDue, breakDue, peopleMet, PEOPLE, resetStory,
+  unlocks, honkiDue, breakDue, peopleMet, PEOPLE, resetStory, storyEntry, rungsOf,
 } from '../../assets/tsunagu-naraberu/story.js';
 
 function mem() {
@@ -244,4 +244,30 @@ test('物語をはじめからにしても、使えるようになった人（�
   assert.deepEqual([...unlocks(few)], ['koma'], 'まだの人は増えない');
   const s2 = mem(); s2.setItem(STORY_KEY, JSON.stringify({ ...r, legacyYui: false, kept: ['koma', 'nanashi', 3] }));
   assert.deepEqual([...unlocks(loadStory(s2))], ['koma'], '知らない名前は捨てる');
+});
+
+test('物語の入口: 主人公を選ぶのは初めの 1 回だけ。終えたら次はもう一人、両方終えたら本当の結末、そのあとは最後の道すじ', () => {
+  const p0 = loadStory(mem());
+  assert.deepEqual(storyEntry(p0), { pick: true });
+  const p1 = startStage(p0, 'rin', 'r1');
+  assert.deepEqual(storyEntry(p1), { route: 'rin' });
+  const p2 = winAll(p1, 'rin');
+  assert.deepEqual(storyEntry(p2), { route: 'hinata' }, 'りんを終えたら、次はひなた');
+  const p3 = winAll(startStage(p2, 'hinata', 'h1'), 'hinata');
+  assert.deepEqual(storyEntry(p3), { route: 'hinata', ending: true }, '両方を終えて、本当の結末をまだ見ていない');
+  assert.deepEqual(storyEntry(markTrueSeen(p3)), { route: 'hinata' });
+  const p4 = winAll(p0, 'hinata', ['h1']);
+  assert.deepEqual(storyEntry({ ...p4, last: null }), { route: 'hinata' }, '栞が無くても、始めた道すじがあればそこへ');
+});
+
+test('物語の地図の段: 終えた段と、いまの段と、次の段の番号だけ。その先は見せない', () => {
+  const p = winAll(startStage(loadStory(mem()), 'hinata', 'h1'), 'hinata', ['h1', 'h2', 'h3', 'h4']);
+  const rs = rungsOf(p, 'hinata');
+  assert.equal(rs.length, 12);
+  assert.deepEqual(rs.map(r => r.state), ['done', 'done', 'done', 'done', 'cur', 'next', 'far', 'far', 'far', 'far', 'far', 'far']);
+  assert.deepEqual(rs.slice(0, 2).map(r => [r.id, r.n]), [['h1', 1], ['h2', 2]]);
+  const q = skipStage(p, 'hinata', 'h5');
+  assert.equal(rungsOf(q, 'hinata')[4].state, 'done'); assert.equal(rungsOf(q, 'hinata')[4].skipped, true); assert.equal(rungsOf(q, 'hinata')[5].state, 'cur');
+  assert.ok(rungsOf(winAll(p, 'hinata'), 'hinata').every(r => r.state === 'done'), '終えた道すじは全部が終えた段');
+  assert.deepEqual(rungsOf(loadStory(mem()), 'rin').slice(0, 3).map(r => r.state), ['cur', 'next', 'far']);
 });

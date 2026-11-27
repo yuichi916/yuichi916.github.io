@@ -15,18 +15,25 @@ export function renderTitleCast(el) {
   el.innerHTML = ['hinata', 'rin', 'momo', 'suzu'].map(id => `<img src="${img(id, 'select')}" alt="${esc(CHAR[id].name)}">`).join('');
 }
 
-// キャラ選択のカード。random=true なら「おまかせ」も出す
-export function renderCards(el, { player, selected, random = false, showRandom = false, list = CHARACTERS }) {
-  el.classList.toggle('six', list.length > 4);
-  const cards = list.map(c => `
-    <button class="ccard${!random && selected === c.id ? ' sel' : ''}" data-set="char:${player}:${c.id}" style="--cc:${c.color.main}" title="${esc(t('card.title', { name: c.name, faction: faction(c.faction), trait: c.trait }))}" type="button">
-      <img src="${img(c.id, 'select')}" alt=""><b>${esc(c.name)}</b><small>${faction(c.faction)}</small>${like(c.faction)}
-    </button>`).join('');
-  el.innerHTML = cards;
-  // 「おまかせ」はカードの段の下に小さく（段の列数をそろえる）
-  let r = el.parentElement.querySelector('.randrow');
-  if (!r) { r = document.createElement('div'); r.className = 'randrow'; el.after(r); }
-  r.innerHTML = showRandom ? `<button class="chip${random ? ' sel' : ''}" data-set="char:${player}:random" type="button">${t('card.random')}</button>` : '';
+// 対戦の準備: 左右の大きな絵（あなた・あいて）と、顔の 1 列。顔の列は、光っている側（side）のキャラを変える。random: あいては「おまかせ」
+export function renderVersusPick({ chars, side, random = false, showRandom = false, practice = false, list = CHARACTERS }) {
+  const $ = id => document.getElementById(id);
+  for (const p of [0, 1]) {
+    const el = $(p ? 'suR' : 'suL'), c = p === 1 && random ? null : CHAR[chars[p]];
+    const im = el.querySelector('.suimg');
+    if (c) { const src = img(c.id, 'select'); if (im.src !== src) im.src = src; }
+    im.hidden = !c; el.querySelector('.suq').hidden = !!c;
+    el.querySelector('.suname').textContent = c ? c.name : t('card.randomShort');
+    el.querySelector('.sufac').textContent = c ? faction(c.faction) : '';
+    el.style.setProperty('--cc', c ? c.color.main : '#b9b0d8');
+    el.classList.toggle('on', side === p && !practice);
+    el.setAttribute('aria-pressed', String(side === p));
+  }
+  const cur = side === 1 && random ? 'random' : chars[side];
+  const faces = list.map(c => `<button class="sface${cur === c.id ? ' sel' : ''}" type="button" data-set="char:${side}:${c.id}" style="--cc:${c.color.main}" aria-label="${esc(c.name)}" title="${esc(t('card.title', { name: c.name, faction: faction(c.faction), trait: c.trait }))}"><img src="${img(c.id, 'select')}" alt=""></button>`);
+  if (side === 1 && showRandom) faces.unshift(`<button class="sface rand${random ? ' sel' : ''}" type="button" data-set="char:1:random" aria-label="${esc(t('card.randomShort'))}" title="${esc(t('card.random'))}">${ICONS.help}</button>`);
+  $('suFaces').innerHTML = faces.join('');
+  $('suFaces').style.setProperty('--cc', cur === 'random' ? '#b9b0d8' : CHAR[cur].color.main);
 }
 
 const pct = (w, l) => (w + l ? `${Math.round((w / (w + l)) * 100)}%` : '―');
@@ -61,16 +68,9 @@ export function renderOptions(el, s) {
     <p class="keys" style="margin:-6px 0 0">${t('opt.motion.note')}</p>`;
 }
 
-// 主人公を選ぶ画面の 2 枚の札。info[route] = { n: 次の話の番号, done, started }、next: すすめる主人公（札を目立たせる）
-const HERO = { hinata: { route: 'hinata', kind: 'tsunagu' }, rin: { route: 'rin', kind: 'naraberu' } };
-export function renderHeroPick(el, info, next = null) {
-  el.innerHTML = Object.entries(HERO).map(([id, h]) => {
-    const c = CHAR[id], r = info[h.route] || {};
-    const prog = r.done ? t('pick.done') : r.started ? t('pick.cont', { n: r.n }) : t('pick.new');
-    return `<button class="herocard ${h.kind === 'tsunagu' ? 't' : 'n'}${id === next ? ' next' : ''}" data-hero="${id}" type="button" style="--cc:${c.color.main}">
-      <img src="${img(id, 'select')}" alt=""><span class="hctext"><b>${esc(c.name)}</b><small>${esc(t(`pick.town.${id}`))}</small>
-      <span class="rule">${t(`pick.rule.${h.kind}`)}</span><span class="prog">${prog}</span></span></button>`;
-  }).join('');
+// 主人公を選ぶ画面: 上半分がりん・下半分がひなた。見せるのは名前だけ（絵は題名と同じ一枚絵）
+export function renderHeroPick(el) {
+  el.innerHTML = ['hinata', 'rin'].map(id => `<button class="pkhit ${id === 'rin' ? 'r' : 'h'}" data-hero="${id}" type="button" style="--cc:${CHAR[id].color.main}"><b>${esc(CHAR[id].name)}</b></button>`).join('');
 }
 
 export function renderResult({ title, win, lose, best, statsHtml }) {

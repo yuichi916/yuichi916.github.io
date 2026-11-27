@@ -363,10 +363,10 @@ def run_ui_sound(browser, out):
     try:
         pg.goto(f'{BASE}?lang=ja')
         pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
-        pg.mouse.click(640, 700)
+        pg.mouse.click(300, 25)   # 音を出せるようにする 1 回目の押し（選ぶ画面の絵の上は押さない）
         pg.wait_for_function("window.__tn.audio.loaded.includes('se_ui')", timeout=8000)
         last = lambda: pg.evaluate("(window.__tn.audio.played || {}).se_ui || 0")
-        for sel in ['#btnHelp', '#btnHelp', '#btnPause', '#btnPickMenu', '[data-menu="records"]']:
+        for sel in ['#btnHelp', '#btnHelp', '#btnPause', '#btnPickMenu', '[data-menu="versus"]', '#versus [data-menu="records"]']:
             t0 = last()
             pg.click(sel)
             pg.wait_for_timeout(250)
