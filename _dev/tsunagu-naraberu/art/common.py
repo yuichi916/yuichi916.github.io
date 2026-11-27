@@ -59,6 +59,10 @@ EXPR = {
 }
 # 表情ごとに足すネガティブ（会話の表情は涙・汗を出さない）
 NEG_EXPR = {k: "tears, crying, streaming tears, sweat, sweatdrop, nervous sweat" for k in ("surprise", "think", "worry", "pout", "serious", "sad", "normal")}
+# 11/28 選別: もも の瞳に同心円・しま模様、決意の瞳が猫の目（縦長）になった → 模様の瞳と縦長の瞳を出さない
+for _k in ("surprise", "think", "worry", "pout", "serious", "sad"):
+    NEG_EXPR[_k] += ", heart-shaped pupils, symbol-shaped pupils, ringed eyes, spiral eyes"
+NEG_EXPR["serious"] += ", slit pupils, cat eyes, snake eyes"
 # 表情ごとの描き直しの強さ（normal は基本の1枚に近く、ほかは大きく変える）
 DENOISE = {"normal": 0.4, "attack": 0.7, "happy": 0.7, "win": 0.68, "surprise": 0.66, "pout": 0.66, "think": 0.72, "serious": 0.72, "worry": 0.72, "sad": 0.72}
 DENOISE_DEFAULT = 0.62
