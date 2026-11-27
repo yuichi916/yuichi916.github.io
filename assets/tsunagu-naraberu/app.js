@@ -160,7 +160,7 @@ applyLook();
 
 let screen = 'loading';
 let match = null, ais = [null, null], humans = [0], labels = [t('setup.you'), 'CPU'];
-let acc = 0, last = 0, countdown = 0, stats = null, pinchUntil = 0;
+let acc = 0, last = 0, countdown = 0, stats = null, pinchUntil = 0, dangerSince = null;
 let playChars = settings.chars.slice();   // 試合中のキャラ（おまかせを決めたあと）
 let starting = false;                     // VS 演出中・開始処理中（二重に始めない）
 let tut = null;                           // チュートリアル中 {kind, idx, events, done}
@@ -1174,7 +1174,7 @@ function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
     charas.start(performance.now() / 1000 + 0.4);
     audio.bgm(null); audio.bgm('battle');
   } else if (!audio.bgmName) audio.bgm('battle');
-  pinchUntil = 0;
+  pinchUntil = 0; dangerSince = null;
   show(null);
   setupTouch();
   updateCursor();   // 盤の上のマウスの形（つなぐ派は指す・ならべる派はつかむ）を、始まった時点で合わせる
@@ -1716,8 +1716,10 @@ function inDanger(pl) {
 function updatePinch(t) {
   if (!match || match.result || tut || stut) return;
   if (honkiCount) { if (audio.bgmName !== 'pinch') audio.bgm('pinch'); return; }   // 本気のあとは、ずっとピンチの曲
-  const watch = (humans.length ? humans : [0, 1]).filter(p => p < match.players.length);
-  if (watch.some(p => inDanger(match.players[p]))) pinchUntil = t + 3;
+  // どちらかの盤が 0.5 秒続けて危ないと曲を切り替え、安全が 3 秒続いたら戻す（相手のピンチも聞こえて、決めに行く気分になる。11/28）
+  const watch = [0, 1].filter(p => p < match.players.length);
+  if (watch.some(p => inDanger(match.players[p]))) { if (dangerSince === null) dangerSince = t; if (t - dangerSince >= 0.5) pinchUntil = t + 3; }
+  else dangerSince = null;
   const name = t < pinchUntil ? 'pinch' : 'battle';
   if (audio.bgmName !== name) audio.bgm(name);
 }

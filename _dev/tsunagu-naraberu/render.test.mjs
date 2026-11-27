@@ -35,3 +35,14 @@ test('動きは ゆっくり始まり ゆっくり止まる（0→0、0.5→0.5�
   assert.ok(Math.abs(easeInOut(0.5) - 0.5) < 1e-9);
   assert.ok(easeInOut(0.1) < 0.1 && easeInOut(0.9) > 0.9);
 });
+
+// 2026-11-28 28b-9: 危ない枠と窒息点は心拍（どくん・どくん）で光る
+test('heartbeat: 1 拍に山が 2 つ（強い・弱い）、0〜1 の間', async () => {
+  const { heartbeat } = await import('../../assets/tsunagu-naraberu/render.js');
+  const v = [];
+  for (let i = 0; i < 100; i++) v.push(heartbeat(i / 100, 1));
+  assert.ok(v.every(x => x >= 0 && x <= 1));
+  const peaks = v.filter((x, i) => i > 0 && i < 99 && x > v[i - 1] && x >= v[i + 1] && x > 0.3);
+  assert.equal(peaks.length, 2, `山の数 ${peaks.length}`);
+  assert.ok(Math.max(...v.slice(0, 15)) > Math.max(...v.slice(15, 40)), '1 つ目のほうが強い');
+});

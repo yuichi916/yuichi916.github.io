@@ -237,11 +237,15 @@ function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimC
     drawBlob(ctx, c, bx, by, s, (pop || gpop) && flash, c >= 1 && c <= 5 ? (pop ? 2 : 1) : 0, t, gpop ? Math.min(1, popU * 1.3) : 0);
     ctx.restore();
   }
-  // 窒息点
+  // 窒息点: 危ないときは心拍で脈打つ（積みが高いほど速い）
   if (g[1 + low][2] === 0) {
-    ctx.strokeStyle = g[3 + low][2] ? 'rgba(255,80,80,.9)' : 'rgba(255,255,255,.18)';
-    ctx.lineWidth = Math.max(2, s * 0.08);
-    const cx = X + 2.5 * s, cy = Y + (0.5 + low) * s, r = s * 0.22;
+    const near = g[3 + low][2] !== 0;
+    let h = 0;
+    for (let y = 1 + low; y < 8 + low; y++) if (g[y][2]) h++;
+    const beat = near ? heartbeat(t, 1.2 + h * 0.2) : 0;
+    ctx.strokeStyle = near ? `rgba(255,${80 - beat * 50},${80 - beat * 50},${0.75 + 0.25 * beat})` : 'rgba(255,255,255,.18)';
+    ctx.lineWidth = Math.max(2, s * (0.08 + 0.05 * beat));
+    const cx = X + 2.5 * s, cy = Y + (0.5 + low) * s, r = s * 0.22 * (1 + 0.35 * beat);
     ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r); ctx.stroke();
   }
   if (b.piece) {
@@ -647,6 +651,11 @@ function drawCeiling(ctx, b, X, Y, s, small, now) {
 export const easeInOut = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 const mix = (a, b, k) => a + (b - a) * k;
 // ---- 試合の演出（28b）: 盤の後ろの段階の色・決め技の光・決着 ----
+// 心拍（どくん・どくん）: 0〜1。hz は 1 秒の拍の数
+export function heartbeat(t, hz) {
+  const ph = (t * hz) % 1, g = (c, w) => Math.exp(-(((ph - c) / w) ** 2));
+  return Math.max(g(0.04, 0.055), 0.7 * g(0.24, 0.06));
+}
 const easeOutBack = u => { const c = 1.6; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2; };
 // 盤の後ろ（マスより奥）: 派の色へ寄せる・段階 5 から脈・段階 6 で斜めの光が流れる
 function drawTierBg(ctx, X, Y, s, jb, accent) {
@@ -893,7 +902,13 @@ export function createRenderer(canvas, { phys = null, charas = null, juice = nul
       let danger = false;
       if (pl.kind === 'naraberu') danger = pl.board.grace < pl.board.graceMax;
       else danger = pl.board.grid[3 + (match.cfg.lowRows || 0)][2] !== 0;
-      ctx.strokeStyle = danger ? `rgba(255,70,70,${CALM ? 0.9 : 0.6 + 0.4 * Math.sin(now * 12)})` : f.accent;
+      // 危ない枠: 心拍の形で光る。ならべる派は猶予が減るほど速く、最後の 3 割で脈を止める（止まることで最後だと伝わる）
+      let beatK = 0;
+      if (danger && !CALM) {
+        const left = pl.kind === 'naraberu' ? pl.board.grace / pl.board.graceMax : 1;
+        beatK = pl.kind === 'naraberu' && left < 0.3 ? 1 : heartbeat(now, pl.kind === 'naraberu' ? 1 + 0.6 * (1 - left) : 1.1);
+      }
+      ctx.strokeStyle = danger ? `rgba(255,70,70,${CALM ? 0.9 : 0.45 + 0.55 * beatK})` : f.accent;
       ctx.lineWidth = small ? 2 : 3;
       roundRect(ctx, X - 6, Y - 6, s * 6 + 12, s * 12 + 12, 12); ctx.stroke();
       ctx.save();
