@@ -5,7 +5,7 @@ import { createMatch } from './match.js';
 import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
 import { createRenderer } from './render.js';
-import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, createRaiseTap, startNaraberuPointer, mouseButtonsChange, borderPressResult } from './input.js';
+import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, createRaiseTap, startNaraberuPointer, mouseButtonsChange, borderPressResult, nearestBorder } from './input.js';
 import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
 import { createCharas, loadCharacter, loadSelect, preloadSprites, charImage } from './chara.js';
@@ -1480,6 +1480,8 @@ function naraberuLeftDown(e) {
   if (hit.swapAt) { borderPress = { x0: e.clientX, x: hit.swapAt.x, row: hit.swapAt.row, rc: bd.riseCount }; return; }
   const c = cellAt(e);
   if (c) grabAt(c, e.pointerId);
+  // 動かさずに離したら、いちばん近い境目の 2 枚を入れ替える（真ん中寄りのクリックが空振りしない。11/28「つっかかる」）
+  if (c && drag) drag.click = { x0: e.clientX, col0: c.x, b: nearestBorder(e.clientX - r.left - L.X, L.s), row: hit.drag.row, rc: bd.riseCount };
 }
 // 境目から動かした: 動かした向きと反対側のブロックをつかむ（右へ動かしたら左のブロックを右へ運ぶ）
 function borderToDrag(e) {
@@ -1495,7 +1497,12 @@ function borderToDrag(e) {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* 追えなくても操作は続ける */ }
   updateCursor();
 }
-function naraberuLeftUp() {
+function naraberuLeftUp(e) {
+  const L = renderer.layout?.boards[0], k = drag && drag.click;
+  if (k && L && match && drag.col === k.col0 && drag.pending == null && Math.abs(e.clientX - k.x0) < 0.3 * L.s) {
+    const b = match.players[0].board, y = TOP + k.row - (b.riseCount - k.rc);
+    if (y >= TOP && y <= BOTTOM) { b.cursor = { x: k.b, y }; input.tap(0, 'a'); }
+  }
   if (borderPress) {
     const bp = borderPress, b = match && match.players[0].board;
     borderPress = null;
@@ -1510,7 +1517,7 @@ function onMouseButtons(e) {
   mouseBtns = e.buttons;
   if (ch.rightUp) raiseHold.up('mouse');
   if (!naraberuMouseOn()) { borderPress = null; return; }
-  if (ch.leftUp) naraberuLeftUp();
+  if (ch.leftUp) naraberuLeftUp(e);
   const onCanvas = e.target === canvas;
   if (ch.rightDown && onCanvas) { setDevice('mouse'); audio.ensure(); raiseHold.down('mouse'); }
   if (ch.leftDown && onCanvas) { setDevice('mouse'); naraberuLeftDown(e); }

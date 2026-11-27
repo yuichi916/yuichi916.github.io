@@ -7,7 +7,7 @@ import { createNaraberu, fillFromRows, BOTTOM } from '../../assets/tsunagu-narab
 const listeners = {};
 globalThis.addEventListener = (t, f) => { (listeners[t] ||= []).push(f); };
 const fire = (t, code, repeat = false) => (listeners[t] || []).forEach(f => f({ code, repeat }));
-const { createInput, touchDragStep, createTsunaguMouse, boundaryHit, createRaiseHold, startNaraberuPointer, mouseButtonsChange, borderPressResult } = await import('../../assets/tsunagu-naraberu/input.js');
+const { createInput, touchDragStep, createTsunaguMouse, boundaryHit, createRaiseHold, startNaraberuPointer, mouseButtonsChange, borderPressResult, nearestBorder } = await import('../../assets/tsunagu-naraberu/input.js');
 
 test('レビュー7: reset() で、止まっている間に押したキーとタッチが捨てられる', () => {
   const inp = createInput();
@@ -362,4 +362,15 @@ test('せり上げ: 盤を止める間の drop() は、押した回数だけ捨�
   assert.equal(h.takePresses(), 0, '止まっている間の押しは、動きだしてから効かない');
   h.up('mouse');
   assert.equal(h.held, false);
+});
+
+// 2026-11-28 依頼主「操作がつっかかる」: ならべる派のマウスで、境目から外れたクリック（パネルの真ん中寄り）は何も起きなかった。
+// 動かさずに離したクリックは、いちばん近い境目の 2 枚を入れ替える（左右のはしの列は内側の境目）
+test('nearestBorder: クリックした所にいちばん近い境目（0〜4）', () => {
+  const s = 40;
+  assert.equal(nearestBorder(0.1 * s, s), 0, '左はしの列の左寄りでも 0 と 1 の境目');
+  assert.equal(nearestBorder(0.7 * s, s), 0);
+  assert.equal(nearestBorder(1.4 * s, s), 0, '1 列目の左寄り → 0 と 1');
+  assert.equal(nearestBorder(1.6 * s, s), 1, '1 列目の右寄り → 1 と 2');
+  assert.equal(nearestBorder(5.9 * s, s), 4, '右はしの列 → 4 と 5');
 });

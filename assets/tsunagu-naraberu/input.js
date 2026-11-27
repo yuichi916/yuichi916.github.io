@@ -193,6 +193,11 @@ export function boundaryHit(px, cell, tol = 0.22) {
   return Math.abs(px - k * cell) <= tol * cell ? k - 1 : null;
 }
 
+// ならべる派のマウス: 動かさずに離したクリックで入れ替える 2 枚（いちばん近い境目 0〜4。左右のはしの列は内側の境目）
+export function nearestBorder(px, cell) {
+  return Math.max(1, Math.min(COLS - 1, Math.round(px / cell))) - 1;
+}
+
 // 盤の上で押したとき: 境目なら「その 2 枚を入れ替える」、ほかは「そのパネルをつかむ」のどちらか一方だけ。盤の外なら null
 // px・py は盤の左上（せり上がりの分を足した位置）からの距離。row は見える盤の上から 0 段目
 export function startNaraberuPointer(px, py, cell) {
