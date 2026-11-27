@@ -1,7 +1,7 @@
 // 音。BGM（タイトル／対戦／ピンチ）と効果音は Suno で作った曲・音、キャラの声は ElevenLabs。
 // どれも WebAudio のバッファで鳴らす。読み込めない・まだ読み込み中の音は鳴らさない（コードで合成した音は使わない：
 // Playgama の要件 3.3.2。glint〜ui の 7 つは Kenney の CC0 素材から make_se_kenney.py で作った）。最初の操作のあとで有効になる。
-import { voicePath } from './characters.js';
+import { voicePath, LINE_KEYS } from './characters.js';
 import { chainSemis, chainTier } from './tier.js';
 
 const BASE = new URL('./', import.meta.url).href;
@@ -169,7 +169,7 @@ export function createAudio({ store = null } = {}) {
   }
 
   // かけ声: キャラごとの声（ElevenLabs）。対戦するキャラの分だけ読む。同じプレイヤーは前の声が終わるまで重ねない
-  const VOICE_KEYS = ['select', 'start', 'c1', 'c2', 'c3', 'c4', 'c5', 'ouch', 'danger', 'win', 'lose'];
+  const VOICE_KEYS = LINE_KEYS;
   function loadVoices(ids) {
     if (!ac) return;
     for (const id of new Set(ids)) for (const k of VOICE_KEYS) {
@@ -177,7 +177,7 @@ export function createAudio({ store = null } = {}) {
       if (!buf.has(name) && !pendingLoad.has(name)) { pendingLoad.add(name); load(name, voicePath(id, k)); }
     }
   }
-  const INTERRUPT = new Set(['c1', 'c2', 'c3', 'c4', 'c5', 'win', 'lose']);
+  const INTERRUPT = new Set(['c1', 'c2', 'c3', 'c4', 'c5', 'win', 'lose', 'f1', 'f2', 'f3', 'f4', 'hurt']);
   const voiceNow = [null, null];
   function voice(p, id, key, human = true) {
     if (!ac || muted || !id) return;

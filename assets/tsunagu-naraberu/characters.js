@@ -4,7 +4,8 @@
 import { t } from './i18n.js';
 
 export const EXPRESSIONS = ['normal', 'happy', 'attack', 'ouch', 'pinch', 'win', 'lose'];
-export const LINE_KEYS = ['select', 'start', 'c1', 'c2', 'c3', 'c4', 'c5', 'ouch', 'danger', 'win', 'lose'];
+// f1〜f4: 決め技（連鎖の終わり、段階で 4 段）、off: 相殺、hurt: 重い被弾（2026-11-28）
+export const LINE_KEYS = ['select', 'start', 'c1', 'c2', 'c3', 'c4', 'c5', 'ouch', 'danger', 'win', 'lose', 'f1', 'f2', 'f3', 'f4', 'off', 'hurt'];
 
 // key: 名前と台詞の辞書の名前、art: 絵のフォルダ、voiceId: 声のファイルの名前（どれも無ければ id）
 function chara(def) {

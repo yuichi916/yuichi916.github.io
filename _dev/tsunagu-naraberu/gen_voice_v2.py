@@ -16,7 +16,8 @@ OUT = ASSET / "voice"
 TAKES = pathlib.Path("E:/tmp/tsunarabe_voice/takes")
 VOICE_ID = {"hinata": "HxuFAkkGVeQs1sDIMF5g", "rin": "JTlYtJrcTzPC71hMLOxo", "momo": "hMK7c1GPJmptCzI4bQIu", "suzu": "B8gJV1IhpuegLxdpXFOE"}
 # 強さの段（2 ふだん・3 少し張る・4 強く・5 いちばん強い）
-LEVEL = {"select": 2, "start": 3, "c1": 2, "c2": 2, "c3": 3, "c4": 4, "c5": 5, "ouch": 3, "danger": 3, "win": 4, "lose": 2}
+LEVEL = {"select": 2, "start": 3, "c1": 2, "c2": 2, "c3": 3, "c4": 4, "c5": 5, "ouch": 3, "danger": 3, "win": 4, "lose": 2,
+         "f1": 3, "f2": 4, "f3": 4, "f4": 5, "off": 3, "hurt": 3}   # f1〜f4 決め技・off 相殺・hurt 重い被弾（11/28）
 # 強さ 3〜5 で付ける指示（1 つだけ）。人物の性格に合わせる: もも・りんは叫ばせない
 TAG = {
     "hinata": {3: "[excited]", 4: "[excited]", 5: "[shouting]"},
@@ -25,7 +26,7 @@ TAG = {
     "suzu": {3: "[playful]", 4: "[excited]", 5: "[shouting]"},
 }
 # 台詞の種類で強さ 2 でも付ける指示（悲しい・痛いは指示がないと明るく読まれる）
-KIND_TAG = {"lose": "[disappointed]", "ouch": "[startled]", "danger": "[nervous]"}
+KIND_TAG = {"lose": "[disappointed]", "ouch": "[startled]", "danger": "[nervous]", "hurt": "[pained]"}
 # 高さの幅（半音、10〜90%）の目安
 RANGE = {2: 9.0, 3: 12.0, 4: 15.0, 5: 18.0}
 # 読み間違えやすい語は送る文だけ仮名に（表示用の台詞は漢字のまま）
@@ -162,15 +163,54 @@ def kata2hira(t):
     return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in t)
 
 
-def pick(ids):
+def judge(c, want, target):
+    """読みが合うか（ok）と、選ぶ順（score 小さいほど良い）。11/28: もも「よろしくね」を CTC が 2 つとも「やらしくね」と聞いたのに通っていた
+    → 2 つが同じ聞き取りで、台詞と 0.93 未満しか合わなければ読み違い（memory feedback_voice_kana_asr）"""
+    k1, k2 = c["kana"]
+    same_wrong = bool(k1) and k1 == k2 and ratio(want, k1) < 0.93
+    bad = bool(re.search(r"[A-Za-z]", c["whisper"]))
+    ok = c["w"] >= 0.75 and c["kr"] >= 0.7 and not bad and not same_wrong
+    return ok, round((0 if ok else 100) + abs(c["range"] - target) - 8 * c["kr"], 2)
+
+
+def load_report():
+    rp = ROOT / "_dev" / "tsunagu-naraberu" / "voice_report_v2.json"
+    return rp, (json.loads(rp.read_text(encoding="utf-8")) if rp.exists() else [])
+
+
+def place(entry, cands):
+    cands.sort(key=lambda c: c["score"])
+    best = cands[0]
+    (OUT / f"{entry['id']}_{entry['key']}.mp3").write_bytes((TAKES / best["file"]).read_bytes())
+    entry["best"], entry["others"] = best, cands[1:]
+    flag = "" if best["ok"] else "  ⚠ 読みが合うテイクなし"
+    print(f"{entry['id']} {entry['key']} {entry['line']} → {best['file']} 幅{best['range']} かな{best['kana']}{flag}", flush=True)
+
+
+def repick(ids):
+    """記録（voice_report_v2.json）の聞き取りから、いまの基準で選び直す（聞き取りはやり直さない）"""
+    lines = lines_from_js()
+    rp, report = load_report()
+    for e in report:
+        if e["id"] not in ids:
+            continue
+        want = hira(speak(lines[e["id"]][e["key"]]))
+        cands = [e["best"], *e["others"]]
+        for c in cands:
+            c["ok"], c["score"] = judge(c, want, e["target"])
+        place(e, cands)
+    rp.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def pick(ids, only=None):
     lines = lines_from_js()
     from faster_whisper import WhisperModel
     wm = WhisperModel("small", device="cpu", compute_type="int8")
     km = kana_models()
-    report = []
+    rp, report = load_report()
     for cid in ids:
         for key, text in lines[cid].items():
-            if key not in LEVEL:
+            if key not in LEVEL or (only and key not in only):
                 continue
             want = hira(speak(text))
             target = RANGE[LEVEL[key]]
@@ -182,22 +222,25 @@ def pick(ids):
                 k1, k2 = (re.sub(r"[^ぁ-ゖ]", "", kata2hira(h)) for h in kana_hear(km, p))
                 kr = min(ratio(want, k1), ratio(want, k2))
                 rg = prosody(p)
-                bad = bool(re.search(r"[A-Za-z]", heard))
-                ok = w >= 0.75 and kr >= 0.6 and not bad
-                score = (0 if ok else 100) + abs(rg - target) - 6 * kr
-                cands.append({"file": p.name, "whisper": heard, "w": round(w, 2), "kana": [k1, k2], "kr": round(kr, 2), "range": round(rg, 1), "ok": ok, "score": round(score, 2)})
+                c = {"file": p.name, "whisper": heard, "w": round(w, 2), "kana": [k1, k2], "kr": round(kr, 2), "range": round(rg, 1)}
+                c["ok"], c["score"] = judge(c, want, target)
+                cands.append(c)
             if not cands:
                 continue
-            cands.sort(key=lambda c: c["score"])
-            best = cands[0]
-            (OUT / f"{cid}_{key}.mp3").write_bytes((TAKES / best["file"]).read_bytes())
-            report.append({"id": cid, "key": key, "line": text, "level": LEVEL[key], "target": target, "best": best, "others": cands[1:]})
-            flag = "" if best["ok"] else "  ⚠ 読みが合うテイクなし"
-            print(f"{cid} {key} {text} → {best['file']} 幅{best['range']} whisper「{best['whisper']}」かな{best['kana']}{flag}", flush=True)
-    rp = ROOT / "_dev" / "tsunagu-naraberu" / "voice_report_v2.json"
-    rp.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+            report = [e for e in report if not (e["id"] == cid and e["key"] == key)]
+            entry = {"id": cid, "key": key, "line": text, "level": LEVEL[key], "target": target}
+            place(entry, cands)
+            report.append(entry)
+            rp.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
-    cmd, ids = sys.argv[1], sys.argv[2:] or list(VOICE_ID)
-    {"gen": gen, "pick": pick}[cmd](ids)
+    argv = sys.argv[2:]
+    only = None
+    if "--only" in argv:
+        i = argv.index("--only"); only = set(argv[i + 1].split(",")); del argv[i:i + 2]
+    cmd, ids = sys.argv[1], argv or list(VOICE_ID)
+    if cmd == "pick":
+        pick(ids, only)
+    else:
+        {"gen": gen, "repick": repick}[cmd](ids)

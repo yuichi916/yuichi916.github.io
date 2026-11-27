@@ -16,8 +16,8 @@ test('4人・各派2人', () => {
   for (const c of CHARACTERS) assert.equal(CHAR[c.id], c);
 });
 
-test('全員に台詞11本・名前・色・相棒', () => {
-  assert.equal(LINE_KEYS.length, 11);
+test('全員に台詞17本（決め技 f1〜f4・相殺 off・重い被弾 hurt を足した 11/28）・名前・色・相棒', () => {
+  assert.equal(LINE_KEYS.length, 17);
   for (const c of CHARACTERS) {
     for (const k of LINE_KEYS) assert.ok(c.lines[k] && c.lines[k].length > 0, `${c.id}.${k}`);
     assert.ok(c.name && c.color.main && c.color.sub);

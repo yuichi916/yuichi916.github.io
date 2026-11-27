@@ -81,8 +81,13 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
       }
       if (e.type === 'rescue') set(e.p, 'super', now, 1.2, 'c3');   /* 物語の手助け: 盤があふれても踏みとどまった */
       if (e.type === 'garbage') {
-        const big = (e.n || (e.w * e.h) || 0) >= 6;
-        if (st[e.p].mood !== 'lose') set(e.p, 'ouch', now, 0.9, big ? 'ouch' : null);
+        const n = e.n || (e.w * e.h) || 0;
+        if (st[e.p].mood !== 'lose') set(e.p, 'ouch', now, n >= 12 ? 1.2 : 0.9, n >= 12 ? 'hurt' : n >= 6 ? 'ouch' : null);
+      }
+      // 相殺で 1 段ぶん（6 個）以上を打ち消した: お返しの声（試合の顔は変えない）
+      if (e.type === 'attack' && (e.offset ?? 0) > 0 && match && match.cfg && match.players[e.p]) {
+        const conv = match.players[e.p].kind === 'tsunagu' ? match.cfg.convT : match.cfg.convN;
+        if (e.offset * (conv || 1) >= 6 && now - (st[e.p].offAt || -9) > 2) { st[e.p].offAt = now; say(e.p, 'off', now + 0.3); }
       }
     }
   }
