@@ -1109,6 +1109,8 @@ function startFlow() {
   if (!fixedMatch) rollOpponent();
   const cpu = settings.mode === 'cpu';
   ui.setupVS(playChars, cpu ? [t('setup.you'), 'CPU'] : ['1P', '2P']);
+  // VS の左右の色は、出てくる人の色
+  playChars.forEach((id, i) => CHAR[id] && $('vs').style.setProperty(i ? '--vsr' : '--vsl', CHAR[id].color.main));
   show('vs');
   audio.voice(0, playChars[0], 'select');
   clearTimeout(vsVoiceTimer);
@@ -1160,7 +1162,7 @@ function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
   applyInputSettings();
   input.setMode(twoP);
   stats = [{ maxChain: 0 }, { maxChain: 0 }];
-  countdown = cd;
+  countdown = cd; countdownMax = cd || 1.6; lampsLit = 0;
   drag = null; gesture = null; mouse.cancel(); raiseHold.clear(); raiseTap.forEach(r => r.clear());
   honkiCount = 0; honkiLeft = 0; $('honkiBox').hidden = true;
   input.reset();
@@ -1726,16 +1728,41 @@ function drawScale() {
   return settings.quality === 'high' ? Math.min(2, dpr) : settings.quality === 'low' ? 1 : quality.scale(dpr);
 }
 
+// 開始の合図（2026-11-28 28b-10）: 文字はやめ、両方の盤の真ん中でランプ 3 つが音階で灯り、最後に枠が光って始まる
+let countdownMax = 1.6, lampsLit = 0;
 function drawCountdown() {
+  const L = renderer.layout;
+  if (!L || !match) return;
+  const e = countdownMax - countdown, k = countdownMax / 1.6;
+  const lit = e >= 0.95 * k ? 3 : e >= 0.55 * k ? 2 : e >= 0.15 * k ? 1 : 0, go = e >= 1.35 * k;
+  if (lit > lampsLit && lampsLit < 3) { lampsLit = lit; audio.count && audio.count(lit - 1); }
+  if (go && lampsLit === 3) { lampsLit = 4; audio.count && audio.count(3); }
   const ctx = canvas.getContext('2d');
   ctx.save();
-  ctx.font = '900 64px "M PLUS Rounded 1c",sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,8,30,.9)';
-  const txt = t(countdown > 0.6 ? 'count.ready' : 'count.go');
-  ctx.strokeText(txt, canvas.clientWidth / 2, canvas.clientHeight / 2);
-  ctx.fillStyle = '#fff3a8';
-  ctx.fillText(txt, canvas.clientWidth / 2, canvas.clientHeight / 2);
+  match.players.forEach((pl, p) => {
+    const B = L.boards[p];
+    if (!B) return;
+    const s = B.s, cx = B.X + s * 3, cy = B.Y + s * 5.5, r = s * 0.5, gap = s * 1.55;
+    ctx.globalAlpha = go ? Math.max(0, 1 - (e - 1.35 * k) / (0.25 * k)) : 1;
+    ctx.fillStyle = 'rgba(8,8,24,.72)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(cx - gap - r * 1.7, cy - r * 1.7, gap * 2 + r * 3.4, r * 3.4, r * 1.7); else ctx.rect(cx - gap - r * 1.7, cy - r * 1.7, gap * 2 + r * 3.4, r * 3.4);
+    ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      const x = cx + (i - 1) * gap, on = lit > i;
+      ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI * 2);
+      if (on) { ctx.fillStyle = go ? '#ffffff' : '#ffd84a'; if (!calmOrLow()) { ctx.shadowColor = '#ffd84a'; ctx.shadowBlur = s * 0.8; } }
+      else { ctx.fillStyle = '#2b2d44'; ctx.shadowBlur = 0; }
+      ctx.fill(); ctx.shadowBlur = 0;
+      ctx.lineWidth = Math.max(2, s * 0.08); ctx.strokeStyle = on ? '#fff6c8' : '#55597a'; ctx.stroke();
+    }
+    if (go) {
+      ctx.globalAlpha = Math.max(0, 1 - (e - 1.35 * k) / (0.25 * k));
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(4, s * 0.2);
+      if (!calmOrLow()) { ctx.shadowColor = '#ffffff'; ctx.shadowBlur = s * 1.2; }
+      ctx.strokeRect(B.X - 6, B.Y - 6, s * 6 + 12, s * 12 + 12); ctx.shadowBlur = 0;
+    }
+  });
   ctx.restore();
 }
 requestAnimationFrame(frame);

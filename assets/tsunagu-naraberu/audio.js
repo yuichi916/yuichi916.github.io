@@ -162,6 +162,11 @@ export function createAudio({ store = null } = {}) {
       unduck();
     }
   }
+  // 開始の合図: ランプ 0〜2 は音階で上がる音、3 は始まりの和音ときらめき
+  function count(k) {
+    if (k < 3) play('se_glint', seBus, { vol: 0.9, rate: semis([0, 4, 7][k]), gap: 0 });
+    else { play('se_chain', seBus, { vol: 0.9, rate: semis(12), gap: 0 }); play('se_sparkle', seBus, { vol: 0.8, gap: 0, when: 0.03 }); }
+  }
   // 決着: 重い 1 音と、BGM をこもらせる（0.7 秒。そのあと結果の曲）
   function ko() {
     play('se_break', seBus, { vol: 1, rate: 0.62, gap: 0.2 });
@@ -212,6 +217,7 @@ export function createAudio({ store = null } = {}) {
     onEvents,
     onCues,
     ko,
+    count,
     voice,
     stopVoices,
     loadVoices,

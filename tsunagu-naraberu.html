@@ -177,6 +177,11 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .more{margin:6px 0 12px;color:var(--dim);font-size:14px}
 .more summary{cursor:pointer;font-weight:800}
 .vsov{background:rgba(6,5,16,.9)}
+.vsov{background:linear-gradient(105deg,color-mix(in srgb,var(--vsl,#ff8a65) 38%,#06051a) 0 49.7%,color-mix(in srgb,var(--vsr,#4dd0e1) 38%,#06051a) 50.3% 100%)}
+.vsov::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(105deg,rgba(255,255,255,.07) 0 2px,transparent 2px 34px);animation:vsLines 1.2s linear infinite}
+.vsov::after{content:"";position:absolute;inset:0;pointer-events:none;background:#fff;opacity:0;animation:vsFlash .45s .32s ease-out both}
+@keyframes vsLines{to{background-position:68px 0}}
+@keyframes vsFlash{0%{opacity:0}25%{opacity:.75}100%{opacity:0}}
 .vswrap{margin:auto;display:flex;align-items:center;justify-content:center;gap:2vw;width:100%;height:100%}
 .vsside{display:flex;flex-direction:column;align-items:center;height:80%}
 .vsside img{height:88%;filter:drop-shadow(0 10px 30px rgba(0,0,0,.6))}
@@ -220,8 +225,9 @@ body:not([data-screen="play"]) .tutbar{display:none}
   .cast{height:34vh}
   .tutbar{top:auto;bottom:calc(100px + env(safe-area-inset-bottom))}
 }
-@media (prefers-reduced-motion: reduce){ .overlay.on,.logo,.cast img,.vsside,.vsmark,.badge,.pulse,body.teach-raise #raiseBtn,body.teach-raise #padN .wide{animation:none!important} }
+@media (prefers-reduced-motion: reduce){ .vsov::before,.vsov::after{animation:none!important;opacity:0} .overlay.on,.logo,.cast img,.vsside,.vsmark,.badge,.pulse,body.teach-raise #raiseBtn,body.teach-raise #padN .wide{animation:none!important} }
 body.calm.teach-raise #raiseBtn,body.calm.teach-raise #padN .wide{animation:none!important;box-shadow:0 0 0 4px rgba(255,243,168,.5)}
+body.calm .vsov::before,body.calm .vsov::after{animation:none!important;opacity:0}
 body.calm .overlay.on,body.calm .logo,body.calm .cast img,body.calm .vsside,body.calm .vsmark,body.calm .badge,body.calm .pulse{animation:none!important}
 
 /* 文節で折り返す（日本語の行末に1字だけ落ちるのを防ぐ） */
