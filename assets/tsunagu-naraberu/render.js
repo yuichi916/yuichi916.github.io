@@ -836,7 +836,12 @@ export function createRenderer(canvas, { phys = null, charas = null, juice = nul
         if (match.players.length < 2) continue; // 練習: 相手がいないので攻撃の弾は飛ばさない
         const a = boardCenter(e.p), b = boardCenter(1 - e.p), sent = e.sent ?? e.D;
         const boss = match.coop ? bossPlace(layout, canvas.clientWidth) : null;
-        fx.push({ kind: 'orb', x0: a.x, y0: L.Y + L.s * 2, x1: boss ? boss.x : b.x, y1: boss ? boss.y : layout.boards[1 - e.p].Y - layout.boards[1 - e.p].s * 0.6, t0: now + delay, dur: 0.45, r: Math.min(L.s * 0.9, L.s * (0.25 + sent / 40)), offset: false });
+        // 盤の上の通り道を弧で飛ぶ（盤のマスの上は通らない）。大きい攻撃ほど玉が大きく・少し重く、段階 4 から 2〜3 個が回り合う
+        const R = layout.boards[1 - e.p], kindA = match.players[e.p].kind, tierA = chainTier(kindA, e.chain || 1);
+        const x1 = boss ? boss.x : b.x, y1 = boss ? boss.y : R.Y - R.s * 0.6, top = Math.min(L.Y, R.Y) - L.s * 1.7;
+        const dur = 0.38 + Math.min(0.14, sent / 180);
+        fx.push({ kind: 'orb', x0: a.x, y0: L.Y - L.s * 0.3, cx: (a.x + x1) / 2, cy: top - L.s * 1.1, x1, y1, t0: now + delay, dur, r: Math.min(L.s * 1.3, L.s * (0.3 + Math.log2(1 + sent / 6) * 0.2)), offset: false, n: tierA >= 5 ? 3 : tierA >= 4 ? 2 : 1, col: kindA === 'tsunagu' ? ['rgba(255,245,200,1)', 'rgba(255,150,60,.6)'] : ['rgba(220,255,255,1)', 'rgba(77,208,225,.6)'] });
+        if (!CALM) fx.push({ kind: 'clash', x: x1, y: y1, t0: now + delay + dur, dur: 0.35, r: R.s * (0.9 + Math.min(1.2, sent / 30)) });
       }
       if (e.type === 'garbage') {
         const big = (e.n || (e.w * e.h)) >= 12;
@@ -972,7 +977,11 @@ export function createRenderer(canvas, { phys = null, charas = null, juice = nul
       // 予告
       const conv = pl.kind === 'tsunagu' ? match.cfg.convT : match.cfg.convN;
       const tr = trays[p];
-      const units = now < tr.holdUntil ? Math.max(pl.pending.D * conv, tr.holdU) : pl.pending.D * conv;
+      const target = now < tr.holdUntil ? Math.max(pl.pending.D * conv, tr.holdU) : pl.pending.D * conv;
+      // 減るときは 1 つずつ砕ける（まとめて消えない。いくつ消したかが数えられる。28b-7）
+      const dtT = Math.max(0, Math.min(0.1, now - (tr.lastT ?? now))); tr.lastT = now;
+      const units = target >= (tr.dispU ?? 0) || CALM ? target : Math.max(target, tr.dispU - dtT * 20);
+      tr.dispU = units;
       tr.shownU = units;
       const landSec = (pl.kind === 'tsunagu' ? match.cfg.tsunaguLandSec : match.cfg.naraberuLandSec) || 0;
       const wait = landSec > 0 && landSec < 100 ? Math.min(1, pl.pending.age / (landSec * 60)) : -1;
@@ -1133,12 +1142,26 @@ export function createRenderer(canvas, { phys = null, charas = null, juice = nul
         ctx.save(); ctx.globalAlpha = (1 - u) * 0.9; ctx.fillStyle = e.color;
         ctx.beginPath(); ctx.arc(x, y, e.r * (1 - u * 0.5), 0, Math.PI * 2); ctx.fill(); ctx.restore();
       } else if (e.kind === 'orb') {
-        const x = e.x0 + (e.x1 - e.x0) * u, y = e.y0 + (e.y1 - e.y0) * u - Math.sin(u * Math.PI) * (e.arc ?? 60);
-        const g = ctx.createRadialGradient(x, y, 0, x, y, e.r * 2);
-        g.addColorStop(0, e.offset ? 'rgba(180,255,255,1)' : 'rgba(255,245,200,1)');
-        g.addColorStop(0.4, e.offset ? 'rgba(80,200,255,.6)' : 'rgba(255,150,60,.6)');
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, e.r * 2, 0, Math.PI * 2); ctx.fill();
+        // 弧（cx,cy があれば 2 次ベジエ）を、終わりで速くなる進み（u²）で。先頭が明るく、後ろに 6 つの残像
+        const at = v => {
+          const k = Math.max(0, Math.min(1, e.cx != null ? v * v : v));
+          if (e.cx != null) { const m = 1 - k; return [m * m * e.x0 + 2 * m * k * e.cx + k * k * e.x1, m * m * e.y0 + 2 * m * k * e.cy + k * k * e.y1]; }
+          return [e.x0 + (e.x1 - e.x0) * k, e.y0 + (e.y1 - e.y0) * k - Math.sin(k * Math.PI) * (e.arc ?? 60)];
+        };
+        const c0 = e.col ? e.col[0] : e.offset ? 'rgba(180,255,255,1)' : 'rgba(255,245,200,1)';
+        const c1 = e.col ? e.col[1] : e.offset ? 'rgba(80,200,255,.6)' : 'rgba(255,150,60,.6)';
+        const n = e.n || 1, trail = CALM ? 0 : 6;
+        for (let j = 0; j < n; j++) {
+          const ph = (j / n) * Math.PI * 2 + u * 10, off = n > 1 ? e.r * 0.9 : 0;
+          for (let k = trail; k >= 0; k--) {
+            const [x0, y0] = at(u - k * 0.045);
+            const x = x0 + Math.cos(ph) * off, y = y0 + Math.sin(ph) * off * 0.6;
+            const rr = e.r * (k ? 1 - k * 0.11 : 1) * (n > 1 ? 0.75 : 1), a = k ? 0.32 * (1 - k / (trail + 1)) : 1;
+            const g = ctx.createRadialGradient(x, y, 0, x, y, rr * 2);
+            g.addColorStop(0, c0); g.addColorStop(0.4, c1); g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr * 2, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+          }
+        }
       }
     }
     // 予告が減ったときのかけら
