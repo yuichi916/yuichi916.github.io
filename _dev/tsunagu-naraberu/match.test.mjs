@@ -154,3 +154,29 @@ test('match: s2 の setup で人の盤におじゃま 6', () => {
   assert.equal(m.players[0].board.grid.flat().filter(v => v === GARBAGE).length, 6);
   assert.equal(m.players[1].board.C.filter(v => v === GARB).length, 0);
 });
+
+// 2026-11-28 28b: 連鎖の終わりの合図（決め技の演出の手がかり。中身には使わない）
+test('chainEnd: 連鎖が終わるたびに 1 回、その連鎖の最大の段と送った量・打ち消した量を持って出る', () => {
+  for (const kinds of [['tsunagu', 'naraberu'], ['naraberu', 'tsunagu']]) {
+    const m = createMatch({ cfg: CFG, kinds, seeds: [11, 12], handicap: [0, 0] });
+    const ai = kinds.map(k => (k === 'tsunagu' ? createTsunaguAI('ふつう', CFG, { seed: 3 }) : createNaraberuAI('ふつう', CFG)));
+    const run = [null, null];
+    let ends = 0, big = 0;
+    for (let f = 0; f < 60 * 120 && !m.result; f++) {
+      const ev = m.step(m.players.map((pl, p) => ai[p].next(pl.board, pl.pending.D)));
+      for (const e of ev) {
+        if (e.type === 'pop') { run[e.p] ||= { max: 0, sent: 0, offset: 0 }; run[e.p].max = Math.max(run[e.p].max, e.chain); }
+        if (e.type === 'attack' && run[e.p]) { run[e.p].sent += e.sent ?? 0; run[e.p].offset += e.offset ?? 0; }
+        if (e.type === 'chainEnd') {
+          assert.ok(run[e.p], `${kinds} p${e.p}: 消していないのに終わりの合図`);
+          assert.equal(e.chain, run[e.p].max, `${kinds} p${e.p}: 最大の段`);
+          assert.ok(Math.abs(e.sent - run[e.p].sent) < 1e-6, `${kinds} p${e.p}: 送った量 ${e.sent} / ${run[e.p].sent}`);
+          assert.ok(Math.abs(e.offset - run[e.p].offset) < 1e-6, `${kinds} p${e.p}: 打ち消した量`);
+          run[e.p] = null; ends++; if (e.chain >= 2) big++;
+        }
+      }
+    }
+    assert.ok(ends >= 5, `${kinds}: 終わりの合図が少ない ${ends}`);
+    assert.ok(big >= 1, `${kinds}: 2 連鎖以上の終わりが無い`);
+  }
+});
