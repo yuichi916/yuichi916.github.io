@@ -275,6 +275,8 @@ body[data-screen="opening"] #world{display:block}
 #heroPick .pkhit:hover b,#heroPick .pkhit:focus-visible b{color:var(--cc);scale:1.06}
 #heroPick .pkhit:hover b::after,#heroPick .pkhit:focus-visible b::after{transform:scaleX(1);opacity:1}
 #heroPick .pkhit:focus-visible{outline:none}
+/* 縦の画面: 英語の名前（Hinata）が右にはみ出した（11/28 の点検）→ 字の間を詰めて少し小さく */
+@media (max-aspect-ratio:3/4){ #heroPick .pkhit b{letter-spacing:.04em;font-size:max(26px,calc(var(--s)*7))} }
 #heroPick .kvc{transition:filter .3s,opacity .5s}
 #heroPick .kvc.h{--glow:#ffa066} #heroPick .kvc.r{--glow:#66dcf0}
 #heroPick:has(.pkhit.h:hover,.pkhit.h:focus-visible) .kvc.h,#heroPick:has(.pkhit.r:hover,.pkhit.r:focus-visible) .kvc.r{filter:drop-shadow(0 0 26px var(--glow)) drop-shadow(0 14px 34px rgba(0,0,0,.55))}

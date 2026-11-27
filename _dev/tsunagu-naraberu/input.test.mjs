@@ -7,7 +7,7 @@ import { createNaraberu, fillFromRows, BOTTOM } from '../../assets/tsunagu-narab
 const listeners = {};
 globalThis.addEventListener = (t, f) => { (listeners[t] ||= []).push(f); };
 const fire = (t, code, repeat = false) => (listeners[t] || []).forEach(f => f({ code, repeat }));
-const { createInput, touchDragStep, createTsunaguMouse, boundaryHit, createRaiseHold, startNaraberuPointer, mouseButtonsChange, borderPressResult } = await import('../../assets/tsunagu-naraberu/input.js');
+const { createInput, touchDragStep, createTsunaguMouse, boundaryHit, createRaiseHold, startNaraberuPointer, mouseButtonsChange, borderPressResult, nearestBorder } = await import('../../assets/tsunagu-naraberu/input.js');
 
 test('レビュー7: reset() で、止まっている間に押したキーとタッチが捨てられる', () => {
   const inp = createInput();
@@ -350,4 +350,27 @@ test('マウスのせり上げ（右ボタン・盤の下のボタン）: 押し
   h.up('mouse'); h.down('mouse'); assert.equal(h.takePresses(), 1);
   h.down('mouse'); assert.equal(h.takePresses(), 0, '押したままの同じ押しは数えない');
   h.down('button'); h.clear(); assert.equal(h.takePresses(), 0); assert.equal(h.held, false);
+});
+
+// 2026-11-28 依頼主「右クリック押しっぱなしでせりあがらない」: よーい・本気の 2 秒・お手本の入れ替わりで盤を止める間に入力を捨てると、
+// 押しっぱなしまで消えて、押したまま試合が動いても上がらなかった。止める間は「新しく押した回数」だけ捨て、押している事実は残す
+test('せり上げ: 盤を止める間の drop() は、押した回数だけ捨てて、押しっぱなしは残す', () => {
+  const h = createRaiseHold();
+  h.down('mouse');
+  h.drop();
+  assert.equal(h.held, true, '押したまま');
+  assert.equal(h.takePresses(), 0, '止まっている間の押しは、動きだしてから効かない');
+  h.up('mouse');
+  assert.equal(h.held, false);
+});
+
+// 2026-11-28 依頼主「操作がつっかかる」: ならべる派のマウスで、境目から外れたクリック（パネルの真ん中寄り）は何も起きなかった。
+// 動かさずに離したクリックは、いちばん近い境目の 2 枚を入れ替える（左右のはしの列は内側の境目）
+test('nearestBorder: クリックした所にいちばん近い境目（0〜4）', () => {
+  const s = 40;
+  assert.equal(nearestBorder(0.1 * s, s), 0, '左はしの列の左寄りでも 0 と 1 の境目');
+  assert.equal(nearestBorder(0.7 * s, s), 0);
+  assert.equal(nearestBorder(1.4 * s, s), 0, '1 列目の左寄り → 0 と 1');
+  assert.equal(nearestBorder(1.6 * s, s), 1, '1 列目の右寄り → 1 と 2');
+  assert.equal(nearestBorder(5.9 * s, s), 4, '右はしの列 → 4 と 5');
 });

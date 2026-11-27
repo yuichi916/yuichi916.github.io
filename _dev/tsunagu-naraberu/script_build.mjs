@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 export const WHO = ['hinata', 'rin', 'momo', 'suzu', 'yui', 'koma', 'akari', 'shizuku', 'nanashi'];
-export const EXPR = ['normal', 'happy', 'attack', 'ouch', 'pinch', 'win', 'lose'];
+export const EXPR = ['normal', 'happy', 'attack', 'ouch', 'pinch', 'win', 'lose', 'surprise', 'think', 'worry', 'pout', 'serious', 'sad'];
 export const CUES = ['chapter', 'bg', 'fx', 'in', 'out', 'turn', 'back', 'shake', 'flash', 'dark', 'sepia', 'flip', 'wait', 'se', 'bgm', 'steps', 'prop', 'item'];
 export const PARTS = ['intro', 'pre', 'mid', 'honki', 'win', 's0', 's1'];
 
@@ -82,7 +82,7 @@ export function dictModule(S, lang) {
 }
 
 const NAME = { hinata: 'ひなた', rin: 'りん', momo: 'もも', suzu: 'すず', yui: 'ユイ', koma: 'コマ', akari: 'アカリ', shizuku: 'シズク', nanashi: 'ナナシ', '-': '（語り）' };
-const EXPR_JA = { normal: 'ふつう', happy: 'にこにこ', attack: 'やる気', ouch: 'おどろき', pinch: 'こまり', win: 'かち', lose: 'かなしい' };
+const EXPR_JA = { normal: 'ふつう', happy: 'にこにこ', attack: 'さけぶ', ouch: 'いたい', pinch: 'あせる', win: 'かち', lose: 'なみだ', surprise: 'おどろき', think: 'かんがえる', worry: 'こまり', pout: 'むっ', serious: 'けつい', sad: 'しんみり' };
 const PART_JA = { intro: 'はじめ', pre: '試合の前', mid: '試合の途中（雲が割れる）', honki: '試合の途中（本気）', win: '勝ったあと', s0: '場面 1', s1: '場面 2' };
 const CUE_JA = { chapter: '章の札', bg: '背景', fx: '降るもの', in: '出る', out: '去る', turn: '振りむく', back: '背を向ける', shake: '揺れ', flash: '光', dark: '暗転', sepia: '回想', flip: '世界が回る', wait: '間', se: '音', bgm: '曲', steps: 'はかり塔', prop: '小道具', item: '落としもの' };
 const cell = s => String(s).replace(/\|/g, '\\|');

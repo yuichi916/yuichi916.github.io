@@ -16,8 +16,8 @@ test('4人・各派2人', () => {
   for (const c of CHARACTERS) assert.equal(CHAR[c.id], c);
 });
 
-test('全員に台詞11本・名前・色・相棒', () => {
-  assert.equal(LINE_KEYS.length, 11);
+test('全員に台詞17本（決め技 f1〜f4・相殺 off・重い被弾 hurt を足した 11/28）・名前・色・相棒', () => {
+  assert.equal(LINE_KEYS.length, 17);
   for (const c of CHARACTERS) {
     for (const k of LINE_KEYS) assert.ok(c.lines[k] && c.lines[k].length > 0, `${c.id}.${k}`);
     assert.ok(c.name && c.color.main && c.color.sub);
@@ -53,4 +53,23 @@ test('台詞と性格も言語で変わり、英語に日本語の文字がな�
   }
   setLang('ja');
   assert.equal(CHAR.rin.lines.win, '当然の結果ね');
+});
+
+// 2026-11-28: 台本が使う表情の絵が全部そろっているか（会話の表情 6 つを足したとき、絵より先に台本が入って 404 が出た）
+test('台本で話す人の表情の絵は、どれも実在する（影の人も）', async () => {
+  const { SCRIPT } = await import('../../assets/tsunagu-naraberu/story-script.js');
+  const need = new Set();
+  const walk = v => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') { if (v.who && v.who !== '-' && v.expr) need.add(`${v.who.replace(/\*$/, '')}|${v.expr}`); Object.values(v).forEach(walk); }
+  };
+  walk(SCRIPT);
+  assert.ok(need.size > 30, `表情の組 ${need.size}`);
+  const missing = [];
+  for (const k of need) {
+    const [who, expr] = k.split('|');
+    const p = spritePath(who, expr);
+    if (!existsSync(assetDir + p)) missing.push(p);
+  }
+  assert.deepEqual(missing, []);
 });

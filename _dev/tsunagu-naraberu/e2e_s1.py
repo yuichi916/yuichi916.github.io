@@ -756,11 +756,82 @@ def run_pick_leave(browser):
     done('pick_leave', rep, ctx, errs)
 
 
+def run_raise_hold(browser):
+    """2026-11-28 依頼主「右クリック押しっぱなしでせりあがらない」: よーいの間に右クリックを押しはじめ、押したまま試合が動いたら上がる"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={'tn-op': '1'})
+    pg.mouse.click(300, 25)
+    pg.evaluate("() => { window.__tn.startStory('rin', 'r3'); }")
+    for _ in range(200):
+        s = st(pg)
+        if scr(pg) == 'play' and s['phase'] == 'match':
+            break
+        if scr(pg) == 'story':
+            pg.evaluate("document.querySelector('#story .stskip') && document.querySelector('#story .stskip').click()")
+        elif s['stut'] and not s['stut']['done']:
+            pg.evaluate('window.__tn.finishTut()')
+        elif scr(pg) == 'vs':
+            pg.keyboard.press('Enter')
+        pg.wait_for_timeout(100)
+    frame = pg.evaluate('window.__tn.match.frame')
+    box = pg.evaluate('window.__tn.boardBox(0)')
+    pg.mouse.move(box['X'] + 3 * box['s'], box['Y'] + 6 * box['s'])
+    pg.mouse.down(button='right')
+    pg.wait_for_timeout(3500)
+    rc = pg.evaluate('window.__tn.match.players[0].board.riseCount')
+    pg.mouse.up(button='right')
+    if frame != 0:
+        fail(rep, f'the press did not start during the countdown (frame {frame})')
+    if rc < 2:
+        fail(rep, f'holding the right button from the countdown did not raise the stack (rises {rc})')
+    done('raise_hold', rep, ctx, errs)
+
+
+def run_click_swap(browser):
+    """2026-11-28「操作がつっかかる」: ならべる派のマウスで、パネルの真ん中寄りを動かさずにクリックしても、近い境目の 2 枚が入れ替わる"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={'tn-op': '1'})
+    pg.mouse.click(300, 25)
+    pg.evaluate("() => { window.__tn.startStory('rin', 'r3'); }")
+    for _ in range(200):
+        s = st(pg)
+        if scr(pg) == 'play' and s['phase'] == 'match' and pg.evaluate('window.__tn.match.frame') > 60:
+            break
+        if scr(pg) == 'story':
+            pg.evaluate("document.querySelector('#story .stskip') && document.querySelector('#story .stskip').click()")
+        elif s['stut'] and not s['stut']['done']:
+            pg.evaluate('window.__tn.finishTut()')
+        elif scr(pg) == 'vs':
+            pg.keyboard.press('Enter')
+        pg.wait_for_timeout(100)
+    snap = "() => { const b = window.__tn.match.players[0].board; return { C: Array.from(b.C), rc: b.riseCount, rise: b.rise }; }"
+    swapped = False
+    for attempt in range(6):
+        box = pg.evaluate('window.__tn.boardBox(0)')
+        a = pg.evaluate(snap)
+        # 下から 2 段目の、2 列目の右寄り（2.3 マス）→ 近い境目は 1 と 2 の間（境目からは 0.3 マス離れている）
+        x = box['X'] + 2.3 * box['s']
+        y = box['Y'] + (11 - 1 + 0.5 - a['rise']) * box['s']
+        pg.mouse.click(x, y)
+        pg.wait_for_timeout(120)
+        b = pg.evaluate(snap)
+        if a['rc'] != b['rc']:
+            continue
+        diff = [i for i in range(len(a['C'])) if a['C'][i] != b['C'][i]]
+        if len(diff) == 2 and diff[1] == diff[0] + 1 and diff[0] % 6 == 1 and a['C'][diff[0]] == b['C'][diff[1]]:
+            swapped = True
+            break
+        rep.setdefault('tries', []).append(diff)
+    if not swapped:
+        fail(rep, 'a click on the middle of a panel did not swap the two panels at the nearest border')
+    done('click_swap', rep, ctx, errs)
+
+
 def main():
     runs = [('first', run_first), ('route_hinata', lambda b: run_route(b, 'hinata')), ('route_rin', lambda b: run_route(b, 'rin')), ('resume', run_resume),
             ('legacy', run_legacy), ('settings', run_settings), ('dojo', run_dojo), ('phone', run_phone), ('english', run_english), ('pick_leave', run_pick_leave),
             ('climb_skip', run_climb_skip), ('late_more', run_late_more), ('focus_locked', run_focus_locked), ('tut_pause', run_tut_pause), ('bonus', run_bonus), ('log_keys', run_log_keys),
-            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening)]
+            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening), ('raise_hold', run_raise_hold), ('click_swap', run_click_swap)]
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome', headless=True)
         for name, fn in runs:

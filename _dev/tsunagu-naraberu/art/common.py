@@ -48,9 +48,23 @@ EXPR = {
     "pinch": "(worried:1.3), (nervous sweat:1.3), (wavy mouth:1.3), frown, panicking",
     "win": "(laughing:1.3), (open mouth:1.2), (closed eyes:1.1), sparkle, happy",
     "lose": "(crying:1.4), (streaming tears:1.3), (open mouth:1.1), sad, frown",
+    # 2026-11-28 会話の表情（考える・困る・決意・しんみりは、前髪で眉が隠れて見分けがつかなかったので、目の形を強めて 0.72 で描き直す）
+# 2026-11-28 会話の表情（依頼主「立ち絵が泣き顔だらけ」: 会話に試合の負け・ピンチ・痛いの顔を使っていた）。涙の顔は山場の lose だけ
+    "surprise": "(surprised:1.3), (wide-eyed:1.3), (small open mouth:1.2), raised eyebrows",
+    "think": "(looking to the side:1.5), (eyes looking away:1.4), (pensive:1.3), (thinking:1.3), (closed mouth:1.2), one eyebrow raised",
+    "worry": "(worried:1.4), (raised inner eyebrows:1.4), (troubled eyebrows:1.4), (eyebrows visible through hair:1.3), (wavy mouth:1.2), (slightly open mouth:1.1)",
+    "pout": "(pout:1.4), (puffed cheeks:1.3), (annoyed:1.2), blush, v-shaped eyebrows",
+    "serious": "(serious:1.4), (narrowed eyes:1.4), (sharp eyes:1.3), (v-shaped eyebrows:1.3), (eyebrows visible through hair:1.2), (closed mouth:1.2), determined",
+    "sad": "(sad:1.4), (half-closed eyes:1.4), (looking down:1.4), (downcast eyes:1.3), (frown:1.1), (closed mouth:1.1)",
 }
+# 表情ごとに足すネガティブ（会話の表情は涙・汗を出さない）
+NEG_EXPR = {k: "tears, crying, streaming tears, sweat, sweatdrop, nervous sweat" for k in ("surprise", "think", "worry", "pout", "serious", "sad", "normal")}
+# 11/28 選別: もも の瞳に同心円・しま模様、決意の瞳が猫の目（縦長）になった → 模様の瞳と縦長の瞳を出さない
+for _k in ("surprise", "think", "worry", "pout", "serious", "sad"):
+    NEG_EXPR[_k] += ", heart-shaped pupils, symbol-shaped pupils, ringed eyes, spiral eyes"
+NEG_EXPR["serious"] += ", slit pupils, cat eyes, snake eyes"
 # 表情ごとの描き直しの強さ（normal は基本の1枚に近く、ほかは大きく変える）
-DENOISE = {"normal": 0.4, "attack": 0.7, "happy": 0.7, "win": 0.68}
+DENOISE = {"normal": 0.4, "attack": 0.7, "happy": 0.7, "win": 0.68, "surprise": 0.66, "pout": 0.66, "think": 0.72, "serious": 0.72, "worry": 0.72, "sad": 0.72}
 DENOISE_DEFAULT = 0.62
 
 

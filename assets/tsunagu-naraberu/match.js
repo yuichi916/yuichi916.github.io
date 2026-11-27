@@ -71,6 +71,8 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
     return rest;
   }
 
+  // 連鎖のひとまとまり（見た目と音の手がかり chainEnd のため。中身には使わない）
+  const runs = [null, null];
   function step(inputs) {
     if (M.result) return [];
     M.frame++;
@@ -97,11 +99,14 @@ export function createMatch({ cfg, kinds, seeds, handicap = [0, 0], cpuAtk = [1,
       for (const e of pl.board.step(inputs[p])) {
         e.p = p;
         if (e.type === 'pop' && bonus) owed = e.chain;
-        if (e.type === 'attack') fire(e);
+        if (e.type === 'pop') { runs[p] ||= { chain: 0, sent: 0, offset: 0 }; runs[p].chain = Math.max(runs[p].chain, e.chain); }
+        if (e.type === 'attack') { fire(e); if (runs[p]) { runs[p].sent += e.sent ?? 0; runs[p].offset += e.offset ?? 0; } }
         out.push(e);
       }
       // 攻撃にならない消し（ならべる派の 3 つ消し）でも、手助けの分だけ届く
-      if (owed !== null) { const e = { type: 'attack', D: 0, chain: owed, p }; fire(e); out.push(e); }
+      if (owed !== null) { const e = { type: 'attack', D: 0, chain: owed, p }; fire(e); out.push(e); if (runs[p]) { runs[p].sent += e.sent ?? 0; runs[p].offset += e.offset ?? 0; } }
+      // 連鎖が終わった（盤の連鎖の段が 0 に戻った）: 最大の段と、送った量・打ち消した量（決め技の演出）
+      if (runs[p] && !pl.board.chain) { out.push({ type: 'chainEnd', p, ...runs[p] }); runs[p] = null; }
       if (pl.board.isDead() && M.rescues[p] > 0) rescue(p, out);
     }
     const d0 = M.players[0].board.isDead(), d1 = M.players[1].board.isDead();

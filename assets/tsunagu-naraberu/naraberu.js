@@ -425,17 +425,18 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
     if (B.stop > 0 && !act.clearing) B.stop--;
     // 手動せり上げは、消えている最中も効く（2026-11-24。連鎖しながら材料を出せる）。解けている最中と、天井に届いて
     // せり上がれないときは効かない。押すと停止時間を打ち切る（天井のときは打ち切らない＝停止時間を無駄にしない）
-    // 押しっぱなしでは、上の naraberuRaiseGuardRows 段だけ空いた所で止まる（その先は、押し直すごとに 1 段）。押し続けて自滅しないように
+    // 押しっぱなしでは、上の naraberuRaiseGuardRows 段だけ空いた所から遅くなる（押し直した 1 段目はふつうの速さ）。押し続けてすぐ自滅しないように
     if (inp.bHeld && !B.raiseHeld) B.raiseOk = true;
     B.raiseHeld = inp.bHeld;
-    const manual = inp.bHeld && !act.thawing && !topOccupied() && (B.raiseOk || !nearTop());
+    const manual = inp.bHeld && !act.thawing && !topOccupied();
+    const manualFrames = !B.raiseOk && nearTop() ? cfg.naraberuGuardRiseFrames : cfg.naraberuManualRiseFrames;
     if (manual) B.stop = 0;
 
     // せり上がり: 自動は、消えている間・解けている間・停止時間中は止まる
     const auto = !act.clearing && !act.thawing && B.stop === 0 && !topOccupied();
     if (auto || manual) {
       if (auto) B.rise += 1 / riseFramesNow();
-      if (manual) B.rise += 1 / cfg.naraberuManualRiseFrames;
+      if (manual) B.rise += 1 / manualFrames;
       if (B.rise >= 1) {
         if (hiddenTopBusy()) B.rise = 1;
         else { B.rise -= 1; shiftUp(); ev.push({ type: 'rise' }); if (manual && nearTop()) B.raiseOk = false; }

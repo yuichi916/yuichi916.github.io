@@ -2,7 +2,7 @@
 // 値の決め方と測定結果: docs/tsunagu-naraberu-balance.md
 
 // 版の印。独自のイベント（platform.ev）に必ず付け、どの版で帰ったかを見分ける
-export const BUILD = '2026-11-27b';
+export const BUILD = '2026-11-28a';
 
 export const CFG = {
   // 盤
@@ -38,7 +38,8 @@ export const CFG = {
   naraberuRiseEndSec: 3,
   naraberuRiseRampSec: 180,
   naraberuManualRiseFrames: 12, /* 2026-11-24: 6 では 0.8 秒の押しっぱなしで天井に着き、約 5 秒で負けていた */
-  naraberuRaiseGuardRows: 2, /* 押しっぱなしのせり上げは、上からこの段だけ空いた所で止まる（その先は押し直すごとに 1 段） */
+  naraberuRaiseGuardRows: 2, /* 押しっぱなしのせり上げは、上からこの段だけ空いた所から遅くなる（止めると「押しっぱなしで上がらない」と言われた 11/28） */
+  naraberuGuardRiseFrames: 30, /* 上の段の手前で押し続けたときの 1 段の刻み（押し直した 1 段目は ManualRiseFrames の速さ） */
   // ならべる派の消去: 光る → 驚いた顔 → 1枚ずつはじける（刻み）。消え終わるまで 光る＋顔＋枚数×1枚
   naraberuClearFlash: 40,
   naraberuClearFace: 14,

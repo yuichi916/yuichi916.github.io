@@ -5,7 +5,9 @@ import { createMatch } from './match.js';
 import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
 import { createRenderer } from './render.js';
-import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, createRaiseTap, startNaraberuPointer, mouseButtonsChange, borderPressResult } from './input.js';
+import { createJuice } from './juice.js';
+import { ruleCards, introSec } from './rules_intro.js';
+import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, createRaiseTap, startNaraberuPointer, mouseButtonsChange, borderPressResult, nearestBorder } from './input.js';
 import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
 import { createCharas, loadCharacter, loadSelect, preloadSprites, charImage } from './chara.js';
@@ -119,7 +121,9 @@ const charas = createCharas({
   onSay: (p, key, id) => match && audio.voice(p, id, key, humans.length === 0 || humans.includes(p)),
   effects: () => (calmOrLow() ? 'low' : 'high'),
 });
-const renderer = createRenderer(canvas, { phys, charas });
+// 試合の手ざわり（盤ごとの揺れ・段階の背景・間・決め技・決着）。見た目と音だけ（2026-11-28 28b）
+const juice = createJuice({ mobile });
+const renderer = createRenderer(canvas, { phys, charas, juice });
 document.body.classList.toggle('mobile', mobile);
 
 const kindName = k => t(`faction.${k}`);
@@ -157,7 +161,7 @@ applyLook();
 
 let screen = 'loading';
 let match = null, ais = [null, null], humans = [0], labels = [t('setup.you'), 'CPU'];
-let acc = 0, last = 0, countdown = 0, stats = null, pinchUntil = 0;
+let acc = 0, last = 0, countdown = 0, stats = null, pinchUntil = 0, dangerSince = null;
 let playChars = settings.chars.slice();   // 試合中のキャラ（おまかせを決めたあと）
 let starting = false;                     // VS 演出中・開始処理中（二重に始めない）
 let tut = null;                           // チュートリアル中 {kind, idx, events, done}
@@ -1106,6 +1110,8 @@ function startFlow() {
   if (!fixedMatch) rollOpponent();
   const cpu = settings.mode === 'cpu';
   ui.setupVS(playChars, cpu ? [t('setup.you'), 'CPU'] : ['1P', '2P']);
+  // VS の左右の色は、出てくる人の色
+  playChars.forEach((id, i) => CHAR[id] && $('vs').style.setProperty(i ? '--vsr' : '--vsl', CHAR[id].color.main));
   show('vs');
   audio.voice(0, playChars[0], 'select');
   clearTimeout(vsVoiceTimer);
@@ -1157,18 +1163,22 @@ function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
   applyInputSettings();
   input.setMode(twoP);
   stats = [{ maxChain: 0 }, { maxChain: 0 }];
-  countdown = cd;
+  // 物語の仕掛けのある試合は、開始の合図の前に札と実演（28c-1）
+  const ist = cd > 0 && story && story.phase === 'match' ? story.stage : null;
+  introCards = ist ? ruleCards(ist.rules) : []; introDur = ist ? introSec(ist.rules) : 0; introSaid = -1;
+  countdown = cd + introDur; countdownMax = countdown || 1.6; lampsLit = 0;
   drag = null; gesture = null; mouse.cancel(); raiseHold.clear(); raiseTap.forEach(r => r.clear());
   honkiCount = 0; honkiLeft = 0; $('honkiBox').hidden = true;
   input.reset();
   acc = 0; last = performance.now();
   phys.reset(); charas.reset(); charas.setChars(ids); audio.loadVoices(ids.filter(id => id && hasVoice(id)));
+  juice.clear(); koActive = false;
   if (!keepScene) {
     renderer.clearFx();
     charas.start(performance.now() / 1000 + 0.4);
     audio.bgm(null); audio.bgm('battle');
   } else if (!audio.bgmName) audio.bgm('battle');
-  pinchUntil = 0;
+  pinchUntil = 0; dangerSince = null;
   show(null);
   setupTouch();
   updateCursor();   // 盤の上のマウスの形（つなぐ派は指す・ならべる派はつかむ）を、始まった時点で合わせる
@@ -1480,6 +1490,8 @@ function naraberuLeftDown(e) {
   if (hit.swapAt) { borderPress = { x0: e.clientX, x: hit.swapAt.x, row: hit.swapAt.row, rc: bd.riseCount }; return; }
   const c = cellAt(e);
   if (c) grabAt(c, e.pointerId);
+  // 動かさずに離したら、いちばん近い境目の 2 枚を入れ替える（真ん中寄りのクリックが空振りしない。11/28「つっかかる」）
+  if (c && drag) drag.click = { x0: e.clientX, col0: c.x, b: nearestBorder(e.clientX - r.left - L.X, L.s), row: hit.drag.row, rc: bd.riseCount };
 }
 // 境目から動かした: 動かした向きと反対側のブロックをつかむ（右へ動かしたら左のブロックを右へ運ぶ）
 function borderToDrag(e) {
@@ -1495,7 +1507,12 @@ function borderToDrag(e) {
   try { canvas.setPointerCapture(e.pointerId); } catch { /* 追えなくても操作は続ける */ }
   updateCursor();
 }
-function naraberuLeftUp() {
+function naraberuLeftUp(e) {
+  const L = renderer.layout?.boards[0], k = drag && drag.click;
+  if (k && L && match && drag.col === k.col0 && drag.pending == null && Math.abs(e.clientX - k.x0) < 0.3 * L.s) {
+    const b = match.players[0].board, y = TOP + k.row - (b.riseCount - k.rc);
+    if (y >= TOP && y <= BOTTOM) { b.cursor = { x: k.b, y }; input.tap(0, 'a'); }
+  }
   if (borderPress) {
     const bp = borderPress, b = match && match.players[0].board;
     borderPress = null;
@@ -1510,7 +1527,7 @@ function onMouseButtons(e) {
   mouseBtns = e.buttons;
   if (ch.rightUp) raiseHold.up('mouse');
   if (!naraberuMouseOn()) { borderPress = null; return; }
-  if (ch.leftUp) naraberuLeftUp();
+  if (ch.leftUp) naraberuLeftUp(e);
   const onCanvas = e.target === canvas;
   if (ch.rightDown && onCanvas) { setDevice('mouse'); audio.ensure(); raiseHold.down('mouse'); }
   if (ch.leftDown && onCanvas) { setDevice('mouse'); naraberuLeftDown(e); }
@@ -1602,26 +1619,46 @@ function simulate(n, t) {
       if (e.type === 'attack' && e.offset > 0.05 && stats[e.p]) { stats[e.p].offsets = (stats[e.p].offsets || 0) + 1; }
     }
     renderer.onEvents(ev, match, t);
+    juice.onEvents(ev, match, t);
     audio.onEvents(ev, humans, match);
     buzz(ev);
     checkTutorial(ev);
     checkStoryTut(ev, humanInput);
-    if (match && match.result) finish();
+    if (match && match.result) { beginKo(t); return; }
   }
 }
 
 // 盤を止めている間の操作を捨てる（解けた瞬間にまとめて効かないように）。コントローラーの Start の一時停止だけは効く
 function holdInputs() {
   mouse.cancel(); if (gesture) gesture.cancel();
-  drag = null; borderPress = null; raiseHold.clear(); raiseTap.forEach(r => r.clear());
+  drag = null; borderPress = null; raiseHold.drop(); raiseTap.forEach(r => r.clear());
   if (input.pollPads(() => (navigator.getGamepads ? navigator.getGamepads() : [])).pause) pause();
   input.endFrame();
 }
 
 let lastDraw = 0;
+// 決着の段取り（1.6 秒）: 遅く見せる → 負けた盤が崩れる → 結果の画面。押せばとばせる。
+// 相手のいない練習・共闘・n 刻みで進める確かめ（advance）は、段取りをはさまずにすぐ結果へ
+let koActive = false;
+function beginKo(t) {
+  if (koActive || !match) return;
+  if (match.players.length < 2 || match.coop) { finish(); return; }
+  koActive = true;
+  juice.startKo(match.result, t);
+  charas.finish(match, t);
+  audio.ko && audio.ko(match.result, humans);
+}
+function endKo() { if (!koActive) return; koActive = false; finish(); }
+addEventListener('keydown', e => { if (koActive && ['Enter', 'Space', 'NumpadEnter'].includes(e.code)) juice.skipKo(); }, true);
+addEventListener('pointerdown', () => { if (koActive) juice.skipKo(); }, true);
+
 function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000;
+  // 決め技の爆発などの合図（声・音・顔・光）
+  const cues = juice.update(t);
+  if (cues.length && match) { audio.onCues && audio.onCues(cues, humans, match); charas.onCues && charas.onCues(cues, t); renderer.onCues && renderer.onCues(cues, match, t); }
+  if (koActive && juice.ko(t).phase === 'done') endKo();
   // 場が止めている間（広告・タブを隠した）は試合を進めない（広告の裏で始まった試合も）。
   // 止まったのが会話・VS の間で、そのまま試合・遊び方に入ったときは、黙って盤を止めずに一時停止の画面を出す（2026-11-27）
   if (screen === 'play' && match && !match.result && pf.paused()) pause();
@@ -1645,7 +1682,9 @@ function frame(now) {
   quality.frame(now - lastDraw, playing); lastDraw = now;
   if (input.padActive && lastDevice !== 'pad') setDevice('pad');
   const aimCol = lastDevice === 'mouse' && mouseOn() ? mouse.aimCol : null;
-  renderer.draw(match, labels, t, { mobile, scale: drawScale(), paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, noGhost: settings.ghost === false, gapLight: settings.gapLight !== false, flip: flipNow(t), shadeAlpha: $('arena').classList.contains('on') ? 0.84 : 0.72, bossImage: match && match.coop ? ex => charImage('nanashiT', ex) : null, aimCol, bottomReserve: !mobile && screen === 'play' && humans.length === 1 ? 46 : 0 });   // 盤の下の操作の絵の場所は、出ていなくても空けておく（出たときに盤が動かないように）
+  const intro = screen === 'play' ? introState() : null;
+  const introFlip = intro && !intro.done && intro.cards[intro.idx] && intro.cards[intro.idx].key === 'flip' ? Math.cos(Math.min(1, intro.k * 1.6) * Math.PI) : null;
+  renderer.draw(match, labels, t, { mobile, scale: drawScale(), paused: screen !== 'play', topReserve: screen === 'play' ? tutReserve() : 0, ghost: humans, noGhost: settings.ghost === false, gapLight: settings.gapLight !== false, flip: introFlip ?? flipNow(t), intro, shadeAlpha: $('arena').classList.contains('on') ? 0.84 : 0.72, bossImage: match && match.coop ? ex => charImage('nanashiT', ex) : null, aimCol, bottomReserve: !mobile && screen === 'play' && humans.length === 1 ? 46 : 0 });   // 盤の下の操作の絵の場所は、出ていなくても空けておく（出たときに盤が動かないように）
   placeCtlBar();
   if (screen === 'play' && countdown > 0) drawCountdown();
 }
@@ -1683,8 +1722,10 @@ function inDanger(pl) {
 function updatePinch(t) {
   if (!match || match.result || tut || stut) return;
   if (honkiCount) { if (audio.bgmName !== 'pinch') audio.bgm('pinch'); return; }   // 本気のあとは、ずっとピンチの曲
-  const watch = (humans.length ? humans : [0, 1]).filter(p => p < match.players.length);
-  if (watch.some(p => inDanger(match.players[p]))) pinchUntil = t + 3;
+  // どちらかの盤が 0.5 秒続けて危ないと曲を切り替え、安全が 3 秒続いたら戻す（相手のピンチも聞こえて、決めに行く気分になる。11/28）
+  const watch = [0, 1].filter(p => p < match.players.length);
+  if (watch.some(p => inDanger(match.players[p]))) { if (dangerSince === null) dangerSince = t; if (t - dangerSince >= 0.5) pinchUntil = t + 3; }
+  else dangerSince = null;
   const name = t < pinchUntil ? 'pinch' : 'battle';
   if (audio.bgmName !== name) audio.bgm(name);
 }
@@ -1695,16 +1736,83 @@ function drawScale() {
   return settings.quality === 'high' ? Math.min(2, dpr) : settings.quality === 'low' ? 1 : quality.scale(dpr);
 }
 
-function drawCountdown() {
-  const ctx = canvas.getContext('2d');
+// 開始の合図（2026-11-28 28b-10）: 文字はやめ、両方の盤の真ん中でランプ 3 つが音階で灯り、最後に枠が光って始まる
+let countdownMax = 1.6, lampsLit = 0, introCards = [], introDur = 0, introSaid = -1;
+// 仕掛けの実演の進み（0〜1）と札。実演が無い・終わったら null
+function introState() {
+  if (!introDur || countdown <= 0) return null;
+  const e = countdownMax - countdown;
+  if (e >= introDur + (countdownMax - introDur)) return null;
+  const idx = e < 1.4 ? 0 : 1, k = idx === 0 ? Math.min(1, e / 1.4) : Math.min(1, (e - 1.4) / 0.8);
+  return { cards: introCards, idx: Math.min(idx, introCards.length - 1), k: e < introDur ? k : 1, done: e >= introDur, e };
+}
+// 札（盤と盤の間・絵と一語）。開始の合図の間も出しておき、始まりで消える
+function drawRuleCard(ctx, L, st, fade) {
+  const c = st.cards[st.idx];
+  if (!c) return;
+  const B = L.boards[0], s = B.s, cx = L.boards.length > 1 ? (B.X + s * 6 + L.boards[1].X) / 2 : B.X + s * 3;
+  const w = Math.min(s * 4.6, 260), h = s * 2.1, x = cx - w / 2, y = B.Y + s * 1.2;
+  const pop = st.done ? 1 : Math.min(1, st.k * 5);
   ctx.save();
-  ctx.font = '900 64px "M PLUS Rounded 1c",sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(10,8,30,.9)';
-  const txt = t(countdown > 0.6 ? 'count.ready' : 'count.go');
-  ctx.strokeText(txt, canvas.clientWidth / 2, canvas.clientHeight / 2);
-  ctx.fillStyle = '#fff3a8';
-  ctx.fillText(txt, canvas.clientWidth / 2, canvas.clientHeight / 2);
+  ctx.globalAlpha = fade;
+  ctx.translate(cx, y + h / 2); ctx.scale(0.8 + 0.2 * pop, 0.8 + 0.2 * pop); ctx.translate(-cx, -(y + h / 2));
+  ctx.fillStyle = 'rgba(14,12,34,.92)'; ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 3;
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, 12); else ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
+  drawRuleIcon(ctx, c.key, x + h * 0.55, y + h / 2, h * 0.34);
+  ctx.fillStyle = '#fff6d8'; ctx.font = `900 ${Math.round(Math.min(26, h * 0.36))}px "M PLUS Rounded 1c",sans-serif`;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(t(c.label), x + h * 1.05, y + h / 2 + 1, w - h * 1.2);
+  ctx.restore();
+}
+// 札の絵（canvas で描く小さな印）
+function drawRuleIcon(ctx, key, cx, cy, r) {
+  ctx.save(); ctx.strokeStyle = '#ffd84a'; ctx.fillStyle = '#ffd84a'; ctx.lineWidth = Math.max(2, r * 0.18); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (key === 'shield') { ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r * 0.85, cy - r * 0.6); ctx.lineTo(cx + r * 0.7, cy + r * 0.3); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r * 0.7, cy + r * 0.3); ctx.lineTo(cx - r * 0.85, cy - r * 0.6); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - r * 0.2, cy - r * 0.5); ctx.lineTo(cx + r * 0.1, cy); ctx.lineTo(cx - r * 0.15, cy + r * 0.45); ctx.stroke(); }
+  else if (key === 'low') { ctx.moveTo(cx - r, cy - r * 0.8); ctx.lineTo(cx + r, cy - r * 0.8); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.5); ctx.lineTo(cx, cy + r * 0.6); ctx.moveTo(cx - r * 0.45, cy + r * 0.15); ctx.lineTo(cx, cy + r * 0.6); ctx.lineTo(cx + r * 0.45, cy + r * 0.15); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - r, cy + r); ctx.lineTo(cx + r, cy + r); ctx.stroke(); }
+  else if (key === 'fill') { for (let i = 0; i < 3; i++) ctx.fillRect(cx - r, cy + r * (0.55 - i * 0.6), r * 2, r * 0.42); }
+  else if (key === 'flip') { ctx.arc(cx, cy, r * 0.8, Math.PI * 0.15, Math.PI * 0.95); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cy, r * 0.8, Math.PI * 1.15, Math.PI * 1.95); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - r * 0.95, cy + r * 0.05); ctx.lineTo(cx - r * 0.7, cy + r * 0.45); ctx.lineTo(cx - r * 0.45, cy + r * 0.05); ctx.moveTo(cx + r * 0.95, cy - r * 0.05); ctx.lineTo(cx + r * 0.7, cy - r * 0.45); ctx.lineTo(cx + r * 0.45, cy - r * 0.05); ctx.stroke(); }
+  else if (key === 'slow') { ctx.arc(cx, cy, r * 0.9, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - r * 0.6); ctx.moveTo(cx, cy); ctx.lineTo(cx + r * 0.4, cy + r * 0.2); ctx.stroke(); }
+  else if (key === 'coop') { ctx.arc(cx - r * 0.45, cy - r * 0.3, r * 0.35, 0, Math.PI * 2); ctx.moveTo(cx + r * 0.8, cy - r * 0.3); ctx.arc(cx + r * 0.45, cy - r * 0.3, r * 0.35, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - r, cy + r * 0.9); ctx.quadraticCurveTo(cx - r * 0.45, cy + r * 0.1, cx, cy + r * 0.55); ctx.quadraticCurveTo(cx + r * 0.45, cy + r * 0.1, cx + r, cy + r * 0.9); ctx.stroke(); }
+  ctx.restore();
+}
+function drawCountdown() {
+  const L = renderer.layout;
+  if (!L || !match) return;
+  const st = introState();
+  if (st && !st.done && st.idx !== introSaid) { introSaid = st.idx; audio.rule && audio.rule(st.cards[st.idx].key); }
+  const e = countdownMax - countdown - introDur, k = (countdownMax - introDur) / 1.6;
+  const lit = e >= 0.95 * k ? 3 : e >= 0.55 * k ? 2 : e >= 0.15 * k ? 1 : 0, go = e >= 1.35 * k;
+  if (lit > lampsLit && lampsLit < 3) { lampsLit = lit; audio.count && audio.count(lit - 1); }
+  if (go && lampsLit === 3) { lampsLit = 4; audio.count && audio.count(3); }
+  const ctx = canvas.getContext('2d');
+  if (st) drawRuleCard(ctx, L, st, go ? Math.max(0, 1 - (e - 1.35 * k) / (0.25 * k)) : 1);
+  if (e < 0) return;   // 仕掛けの実演の間は、ランプを出さない
+  ctx.save();
+  match.players.forEach((pl, p) => {
+    const B = L.boards[p];
+    if (!B) return;
+    const s = B.s, cx = B.X + s * 3, cy = B.Y + s * 5.5, r = s * 0.5, gap = s * 1.55;
+    ctx.globalAlpha = go ? Math.max(0, 1 - (e - 1.35 * k) / (0.25 * k)) : 1;
+    ctx.fillStyle = 'rgba(8,8,24,.72)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(cx - gap - r * 1.7, cy - r * 1.7, gap * 2 + r * 3.4, r * 3.4, r * 1.7); else ctx.rect(cx - gap - r * 1.7, cy - r * 1.7, gap * 2 + r * 3.4, r * 3.4);
+    ctx.fill();
+    for (let i = 0; i < 3; i++) {
+      const x = cx + (i - 1) * gap, on = lit > i;
+      ctx.beginPath(); ctx.arc(x, cy, r, 0, Math.PI * 2);
+      if (on) { ctx.fillStyle = go ? '#ffffff' : '#ffd84a'; if (!calmOrLow()) { ctx.shadowColor = '#ffd84a'; ctx.shadowBlur = s * 0.8; } }
+      else { ctx.fillStyle = '#2b2d44'; ctx.shadowBlur = 0; }
+      ctx.fill(); ctx.shadowBlur = 0;
+      ctx.lineWidth = Math.max(2, s * 0.08); ctx.strokeStyle = on ? '#fff6c8' : '#55597a'; ctx.stroke();
+    }
+    if (go) {
+      ctx.globalAlpha = Math.max(0, 1 - (e - 1.35 * k) / (0.25 * k));
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(4, s * 0.2);
+      if (!calmOrLow()) { ctx.shadowColor = '#ffffff'; ctx.shadowBlur = s * 1.2; }
+      ctx.strokeRect(B.X - 6, B.Y - 6, s * 6 + 12, s * 12 + 12); ctx.shadowBlur = 0;
+    }
+  });
   ctx.restore();
 }
 requestAnimationFrame(frame);
@@ -1717,8 +1825,12 @@ window.__tn = {
   phys, charas, audio, settings, records, startMatch, startFlow, startTutorial, openScreen, demo: seed => startMatch(true, seed ?? null), LEVELS,
   // 検証用: 描画ループが止まる環境でも n 刻み進めて描く
   // reserve: 盤の上に空ける高さ（紹介動画の字幕の置き場所）
-  advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, scale: quality.scale(devicePixelRatio), topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
-  get lastDevice() { return lastDevice; }, mouse, get raiseHeld() { return raiseHold.held; },
+  advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); if (koActive) endKo(); renderer.draw(match, labels, t, { mobile, scale: quality.scale(devicePixelRatio), topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
+  get lastDevice() { return lastDevice; }, mouse, get raiseHeld() { return raiseHold.held; }, get koActive() { return koActive; }, juice,
+  // 検証用: 演出だけに出来事を流す（中身は変えない。連鎖の段階・決め技の見た目を撮るため）
+  fxEvents(ev) { if (!match) return; const t = performance.now() / 1000; renderer.onEvents(ev, match, t); juice.onEvents(ev, match, t); charas.onEvents(ev, match, t); audio.onEvents(ev, humans, match); },
+  // 検証用: いまの試合を、この勝ち負けで決着の段取りに入れる
+  ko(winner = 0) { if (!match || match.result) return false; match.result = { winner, frames: match.frame }; beginKo(performance.now() / 1000); return true; }, get mouseState() { return { humans: humans.slice(), mobile, ais: ais.map(Boolean), naraberu: !!naraberuMouseOn(), btns: mouseBtns }; },
   // 検証用: 物語の進みと、いまの話・場面・課題
   get story() {
     return {
