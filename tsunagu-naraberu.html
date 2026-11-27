@@ -220,8 +220,8 @@ body:not([data-screen="play"]) .tutbar{display:none}
   .cast{height:34vh}
   .tutbar{top:auto;bottom:calc(100px + env(safe-area-inset-bottom))}
 }
-@media (prefers-reduced-motion: reduce){ .overlay.on,.logo,.cast img,.vsside,.vsmark,.badge,.pulse,.herocard.next,body.teach-raise #raiseBtn,body.teach-raise #padN .wide{animation:none!important} }
-body.calm .herocard.next,body.calm.teach-raise #raiseBtn,body.calm.teach-raise #padN .wide{animation:none!important;box-shadow:0 0 0 4px rgba(255,243,168,.5)}
+@media (prefers-reduced-motion: reduce){ .overlay.on,.logo,.cast img,.vsside,.vsmark,.badge,.pulse,body.teach-raise #raiseBtn,body.teach-raise #padN .wide{animation:none!important} }
+body.calm.teach-raise #raiseBtn,body.calm.teach-raise #padN .wide{animation:none!important;box-shadow:0 0 0 4px rgba(255,243,168,.5)}
 body.calm .overlay.on,body.calm .logo,body.calm .cast img,body.calm .vsside,body.calm .vsmark,body.calm .badge,body.calm .pulse{animation:none!important}
 
 /* 文節で折り返す（日本語の行末に1字だけ落ちるのを防ぐ） */
@@ -438,60 +438,83 @@ body:not([data-screen="play"]) #ctlBar{display:none}
   </div>
 </section>
 
-<section class="overlay world" id="title">
-  <img class="ttchar r" src="assets/tsunagu-naraberu/chara/rin/select.webp" alt="">
-  <img class="ttchar h" src="assets/tsunagu-naraberu/chara/hinata/select.webp" alt="">
-  <div class="titlewrap">
-    <h1 class="logo"><img class="logoimg" src="assets/tsunagu-naraberu/brand/logo.webp" width="1000" height="408" alt="ツナラベ！ つなぐ×ならべる 異種対戦パズル" data-i18n-attr="alt:title.logoAlt;src:logo.img"></h1>
-    <p class="tttag" data-i18n="title.tag">空が落ちてくる。地面がせり上がってくる。ふたつの町のあいだは、あと十二段。</p>
-    <div class="titlebtns"><button class="big pulse" id="btnStart" type="button" data-i18n="title.start">はじめる</button><button class="btn2" id="btnContinue" type="button" hidden></button></div>
-    <p class="note" id="titleNote" data-i18n="title.note">どのキーでも はじまります</p>
+<section class="overlay world kvs" id="title">
+  <div class="kv" aria-hidden="true">
+    <img class="kvc r" src="assets/tsunagu-naraberu/kv/rin.webp" width="973" height="1400" alt="">
+    <img class="kvc h" src="assets/tsunagu-naraberu/kv/hinata.webp" width="757" height="1400" alt="">
+    <i class="kvgap"></i>
   </div>
+  <h1 class="logo"><img class="logoimg" src="assets/tsunagu-naraberu/brand/logo.webp" width="1000" height="408" alt="ツナラベ！ つなぐ×ならべる 異種対戦パズル" data-i18n-attr="alt:title.logoAlt;src:logo.img"></h1>
+  <button class="ico opbtn" id="btnOpening" type="button" data-icon="film" aria-label="オープニングを見る" title="オープニングを見る" data-i18n-attr="aria-label:title.opening;title:title.opening"></button>
+  <div class="titlebtns"><button class="big pulse" id="btnStart" type="button" data-i18n="title.start">はじめる</button><button class="btn2" id="btnContinue" type="button" hidden></button></div>
 </section>
 
-<section class="overlay world" id="heroPick">
-  <div class="pickwrap">
-    <div class="herocards" id="heroCards"></div>
-    <div class="pkmid"><h2 data-i18n="pick.title">主人公をえらぶ</h2><p class="picknote" id="pickNote" hidden></p></div>
-    <div class="pkfoot"><span class="devices" id="pickDevices"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v7" stroke="currentColor" stroke-width="2"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 10h1M10 10h1M14 10h1M18 10h1M7 14h10" stroke="currentColor" stroke-width="2"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10a5 5 0 0 1 5 5v1a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-1a5 5 0 0 1 5-5z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 10v4M5 12h4" stroke="currentColor" stroke-width="2"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11V4.5a1.6 1.6 0 0 1 3.2 0V10l.1-1.3a1.5 1.5 0 0 1 3 .2v1.4l.1-.8a1.5 1.5 0 0 1 3 .3V15c0 3.6-2.4 6.5-6 6.5h-.6c-2 0-3.4-.9-4.5-2.5L4.4 14a1.5 1.5 0 0 1 2.4-1.8L9 14.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span data-i18n="pick.devices">マウス・キーボード・コントローラー・指、どれでも遊べます</span></span><button class="btn2" id="btnPickMenu" type="button" data-i18n="pick.menu">メニュー</button></div>
+<section class="overlay kvs" id="opening">
+  <div class="opbg" aria-hidden="true"><i class="opl"></i><i class="opl"></i></div>
+  <canvas class="opfx" aria-hidden="true"></canvas>
+  <div class="kv opkv" aria-hidden="true">
+    <img class="kvc r" src="assets/tsunagu-naraberu/kv/rin.webp" width="973" height="1400" alt="">
+    <img class="kvc h" src="assets/tsunagu-naraberu/kv/hinata.webp" width="757" height="1400" alt="">
+    <i class="opbeam b1"></i><i class="opbeam b2"></i><i class="opbeam b3"></i><i class="kvgap"></i>
   </div>
+  <i class="opflash" aria-hidden="true"></i>
+  <p class="opline" id="opLine"></p>
+  <button class="opskip" id="btnOpSkip" type="button" data-i18n="common.skip">とばす</button>
+</section>
+
+<section class="overlay world kvs" id="heroPick">
+  <div class="kv" aria-hidden="true">
+    <img class="kvc r" src="assets/tsunagu-naraberu/kv/rin.webp" width="973" height="1400" alt="">
+    <img class="kvc h" src="assets/tsunagu-naraberu/kv/hinata.webp" width="757" height="1400" alt="">
+    <i class="kvgap"></i>
+  </div>
+  <div class="pkhits" id="heroCards"></div>
+  <h2 class="pkq" data-i18n="pick.title">主人公をえらぶ</h2>
+  <button class="pkmenu" id="btnPickMenu" type="button" data-i18n="pick.menu">メニュー</button>
 </section>
 
 <section class="overlay world" id="menu">
-  <div class="mapwrap">
-    <div class="mapmain" id="mapBody"></div>
-    <div class="mapside">
-      <div class="dailybox" id="dailyBox"></div>
-      <button class="mbtn story" data-menu="story" type="button"><b data-i18n="menu.story">ストーリー</b><small id="menuStorySub"></small></button>
-      <button class="mbtn" data-menu="dojo" type="button"><b data-i18n="menu.dojo">稽古場</b><small data-i18n="menu.dojo.sub">時計番コマの修行</small></button>
-      <button class="mbtn" data-menu="climb" type="button"><b data-i18n="menu.climb">十二段のぼり</b><small id="climbSub"></small></button>
-      <button class="mbtn" data-menu="cpu" type="button"><b data-i18n="menu.cpu">CPUと対戦</b><small data-i18n="menu.cpu.sub">5段階の強さのCPUと戦う</small></button>
-      <button class="mbtn" data-menu="2p" id="menu2p" type="button"><b data-i18n="menu.2p">ふたりで対戦</b><small data-i18n="menu.2p.sub">1台のPCで、ふたりで</small></button>
-      <button class="mbtn" data-menu="practice" type="button"><b data-i18n="menu.practice">れんしゅう</b><small data-i18n="menu.practice.sub">相手なしで、自分の盤だけ</small></button>
-      <button class="mbtn" data-menu="tutorial" type="button"><b data-i18n="menu.tutorial">あそびかた</b><small data-i18n="menu.tutorial.sub">操作しながら覚える（約1分）</small></button>
-      <button class="mbtn" data-menu="records" type="button"><b data-i18n="menu.records">戦績</b><small data-i18n="menu.records.sub">勝率・最大連鎖・最大攻撃</small></button>
-      <button class="mbtn" data-menu="options" type="button"><span class="mrow"><span class="mi" data-icon="gear"></span><b data-i18n="menu.options">設定</b></span><small data-i18n="menu.options.sub">音量・演出・操作</small></button>
-    </div>
-  </div>
+  <div class="mkv" aria-hidden="true"><img id="menuKv" src="assets/tsunagu-naraberu/kv/hinata.webp" width="757" height="1400" alt=""></div>
+  <nav class="mwords">
+    <button class="mword" data-menu="story" type="button"><span data-i18n="menu.story">物語</span></button>
+    <button class="mword" data-menu="dojo" type="button"><span data-i18n="menu.dojo">稽古</span></button>
+    <button class="mword" data-menu="climb" type="button"><span data-i18n="menu.climb">のぼり</span></button>
+    <button class="mword" data-menu="versus" type="button"><span data-i18n="menu.versus">対戦</span></button>
+    <button class="mword" data-menu="options" type="button"><span data-i18n="menu.options">設定</span><span class="mi" data-icon="gear"></span></button>
+  </nav>
+  <div class="mdaily"><button class="mdbtn" id="btnDaily" type="button" aria-expanded="false" aria-controls="dailyBox"><span data-i18n="daily.short">きょうの約束</span><i class="ddots" id="dailyDots"></i></button><div class="dailybox" id="dailyBox" hidden></div></div>
 </section>
 
-<section class="overlay" id="setup">
-  <div class="card wide">
-    <h2 id="selTitle" data-i18n="setup.title">キャラをえらぶ</h2>
-    <div class="selrow"><div class="sellabel" id="p1label" data-i18n="setup.you">あなた</div><div class="cards" data-player="0"></div></div>
-    <div class="selrow" id="p2row"><div class="sellabel" id="p2label" data-i18n="setup.opp">あいて</div><div class="cards" data-player="1"></div></div>
-    <div class="row" id="levelRow"><label data-i18n="setup.level">CPUの強さ</label><span class="lvchips" id="levelChips"></span><small class="lvdesc" id="levelDesc"></small></div>
-    <details class="more" id="hcRow"><summary data-i18n="setup.hc">くわしく（ハンデ）</summary>
-      <p class="keys" style="margin:8px 0" data-i18n="setup.hc.note">攻撃力を1段ごとに20%ずつ上げ下げします。腕に差があるときに。</p>
-      <div class="row"><span class="hc"><span class="side" id="hcL"></span><button class="chip s" data-set="hc:0:-2" type="button">−2</button><button class="chip s" data-set="hc:0:-1" type="button">−1</button><button class="chip s" data-set="hc:0:0" type="button">±0</button><button class="chip s" data-set="hc:0:1" type="button">+1</button><button class="chip s" data-set="hc:0:2" type="button">+2</button></span><span class="hc"><span class="side" id="hcR"></span><button class="chip s" data-set="hc:1:-2" type="button">−2</button><button class="chip s" data-set="hc:1:-1" type="button">−1</button><button class="chip s" data-set="hc:1:0" type="button">±0</button><button class="chip s" data-set="hc:1:1" type="button">+1</button><button class="chip s" data-set="hc:1:2" type="button">+2</button></span></div>
-    </details>
-    <div class="keys" id="keysTouch" data-i18n-html="keys.touch"><b>つなぐ派</b>：盤の上で指を横にすべらせて移動・タップで回転（左半分は左回転）・下へはじいてすぐ落とす（画面下のボタンも使えます）<br><b>ならべる派</b>：パネルを左右になぞって入れ替え・下のボタンを押してる間せり上げ</div>
-    <div class="keys" id="keys1">
-      <span data-i18n-html="keys.kb"><b>つなぐ派</b>：<kbd>A</kbd><kbd>D</kbd>(<kbd>←</kbd><kbd>→</kbd>) 移動・<kbd>S</kbd> 速く落とす・<kbd>W</kbd> すぐ落とす・<kbd>F</kbd>/<kbd>G</kbd>(<kbd>Z</kbd>/<kbd>X</kbd>) 回転<br>
-      <b>ならべる派</b>：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>(矢印) カーソル・<kbd>F</kbd>(<kbd>Z</kbd>) 入れ替え・<kbd>G</kbd>(<kbd>X</kbd>) 押してる間せり上げ</span>
-      <span id="keys2p"><br><span data-i18n-html="keys.kb2p"><b>ふたりで対戦</b>：左は <kbd>WASD</kbd>＋<kbd>F</kbd><kbd>G</kbd>、右は 矢印＋<kbd>;</kbd><kbd>'</kbd>（「操作の設定」で変えられます）</span></span>
-    </div>
-    <div class="btns"><button class="btn2" data-back type="button" data-i18n="common.back">もどる</button><button class="btn2" id="btnCtrl" type="button" data-i18n="common.controls">操作の設定</button><button class="big" id="btnGo" type="button" data-i18n="setup.go">対戦スタート</button></div>
+<section class="overlay world" id="storymap">
+  <div class="smladder" id="mapLadder"></div>
+  <div class="smnow" id="mapNow"></div>
+  <div class="smfoot"><button class="btn2" data-back type="button" data-i18n="common.back">もどる</button><span class="smextra" id="mapExtra"></span></div>
+</section>
+
+<section class="overlay world" id="versus">
+  <div class="mkv" aria-hidden="true"><img id="versusKv" src="assets/tsunagu-naraberu/kv/hinata.webp" width="757" height="1400" alt=""></div>
+  <nav class="mwords">
+    <button class="mword" data-menu="cpu" type="button"><span data-i18n="menu.cpu">CPU</span></button>
+    <button class="mword" data-menu="2p" id="menu2p" type="button"><span data-i18n="menu.2p">ふたりで</span></button>
+    <button class="mword" data-menu="practice" type="button"><span data-i18n="menu.practice">れんしゅう</span></button>
+    <button class="mword" data-menu="records" type="button"><span data-i18n="menu.records">戦績</span></button>
+  </nav>
+  <div class="smfoot"><button class="btn2" data-back type="button" data-i18n="common.back">もどる</button></div>
+</section>
+
+<section class="overlay world" id="setup">
+  <button class="suside l" id="suL" data-side="0" type="button"><img class="suimg" alt=""><i class="suq" data-icon="help" hidden></i><span class="sutag"><small class="sulabel" id="p1label" data-i18n="setup.you">あなた</small><b class="suname"></b><small class="sufac"></small></span></button>
+  <div class="suvs" id="suVs" aria-hidden="true">VS</div>
+  <button class="suside r" id="suR" data-side="1" type="button"><img class="suimg" alt=""><i class="suq" data-icon="help" hidden></i><span class="sutag"><small class="sulabel" id="p2label" data-i18n="setup.opp">あいて</small><b class="suname"></b><small class="sufac"></small></span></button>
+  <div class="sumid">
+    <div class="sufaces" id="suFaces"></div>
+    <div class="lvrow" id="levelRow"><span class="lvchips" id="levelChips"></span></div>
+    <div class="hcrow" id="hcRow"><button class="btn2 hcbtn" id="btnHc" type="button" aria-expanded="false" aria-controls="hcBox" data-i18n="setup.hc">ハンデ</button><div class="hcbox" id="hcBox" hidden>
+    <p class="keys" style="margin:8px 0" data-i18n="setup.hc.note">攻撃力を1段ごとに20%ずつ上げ下げします。腕に差があるときに。</p>
+    <div class="row"><span class="hc"><span class="side" id="hcL"></span><button class="chip s" data-set="hc:0:-2" type="button">−2</button><button class="chip s" data-set="hc:0:-1" type="button">−1</button><button class="chip s" data-set="hc:0:0" type="button">±0</button><button class="chip s" data-set="hc:0:1" type="button">+1</button><button class="chip s" data-set="hc:0:2" type="button">+2</button></span><span class="hc"><span class="side" id="hcR"></span><button class="chip s" data-set="hc:1:-2" type="button">−2</button><button class="chip s" data-set="hc:1:-1" type="button">−1</button><button class="chip s" data-set="hc:1:0" type="button">±0</button><button class="chip s" data-set="hc:1:1" type="button">+1</button><button class="chip s" data-set="hc:1:2" type="button">+2</button></span></div>
+    </div></div>
+    <p class="keys sukeys" id="keys2p"><span data-i18n-html="keys.kb2p"><b>ふたりで対戦</b>：左は <kbd>WASD</kbd>＋<kbd>F</kbd><kbd>G</kbd>、右は 矢印＋<kbd>;</kbd><kbd>'</kbd>（「操作の設定」で変えられます）</span></p>
+    <div class="btns"><button class="btn2" data-back type="button" data-i18n="common.back">もどる</button><button class="btn2" id="btnCtrl" type="button" data-i18n="common.controls">操作の設定</button><button class="big" id="btnGo" type="button" data-primary data-i18n="setup.go">対戦スタート</button></div>
   </div>
 </section>
 
@@ -530,7 +553,7 @@ body:not([data-screen="play"]) #ctlBar{display:none}
   <div class="card dojocard">
     <div class="dojohead"><img src="assets/tsunagu-naraberu/chara/koma/normal.webp" alt=""><div><h2 data-i18n="dojo.title">稽古場</h2><p data-i18n="dojo.lead">刻みを、手に覚えさせるのである。</p></div></div>
     <div id="dojoBody"></div>
-    <div class="btns"><button class="btn2" data-back type="button" data-i18n="common.back">もどる</button></div>
+    <div class="btns"><button class="btn2" data-back type="button" data-i18n="common.back">もどる</button><button class="btn2" data-menu="tutorial" type="button" data-i18n="menu.tutorial">あそびかた</button></div>
   </div>
 </section>
 

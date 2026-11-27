@@ -157,17 +157,22 @@ def run_route(browser, route):
         pg.wait_for_timeout(600)
         skip_talk(pg)
     for _ in range(40):
-        if scr(pg) == 'heroPick':
+        if scr(pg) == 'menu':
             break
         skip_talk(pg, 2)
         pg.wait_for_timeout(400)
-    if scr(pg) != 'heroPick':
-        fail(rep, f'after ending: {scr(pg)}')
+    if scr(pg) != 'menu':
+        fail(rep, f'after ending: {scr(pg)} (should be the menu, not a second hero pick)')
     p = st(pg)['progress']
     if not p['routes'][route]['done']:
         fail(rep, 'route not done')
-    if pg.evaluate("document.querySelector('#pickNote').hidden"):
+    if not pg.evaluate("document.getElementById('toast').textContent.trim()"):
         fail(rep, 'no note after ending')
+    other = 'rin' if route == 'hinata' else 'hinata'
+    pg.click('[data-menu="story"]')
+    pg.wait_for_timeout(500)
+    if scr(pg) != 'storymap' or not pg.evaluate(f"!!document.querySelector('#storymap [data-mapstage=\"{other[0]}1\"]')"):
+        fail(rep, f'the story entry after the ending does not lead to {other}: {scr(pg)}')
     done(f'route_{route}', rep, ctx, errs)
 
 
@@ -313,10 +318,17 @@ def run_english(browser):
         pg.wait_for_timeout(200)
     pg.evaluate("window.__tn.openScreen('menu')")
     pg.wait_for_timeout(400)
-    for sel in ('#mapBody', '#menu .mapside'):
+    for sel, how in (('#menu', ''), ('#storymap', '[data-menu="story"]'), ('#versus', '[data-menu="versus"]')):
+        if how:
+            pg.evaluate("window.__tn.openScreen('menu')")
+            pg.wait_for_timeout(300)
+            pg.click(how)
+            pg.wait_for_timeout(500)
         t = pg.evaluate(f"document.querySelector('{sel}').innerText")
         if JP.search(t):
             fail(rep, f'japanese in {sel}: {JP.search(t).group(0)}')
+    pg.evaluate("window.__tn.openScreen('menu')")
+    pg.wait_for_timeout(300)
     pg.evaluate("document.querySelector('[data-menu=options]').click()")
     for tab in ('sound', 'view', 'play', 'easy', 'data'):
         pg.click(f'[data-otab="{tab}"]')
@@ -375,15 +387,23 @@ def run_late_more(browser):
 
 
 def run_focus_locked(browser):
-    """キーボード: 地図で下へ進むと、鍵のかかった段で止まらずに次のボタンへ行く"""
+    """キーボード: 物語の地図で矢印を押すと、まだ灯っていない段（押せない）で止まらずに次のボタンへ行く。上の矢印ははしごを上へ"""
     rep = {}
-    ctx, pg, errs = page(browser, save={})
+    r = lambda cur, cl: {'current': cur, 'cleared': cl, 'losses': {}, 'skipped': [], 'done': False, 'strong': False}
+    story = {'v': 3, 'last': 'hinata', 'seenTrue': False, 'bonus': False, 'legacyYui': False, 'kept': [], 'routes': {'hinata': r('h5', ['h1', 'h2', 'h3', 'h4']), 'rin': r('r1', [])}}
+    ctx, pg, errs = page(browser, save={'tn-story-v3': json.dumps(story)})
     pg.evaluate("window.__tn.openScreen('menu')")
     pg.wait_for_timeout(400)
-    pg.evaluate("document.querySelector('.maptab').focus()")   # 地図は上が 12 話。見出しのすぐ下から鍵のかかった段が並ぶ
+    pg.click('[data-menu="story"]')
+    pg.wait_for_timeout(500)
+    pg.evaluate("document.querySelector('#storymap [data-rung=\"1\"]').focus()")
+    pg.keyboard.press('ArrowUp')
+    pg.wait_for_timeout(120)
+    if pg.evaluate("document.activeElement.dataset.rung") != '2':
+        fail(rep, f"ArrowUp from step 1 should go to step 2: {pg.evaluate('document.activeElement.dataset.rung')}")
     seen = []
-    for _ in range(4):
-        pg.keyboard.press('ArrowDown')
+    for _ in range(6):
+        pg.keyboard.press('ArrowUp')
         pg.wait_for_timeout(120)
         seen.append(pg.evaluate("(document.activeElement && (document.activeElement.dataset.mapstage || document.activeElement.dataset.menu || document.activeElement.textContent.trim().slice(0, 12))) || ''"))
     if any(seen[i] == seen[i + 1] for i in range(len(seen) - 1)) or pg.evaluate('!!document.activeElement.disabled'):
@@ -502,6 +522,8 @@ def run_bonus(browser):
     ctx, pg, errs = page(browser, save={'tn-story-v3': json.dumps(story), 'tn-settings-v2': json.dumps(sets)})
     pg.evaluate("window.__tn.openScreen('menu')")
     pg.wait_for_timeout(400)
+    pg.click('[data-menu="story"]')
+    pg.wait_for_timeout(500)
     pg.click('[data-mapbonus]')
     pg.wait_for_function('window.__tn.screen === "story"', timeout=10000)
     skip_talk(pg)
@@ -552,6 +574,175 @@ def run_log_keys(browser):
     done('log_keys', rep, ctx, errs)
 
 
+VISIBLE_TEXT_JS = r"""
+(sel) => { const root = document.querySelector(sel); if (!root) return null;
+  const out = []; const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const el = n.parentElement, t = n.textContent.trim(); if (!t || !el) continue;
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    if (r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || +cs.opacity === 0 || el.closest('[hidden]') || (el.closest('details:not([open])') && !el.closest('summary'))) continue;
+    out.push(t);
+  }
+  return out; }
+"""
+
+
+def run_one_pick(browser):
+    """主人公を選ぶのは初めの 1 回だけ: 選ぶ画面は絵と名前だけ。メニューは 5 つの一語。物語は地図（いまの話と次の番号だけ）へ行き、もう一度選ばせない"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={})
+    if scr(pg) != 'heroPick':
+        fail(rep, f'first screen {scr(pg)}')
+    pg.wait_for_timeout(900)
+    names = pg.evaluate("[...document.querySelectorAll('#heroPick [data-hero]')].map(b => [b.dataset.hero, b.innerText.trim()])")
+    if sorted(names) != [['hinata', 'ひなた'], ['rin', 'りん']]:
+        fail(rep, f'hero buttons should show the name only: {names}')
+    words = pg.evaluate(VISIBLE_TEXT_JS, '#heroPick')
+    if sum(len(w) for w in words) > 20:
+        fail(rep, f'too much text on the hero pick: {words}')
+    pg.screenshot(path=f'{OUT}/one_pick_1.png')
+    pg.click('[data-hero="hinata"]')
+    pg.wait_for_function('window.__tn.screen === "story"', timeout=15000)
+    pg.evaluate("window.__tn.openScreen('menu')")
+    pg.wait_for_timeout(700)
+    items = pg.evaluate("[...document.querySelectorAll('#menu [data-menu]')].filter(b => b.offsetParent).map(b => [b.dataset.menu, b.innerText.trim()])")
+    if [m for m, _ in items] != ['story', 'dojo', 'climb', 'versus', 'options']:
+        fail(rep, f'menu entries: {items}')
+    if any(len(w) > 6 or '\n' in w for _, w in items):
+        fail(rep, f'menu entries should be one word each: {items}')
+    if pg.evaluate("document.querySelectorAll('.maptab, .herocard').length"):
+        fail(rep, 'a second place to choose the hero is still there')
+    pg.screenshot(path=f'{OUT}/one_pick_2_menu.png')
+    pg.click('[data-menu="story"]')
+    pg.wait_for_timeout(600)
+    if scr(pg) != 'storymap':
+        fail(rep, f'the story entry should open the story map, not {scr(pg)}')
+    txt = pg.evaluate("document.querySelector('#storymap').innerText")
+    if '？？？' in txt or '???' in txt:
+        fail(rep, 'the story map lists hidden episodes as ???')
+    rungs = pg.evaluate("[...document.querySelectorAll('#storymap [data-rung]')].map(r => [r.dataset.rung, r.dataset.state, r.innerText.trim()]).sort((a, b) => a[0] - b[0])")
+    if len(rungs) != 12 or rungs[0][1] != 'cur' or rungs[1][1] != 'next' or any(r[2] for r in rungs[2:]):
+        fail(rep, f'the map should show only the current and the next step: {rungs}')
+    pg.screenshot(path=f'{OUT}/one_pick_3_map.png')
+    pg.click('#btnMapGo')
+    pg.wait_for_function('window.__tn.screen === "story" && window.__tn.story.stage === "h1"', timeout=10000)
+    done('one_pick', rep, ctx, errs)
+
+
+def run_versus(browser):
+    """対戦は 1 段下: メニューの「対戦」から CPU・ふたりで・れんしゅう・戦績。キャラえらびから戻ると対戦の画面、その次はメニュー"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={'tn-settings-v2': '{}'})
+    pg.evaluate("window.__tn.openScreen('menu')")
+    pg.wait_for_timeout(400)
+    pg.click('#menu [data-menu="versus"]')
+    pg.wait_for_timeout(400)
+    if scr(pg) != 'versus':
+        fail(rep, f'versus: {scr(pg)}')
+    got = pg.evaluate("[...document.querySelectorAll('#versus [data-menu]')].filter(b => b.offsetParent).map(b => b.dataset.menu)")
+    if got != ['cpu', '2p', 'practice', 'records']:
+        fail(rep, f'versus entries: {got}')
+    pg.screenshot(path=f'{OUT}/versus.png')
+    pg.click('#versus [data-menu="cpu"]')
+    pg.wait_for_timeout(400)
+    if scr(pg) != 'setup':
+        fail(rep, f'cpu: {scr(pg)}')
+    pg.click('#setup [data-back]')
+    pg.wait_for_timeout(400)
+    if scr(pg) != 'versus':
+        fail(rep, f'back from the setup: {scr(pg)}')
+    pg.click('#versus [data-back]')
+    pg.wait_for_timeout(400)
+    if scr(pg) != 'menu':
+        fail(rep, f'back from versus: {scr(pg)}')
+    done('versus', rep, ctx, errs)
+
+
+def run_setup_row(browser):
+    """キャラえらび: 左右の大きな絵（あなた・あいて）と顔の 1 列だけ。顔の列は光っている側を変える。説明の文は出さない"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={'tn-settings-v2': '{}'})
+    pg.evaluate("window.__tn.settings.mode = 'cpu'; window.__tn.openScreen('setup')")
+    pg.wait_for_timeout(700)
+    rows = pg.evaluate("document.querySelectorAll('#setup .sufaces').length")
+    old = pg.evaluate("document.querySelectorAll('#setup .ccard, #setup .cards').length")
+    if rows != 1 or old:
+        fail(rep, f'one face row only: rows={rows} old cards={old}')
+    words = pg.evaluate(VISIBLE_TEXT_JS, '#setup')
+    if sum(len(w) for w in words) > 70:
+        fail(rep, f'too much text on the setup: {sum(len(w) for w in words)} {words}')
+    sides = pg.evaluate("[...document.querySelectorAll('#setup .sface')].map(b => b.dataset.set.split(':')[1])")
+    if not sides or set(sides) != {'0'}:
+        fail(rep, f'the face row should first change your character: {sides}')
+    pg.screenshot(path=f'{OUT}/setup_1.png')
+    pg.click('#suR')
+    pg.wait_for_timeout(300)
+    sides = pg.evaluate("[...document.querySelectorAll('#setup .sface')].map(b => b.dataset.set)")
+    if not sides or any(not x.startswith('char:1:') for x in sides) or 'char:1:random' not in sides:
+        fail(rep, f'after tapping the opponent, the row should change the opponent (with random): {sides}')
+    pg.click('[data-set="char:1:momo"]')
+    pg.wait_for_timeout(300)
+    name = pg.evaluate("document.querySelector('#suR .suname').textContent")
+    if name != 'もも':
+        fail(rep, f'opponent name {name!r}')
+    pg.screenshot(path=f'{OUT}/setup_2.png')
+    pg.click('#btnGo')
+    pg.wait_for_function('["vs", "play"].includes(window.__tn.screen)', timeout=10000)
+    chars = pg.evaluate('window.__tn.settings.chars')
+    if chars[1] != 'momo':
+        fail(rep, f'chars after start {chars}')
+    done('setup_row', rep, ctx, errs)
+
+
+def run_opening(browser):
+    """オープニング: はじめての人に自動で流れる。Enter で次の場面、とばすと主人公を選ぶ画面。2 回目は流れない。題名から見直せて、終わると題名へ"""
+    rep = {}
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 720})
+    ctx.add_init_script(script="if (!sessionStorage.getItem('seeded')) { localStorage.clear(); sessionStorage.setItem('seeded', '1'); }")
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
+    pg.goto(f'{PAGE}?lang=ja&op=1', timeout=90000)
+    pg.wait_for_function('window.__tn && window.__tn.screen && window.__tn.screen !== "loading"', timeout=90000)
+    if scr(pg) != 'opening':
+        fail(rep, f'first screen should be the opening: {scr(pg)}')
+    pg.wait_for_timeout(1500)
+    first = pg.evaluate("[document.getElementById('opening').dataset.scene, document.getElementById('opLine').textContent]")
+    if first[0] != 'rain' or '色の雨' not in first[1]:
+        fail(rep, f'first scene {first}')
+    pg.screenshot(path=f'{OUT}/opening_1.png')
+    pg.keyboard.press('Enter')
+    pg.wait_for_timeout(500)
+    if pg.evaluate("document.getElementById('opening').dataset.scene") != 'tide':
+        fail(rep, 'Enter did not go to the next scene')
+    for _ in range(2):
+        pg.keyboard.press('Enter')
+        pg.wait_for_timeout(400)
+    pg.wait_for_timeout(1600)
+    pg.screenshot(path=f'{OUT}/opening_2_duel.png')
+    pg.click('#btnOpSkip')
+    pg.wait_for_timeout(500)
+    if scr(pg) != 'heroPick':
+        fail(rep, f'after skipping: {scr(pg)}')
+    pg.reload()
+    pg.wait_for_function('window.__tn && window.__tn.screen && window.__tn.screen !== "loading"', timeout=90000)
+    if scr(pg) != 'heroPick':
+        fail(rep, f'the opening played again after it was skipped: {scr(pg)}')
+    pg.evaluate("window.__tn.openScreen('title')")
+    pg.wait_for_timeout(800)
+    pg.click('#btnOpening')
+    pg.wait_for_timeout(400)
+    if scr(pg) != 'opening':
+        fail(rep, f'the title button did not replay the opening: {scr(pg)}')
+    for _ in range(5):
+        pg.keyboard.press('Enter')
+        pg.wait_for_timeout(300)
+    pg.wait_for_timeout(500)
+    if scr(pg) != 'title':
+        fail(rep, f'after the replay ends: {scr(pg)}')
+    done('opening', rep, ctx, errs)
+
+
 def run_pick_leave(browser):
     """りんを選んで世界が回っている間に「メニュー」を押したら、物語はメニューにかぶさって始まらない"""
     rep = {}
@@ -569,7 +760,7 @@ def main():
     runs = [('first', run_first), ('route_hinata', lambda b: run_route(b, 'hinata')), ('route_rin', lambda b: run_route(b, 'rin')), ('resume', run_resume),
             ('legacy', run_legacy), ('settings', run_settings), ('dojo', run_dojo), ('phone', run_phone), ('english', run_english), ('pick_leave', run_pick_leave),
             ('climb_skip', run_climb_skip), ('late_more', run_late_more), ('focus_locked', run_focus_locked), ('tut_pause', run_tut_pause), ('bonus', run_bonus), ('log_keys', run_log_keys),
-            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter)]
+            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening)]
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome', headless=True)
         for name, fn in runs:

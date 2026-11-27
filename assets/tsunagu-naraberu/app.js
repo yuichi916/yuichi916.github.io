@@ -20,13 +20,14 @@ import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
-import { PEOPLE, peopleMet, ROUTES, STORY, ENDINGS, BONUS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, bonusOpen, markBonus, resetStory, stepsNow, stageHelp, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
+import { storyEntry, rungsOf, PEOPLE, peopleMet, ROUTES, STORY, ENDINGS, BONUS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, bonusOpen, markBonus, resetStory, stepsNow, stageHelp, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createCoop } from './coop.js';
 import { createDemoPlay } from './demoplay.js';
 import { createPerf } from './perf.js';
 import { createQuality } from './quality.js';
 import { createShowcase } from './showcase.js';
 import { playScene, bgUrl, createRain } from './storyui.js';
+import { createOpening } from './opening.js';
 import { setWorld, renderMap, renderOptions, renderDojo } from './screens.js';
 import { DOJO, TIER, starsFor, isOpen, loadMore, saveMore, recordDojo } from './dojo.js';
 import { climbFloor, newClimb, climbAfter, CLIMB_LIVES, dateKey, dailyTasks, dailyOf, dailyRecord, streakNow } from './climb.js';
@@ -110,7 +111,8 @@ pf.onLateLoad(() => {
   more = loadMore(store);
   applyInputSettings(); applyLook();
   if (screen === 'title' || screen === 'menu') renderContinue();
-  if (screen === 'menu') { renderMapNow(); renderDaily(); }
+  if (screen === 'menu') renderMenu();
+  if (screen === 'storymap') renderStoryMap();
 });
 const calmOrLow = () => settings.reduceMotion || settings.effects === 'low';
 const charas = createCharas({
@@ -119,7 +121,6 @@ const charas = createCharas({
 });
 const renderer = createRenderer(canvas, { phys, charas });
 document.body.classList.toggle('mobile', mobile);
-if (mobile) $('titleNote').dataset.i18n = 'title.noteTouch';
 
 const kindName = k => t(`faction.${k}`);
 // 負けたときのひとこと（派ごとに 4 つ。辞書の tip.<派>.0〜3）
@@ -171,7 +172,7 @@ let cpuMatchesDone = 0;                   // 物語の外で最後まで終え�
 const hand = createHand($('hand'));
 
 // ---- 画面の切り替え ----
-const BACK = { menu: 'title', setup: 'menu', records: 'menu', options: 'menu', tutpick: 'menu', heroPick: 'menu', dojo: 'menu' };
+const BACK = { menu: 'title', setup: 'versus', records: 'versus', options: 'menu', tutpick: 'dojo', heroPick: 'menu', dojo: 'menu', storymap: 'menu', versus: 'menu' };
 let optTab = 'sound', optBack = 'menu';   // 設定の見出し・設定から戻る先（一時停止から開いたら pause）
 function show(id) {
   if (id !== 'controls' && cancelRebind) cancelRebind();
@@ -181,16 +182,17 @@ function show(id) {
   document.body.dataset.screen = screen;
   document.body.classList.toggle('inmatch', !!match && !match.result && ['pause', 'options', 'controls'].includes(screen));
   // 曲: 試合以外はタイトル曲、試合中は対戦曲（ピンチで切り替え）、結果はジングルだけ
-  if (['title', 'menu', 'setup', 'records', 'options', 'tutpick', 'controls', 'story'].includes(screen)) audio.bgm('title');
+  if (['opening', 'title', 'menu', 'storymap', 'versus', 'setup', 'records', 'options', 'tutpick', 'controls', 'story'].includes(screen)) audio.bgm('title');
   else if (screen === 'play' && !audio.bgmName) { pinchUntil = 0; audio.bgm('battle'); }
   if (screen !== 'play') { hand.stop(); document.body.classList.remove('teach-raise'); }
   // 画面のいちばん大事なボタンにフォーカス（キーボード・パッドですぐ選べる）。会話は Enter/Space で次へ進むので、とばすには当てない
   const el = id && $(id);
-  if (id === 'story') { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+  if (id === 'story' || id === 'opening') { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
   else if (el && !mobile) {
     // 隠れているボタン（物語の結果の「もう一回」など）は飛ばし、見えている最初のボタンに当てる
     setTimeout(() => {
-      const primary = el.querySelector('.herocard.next') || [...el.querySelectorAll('.big, .mbtn, .ccard.sel, button')].find(b => !b.hidden && b.offsetParent !== null);   // すすめる主人公の札があれば、そこに
+      const shown = b => !b.hidden && b.offsetParent !== null;
+      const primary = [...el.querySelectorAll('[data-primary]')].find(shown) || [...el.querySelectorAll('.big, .mword, .mbtn, .ccard.sel, button')].find(shown);   // data-primary（地図の「はじめる」など）を先に
       if (primary) primary.focus({ preventScroll: true });
     }, 30);
   }
@@ -202,13 +204,16 @@ function back() {
   if (BACK[screen]) openScreen(BACK[screen]);
 }
 function openScreen(id) {
-  if (id === 'setup') renderSetup();
+  if (id === 'heroPick') { openHeroPick(); return; }
+  if (id === 'setup') { setupSide = 0; renderSetup(); }
   if (id === 'records') ui.renderRecords($('recBody'), records, LEVEL_NAMES, roster(unlocks(progress)), peopleMet(progress));
   if (['options', 'records', 'setup', 'tutpick', 'dojo'].includes(id)) worldFor('dim');
   if (id === 'dojo') renderDojoNow();
   if (id === 'options') renderOptions($('optBody'), settings, optTab, { mobile });
   if (id === 'title') { renderContinue(); worldFor('title'); }
-  if (id === 'menu') { renderContinue(); renderMapNow(); worldFor('map'); }
+  if (id === 'menu') { renderContinue(); renderMenu(); worldFor('map'); }
+  if (id === 'storymap') { renderStoryMap(); worldFor('map'); }
+  if (id === 'versus') { setKv($('versusKv'), menuHero()); worldFor('map'); }
   show(id);
 }
 // ---- 世界の背景（題名・主人公を選ぶ・地図）----
@@ -218,44 +223,42 @@ function worldFor(mode) {
   setWorld($('world'), progress.seenTrue ? 'open' : mode, { steps: Math.min(12, steps) });
   worldRain.set(mode === 'map' ? 'light' : 'color', mode === 'map' ? 1 : 0.6);
 }
-let mapRoute = null;
-function renderMapNow() {
-  const r = mapRoute || progress.last || 'hinata';
-  const routes = Object.fromEntries(ROUTES.map(k => [k, { ...progress.routes[k], cleared: new Set(progress.routes[k].cleared), skipped: new Set(progress.routes[k].skipped) }]));
-  renderMap($('mapBody'), {
-    route: r, routes, stages: Object.fromEntries(ROUTES.map(k => [k, STORY[k]])), steps: Object.fromEntries(ROUTES.map(k => [k, stepsNow(progress, k)])),
-    endings: progress.routes[r].done, bonus: bonusOpen(progress),
-  });
-  renderDaily();
-  $('climbSub').textContent = t('menu.climb.sub', { n: more.climbBest || 0 });
-  const cur = $('mapBody').querySelector('.rung2.cur') || [...$('mapBody').querySelectorAll('.rung2.done')][0];
-  const lad = $('mapBody').querySelector('.ladder');
-  if (cur && lad) lad.scrollTop = Math.max(0, cur.offsetTop - lad.clientHeight / 2);
+// ---- メニュー: 今の主人公の一枚絵と、5 つの一語。説明と数は 1 段下 ----
+const KV = { hinata: [757, 1400], rin: [973, 1400] };
+const menuHero = () => storyEntry(progress).route || 'hinata';
+function setKv(im, r) {
+  const src = new URL(`assets/tsunagu-naraberu/kv/${r}.webp`, document.baseURI).href;
+  if (im.src !== src) { im.src = src; [im.width, im.height] = KV[r]; }
+  im.parentElement.dataset.kv = r;
 }
-$('mapBody').addEventListener('click', e => {
+function renderMenu() {
+  setKv($('menuKv'), menuHero());
+  $('dailyBox').hidden = true; $('btnDaily').setAttribute('aria-expanded', 'false');
+  renderDaily();
+}
+// ---- 物語の地図: いまの話と次の番号。もう一人の話・結末・おまけは下に小さく ----
+let mapRoute = null;   // 地図で見ている道すじ（「もう一人の話へ」で変わる。メニューから開き直すと、いまの道すじに戻る）
+function renderStoryMap() {
+  const r = mapRoute || menuHero();
+  renderMap($('storymap'), {
+    route: r, rungs: rungsOf(progress, r), titles: Object.fromEntries(STORY[r].map(s => [s.id, s.title])),
+    chapter: id => chapterOf(id).chapter, endings: progress.routes[r].done, bonus: bonusOpen(progress), other: ROUTES.find(x => x !== r),
+  });
+}
+$('storymap').addEventListener('click', e => {
   const tab = e.target.closest('[data-maproute]'), st = e.target.closest('[data-mapstage]'), end = e.target.closest('[data-mapend]'), bonus = e.target.closest('[data-mapbonus]');
-  if (tab) { audio.move(); mapRoute = tab.dataset.maproute; renderMapNow(); return; }
+  if (tab) { audio.move(); mapRoute = tab.dataset.maproute; renderStoryMap(); const go = $('btnMapGo'); if (go && !mobile) go.focus({ preventScroll: true }); return; }
   if (st) { audio.ensure(); const id = st.dataset.mapstage; startStory(routeOf(id), id); return; }
   if (end) { audio.ensure(); resumeEnding(end.dataset.mapend); return; }
   if (bonus) { audio.ensure(); startBonus(); }
 });
 
-// ---- 主人公を選ぶ（物語の入口。初めての人もここから）----
-function heroInfo() {
-  const out = {};
-  for (const r of ['hinata', 'rin']) {
-    const rp = progress.routes[r];
-    const n = chapterOf(rp.current).n;
-    out[r] = { n, done: rp.done, started: rp.cleared.length > 0 || n !== 1 || progress.last === r };
-  }
-  return out;
-}
-// note: 札の上に出す案内（3 話を終えたあと）、next: すすめる主人公
-function openHeroPick({ note = '', next = null } = {}) {
+// ---- 主人公を選ぶ（初めの 1 回だけ。題名と同じ一枚絵で、名前だけ）----
+function openHeroPick({ fromOpening = false } = {}) {
   clearTimeout(tutTimer); hand.stop();
-  ui.renderHeroPick($('heroCards'), heroInfo(), next);
-  $('pickNote').textContent = note; $('pickNote').hidden = !note;
-  $('heroPick').classList.remove('go');
+  ui.renderHeroPick($('heroCards'));
+  $('heroPick').classList.remove('go', 'go-hinata', 'go-rin');
+  $('heroPick').classList.toggle('fromop', fromOpening);
   worldFor('pick'); $('world').classList.remove('flip');
   show('heroPick');
   pf.ready();
@@ -267,19 +270,35 @@ $('heroCards').addEventListener('click', e => {
   const route = c.dataset.hero;
   if ($('heroPick').classList.contains('go')) return;
   pf.ev('hero_pick', { hero: route });
-  // 選んだ子が下に来るように、世界がまわる（りん）。ひなたはそのまま
-  $('heroPick').classList.add('go');
+  // 選んだ子が光り、もう一人は遠のく。りんのときは世界ごと回って、りんが下に来る
+  $('heroPick').classList.add('go', `go-${route}`);
   if (route === 'rin') $('world').classList.add('flip');
   audio.sfx('sparkle');
   setTimeout(() => {
     $('world').classList.remove('flip');
     // 回っている間にメニューなどへ移ったら、物語はかぶせて始めない
     if (screen !== 'heroPick') return;
-    // 両方を終えて本当の結末をまだ見ていない人は結末から、終えた道すじは 1 話から、ほかは続きから
-    if (ROUTES.every(r => progress.routes[r].done) && endingFor(progress, route) === 'true') resumeEnding(route);
-    else startStory(route, progress.routes[route].done ? STORY[route][0].id : undefined);
-  }, settings.reduceMotion ? 150 : route === 'rin' ? 1150 : 450);
+    startStory(route, progress.routes[route].done ? STORY[route][0].id : undefined);
+  }, settings.reduceMotion ? 150 : route === 'rin' ? 1150 : 650);
 });
+// ---- オープニング（はじめての人に 1 回だけ自動で。題名の画面から見直せる）----
+const opRain = createRain(document.querySelector('#opening .opfx'), { calm: () => settings.reduceMotion });
+let opBack = 'pick';   // 終わったあとに開く画面（はじめての人は主人公を選ぶ、題名から見直した人は題名）
+const opening = createOpening($('opening'), {
+  rain: opRain, t, calm: () => settings.reduceMotion, sfx: n => audio.sfx(n),
+  onEnd: done => {
+    pf.ev('opening', { done, from: opBack });
+    try { store.setItem('tn-op', '1'); } catch { /* 保存できなくても遊べる */ }
+    if (screen !== 'opening') return;
+    if (opBack === 'title') openScreen('title'); else openHeroPick({ fromOpening: true });
+  },
+});
+function playOpening(backTo) { opBack = backTo; worldFor('pick'); $('world').classList.remove('flip'); show('opening'); opening.start(); pf.ready(); }
+$('btnOpSkip').onclick = e => { e.stopPropagation(); audio.ensure(); audio.move(); opening.skip(); };
+$('opening').addEventListener('click', e => { if (e.target.closest('button')) return; audio.ensure(); opening.next(); });
+$('btnOpening').onclick = e => { e.stopPropagation(); audio.ensure(); audio.move(); playOpening('title'); };
+// はじめての人だけ。自動の確かめ（navigator.webdriver）では ?op=1 のときだけ流す（ほかの確かめは、主人公を選ぶ画面から始める）
+const wantOpening = () => !store.getItem('tn-op') && (!navigator.webdriver || /[?&]op=1(&|$)/.test(location.search));
 $('btnPickMenu').onclick = () => { audio.move(); openScreen('menu'); };
 
 // ---- 最後に触った入力（マウス・キー・指・コントローラー）: 遊び方の 1 行・手本・盤の下の操作の絵を合わせる ----
@@ -335,7 +354,6 @@ function renderContinue() {
   const n = chapterOf(progress.routes[r].current).n;
   $('btnContinue').hidden = !started;
   $('btnContinue').textContent = t('title.continue', { n });
-  $('menuStorySub').textContent = t(started ? 'menu.story.cont' : 'menu.story.new', { n });
 }
 
 // ---- 読み込み ----
@@ -348,7 +366,7 @@ async function boot() {
   await Promise.race([Promise.all(ids.map(id => loadSelect(id).then(step))), new Promise(res => setTimeout(res, 2500))]);
   $('loadText').textContent = t('load.ready');
   if (!freshStart) { openScreen('title'); pf.ready(); loadRest(); return; }
-  openHeroPick();
+  if (wantOpening()) playOpening('pick'); else openHeroPick();
   // 選ぶ画面にいる間に、どちらを選んでも最初の会話に出る絵だけ。残りは選んだあと（startStory）
   for (const r of ROUTES) { const st = STORY[r][0]; preloadSprites([...st.intro.filter(l => l.who).map(l => [l.who, l.expr]), [st.hero, 'normal'], [st.opp, 'normal']]); preloadArena(st); }
 }
@@ -360,31 +378,38 @@ async function loadRest() {
 }
 
 // ---- キャラ選択 ----
+let setupSide = 0;   // キャラえらびで、顔の列が変える側（0: あなた・1P、1: あいて・2P）。絵を押すと替わる
 function renderSetup() {
   settings.chars = unlockedChars(settings.chars, unlocks(progress));
   const practice = settings.mode === 'practice', cpu = settings.mode === 'cpu';
-  $('selTitle').textContent = t(practice ? 'setup.titlePractice' : 'setup.title');
-  const list = roster(unlocks(progress));
-  ui.renderCards(document.querySelector('.cards[data-player="0"]'), { player: 0, selected: settings.chars[0], list });
-  ui.renderCards(document.querySelector('.cards[data-player="1"]'), { player: 1, selected: settings.chars[1], random: cpu && settings.oppRandom, showRandom: cpu, list });
-  $('levelChips').innerHTML = LEVEL_NAMES.map(n => `<button class="chip" data-set="level:0:${n}" type="button">${levelName(n)}</button>`).join('');
+  if (practice) setupSide = 0;
+  ui.renderVersusPick({ chars: settings.chars, side: setupSide, random: cpu && settings.oppRandom, showRandom: cpu, practice, list: roster(unlocks(progress)) });
+  // 強さの説明は、札に指を置いたとき（title）だけ
+  $('levelChips').innerHTML = LEVEL_NAMES.map(n => `<button class="chip" data-set="level:0:${n}" type="button" title="${levelDesc(n).replace(/"/g, '&quot;')}">${levelName(n)}</button>`).join('');
   for (const btn of document.querySelectorAll('#setup [data-set]')) {
     const [key, idx, val] = btn.dataset.set.split(':');
     if (key === 'level') btn.classList.toggle('sel', settings.level === val);
     if (key === 'hc') btn.classList.toggle('sel', String(settings.handicap[+idx]) === val);
   }
   $('levelRow').hidden = !cpu;
-  $('levelDesc').textContent = LEVELS[settings.level] ? levelDesc(settings.level) : '';
-  $('p2row').hidden = practice;
+  $('suR').hidden = practice; $('suVs').hidden = practice;
   $('hcRow').hidden = practice;
+  if (practice) { $('hcBox').hidden = true; $('btnHc').setAttribute('aria-expanded', 'false'); }
   $('btnGo').textContent = t(practice ? 'setup.goPractice' : 'setup.go');
   $('p1label').textContent = cpu || practice ? t('setup.you') : '1P';
   $('p2label').textContent = cpu ? t('setup.opp') : '2P';
-  $('keys2p').hidden = settings.mode !== '2p';
-  $('keys1').hidden = mobile;
-  $('keysTouch').hidden = !mobile;
+  $('keys2p').hidden = settings.mode !== '2p' || mobile;
   $('hcL').textContent = $('p1label').textContent;
   $('hcR').textContent = cpu ? 'CPU' : '2P';
+}
+$('btnHc').onclick = () => { audio.move(); const box = $('hcBox'); box.hidden = !box.hidden; $('btnHc').setAttribute('aria-expanded', String(!box.hidden)); };
+for (const b of document.querySelectorAll('#setup [data-side]')) {
+  b.onclick = () => {
+    audio.ensure(); audio.move();
+    setupSide = +b.dataset.side; renderSetup();
+    const f = $('suFaces').querySelector('.sel') || $('suFaces').querySelector('button');
+    if (f && !mobile) f.focus({ preventScroll: true });
+  };
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-set]');
@@ -407,7 +432,8 @@ for (const b of document.querySelectorAll('[data-menu]')) {
     audio.ensure(); audio.move();
     const m = b.dataset.menu;
     if (m === 'cpu' || m === '2p' || m === 'practice') { settings.mode = m; save(); openScreen('setup'); }
-    else if (m === 'story') openHeroPick();
+    else if (m === 'story') { const en = storyEntry(progress); mapRoute = null; if (en.pick) openHeroPick(); else openScreen('storymap'); }
+    else if (m === 'versus') openScreen('versus');
     else if (m === 'tutorial') openScreen('tutpick');
     else if (m === 'options') openOptions('menu');
     else if (m === 'dojo') openScreen('dojo');
@@ -662,7 +688,10 @@ function renderDaily() {
   const key = dateKey(), tasks = dailyTasks(key), d = dailyOf(more, key), n = streakNow(more, key);
   $('dailyBox').innerHTML = `<h3>${esc2(t('daily.title'))}${n ? `<small>${esc2(t('daily.streak', { n }))}</small>` : ''}</h3>`
     + tasks.map((tk, i) => `<button class="dtask${d.done[i] ? ' ok' : ''}" type="button" data-task="${i}"><i>${d.done[i] ? '✓' : ''}</i><span>${esc2(taskText(tk))}</span></button>`).join('');
+  $('dailyDots').innerHTML = tasks.map((_, i) => `<b${d.done[i] ? ' class="ok"' : ''}></b>`).join('');
 }
+// メニューには印（3 つの点）だけ。押すと約束の中身が開く
+$('btnDaily').onclick = () => { audio.ensure(); audio.move(); const box = $('dailyBox'); box.hidden = !box.hidden; $('btnDaily').setAttribute('aria-expanded', String(!box.hidden)); };
 $('dailyBox').addEventListener('click', e => {
   const b = e.target.closest('[data-task]');
   if (!b) return;
@@ -948,8 +977,9 @@ async function endRoute(route) {
   pf.ev('ending', { route, end });
   if (end === 'true') { progress = markTrueSeen(progress); saveStory(store, progress); }
   quitToMenu();
+  // 主人公をもう一度選ばせない: メニューに戻り、ひとことだけ出す（メニューの「物語」は、もう一人の話へつながる）
   const other = ROUTES.find(r => r !== route && !progress.routes[r].done) || null;
-  openHeroPick({ note: t(other ? 'story.otherHero' : end === 'true' ? 'story.allOpen' : 'story.over'), next: other });
+  ui.toast(t(other ? 'story.otherHero' : end === 'true' ? 'story.allOpen' : 'story.over'), 4200);
 }
 async function storyRetry() {
   if (adWaiting || !story || story.busy || story.phase !== 'result') return;
@@ -1208,7 +1238,9 @@ addEventListener('keydown', e => {
   if (screen === 'play') { if (pauseKey) pause(); return; }
   if (screen === 'pause' && (pauseKey || e.code === 'Backspace')) { e.preventDefault(); resume(); return; }
   if (screen === 'loading') return;
-  if (screen === 'title') { if (!/^(Shift|Control|Alt|Meta|Tab|CapsLock|F\d+$)/.test(e.code)) goMenu(); return; }
+  if (screen === 'opening') { if (['Enter', 'Space', 'ArrowRight'].includes(e.code)) { e.preventDefault(); opening.next(); } else if (e.code === 'Backspace') { e.preventDefault(); opening.skip(); } return; }
+  // 題名: ボタンに当てて Enter/Space なら、そのボタン（オープニング・つづきから）。ほかのキーはメニューへ
+  if (screen === 'title') { if (['Enter', 'Space'].includes(e.code) && document.activeElement && document.activeElement.closest && document.activeElement.closest('#title button')) return; if (!/^(Shift|Control|Alt|Meta|Tab|CapsLock|F\d+$)/.test(e.code)) goMenu(); return; }
   if (screen === 'vs') { if (['Enter', 'Space'].includes(e.code)) vsGo(); return; }
   if (screen === 'controls' && controls.waiting) return;
   // メニュー類: 矢印で選び、Enter/Space で決定（ボタンの標準動作）、Backspace で戻る
@@ -1249,7 +1281,8 @@ function padMenu() {
   }
   // 割り当て待ちの間は、押したボタンを割り当てに使う（メニューは動かさない）
   if (screen === 'controls' && controls.waiting) { input.endFrame(); return; }
-  if (screen === 'title' && m('ok')) goMenu();
+  if (screen === 'opening') { if (m('ok')) opening.next(); else if (m('back')) opening.skip(); }
+  else if (screen === 'title' && m('ok')) goMenu();
   else if (screen === 'vs' && m('ok')) vsGo();
   else if (screen === 'pause' && input.padRawPressed(9)) resume();
   else if (root) {

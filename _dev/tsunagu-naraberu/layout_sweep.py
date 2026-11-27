@@ -162,7 +162,7 @@ def to_screen(pg, name):
     return name
 
 
-SCREENS = ['heroPick', 'story', 'tut', 'play', 'pause', 'result', 'title', 'menu', 'options', 'dojo', 'records']
+SCREENS = ['heroPick', 'story', 'tut', 'play', 'pause', 'result', 'title', 'menu', 'storymap', 'versus', 'setup', 'options', 'dojo', 'records']
 
 
 def main():

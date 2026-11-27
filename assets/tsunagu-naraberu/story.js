@@ -196,6 +196,25 @@ export function endingFor(p, route) {
   if (!ROUTES.every(r => p.routes[r].done)) return route;
   return p.seenTrue ? 'none' : 'true';
 }
+// 物語の入口（メニューの「物語」）: 主人公を選ぶのは初めの 1 回だけ。いまの道すじ → 終えていればもう一人 → 両方終えて本当の結末がまだなら結末
+export function storyEntry(p) {
+  const begun = r => p.routes[r].done || p.routes[r].cleared.length > 0 || p.routes[r].skipped.length > 0 || p.routes[r].current !== IDS[r][0];
+  const last = ROUTES.includes(p.last) ? p.last : ROUTES.find(begun);
+  if (!last) return { pick: true };
+  if (!p.routes[last].done) return { route: last };
+  const other = ROUTES.find(r => !p.routes[r].done);
+  if (other) return { route: other };
+  return p.seenTrue ? { route: last } : { route: last, ending: true };
+}
+// 物語の地図の段: done（終えた・とばした）・cur（いま）・next（次。番号だけ見せる）・far（その先。見せない）
+export function rungsOf(p, route) {
+  const r = p.routes[route], cur = r.done ? -1 : IDS[route].indexOf(r.current);
+  return IDS[route].map((id, i) => {
+    const cleared = r.cleared.includes(id), skipped = r.skipped.includes(id) && !cleared;
+    const state = cleared || skipped ? 'done' : i === cur ? 'cur' : cur >= 0 && i === cur + 1 ? 'next' : 'far';
+    return { id, n: i + 1, state, skipped };
+  });
+}
 export const markTrueSeen = p => ({ ...p, seenTrue: true });
 export const markBonus = p => ({ ...p, bonus: true });
 // おまけの一戦は、本当の結末を見てから

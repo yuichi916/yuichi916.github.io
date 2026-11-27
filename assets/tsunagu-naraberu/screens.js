@@ -15,26 +15,33 @@ export function setWorld(el, mode, { flip = false, steps = 12 } = {}) {
   el.style.setProperty('--gap', String(Math.max(0.1, Math.min(1, steps / 12))));
 }
 
-// ---- 地図 ----
-// info: { route, routes: { hinata: {cleared:Set, skipped:Set, current, done}, ... }, stages: {hinata:[{id,title}], rin:[...]}, steps: {hinata, rin}, bonus, endings }
-export function renderMap(el, info) {
-  const r = info.route, rp = info.routes[r], list = info.stages[r];
-  const tabs = ['hinata', 'rin'].map(id => `<button class="maptab ${id === r ? 'sel' : ''}" type="button" data-maproute="${id}" style="--cc:${CHAR[id].color.main}"><img src="${img(id, 'select')}" alt=""><span>${esc(CHAR[id].name)}</span><small>${esc(t(`map.town.${id}`))}</small></button>`).join('');
-  const rungs = list.map((st, i) => {
-    const done = rp.cleared.has(st.id) || rp.skipped.has(st.id), cur = rp.current === st.id && !rp.done, open = done || cur;
-    const ch = Math.floor(i / 4) + 1;
-    return `<button class="rung2 ${done ? 'done' : ''} ${cur ? 'cur' : ''}" type="button" ${open ? `data-mapstage="${st.id}"` : 'disabled'} data-ch="${ch}">
-      <em>${i + 1}</em><b>${open ? esc(t(st.title)) : '？？？'}</b>${cur ? `<i>${esc(t('map.now'))}</i>` : done && rp.skipped.has(st.id) && !rp.cleared.has(st.id) ? `<i class="sk">${esc(t('map.skipped'))}</i>` : ''}</button>`;
-  }).reverse();
-  // 章の見出しは、その章の 4 話の上に
-  const withHeads = [];
-  rungs.forEach((h, k) => { const i = list.length - 1 - k; if (i % 4 === 3) withHeads.push(`<div class="chhead"><small>${esc(t(`chapter.${Math.floor(i / 4) + 1}.no`))}</small>${esc(t(`chapter.${Math.floor(i / 4) + 1}`))}</div>`); withHeads.push(h); });
-  const n = info.steps[r];
-  el.innerHTML = `
-    <div class="maptabs">${tabs}</div>
-    <div class="mapsteps"><span>${n >= 99 ? esc(t('story.stepsOpen')) : esc(t('story.steps', { n }))}</span></div>
-    <div class="ladder" style="--cc:${CHAR[r].color.main}">${withHeads.join('')}</div>
-    <div class="mapextra">${info.endings ? `<button class="btn2" type="button" data-mapend="${r}">${esc(t('map.ending'))}</button>` : ''}${info.bonus ? `<button class="btn2" type="button" data-mapbonus>${esc(t('map.bonus'))}</button>` : ''}</div>`;
+// ---- 物語の地図（十二段）----
+// ひなたは下の町から上へ、りんは上の町から下へ 12 段。見せるのは、終えた段（押すと遊び直せる）・いまの段・次の段の番号だけ。その先は何も書かない
+// info: { route, rungs: rungsOf(), titles: {id: 辞書のキー}, chapter: id => 章の番号, endings, bonus, other: もう一人の道すじ }
+export function renderMap(root, info) {
+  const { route, rungs } = info;
+  const cur = rungs.find(r => r.state === 'cur');
+  const q = sel => root.querySelector(sel);
+  q('.smladder').dataset.route = route;
+  q('.smladder').style.setProperty('--cc', CHAR[route].color.main);
+  // 並びは見た目の上から（ひなたは 12 段目が上）。矢印のキーで、見たとおりに上下へ動く
+  q('.smladder').innerHTML = (route === 'rin' ? rungs : [...rungs].reverse()).map(r => {
+    const open = r.state === 'done' || r.state === 'cur';
+    const label = open ? `${t('map.ep', { n: r.n })}　${t(info.titles[r.id])}` : '';
+    const num = r.state === 'cur' || r.state === 'next' ? `<em>${r.n}</em>` : '';
+    const face = r.state === 'cur' ? `<img src="${img(route, 'select')}" alt="">` : '';
+    return `<button class="smrung ${r.state}${r.skipped ? ' sk' : ''}" type="button" data-rung="${r.n}" data-state="${r.state}" ${open ? `data-mapstage="${r.id}" aria-label="${esc(label)}" data-tip="${esc(label)}"` : 'disabled tabindex="-1" aria-hidden="true"'}>${num}${face}</button>`;
+  }).join('');
+  if (cur) {
+    const ch = info.chapter(cur.id);
+    q('.smnow').innerHTML = `<small class="smch">${esc(t(`chapter.${ch}.no`))}　${esc(t(`chapter.${ch}`))}</small>
+      <b class="smep">${esc(t('map.ep', { n: cur.n }))}</b><strong class="smtitle">${esc(t(info.titles[cur.id]))}</strong>
+      <button class="big" id="btnMapGo" type="button" data-primary data-mapstage="${cur.id}">${esc(t('map.go'))}</button>`;
+  } else {
+    q('.smnow').innerHTML = `<strong class="smtitle">${esc(t('map.clear'))}</strong>${info.endings ? `<button class="big" id="btnMapGo" type="button" data-primary data-mapend="${route}">${esc(t('map.ending'))}</button>` : ''}`;
+  }
+  q('.smextra').innerHTML = (info.other ? `<button class="btn2 smroute" type="button" data-maproute="${info.other}">${esc(t(`map.other.${info.other}`))}</button>` : '')
+    + (info.bonus ? `<button class="btn2" type="button" data-mapbonus>${esc(t('map.bonus'))}</button>` : '');
 }
 
 // ---- 設定 ----

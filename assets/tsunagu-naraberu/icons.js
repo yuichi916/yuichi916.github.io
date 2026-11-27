@@ -17,6 +17,7 @@ export const ICONS = {
   right: svg('<path d="M9 5l7 7-7 7"/>'),
   down: svg('<path d="M5 9l7 7 7-7"/>'),
   hardDrop: svg('<path d="M6 4.5l6 6 6-6M6 10.5l6 6 6-6"/><path d="M5 20.3h14"/>'),
+  film: svg('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10.2 9.2l4.6 2.8-4.6 2.8z" fill="currentColor" stroke-width="1.4"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M5.6 18.4l1.7-1.7M16.7 7.3l1.7-1.7"/><circle cx="12" cy="12" r="6.4"/>'),
   opt_sound: svg('<path d="M3.8 9.4h3.4l4.6-3.8v12.8l-4.6-3.8H3.8z" fill="currentColor"/><path d="M15.2 9.1a4 4 0 0 1 0 5.8"/>'),
   opt_view: svg('<rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8"/>'),
