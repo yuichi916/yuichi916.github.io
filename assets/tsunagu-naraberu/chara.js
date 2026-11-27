@@ -48,8 +48,9 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
   const st = [mk(), mk()];
   let calm = false, dupTag = '2P';
   let shade = [false, false];   // 影（空の向こうの人。だれか分からない間は、黒い形だけでしゃべらない）
-  function mk() { return { mood: 'idle', until: 0, t0: 0, bubble: null, dangerSaid: 0, stars: [], expr: 'normal', prev: null, swT: -9 }; }
-  function reset() { st[0] = mk(); st[1] = mk(); shade = [false, false]; }
+  function mk() { return { mood: 'idle', until: 0, t0: 0, bubble: null, dangerSaid: 0, stars: [], expr: 'normal', prev: null, swT: -9, fin: null }; }
+  let finishedFor = null;   // 決着の段取りで先に顔と声を出したら、結果の画面では繰り返さない
+  function reset() { st[0] = mk(); st[1] = mk(); shade = [false, false]; finishedFor = null; }
   function setShade(p, v) { shade[p] = !!v; }
   function setChars(list) { ids = list.slice(); ids.forEach(id => id && loadCharacter(id)); }
 
@@ -86,7 +87,21 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     }
   }
 
+  // 決め技の爆発（juice の cues）: 顔を「必殺」にして寄せる。決め技の声（f1〜f4）があればそれを言う
+  function onCues(cues, now) {
+    for (const c of cues) {
+      if (c.type !== 'finisher' || !st[c.p]) continue;
+      const dur = 0.6 + 0.15 * (c.tier - 2);
+      st[c.p].fin = { t0: now, dur, tier: c.tier };
+      const ch = CHAR[ids[c.p]];
+      const key = ch && ch.lines && c.key && ch.lines[c.key] && !String(ch.lines[c.key]).includes('.line.') ? c.key : null;
+      set(c.p, 'super', now, dur, key);
+    }
+  }
+
   function finish(match, now, both = false) {
+    if (match === finishedFor) return;
+    finishedFor = match;
     if (both) { [0, 1].forEach(p => set(p, 'win', now, 999, p === 0 ? 'win' : null)); return; }
     const w = match.result.winner;
     [0, 1].forEach(p => set(p, w === p ? 'win' : w === -1 ? 'idle' : 'lose', now, 999, w === p ? 'win' : w === -1 ? null : 'lose'));
@@ -152,13 +167,38 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     const real = id && charImage(id, s.expr);
     const cur = real && shade[p] ? silhouette(real, (CHAR[id] || { color: { main: '#fff' } }).color.main) : real;
     const x = cx + shakeX, y = baseY - jump + sink;
+    // 決め技: 0.18 秒で 1.15 倍に寄って少し戻り、最後の 0.25 秒で元へ。後ろに人物の色の光と集中線
+    const fz = s.fin && now - s.fin.t0 < s.fin.dur ? s.fin : null;
+    let zoomK = 1;
+    if (fz) {
+      const u = now - fz.t0, rise = Math.min(1, u / 0.18), c1 = 1.7;
+      const back = 1 + (c1 + 1) * (rise - 1) ** 3 + c1 * (rise - 1) ** 2;
+      const fall = Math.min(1, Math.max(0, (fz.dur - u) / 0.25));
+      zoomK = 1 + 0.15 * back * fall;
+      if (!calm && id) {
+        const col = (CHAR[id] || { color: { main: '#fff' } }).color.main, ccy = baseY - size * 0.55, rx = size * 0.36, ry = size * 0.5;
+        ctx.save();
+        ctx.beginPath(); ctx.ellipse(cx, ccy, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+        const g = ctx.createRadialGradient(cx, ccy, 0, cx, ccy, ry);
+        g.addColorStop(0, 'rgba(255,250,230,.85)'); g.addColorStop(0.45, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.75 * fall; ctx.fillStyle = g; ctx.fillRect(cx - rx, ccy - ry, rx * 2, ry * 2);
+        ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineCap = 'round';
+        const n = 22 + fz.tier * 4;
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + Math.floor(now * 24) * 0.37, r0 = ry * (0.42 + ((i * 37) % 11) / 40);
+          ctx.lineWidth = Math.max(1, size * (0.004 + ((i * 13) % 5) * 0.002));
+          ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, ccy + Math.sin(a) * r0 * ry / rx * 0.7); ctx.lineTo(cx + Math.cos(a) * ry * 1.2, ccy + Math.sin(a) * ry * 1.2); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
     ctx.save();
     // 足元の影
     ctx.fillStyle = 'rgba(0,0,0,.3)';
     ctx.beginPath(); ctx.ellipse(cx, baseY, size * 0.22, size * 0.025, 0, 0, Math.PI * 2); ctx.fill();
     if (cur) {
       const h = size, w = cur.width * h / cur.height;
-      ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(1, breathe);
+      ctx.translate(x, y); ctx.rotate(tilt); ctx.scale(zoomK, breathe * zoomK);
       if (dup) { ctx.shadowColor = 'rgba(160,140,255,.9)'; ctx.shadowBlur = size * 0.05; }
       const k = Math.min(1, (now - s.swT) / 0.12);
       const prev = s.prev && k < 1 && !shade[p] ? charImage(id, s.prev) : null;
@@ -279,5 +319,5 @@ export function createCharas({ onSay, effects = () => 'high' } = {}) {
     });
   }
 
-  return { reset, setChars, setShade, start, mood, say, onEvents, finish, draw, setCalm(v) { calm = !!v; }, get ids() { return ids.slice(); } };
+  return { reset, setChars, setShade, start, mood, say, onEvents, onCues, finish, draw, setCalm(v) { calm = !!v; }, get ids() { return ids.slice(); } };
 }

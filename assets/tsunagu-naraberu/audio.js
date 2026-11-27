@@ -2,6 +2,7 @@
 // どれも WebAudio のバッファで鳴らす。読み込めない・まだ読み込み中の音は鳴らさない（コードで合成した音は使わない：
 // Playgama の要件 3.3.2。glint〜ui の 7 つは Kenney の CC0 素材から make_se_kenney.py で作った）。最初の操作のあとで有効になる。
 import { voicePath } from './characters.js';
+import { chainSemis, chainTier } from './tier.js';
 
 const BASE = new URL('./', import.meta.url).href;
 const BGM = { title: 'sound/bgm_title.mp3', battle: 'sound/bgm_battle.mp3', pinch: 'sound/bgm_pinch.mp3' };
@@ -10,7 +11,7 @@ const VOL = { master: 1, bgm: 0.34, se: 0.7, voice: 0.75 }; // 声は -15 LUFS �
 
 // store: { getItem, setItem }（platform.store）。'tn-muted' を読み書きする
 export function createAudio({ store = null } = {}) {
-  let ac = null, master = null, bgmBus = null, seBus = null, voiceBus = null, muted = false;
+  let ac = null, master = null, bgmBus = null, seBus = null, voiceBus = null, muted = false, duckG = null, duckUntil = 0;
   let pfMuted = false;   // 場（Playgama）が音を止めている
   let held = false;      // 広告・一時停止・タブを隠したとき。戻るまでは操作で鳴らし直さない
   try { muted = !!store && store.getItem('tn-muted') === '1'; } catch { /* 保存できない環境 */ }
@@ -29,7 +30,9 @@ export function createAudio({ store = null } = {}) {
     ac = new AC();
     master = ac.createGain(); master.gain.value = silent() ? 0 : VOL.master; master.connect(ac.destination);
     const bus = v => { const g = ac.createGain(); g.gain.value = v; g.connect(master); return g; };
-    bgmBus = bus(VOL.bgm); seBus = bus(VOL.se); voiceBus = bus(VOL.voice);
+    seBus = bus(VOL.se); voiceBus = bus(VOL.voice);
+    // BGM は「下げる」ための段を 1 つはさむ（大きな連鎖の間・決着。音量の設定とは別）
+    duckG = ac.createGain(); duckG.connect(master); bgmBus = ac.createGain(); bgmBus.gain.value = VOL.bgm; bgmBus.connect(duckG);
     applyVols();
     // 題名の曲 → 効果音（短い。遅い回線でも最初のボタンから鳴るように）→ 試合の曲。かけ声はそのあと
     const jobs = [['bgm_title', BGM.title], ...SE.map(n => [`se_${n}`, `sound/se_${n}.mp3`]),
@@ -63,7 +66,7 @@ export function createAudio({ store = null } = {}) {
   }
 
   // ---- 効果音 ----
-  function play(name, bus, { vol = 1, rate = 1, gap = 0.04, when = 0 } = {}) {
+  function play(name, bus, { vol = 1, rate = 1, gap = 0.04, when = 0, pan = 0 } = {}) {
     if (!ac || muted) return true;
     const b = buf.get(name);
     if (!b) return false;
@@ -72,9 +75,24 @@ export function createAudio({ store = null } = {}) {
     lastSe.set(name, t);
     const src = ac.createBufferSource(), g = ac.createGain();
     src.buffer = b; src.playbackRate.value = rate; g.gain.value = vol;
-    src.connect(g); g.connect(bus); src.start(t);
+    src.connect(g);
+    if (pan && ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = pan; g.connect(pn); pn.connect(bus); }
+    else g.connect(bus);
+    src.start(t);
     return true;
   }
+  // BGM を下げる（gain は 1 が元。sec 秒たったら戻す）
+  function duck(gain, sec) {
+    if (!ac || !duckG) return;
+    const t = ac.currentTime;
+    duckUntil = Math.max(duckUntil, t + sec);
+    duckG.gain.cancelScheduledValues(t);
+    duckG.gain.setTargetAtTime(gain, t, 0.05);
+    duckG.gain.setTargetAtTime(1, duckUntil, 0.25);
+  }
+  function unduck() { if (!ac || !duckG) return; const t = ac.currentTime; duckUntil = t; duckG.gain.cancelScheduledValues(t); duckG.gain.setTargetAtTime(1, t, 0.15); }
+  // 連鎖の音の高さ: 音階（ペンタトニック）で 1 段ずつ。高すぎてきんきんしないよう、2 オクターブ目は 1 オクターブ下で鳴らしてきらめきを重ねる
+  const chainRate = n => { const sm = chainSemis(n); return Math.pow(2, (sm > 14 ? sm - 12 : sm) / 12); };
 
   const semis = n => Math.pow(2, n / 12);
 
@@ -83,14 +101,19 @@ export function createAudio({ store = null } = {}) {
       const mine = humanPlayers.includes(e.p);
       const kind = match ? match.players[e.p].kind : 'tsunagu';
       const quiet = mine || humanPlayers.length === 0 ? 1 : 0.6;   // 相手の音は少し小さく
+      const pan = match && match.players.length > 1 ? (e.p === 0 ? -0.4 : 0.4) : 0;   // 自分の盤の側から聞こえる
       switch (e.type) {
         case 'pop': {
           // そろった瞬間。つなぐ派はここで消える音、ならべる派は光り始める音（はじける音は popcell で1枚ずつ）
-          const up = semis(Math.min(9, (e.chain - 1) * 1.5));
+          // 2026-11-28: 音階で 1 段ずつ、13 連鎖まで上がり続ける（前は 7〜9 連鎖で止まっていた）
+          const up = chainRate(e.chain);
           if (kind === 'tsunagu') {
-            play('se_pop', seBus, { vol: quiet, rate: up });
-          } else play('se_glint', seBus, { vol: 0.8 * quiet, rate: up, gap: 0.05 });
-          if (e.chain >= 2) play('se_chain', seBus, { vol: 0.75 * quiet, rate: semis(Math.min(7, e.chain - 2)) });
+            play('se_pop', seBus, { vol: quiet, rate: up, pan });
+          } else play('se_glint', seBus, { vol: 0.8 * quiet, rate: up, gap: 0.05, pan });
+          if (e.chain >= 2) play('se_chain', seBus, { vol: 0.75 * quiet, rate: up, pan });
+          if (chainSemis(e.chain) > 14) play('se_sparkle', seBus, { vol: 0.5 * quiet, rate: Math.min(2, up), gap: 0.1, pan });
+          // 大きな連鎖の間は BGM を下げて、連鎖の音を主役にする（決め技で戻す）
+          if (chainTier(kind, e.chain) >= 4) duck(0.56, 2.5);
           break;
         }
         case 'popcell': {
@@ -124,6 +147,25 @@ export function createAudio({ store = null } = {}) {
         default: break;
       }
     }
+  }
+
+  // 決め技の爆発（juice の cues）: 和音（根音・3 度・5 度）ときらめき、BGM を戻す
+  function onCues(cues, humanPlayers, match) {
+    for (const c of cues) {
+      if (c.type !== 'finisher') continue;
+      const quiet = humanPlayers.includes(c.p) || humanPlayers.length === 0 ? 1 : 0.6;
+      const pan = match && match.players.length > 1 ? (c.p === 0 ? -0.4 : 0.4) : 0;
+      const sm = chainSemis(c.chain), root = sm > 14 ? sm - 12 : sm;
+      [0, 4, 7].forEach((d, i) => play(i ? `se_chain` : 'se_chain', seBus, { vol: (i ? 0.5 : 0.8) * quiet, rate: semis(root + d), gap: 0, when: i * 0.012, pan }));
+      play('se_sparkle', seBus, { vol: 0.8 * quiet, gap: 0.1, when: 0.04, pan });
+      if (c.tier >= 4) play('se_attack', seBus, { vol: 0.9 * quiet, rate: 0.85, gap: 0.2, pan });
+      unduck();
+    }
+  }
+  // 決着: 重い 1 音と、BGM をこもらせる（0.7 秒。そのあと結果の曲）
+  function ko() {
+    play('se_break', seBus, { vol: 1, rate: 0.62, gap: 0.2 });
+    duck(0.25, 1.4);
   }
 
   // かけ声: キャラごとの声（ElevenLabs）。対戦するキャラの分だけ読む。同じプレイヤーは前の声が終わるまで重ねない
@@ -168,6 +210,8 @@ export function createAudio({ store = null } = {}) {
   return {
     ensure,
     onEvents,
+    onCues,
+    ko,
     voice,
     stopVoices,
     loadVoices,

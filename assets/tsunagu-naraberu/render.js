@@ -3,6 +3,7 @@ import { TOP, BOTTOM, COLS as NC, GARB, hoverFramesFor } from './naraberu.js';
 import { landingOf, lingerFrames } from './tsunagu.js';
 import { t as tr } from './i18n.js';
 import { createSprites } from './sprites.js';
+import { chainTier, tierFx } from './tier.js';
 
 // 粒・パネル・カーソルなどの絵の置き場と、いまの画面の細かさ（1 論理画素あたりの画素）
 const SPR = createSprites();
@@ -645,6 +646,52 @@ function drawCeiling(ctx, b, X, Y, s, small, now) {
 // k: 0〜1（ゆるめたあとの進み）。自分の盤は from の場所から to の場所へ動き、増えた相手の盤は to の場所で入ってくる（enter: 0→1）
 export const easeInOut = k => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
 const mix = (a, b, k) => a + (b - a) * k;
+// ---- 試合の演出（28b）: 盤の後ろの段階の色・決め技の光・決着 ----
+const easeOutBack = u => { const c = 1.6; return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2; };
+// 盤の後ろ（マスより奥）: 派の色へ寄せる・段階 5 から脈・段階 6 で斜めの光が流れる
+function drawTierBg(ctx, X, Y, s, jb, accent) {
+  ctx.save();
+  // 下から湧き上がる色（べた塗りにしない）: 下は濃く、上へ行くほど薄く
+  ctx.globalAlpha = Math.min(0.75, jb.sat * 1.1 * (1 + 0.35 * jb.pulse));
+  const gr = ctx.createLinearGradient(0, Y + s * 12, 0, Y);
+  gr.addColorStop(0, accent); gr.addColorStop(0.55, accent + '55'); gr.addColorStop(1, accent + '00');
+  ctx.fillStyle = gr; ctx.fillRect(X, Y, s * 6, s * 12);
+  if (jb.sweep) {
+    const x = X - s * 4 + jb.sweep * s * 14;
+    const g = ctx.createLinearGradient(x, Y, x + s * 3, Y + s * 1.6);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,246,210,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.fillRect(X, Y, s * 6, s * 12);
+  }
+  ctx.restore();
+}
+// 決め技の光（マスより奥）: 溜めで下から光が集まり、爆発で盤いっぱいに広がり、余韻で消える
+function drawFinisherBg(ctx, X, Y, s, fn, accent) {
+  const cx = X + s * 3, cy = Y + s * 8;
+  let a = 0, r = s * 3;
+  if (fn.phase === 'charge') { a = 0.35 * fn.k; r = s * (5 - 2.5 * fn.k); }
+  else if (fn.phase === 'burst') { a = 0.85 - 0.2 * fn.k; r = s * (3 + 8 * fn.k); }
+  else { a = 0.65 * (1 - fn.k); r = s * 11; }
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  g.addColorStop(0, 'rgba(255,250,225,1)'); g.addColorStop(0.35, accent); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(X, Y, s * 6, s * 12); ctx.restore();
+}
+// 決め技の枠（マスより手前・枠の中だけ）: 溜めで枠が明るくなり、爆発で光の輪が盤の中を広がる
+function drawFinisherFrame(ctx, X, Y, s, fn, accent, CALM) {
+  ctx.save();
+  const k = fn.phase === 'charge' ? fn.k : fn.phase === 'burst' ? 1 : 1 - fn.k;
+  ctx.strokeStyle = accent; ctx.lineWidth = Math.max(3, s * (0.1 + 0.12 * k));
+  if (!CALM) { ctx.shadowColor = accent; ctx.shadowBlur = s * 0.9 * k; }
+  roundRect(ctx, X - 6, Y - 6, s * 6 + 12, s * 12 + 12, 12); ctx.stroke();
+  if (fn.phase === 'burst' || (fn.phase === 'after' && fn.k < 0.5)) {
+    const u = fn.phase === 'burst' ? fn.k * 0.5 : 0.5 + fn.k;
+    ctx.beginPath(); ctx.rect(X, Y, s * 6, s * 12); ctx.clip();
+    ctx.shadowBlur = 0; ctx.globalAlpha = Math.max(0, 1 - u);
+    ctx.strokeStyle = '#fff6d8'; ctx.lineWidth = Math.max(2, s * 0.25 * (1 - u));
+    ctx.beginPath(); ctx.arc(X + s * 3, Y + s * 8, s * (1 + 9 * u), 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function tweenLayout(from, to, k) {
   const a = from.boards[0], b = to.boards[0];
   return {
@@ -655,7 +702,7 @@ export function tweenLayout(from, to, k) {
   };
 }
 
-export function createRenderer(canvas, { phys = null, charas = null } = {}) {
+export function createRenderer(canvas, { phys = null, charas = null, juice = null } = {}) {
   const ctx = canvas.getContext('2d');
   const fx = []; // {kind, p, text, x, y, t0, dur, ...}
   let shake = [0, 0];
@@ -746,10 +793,11 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
           cx = pts.reduce((a, q) => a + q[0], 0) / pts.length;
           cy = Math.min(...pts.map(q => q[1])) - 0.6;
         }
-        const text = tr('render.chain', { n: e.chain }), size = L.s * (0.8 + Math.min(0.6, e.chain * 0.08));
+        const tierN = chainTier(pl.kind, e.chain), tf = tierFx(tierN);
+        const text = tr('render.chain', { n: e.chain }), size = L.s * 0.82 * tf.textScale;
         const half = Math.min(3, text.length * size * 0.98 / L.s / 2); // 文字の幅の半分（マス）。盤からはみ出さない
         cx = Math.max(half, Math.min(6 - half, cx)); cy = Math.max(0.8, Math.min(11, cy));
-        fx.push({ chainOf: e.p, kind: 'text', text, x: L.X + L.s * cx, y: L.Y + L.s * cy, t0: now, dur: 0.9, size: Math.min(size, L.s * 6 / text.length), color: '#fff3a8' });
+        fx.push({ chainOf: e.p, kind: 'text', text, x: L.X + L.s * cx, y: L.Y + L.s * cy, t0: now, dur: 0.85, size: Math.min(size, L.s * 6.2 / text.length), color: tf.color, gold: !!tf.gold, tier: tierN, tilt: (e.chain % 2 ? 1 : -1) * 0.07, rise: L.s * 0.4, edge: FACTION[pl.kind].accent });
       }
       if (e.type === 'dead') deadAt[e.p] = now;
       // 物語の手助け: 上半分がはじけた所に、大きな光の輪（文字は出さない）
@@ -758,7 +806,8 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
         if (!CALM) shake = [now, 0.3];
       }
       if (e.type === 'pop' && e.n >= 4 && match.players[e.p].kind === 'naraberu') {
-        fx.push({ kind: 'text', text: tr('render.combo', { n: e.n }), x: L.X + L.s * 3, y: L.Y + L.s * 5.2, t0: now, dur: 0.8, size: L.s * 0.6, color: '#bdf6ff' });
+        // 同時消し: 文字は出さず、消えた所へ光が集まる（2026-11-28。説明の文字は足さない）
+        fx.push({ kind: 'gather', x: L.X + L.s * 3, y: L.Y + L.s * 5.2, t0: now, dur: 0.32, r: L.s * (1.2 + Math.min(1.6, e.n * 0.18)), n: Math.min(14, 4 + e.n), color: '#bdf6ff' });
       }
       const offset = e.type === 'attack' ? (e.offset ?? e.D - (e.sent ?? e.D)) : 0;
       let delay = 0;
@@ -782,7 +831,17 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       }
       if (e.type === 'garbage') {
         const big = (e.n || (e.w * e.h)) >= 12;
-        if (big && !CALM) shake = [now, 0.25];
+        if (big && !CALM && !juice) shake = [now, 0.25];
+      }
+      // 連鎖が終わった: 最後の数字を破片に割って落とす
+      if (e.type === 'chainEnd') {
+        for (let k = fx.length - 1; k >= 0; k--) {
+          const q = fx[k];
+          if (q.chainOf !== e.p || q.kind !== 'text') continue;
+          fx.splice(k, 1);
+          if (CALM) continue;
+          for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.3; fx.push({ kind: 'shard', x: q.x, y: q.y - (q.rise || 0) * 0.7, vx: Math.cos(a) * q.size * 1.4, vy: Math.sin(a) * q.size * 0.9 - q.size * 0.8, r: q.size * 0.16, rot: a, color: q.color, t0: now, dur: 0.45 }); }
+        }
       }
     }
   }
@@ -815,6 +874,19 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       const small = layout.mobile && p === 1;
       const entering = p === 1 && enter < 1;
       if (entering) { ctx.save(); ctx.globalAlpha = enter; ctx.translate(enterDx, 0); }
+      const ko = juice && juice.koActive ? juice.ko(now) : null;
+      const koOn = !!ko && ko.phase !== 'done';
+      const koLose = koOn && (ko.loser === p || ko.loser === -1), koWin = koOn && ko.winner === p;
+      const jfin = juice && !koOn ? juice.fin(p, now) : null;
+      ctx.save();
+      if (juice) {
+        const sh = juice.shake(p, now), stopK = CALM ? 0 : juice.stop(p, now);
+        const ccx = X + s * 3, ccy = Y + s * 6;
+        const zoom = koLose && ko.phase === 'slow' && !CALM ? 1 + 0.06 * easeOutBack(Math.min(1, ko.k * 1.4)) : koLose ? 1.06 : 1;
+        ctx.translate(ccx + sh.x + Math.sin(now * 130) * stopK * s * 0.06, ccy + sh.y);
+        ctx.rotate(sh.rot); ctx.scale(zoom, zoom);
+        ctx.translate(-ccx, -ccy);
+      }
       // 枠
       ctx.fillStyle = `rgba(8,10,24,${opts.shadeAlpha ?? 0.72})`;
       roundRect(ctx, X - 6, Y - 6, s * 6 + 12, s * 12 + 12, 12); ctx.fill();
@@ -829,6 +901,8 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       // 背景の目
       ctx.fillStyle = 'rgba(255,255,255,.025)';
       for (let x = 0; x < 6; x += 2) ctx.fillRect(X + x * s, Y, s, s * 12);
+      if (juice && !CALM) { const jb = juice.bg(p, now); if (jb.sat > 0) drawTierBg(ctx, X, Y, s, jb, f.accent); }
+      if (jfin && !CALM) drawFinisherBg(ctx, X, Y, s, jfin, f.accent);
       const low = match.cfg.lowRows || 0;
       // 空の向こうの盤はさかさに見える（flip: 1 がふつう、-1 がさかさ。雲が割れるときに回る）
       const fl = p === 1 && opts.flip != null ? opts.flip : 1;
@@ -839,13 +913,35 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       scoreOf(p, match);
       if (pl.kind === 'tsunagu') {
         const dt = pl.board.isDead() && deadAt[p] ? now - deadAt[p] : 0;
-        if (dt > 0.35 && !CALM) ctx.translate(0, Math.min(s * 14, (dt - 0.35) ** 2 * s * 26));
-        drawTsunagu(ctx, pl.board, X, Y, s, now, p, phys, Math.round(match.cfg.tsunaguPopSec * 60), !!(opts.ghost && opts.ghost.includes(p)), p === 0 ? opts.aimCol ?? null : null, low, !!opts.noGhost && !!(opts.ghost && opts.ghost.includes(p)));
+        const drawT = () => drawTsunagu(ctx, pl.board, X, Y, s, now, p, phys, Math.round(match.cfg.tsunaguPopSec * 60), !!(opts.ghost && opts.ghost.includes(p)), p === 0 ? opts.aimCol ?? null : null, low, !!opts.noGhost && !!(opts.ghost && opts.ghost.includes(p)));
+        if (koLose && ko.phase === 'collapse' && !CALM) {
+          for (let c = 0; c < 6; c++) {
+            const d = Math.max(0, ko.u - c * 0.035);
+            ctx.save(); ctx.beginPath(); ctx.rect(X + c * s, Y - s * 2, s, s * 16); ctx.clip();
+            ctx.translate(0, Math.min(s * 14, d * d * s * 34)); drawT(); ctx.restore();
+          }
+        } else {
+          if (dt > 0.35 && !CALM && !koOn) ctx.translate(0, Math.min(s * 14, (dt - 0.35) ** 2 * s * 26));
+          drawT();
+        }
       }
-      else drawNaraberu(ctx, pl.board, X, Y, s, now, p, phys, match.cfg);
+      else {
+        // ならべる派の負け: 上の段から 40ms ずつ灰になり、そのあと落ちる
+        const fall = koLose && ko.phase === 'collapse' && !CALM && ko.u > 0.5 ? (ko.u - 0.5) ** 2 * s * 34 : 0;
+        if (fall) ctx.translate(0, Math.min(s * 14, fall));
+        drawNaraberu(ctx, pl.board, X, Y, s, now, p, phys, match.cfg);
+        if (koLose && ko.phase === 'collapse') {
+          const rows = Math.min(12, Math.floor(ko.u / 0.04) + 1);
+          ctx.fillStyle = 'rgba(96,98,116,.82)'; ctx.fillRect(X, Y, s * 6, s * rows);
+        }
+      }
+      // 決着: 負けた盤の中を赤く
+      if (koLose) { ctx.fillStyle = `rgba(200,30,50,${(ko.phase === 'slow' ? ko.k : 1) * 0.32})`; ctx.fillRect(X, Y - s * 2, s * 6, s * 16); }
       ctx.restore();
       if (pl.kind === 'naraberu') drawCeiling(ctx, pl.board, X, Y, s, small, now);
       if (opts.gapLight && opts.ghost && opts.ghost.includes(p) && !pl.board.isDead()) { const g = gapLeft(pl, match.cfg); if (g !== null) drawGapLight(ctx, X, Y, s, g, now); }
+      if (jfin) drawFinisherFrame(ctx, X, Y, s, jfin, f.accent, CALM);
+      if (koWin) { ctx.save(); ctx.strokeStyle = f.accent; ctx.lineWidth = Math.max(4, s * 0.18); if (!CALM) { ctx.shadowColor = f.accent; ctx.shadowBlur = s * (0.6 + 0.4 * Math.sin(now * 9)); } roundRect(ctx, X - 8, Y - 8, s * 6 + 16, s * 12 + 16, 14); ctx.stroke(); ctx.restore(); }
       if (match.shield && match.shield.p === p) drawShield(ctx, match.shield, X, Y, s, small, now, shieldHitT);
       if (match.coop && match.boss.bell) { ctx.save(); ctx.strokeStyle = `rgba(255,220,120,${CALM ? 0.8 : 0.6 + 0.4 * Math.sin(now * 10)})`; ctx.lineWidth = Math.max(3, s * 0.16); roundRect(ctx, X - 10, Y - 10, s * 6 + 20, s * 12 + 20, 16); ctx.stroke(); ctx.restore(); }
       if (pl.board.isDead()) {
@@ -885,6 +981,7 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
       } else if (pl.kind === 'tsunagu' && !layout.mobile) {
         drawNextAndScore(ctx, pl.board, scores[p], X, Y, s, p === 0 || match.players.length === 1 ? 1 : -1, now);
       }
+      ctx.restore();   // 揺れ・間・決着の寄り
       if (entering) ctx.restore();
     });
 
@@ -978,6 +1075,27 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
         ctx.globalAlpha = u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3;
         ctx.font = `900 ${Math.round(e.size)}px "M PLUS Rounded 1c",sans-serif`;
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if (e.tier) {
+          // 連鎖の数字（28b-13）: 0.6→1.25→1.0 に 160ms ではずむ・1 発ごとに左右へ傾く・0.4 マス上へ流れて最後に薄くなる
+          const ms = u * e.dur;
+          const pop = ms < 0.08 ? 0.6 + 0.65 * (ms / 0.08) : ms < 0.16 ? 1.25 - 0.25 * ((ms - 0.08) / 0.08) : 1;
+          const y = e.y - Math.min(1, ms / 0.6) * e.rise;
+          ctx.globalAlpha = u < 0.75 ? 1 : 1 - (u - 0.75) / 0.25;
+          ctx.translate(e.x, y); ctx.rotate(CALM ? 0 : e.tilt); ctx.scale(pop, pop);
+          ctx.lineJoin = 'round';
+          ctx.fillStyle = 'rgba(10,6,30,.55)'; ctx.fillText(e.text, 2, 3);
+          ctx.lineWidth = Math.max(4, e.size * 0.24); ctx.strokeStyle = '#140f33'; ctx.strokeText(e.text, 0, 0);
+          ctx.lineWidth = Math.max(2, e.size * 0.1); ctx.strokeStyle = e.edge || '#fff'; ctx.strokeText(e.text, 0, 0);
+          if (e.gold) {
+            const w = ctx.measureText(e.text).width, sx = -w / 2 + ((now * 1.4) % 1) * w * 1.6 - w * 0.3;
+            const g = ctx.createLinearGradient(sx - w * 0.2, -e.size / 2, sx + w * 0.2, e.size / 2);
+            g.addColorStop(0, e.color); g.addColorStop(0.5, '#fffbea'); g.addColorStop(1, e.color);
+            ctx.fillStyle = g;
+          } else ctx.fillStyle = e.color;
+          ctx.fillText(e.text, 0, 0);
+          ctx.restore();
+          continue;
+        }
         const y = e.y - u * (e.rise ?? 24);
         const pop = u < 0.18 ? 0.4 + 0.75 * (u / 0.18) : u < 0.28 ? 1.15 - 0.15 * ((u - 0.18) / 0.1) : 1;
         ctx.translate(e.x, y); ctx.scale(pop, pop); ctx.translate(-e.x, -y);
@@ -985,6 +1103,20 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
         ctx.strokeText(e.text, e.x, y);
         ctx.fillStyle = e.color; ctx.fillText(e.text, e.x, y);
         ctx.restore();
+      } else if (e.kind === 'shard') {
+        const t2 = u * e.dur, x = e.x + e.vx * t2, y = e.y + e.vy * t2 + 9.8 * 60 * t2 * t2 * 0.5 * (e.r / 6);
+        ctx.save(); ctx.globalAlpha = 1 - u; ctx.fillStyle = e.color; ctx.translate(x, y); ctx.rotate(e.rot + u * 6);
+        ctx.beginPath(); ctx.moveTo(-e.r, -e.r * 0.5); ctx.lineTo(e.r, -e.r * 0.2); ctx.lineTo(-e.r * 0.2, e.r); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      } else if (e.kind === 'gather') {
+        ctx.save(); ctx.globalAlpha = u < 0.8 ? 1 : (1 - u) / 0.2; ctx.fillStyle = e.color;
+        const rr2 = e.r * (1 - u) ** 2;
+        for (let i = 0; i < e.n; i++) { const a = (i / e.n) * Math.PI * 2; ctx.beginPath(); ctx.arc(e.x + Math.cos(a) * rr2, e.y + Math.sin(a) * rr2 * 0.6, Math.max(1.5, e.r * 0.06), 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+      } else if (e.kind === 'ember') {
+        const t2 = u * e.dur, x = e.x + e.vx * t2, y = e.y + e.vy * t2 + e.g * t2 * t2;
+        ctx.save(); ctx.globalAlpha = (1 - u) * 0.9; ctx.fillStyle = e.color;
+        ctx.beginPath(); ctx.arc(x, y, e.r * (1 - u * 0.5), 0, Math.PI * 2); ctx.fill(); ctx.restore();
       } else if (e.kind === 'orb') {
         const x = e.x0 + (e.x1 - e.x0) * u, y = e.y0 + (e.y1 - e.y0) * u - Math.sin(u * Math.PI) * (e.arc ?? 60);
         const g = ctx.createRadialGradient(x, y, 0, x, y, e.r * 2);
@@ -1007,7 +1139,21 @@ export function createRenderer(canvas, { phys = null, charas = null } = {}) {
     ctx.restore();
   }
 
+  // 決め技の爆発の合図（juice.update の cues）: 盤の中に火の粉
+  function onCues(cues, match, now) {
+    if (CALM || !layout) return;
+    for (const c of cues) {
+      if (c.type !== 'finisher' || !layout.boards[c.p]) continue;
+      const L = layout.boards[c.p], s = L.s, kind = match.players[c.p].kind;
+      const n = Math.min(40, Math.round(tierFx(c.tier).particles * 1.5)), col = kind === 'tsunagu' ? ['#ffcf3f', '#ff8a65', '#fff3d0'] : ['#4dd0e1', '#b57bff', '#e8fbff'];
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = s * (2 + Math.random() * 5);
+        fx.push({ kind: 'ember', x: L.X + s * 3, y: L.Y + s * 8, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - s * 3, g: s * 9, r: s * (0.05 + Math.random() * 0.07), color: col[i % 3], t0: now, dur: 0.6 + Math.random() * 0.4 });
+      }
+    }
+  }
+
   // 盤のまわりを光らせる（終章の「本気」）
   function glowBoard(p, now, dur) { const L = layout && layout.boards[p]; if (L) fx.push({ kind: 'glow', p, t0: now, dur }); }
-  return { draw, onEvents, slideIn, glowBoard, clearFx() { fx.length = 0; shake = [0, 0]; }, setCalm(v) { CALM = !!v; }, setMarks(v) { if (MARKS !== !!v) { MARKS = !!v; SPR.clear(); } }, get layout() { return layout; } };
+  return { draw, onEvents, onCues, slideIn, glowBoard, clearFx() { fx.length = 0; shake = [0, 0]; }, setCalm(v) { CALM = !!v; }, setMarks(v) { if (MARKS !== !!v) { MARKS = !!v; SPR.clear(); } }, get layout() { return layout; } };
 }

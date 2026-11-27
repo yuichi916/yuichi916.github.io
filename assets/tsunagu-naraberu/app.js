@@ -5,6 +5,7 @@ import { createMatch } from './match.js';
 import { createTsunaguAI } from './ai-tsunagu.js';
 import { createNaraberuAI } from './ai-naraberu.js';
 import { createRenderer } from './render.js';
+import { createJuice } from './juice.js';
 import { createInput, touchDragStep, createTsunaguGesture, createTsunaguMouse, createRaiseHold, createRaiseTap, startNaraberuPointer, mouseButtonsChange, borderPressResult, nearestBorder } from './input.js';
 import { createAudio, unlockAudioOnGesture } from './audio.js';
 import { createFx } from './fx.js';
@@ -119,7 +120,9 @@ const charas = createCharas({
   onSay: (p, key, id) => match && audio.voice(p, id, key, humans.length === 0 || humans.includes(p)),
   effects: () => (calmOrLow() ? 'low' : 'high'),
 });
-const renderer = createRenderer(canvas, { phys, charas });
+// 試合の手ざわり（盤ごとの揺れ・段階の背景・間・決め技・決着）。見た目と音だけ（2026-11-28 28b）
+const juice = createJuice({ mobile });
+const renderer = createRenderer(canvas, { phys, charas, juice });
 document.body.classList.toggle('mobile', mobile);
 
 const kindName = k => t(`faction.${k}`);
@@ -1163,6 +1166,7 @@ function beginPlay(ids, cd, twoP, { keepScene = false } = {}) {
   input.reset();
   acc = 0; last = performance.now();
   phys.reset(); charas.reset(); charas.setChars(ids); audio.loadVoices(ids.filter(id => id && hasVoice(id)));
+  juice.clear(); koActive = false;
   if (!keepScene) {
     renderer.clearFx();
     charas.start(performance.now() / 1000 + 0.4);
@@ -1609,11 +1613,12 @@ function simulate(n, t) {
       if (e.type === 'attack' && e.offset > 0.05 && stats[e.p]) { stats[e.p].offsets = (stats[e.p].offsets || 0) + 1; }
     }
     renderer.onEvents(ev, match, t);
+    juice.onEvents(ev, match, t);
     audio.onEvents(ev, humans, match);
     buzz(ev);
     checkTutorial(ev);
     checkStoryTut(ev, humanInput);
-    if (match && match.result) finish();
+    if (match && match.result) { beginKo(t); return; }
   }
 }
 
@@ -1626,9 +1631,28 @@ function holdInputs() {
 }
 
 let lastDraw = 0;
+// 決着の段取り（1.6 秒）: 遅く見せる → 負けた盤が崩れる → 結果の画面。押せばとばせる。
+// 相手のいない練習・共闘・n 刻みで進める確かめ（advance）は、段取りをはさまずにすぐ結果へ
+let koActive = false;
+function beginKo(t) {
+  if (koActive || !match) return;
+  if (match.players.length < 2 || match.coop) { finish(); return; }
+  koActive = true;
+  juice.startKo(match.result, t);
+  charas.finish(match, t);
+  audio.ko && audio.ko(match.result, humans);
+}
+function endKo() { if (!koActive) return; koActive = false; finish(); }
+addEventListener('keydown', e => { if (koActive && ['Enter', 'Space', 'NumpadEnter'].includes(e.code)) juice.skipKo(); }, true);
+addEventListener('pointerdown', () => { if (koActive) juice.skipKo(); }, true);
+
 function frame(now) {
   requestAnimationFrame(frame);
   const t = now / 1000;
+  // 決め技の爆発などの合図（声・音・顔・光）
+  const cues = juice.update(t);
+  if (cues.length && match) { audio.onCues && audio.onCues(cues, humans, match); charas.onCues && charas.onCues(cues, t); renderer.onCues && renderer.onCues(cues, match, t); }
+  if (koActive && juice.ko(t).phase === 'done') endKo();
   // 場が止めている間（広告・タブを隠した）は試合を進めない（広告の裏で始まった試合も）。
   // 止まったのが会話・VS の間で、そのまま試合・遊び方に入ったときは、黙って盤を止めずに一時停止の画面を出す（2026-11-27）
   if (screen === 'play' && match && !match.result && pf.paused()) pause();
@@ -1724,8 +1748,12 @@ window.__tn = {
   phys, charas, audio, settings, records, startMatch, startFlow, startTutorial, openScreen, demo: seed => startMatch(true, seed ?? null), LEVELS,
   // 検証用: 描画ループが止まる環境でも n 刻み進めて描く
   // reserve: 盤の上に空ける高さ（紹介動画の字幕の置き場所）
-  advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); renderer.draw(match, labels, t, { mobile, scale: quality.scale(devicePixelRatio), topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
-  get lastDevice() { return lastDevice; }, mouse, get raiseHeld() { return raiseHold.held; }, get mouseState() { return { humans: humans.slice(), mobile, ais: ais.map(Boolean), naraberu: !!naraberuMouseOn(), btns: mouseBtns }; },
+  advance(n, reserve = null) { countdown = 0; const t = performance.now() / 1000; simulate(n, t); if (koActive) endKo(); renderer.draw(match, labels, t, { mobile, scale: quality.scale(devicePixelRatio), topReserve: reserve ?? tutReserve(), ghost: humans }); return match && match.frame; },
+  get lastDevice() { return lastDevice; }, mouse, get raiseHeld() { return raiseHold.held; }, get koActive() { return koActive; }, juice,
+  // 検証用: 演出だけに出来事を流す（中身は変えない。連鎖の段階・決め技の見た目を撮るため）
+  fxEvents(ev) { if (!match) return; const t = performance.now() / 1000; renderer.onEvents(ev, match, t); juice.onEvents(ev, match, t); charas.onEvents(ev, match, t); audio.onEvents(ev, humans, match); },
+  // 検証用: いまの試合を、この勝ち負けで決着の段取りに入れる
+  ko(winner = 0) { if (!match || match.result) return false; match.result = { winner, frames: match.frame }; beginKo(performance.now() / 1000); return true; }, get mouseState() { return { humans: humans.slice(), mobile, ais: ais.map(Boolean), naraberu: !!naraberuMouseOn(), btns: mouseBtns }; },
   // 検証用: 物語の進みと、いまの話・場面・課題
   get story() {
     return {
