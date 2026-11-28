@@ -48,7 +48,7 @@ async function makeFrames(who, expr) {
     if (!ent[kk]) continue;
     const patch = await loadImg(`${BASE}chara/${m[1]}/${m[2]}.${kk}.webp`), [x, y, w, h] = ent[kk];
     const c = document.createElement('canvas'); c.width = base.naturalWidth; c.height = base.naturalHeight;
-    const g = c.getContext('2d'); g.drawImage(base, 0, 0); g.clearRect(x, y, w, h); g.drawImage(patch, x, y, w, h);
+    const g = c.getContext('2d'); g.drawImage(base, 0, 0); g.drawImage(patch, x, y, w, h);   // 差し替えの絵は周りが透けている。消さずに上に重ねるだけ
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     if (!blob) continue;
     out[kk] = URL.createObjectURL(blob);

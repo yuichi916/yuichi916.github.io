@@ -161,8 +161,13 @@ def run_route(browser, route):
         want_coop = sid.endswith('11')
         if want_coop != bool(s['coop']):
             fail(rep, f'{sid}: coop {s["coop"]}')
-        if sid[1:] in ('6', '10') and not s['shield']:
+        # 2026-11-28 盾は 8 話に移した（6 話はおそい時間だけ。1 話で教える仕掛けは 1 つ）
+        if sid[1:] in ('8', '10') and not s['shield']:
             fail(rep, f'{sid}: no shield')
+        if sid[1:] == '6':   # おそい時間は連鎖の間だけ効くので、試合の決まりを見る
+            rules = pg.evaluate('window.__tn.match.rules') or {}
+            if rules.get('shield') or not rules.get('slow'):
+                fail(rep, f'{sid}: want slow time only, rules {rules}')
         if not s['arena']:
             fail(rep, f'{sid}: no arena background')
         if i in (1, 5, 10):
@@ -839,11 +844,51 @@ def run_click_swap(browser):
     done('click_swap', rep, ctx, errs)
 
 
+def run_talk_frames(browser):
+    """2026-11-28「会話の立ち絵に動き・まばたき・口パク」: 話しているあいだ目と口の絵に入れ替わり、重ねた絵が元の絵を透かさない（四角い穴が開かない）"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={'tn-op': '1'})
+    pg.mouse.click(300, 25)
+    pg.evaluate("() => { window.__tn.startStory('rin', 'r5'); }")
+    pg.wait_for_function('window.__tn.screen === "story"', timeout=30000)
+    seen = None
+    for _ in range(12):
+        for _ in range(50):
+            seen = pg.evaluate("() => { const i = [...document.querySelectorAll('#story .stp')].find(i => !i.hidden && i.src.startsWith('blob:')); return i ? { src: i.src, base: new URL(`assets/tsunagu-naraberu/chara/${i.dataset.id}/${i.dataset.expr}.webp`, location.href).href } : null; }")
+            if seen:
+                break
+            pg.wait_for_timeout(50)
+        if seen or scr(pg) != 'story':
+            break
+        pg.mouse.click(640, 360)
+        pg.wait_for_timeout(300)
+    if not seen:
+        fail(rep, 'no blink or mouth frame was shown while the characters talked')
+        done('talk_frames', rep, ctx, errs)
+        return
+    # 元の絵より透けた画素があれば、重ね方がまちがっている（差し替えの絵は元の絵の上に重ねるだけ）
+    worse = pg.evaluate("""async ({ src, base }) => {
+      const load = u => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = u; });
+      const [a, b] = await Promise.all([load(src), load(base)]);
+      const px = im => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; };
+      const A = px(a), B = px(b);
+      let n = 0;
+      for (let i = 3; i < A.length; i += 4) if (A[i] + 8 < B[i]) n++;
+      return { n, w: a.naturalWidth, h: a.naturalHeight, bw: b.naturalWidth };
+    }""", seen)
+    rep['frame'] = {'base': '/'.join(seen['base'].split('/')[-2:]), **worse}
+    if worse['w'] != worse['bw']:
+        fail(rep, 'the talk frame is not the same size as the sprite')
+    if worse['n'] > 0:
+        fail(rep, f"the talk frame is see-through where the sprite is not ({worse['n']} pixels)")
+    done('talk_frames', rep, ctx, errs)
+
+
 def main():
     runs = [('first', run_first), ('route_hinata', lambda b: run_route(b, 'hinata')), ('route_rin', lambda b: run_route(b, 'rin')), ('resume', run_resume),
             ('legacy', run_legacy), ('settings', run_settings), ('dojo', run_dojo), ('phone', run_phone), ('english', run_english), ('pick_leave', run_pick_leave),
             ('climb_skip', run_climb_skip), ('late_more', run_late_more), ('focus_locked', run_focus_locked), ('tut_pause', run_tut_pause), ('bonus', run_bonus), ('log_keys', run_log_keys),
-            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening), ('raise_hold', run_raise_hold), ('click_swap', run_click_swap)]
+            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening), ('raise_hold', run_raise_hold), ('click_swap', run_click_swap), ('talk_frames', run_talk_frames)]
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome', headless=True)
         for name, fn in runs:

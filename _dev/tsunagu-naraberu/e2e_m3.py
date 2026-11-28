@@ -399,12 +399,16 @@ def run_raise_ring(browser, out):
             pg.wait_for_timeout(250)
             pg.tap('#story .sttext')
         pg.wait_for_function("window.__tn.story.stut && window.__tn.story.stut.step === 'raise' && !window.__tn.story.stut.hold", timeout=6000)
+        # 2026-11-28 遊び方は先にやらせる: 手の影は、止まって 6 秒たってから薄く（ピーク 0.55）出る
+        pg.wait_for_timeout(1200)
+        if pg.evaluate("!document.getElementById('hand').hidden"):
+            fail('the hand showed before the player had a chance to try')
         best = None
-        for _ in range(40):
+        for _ in range(110):
             pg.wait_for_timeout(100)
             info = pg.evaluate("""() => { const ringEl = document.querySelector('.hand-ring'), hand = document.getElementById('hand');
               const r = ringEl.getBoundingClientRect();
-              const shown = !hand.hidden && +getComputedStyle(hand).opacity > 0.5 && ringEl.style.transform;
+              const shown = !hand.hidden && +getComputedStyle(hand).opacity > 0.3 && ringEl.style.transform;
               const op = shown ? +getComputedStyle(ringEl).opacity : 0;
               const btn = [...document.querySelectorAll('#raiseBtn, #padN .wide')].find(e => e.offsetParent);
               const b = btn.getBoundingClientRect();
