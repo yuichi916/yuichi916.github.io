@@ -33,6 +33,7 @@ import { setWorld, renderMap, renderOptions, renderDojo } from './screens.js';
 import { DOJO, TIER, starsFor, isOpen, loadMore, saveMore, recordDojo } from './dojo.js';
 import { climbFloor, newClimb, climbAfter, CLIMB_LIVES, dateKey, dailyTasks, dailyOf, dailyRecord, streakNow } from './climb.js';
 import { createHand } from './hand.js';
+import { createPickDemos } from './pickdemo.js';
 import { padKind, glyphHtml, glyphText } from './padglyph.js';
 
 // 場とのつなぎ。?pgmock=1 なら Bridge のまね役で Playgama の動きを確かめる（検証用）
@@ -177,10 +178,12 @@ const hand = createHand($('hand'));
 // ---- 画面の切り替え ----
 const BACK = { menu: 'title', setup: 'versus', records: 'versus', options: 'menu', tutpick: 'dojo', heroPick: 'menu', dojo: 'menu', storymap: 'menu', versus: 'menu' };
 let optTab = 'sound', optBack = 'menu';   // 設定の見出し・設定から戻る先（一時停止から開いたら pause）
+let pickDemos = null;   // 主人公を選ぶ画面の見本の盤（画面が出ている間だけ動かす）
 function show(id) {
   if (id !== 'controls' && cancelRebind) cancelRebind();
   for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('on', el.id === id);
   screen = id || 'play';
+  if (screen !== 'heroPick' && pickDemos) pickDemos.stop();
   if (!['vs', 'play', 'pause', 'result', 'options', 'controls'].includes(screen)) fixedMatch = null;
   document.body.dataset.screen = screen;
   document.body.classList.toggle('inmatch', !!match && !match.result && ['pause', 'options', 'controls'].includes(screen));
@@ -260,10 +263,13 @@ $('storymap').addEventListener('click', e => {
 function openHeroPick({ fromOpening = false } = {}) {
   clearTimeout(tutTimer); hand.stop();
   ui.renderHeroPick($('heroCards'));
+  if (pickDemos) pickDemos.stop();
+  pickDemos = createPickDemos([...$('heroCards').querySelectorAll('.pkdemo')], { calm: () => settings.reduceMotion });
   $('heroPick').classList.remove('go', 'go-hinata', 'go-rin');
   $('heroPick').classList.toggle('fromop', fromOpening);
   worldFor('pick'); $('world').classList.remove('flip');
   show('heroPick');
+  pickDemos.start();
   pf.ready();
 }
 $('heroCards').addEventListener('click', e => {

@@ -68,9 +68,9 @@ export function renderOptions(el, s) {
     <p class="keys" style="margin:-6px 0 0">${t('opt.motion.note')}</p>`;
 }
 
-// 主人公を選ぶ画面: 上半分がりん・下半分がひなた。見せるのは名前だけ（絵は題名と同じ一枚絵）
+// 主人公を選ぶ画面: 上半分がりん・下半分がひなた。見せるのは名前と、その子のパズルが動く見本の盤（字の説明は出さない。2026-11-28）
 export function renderHeroPick(el) {
-  el.innerHTML = ['hinata', 'rin'].map(id => `<button class="pkhit ${id === 'rin' ? 'r' : 'h'}" data-hero="${id}" type="button" style="--cc:${CHAR[id].color.main}"><b>${esc(CHAR[id].name)}</b></button>`).join('');
+  el.innerHTML = ['hinata', 'rin'].map(id => `<button class="pkhit ${id === 'rin' ? 'r' : 'h'}" data-hero="${id}" type="button" style="--cc:${CHAR[id].color.main}"><canvas class="pkdemo" data-kind="${CHAR[id].faction}" aria-hidden="true"></canvas><b>${esc(CHAR[id].name)}</b></button>`).join('');
 }
 
 export function renderResult({ title, win, lose, best, statsHtml }) {

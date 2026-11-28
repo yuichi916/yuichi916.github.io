@@ -423,12 +423,13 @@ export function createNaraberu({ cfg, seed, takeGarbage }) {
     }
 
     if (B.stop > 0 && !act.clearing) B.stop--;
-    // 手動せり上げは、消えている最中も効く（2026-11-24。連鎖しながら材料を出せる）。解けている最中と、天井に届いて
+    // 手動せり上げは、消えている最中も（2026-11-24。連鎖しながら材料を出せる）、おじゃまが解けている最中も効く
+    // （2026-11-28。1 段解ける約 1.5 秒、押しっぱなしでも止まっていた。解けている段も一緒に上がる）。天井に届いて
     // せり上がれないときは効かない。押すと停止時間を打ち切る（天井のときは打ち切らない＝停止時間を無駄にしない）
     // 押しっぱなしでは、上の naraberuRaiseGuardRows 段だけ空いた所から遅くなる（押し直した 1 段目はふつうの速さ）。押し続けてすぐ自滅しないように
     if (inp.bHeld && !B.raiseHeld) B.raiseOk = true;
     B.raiseHeld = inp.bHeld;
-    const manual = inp.bHeld && !act.thawing && !topOccupied();
+    const manual = inp.bHeld && !topOccupied();
     const manualFrames = !B.raiseOk && nearTop() ? cfg.naraberuGuardRiseFrames : cfg.naraberuManualRiseFrames;
     if (manual) B.stop = 0;
 

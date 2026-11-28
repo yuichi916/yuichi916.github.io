@@ -475,6 +475,27 @@ test('消えている最中も、せり上げボタンでせり上がる（消�
   assert.ok(clearingRow(BOTTOM - 1 - b.riseCount), '消えているパネルも一緒に上がる');
 });
 
+// 2026-11-28 依頼主「右クリックでおしあげが、おしっぱなしなのにとちゅうでとまる」: おじゃまが 1 段解ける約 1.5〜1.8 秒の間、
+// 押しっぱなしでも上がらなかった。消えている最中と同じく、解けている最中も手のせり上げは効く（解けている段も一緒に上がる）
+test('解けている最中も、せり上げボタンでせり上がる（解けた色は上がった先の段に出る）', () => {
+  const b = board(['......', 'RRR...']);
+  b.addBlock(0, BOTTOM - 1, 4, 1);
+  run(b, 1);
+  const blk = [...b.blocks.values()][0];
+  assert.ok(blk && blk.thaw > 0, 'おじゃまが解けはじめた');
+  run(b, 30, { bHeld: true });
+  assert.ok(blk.thaw > 0, 'まだ解けている最中');
+  assert.ok(b.riseCount >= 1, `解けている最中でもせり上がる（${b.riseCount} 段）`);
+  assert.equal(blk.y, BOTTOM - 1 - b.riseCount, 'おじゃまも一緒に上がる');
+  const reveal = blk.reveal.slice(), rc = b.riseCount;
+  let th = null;
+  for (let f = 0; f < 200 && !th; f++) th = b.step(inp({})).find(e => e.type === 'thaw') || null;
+  assert.ok(th, '解け終わる');
+  assert.equal(b.riseCount, rc, '離したあと、解けている間は自動では上がらない');
+  assert.equal(th.y, BOTTOM - 1 - rc, '解けた段は、上がった先の段');
+  for (let x = 0; x < 4; x++) assert.equal(b.C[th.y * 6 + x], reveal[x], `解けた色 x=${x}`);
+});
+
 // 手動せり上げで自滅しない（2026-11-24、Sandbox の実データ: 0.8 秒押し続けると天井に着き、約 5 秒で負けていた）
 const heightOf = b => { for (let y = 0; y <= BOTTOM; y++) for (let x = 0; x < 6; x++) if (b.C[y * 6 + x]) return BOTTOM - y + 1; return 0; };
 const RISE4 = ['GBYGBY', 'YPGBYP', 'GBYGBY', 'YPGBYP'];
