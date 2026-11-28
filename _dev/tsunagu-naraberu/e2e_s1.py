@@ -333,6 +333,11 @@ def run_english(browser):
         pg.wait_for_timeout(200)
         pg.keyboard.press('Enter')
         pg.wait_for_timeout(200)
+    # 会話の送りが VS（試合の前の顔合わせ）で止まると、VS は自分で試合へ進むので、その前にメニューを開くと試合に戻ってしまう。
+    # 遊ぶ人は VS から別の画面へ移れない（Enter・クリックで試合に入るだけ）ので、試合に入ってからメニューを開く
+    if scr(pg) == 'vs':
+        pg.keyboard.press('Enter')
+        pg.wait_for_function('window.__tn.screen === "play"', timeout=6000)
     pg.evaluate("window.__tn.openScreen('menu')")
     pg.wait_for_timeout(400)
     for sel, how in (('#menu', ''), ('#storymap', '[data-menu="story"]'), ('#versus', '[data-menu="versus"]')):
@@ -944,11 +949,100 @@ def run_click_drop(browser):
     print('click_drop', 'PASS' if not rep.get('fail') else 'FAIL ' + json.dumps(rep['fail'], ensure_ascii=False), json.dumps({k: v for k, v in rep.items() if k != 'fail'}), flush=True)
 
 
+HONKI_SAVE = {'v': 3, 'last': 'hinata', 'seenTrue': False, 'bonus': False, 'legacyYui': False,
+              'routes': {'hinata': {'current': 'h12', 'cleared': [f'h{i}' for i in range(1, 12)], 'losses': {}, 'skipped': [], 'done': False, 'strong': False},
+                         'rin': {'current': 'r1', 'cleared': [], 'losses': {}, 'skipped': [], 'done': False, 'strong': False}}}
+HK = 'window.__tn.story.honki'
+
+
+def honki_page(browser, touch):
+    """ひなたの 12 話の試合を始め、90 秒にして本気の 2 秒（両方の盤が止まる）に入ったところで返す"""
+    size = (390, 844) if touch else (1280, 720)
+    ctx = browser.new_context(viewport={'width': size[0], 'height': size[1]}, is_mobile=touch, has_touch=touch)
+    seed = {'tn-op': '1', 'tn-story-v3': json.dumps(HONKI_SAVE), 'tn-settings-v2': '{}'}
+    ctx.add_init_script(script=f"if (!sessionStorage.getItem('seeded')) {{ localStorage.clear(); const s = {json.dumps(seed)}; for (const k in s) localStorage.setItem(k, s[k]); sessionStorage.setItem('seeded', '1'); }}")
+    if not touch:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fakepad.js'), encoding='utf-8') as f:
+            ctx.add_init_script(script=f.read())
+    pg = ctx.new_page()
+    errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
+    pg.on('console', lambda c: errs.append('console ' + c.text[:200]) if c.type == 'error' and 'favicon' not in c.text else None)
+    pg.goto(f'{PAGE}?lang=ja', timeout=90000)
+    pg.wait_for_function('window.__tn && window.__tn.screen && window.__tn.screen !== "loading"', timeout=90000)
+    pg.evaluate("() => { window.__tn.startStory('hinata', 'h12'); }")
+    for _ in range(300):
+        s = st(pg)
+        if scr(pg) == 'play' and s['phase'] == 'match' and pg.evaluate('window.__tn.match.frame') > 20:
+            break
+        if scr(pg) == 'story':
+            pg.evaluate("document.querySelector('#story .stskip') && document.querySelector('#story .stskip').click()")
+        elif s['stut'] and not s['stut']['done']:
+            pg.evaluate('window.__tn.finishTut()')
+        elif scr(pg) == 'vs':
+            pg.keyboard.press('Enter')
+        pg.wait_for_timeout(100)
+    pg.evaluate('window.__tn.match.frame = 90 * 60')
+    pg.wait_for_function(HK + '.done && ' + HK + '.left > 0.8', timeout=5000)
+    return ctx, pg, errs
+
+
+def run_honki_input(browser):
+    """本気の 2 秒（両方の盤が止まる）に押した操作は、解けたあとに持ち越さない。コントローラーの Start で一時停止できる
+    （旧 e2e_m5 honki_input を、物語の作り直し後の 12 話に移した）"""
+    rep = {}
+    ctx, pg, errs = honki_page(browser, True)
+    B = pg.evaluate('window.__tn.boardBox(0)')
+    id0 = pg.evaluate('window.__tn.match.players[0].board.pieceId')
+    cdp = ctx.new_cdp_session(pg)
+    x, y = B['X'] + 3 * B['s'], B['Y'] + 4 * B['s']
+    for _ in range(4):   # 下へはじく（すぐ落とす）
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
+        for k in range(1, 5):
+            cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': y + k * B['s'] * 0.8}]})
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        pg.wait_for_timeout(60)
+    left = pg.evaluate(HK + '.left')
+    pg.wait_for_function(HK + '.left <= 0', timeout=5000)
+    pg.wait_for_timeout(350)
+    id1 = pg.evaluate('window.__tn.match.players[0].board.pieceId')
+    rep['touch'] = f'left {left:.2f} after the flicks, pieceId {id0} -> {id1}'
+    if left <= 0.2:
+        fail(rep, 'the flicks were too slow to land inside the honki pause')
+    if id1 - id0 > 1:
+        fail(rep, f'flicks during honki dropped {id1 - id0} pairs after it ended')
+    errs_t = errs
+    ctx.close()
+    # マウス（右クリックで回す・左クリックで落とす）と、コントローラーの Start
+    ctx, pg, errs = honki_page(browser, False)
+    B = pg.evaluate('window.__tn.boardBox(0)')
+    id0 = pg.evaluate('window.__tn.match.players[0].board.pieceId')
+    for _ in range(3):
+        pg.mouse.click(B['X'] + 4.5 * B['s'], B['Y'] + 6 * B['s'], button='right')
+    pg.mouse.click(B['X'] + 4.5 * B['s'], B['Y'] + 6 * B['s'])
+    pg.evaluate('window.__fakePad.press(9)'); pg.wait_for_timeout(120); pg.evaluate('window.__fakePad.release(9)')
+    pg.wait_for_timeout(120)
+    if scr(pg) != 'pause':
+        fail(rep, f'Start did not pause during honki ({scr(pg)})')
+    else:
+        pg.keyboard.press('p')
+        pg.wait_for_function('window.__tn.screen === "play"', timeout=3000)
+    pg.wait_for_function(HK + '.left <= 0', timeout=5000)
+    pg.wait_for_timeout(350)
+    id1 = pg.evaluate('window.__tn.match.players[0].board.pieceId')
+    rot = pg.evaluate('window.__tn.match.players[0].board.piece && window.__tn.match.players[0].board.piece.rot')
+    rep['mouse'] = f'pieceId {id0} -> {id1}, rot {rot}'
+    if id1 != id0 or rot not in (0, None):
+        fail(rep, f'mouse input during honki carried over (pieceId {id0} -> {id1}, rot {rot})')
+    done('honki_input', rep, ctx, errs_t + errs)
+    print('   ', json.dumps({k: v for k, v in rep.items() if k != 'fail'}, ensure_ascii=False), flush=True)
+
+
 def main():
     runs = [('first', run_first), ('route_hinata', lambda b: run_route(b, 'hinata')), ('route_rin', lambda b: run_route(b, 'rin')), ('resume', run_resume),
             ('legacy', run_legacy), ('settings', run_settings), ('dojo', run_dojo), ('phone', run_phone), ('english', run_english), ('pick_leave', run_pick_leave),
             ('climb_skip', run_climb_skip), ('late_more', run_late_more), ('focus_locked', run_focus_locked), ('tut_pause', run_tut_pause), ('bonus', run_bonus), ('log_keys', run_log_keys),
-            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening), ('raise_hold', run_raise_hold), ('click_swap', run_click_swap), ('talk_frames', run_talk_frames), ('click_drop', run_click_drop)]
+            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening), ('raise_hold', run_raise_hold), ('click_swap', run_click_swap), ('talk_frames', run_talk_frames), ('click_drop', run_click_drop), ('honki_input', run_honki_input)]
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome', headless=True)
         for name, fn in runs:
