@@ -313,6 +313,26 @@ test('アクティブ連鎖: 連鎖の最中に置いた組でそろえば、連
   assert.deepEqual(pops(ev).slice(0, 2), [1, 2]);
 });
 
+// 2026-11-28 依頼主「つなぐは連打で適当にアクティブ連鎖ができてしまうので、落とす量などに多少の制限をかけたい」:
+// 置いた瞬間に次の組が出ていたので、0.5 秒の間に何組でも落とせた（連鎖の間だけ連打すると 1 つの連鎖に 15 組、5 連鎖以上が 2.7%→8.5%）
+test('アクティブ連鎖: 連鎖の最中に置けるのは、消える 1 段につき 1 組まで（連打で何組も入らない）', () => {
+  const b = chainBoard(ROWS_AC, NEXT_AC);
+  b.step(inp({ up: true }));        // R が 4 つそろって消えはじめる。次の組 G/G が出る
+  assert.equal(b.phase, 'pop');
+  let locks = 0, emptyAfterDrop = true, next = null;
+  for (let i = 0; i < 60 && b.phase === 'pop'; i++) {   // 1 段目が消え終わるまで（次の段が始まったら、そこでやめる）
+    const ev = b.step(inp({ up: true }));
+    next = ev.find(e => e.type === 'pop') || null;
+    if (next) break;
+    locks += ev.filter(e => e.type === 'lock').length;
+    if (locks >= 1 && b.phase === 'pop' && b.piece) emptyAfterDrop = false;
+  }
+  assert.equal(locks, 1, '消えている 0.5 秒に置けたのは 1 組');
+  assert.ok(emptyAfterDrop, '置いたら、その段が消え終わるまで次の組は出ない');
+  assert.ok(b.piece, '消え終わったら次の組が出る');
+  if (next) assert.equal(next.chain, 2, '置いた 1 組でそろえば、連鎖は続く');
+});
+
 test('アクティブ連鎖: 最後の段のあと、猶予のうちに置いてそろえば続き', () => {
   const b = chainBoard(ROWS_AC, NEXT_AC);
   const ev = [...b.step(inp({ up: true })), ...untilCalm(b)];
