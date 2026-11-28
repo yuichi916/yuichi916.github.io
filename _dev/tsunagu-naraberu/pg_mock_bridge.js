@@ -32,6 +32,7 @@ window.__cnt = window.__cnt || { set: [], setKeys: [], get: 0, inter: [], interS
       get: (ks) => { c.get++; return Promise.resolve(ks.map((k) => { const v = rawG.call(LS, '__mock_' + k); try { return v == null ? null : JSON.parse(v); } catch { return v; } })); },
       set: (ks, vs) => { c.set.push(t()); c.setKeys.push(ks.length); ks.forEach((k, i) => raw.call(LS, '__mock_' + k, typeof vs[i] === 'string' ? vs[i] : JSON.stringify(vs[i]))); return Promise.resolve(); },
     },
+    device: { type: O.device || 'desktop' },   // 端末の種類（ツナラベ！の確かめで足した。要件 1.5.4）
     analytics: { send: (n) => c.ev.push([t(), n]) }, player: { id: 'x', isAuthorizationSupported: false, isAuthorized: false, authorize: () => Promise.reject() },
     leaderboards: { type: O.lb || 'not_available', setScore: () => Promise.resolve(), getEntries: () => Promise.resolve([]) },
   };

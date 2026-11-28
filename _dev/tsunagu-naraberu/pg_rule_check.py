@@ -145,6 +145,13 @@ def main():
         cs = pg.evaluate("async () => { const s = getComputedStyle(document.body), i = document.querySelector('img'), html = await (await fetch(location.href)).text(); return { callout: /body\{[^}]*-webkit-touch-callout:none/.test(html), select: s.userSelect || s.webkitUserSelect, drag: i ? getComputedStyle(i).webkitUserDrag : null }; }")
         ok(cs["callout"] and cs["select"] == "none" and cs["drag"] == "none", "長押しで絵の保存・文字の選択・絵のドラッグが出ない", cs)
         ctx.close()
+        # 6b 操作の形は Bridge の端末の種類に従う（要件 1.5.4: 画面の幅で決めない・タブレットの横向きも指）
+        for dev, vp, mob, want in (("desktop", (500, 800), False, False), ("mobile", (1280, 720), True, True), ("tablet", (1024, 768), True, True)):
+            ctx, pg = new(b, vp=vp, mob=mob, mock="{ device: '" + dev + "' }", seed={"tn-op": "1"})
+            boot(pg)
+            got = pg.evaluate("() => document.body.classList.contains('mobile')")
+            ok(got == want, f"端末 {dev}・窓 {vp[0]}x{vp[1]}: 指の操作 {want}", got)
+            ctx.close()
         # 7 報酬つき広告（のぼりで灯が尽きたら「広告を見てつづける」）: 最後まで見た・途中で閉じた・失敗・対応していない場
         for mode, want in (("", "ok"), ("rewCancel: 1", "no"), ("rewFail: 1", "no"), ("noRew: 1", "none")):
             ctx, pg = new(b, mock="{ adMs: 700, " + mode + " }", seed={"tn-op": "1"})

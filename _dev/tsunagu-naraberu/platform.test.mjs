@@ -312,3 +312,12 @@ test('platform: 報酬つき広告に対応していない場・サイトでは�
   assert.equal(site.rewardedOk, false);
   assert.equal(await site.rewarded('climb_continue'), false);
 });
+
+// 2026-11-29 Playgama の決まり 1.5.4「操作の形は device.type に従う（画面の幅で決めない。タブレットの横向きも指）」
+test('platform: Bridge の端末の種類を渡す（サイトと、種類の無い Bridge は null）', async () => {
+  const b = fakeBridge({});
+  b.device = { type: 'tablet' };
+  assert.equal((await createPlatform({ bridge: b })).deviceType, 'tablet');
+  assert.equal((await createPlatform({ bridge: fakeBridge({}) })).deviceType, null);
+  assert.equal((await createPlatform({ bridge: null, local: memStorage() })).deviceType, null);
+});

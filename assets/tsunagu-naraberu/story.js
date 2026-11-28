@@ -220,6 +220,15 @@ export const markBonus = p => ({ ...p, bonus: true });
 // おまけの一戦は、本当の結末を見てから
 export const bonusOpen = p => p.seenTrue === true;
 const reached = (p, n) => ROUTES.some(r => { const id = IDS[r][n - 1]; return p.routes[r].cleared.includes(id) || p.routes[r].skipped.includes(id); });
+// 勝ったあとの見通し（2026-11-29 依頼主「10 分以上離脱させない仕組みを確実に」）: 次に起きること・あと何話か。
+// コマがまだなら「あと n 話でコマが仲間に」、そのあとは「この物語のこり n 話」、道を終えたら null
+export function goalAfter(p, route) {
+  const r = p.routes[route];
+  if (!r || r.done) return null;
+  const passed = IDS[route].filter(id => r.cleared.includes(id) || r.skipped.includes(id)).length;
+  if (!reached(p, 6)) return { kind: 'unlock', who: 'koma', left: Math.max(1, 6 - passed) };
+  return { kind: 'left', left: IDS[route].length - passed };
+}
 // 使えるようになったキャラ: コマ（時計番の話を越えた）・ユイ（どちらかを終えた・前の物語を終えていた）・祖母の二人（両方を終えた）
 export function unlocks(p) {
   const u = new Set();

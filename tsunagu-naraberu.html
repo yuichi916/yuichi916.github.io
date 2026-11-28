@@ -41,6 +41,12 @@ body{
   -webkit-touch-callout:none;   /* 長押しで絵の保存などのメニューを出さない（Playgama の点検、2026-11-28） */
 }
 img{-webkit-user-drag:none}
+/* 勝ったあとの見通しの 1 行と、自動で次へ進む「つぎへ」の減っていく線（2026-11-29 依頼主「10 分以上離脱させない仕組み」） */
+#resultGoal{margin:0 0 12px;font-weight:800;font-size:15px;color:#fff3c4;text-align:center}
+#btnStoryNext.autonext{position:relative;overflow:hidden}
+#btnStoryNext.autonext::after{content:"";position:absolute;left:8%;right:8%;bottom:5px;height:3px;border-radius:2px;background:rgba(255,255,255,.9);transform-origin:left;animation:autoNext var(--auto,6s) linear forwards}
+@keyframes autoNext{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+body.calm #btnStoryNext.autonext::after{animation:none}
 /* 読み込み中は上の帯のボタンを見せない（押しても動かないため。Playgama の点検、2026-11-28） */
 body:has(#loading.on) .bar button{visibility:hidden}
 .mono{font-family:"JetBrains Mono",monospace}
@@ -553,6 +559,7 @@ body:not([data-screen="play"]) #ctlBar{display:none}
     <div class="resbody">
       <h2 id="resultTitle"></h2>
       <div id="resultBest"></div>
+      <p id="resultGoal" hidden></p>
       <div id="resultStats"></div>
       <p id="resultTip" hidden></p>
       <div class="btns"><button class="big" id="btnRevive" type="button" hidden data-i18n="climb.revive">広告を見て つづける（灯 +1）</button><button class="big" id="btnAgain" type="button" data-i18n="result.again">もう一回</button><button class="big" id="btnStoryNext" type="button" data-i18n="story.next" hidden>つぎへ</button><button class="big" id="btnStoryRetry" type="button" data-i18n="story.retry" hidden>もう一回</button></div>

@@ -10,8 +10,7 @@ import { TOP } from '../../assets/tsunagu-naraberu/naraberu.js';
 import {
   ROUTES, STORY, ENDINGS, BONUS, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, stageHelp, helpFor, FAST_WIN_SEC,
   nextStageId, stageById, routeOf, isFresh, firstStageCleared, stagesOf, chapterOf, stepsAfter, stepsNow, stageCpuAtk, endingFor, markTrueSeen, bonusOpen,
-  unlocks, honkiDue, breakDue, peopleMet, PEOPLE, resetStory, storyEntry, rungsOf,
-} from '../../assets/tsunagu-naraberu/story.js';
+  unlocks, honkiDue, breakDue, peopleMet, PEOPLE, resetStory, storyEntry, rungsOf, goalAfter } from '../../assets/tsunagu-naraberu/story.js';
 
 function mem() {
   const m = new Map();
@@ -271,4 +270,18 @@ test('物語の地図の段: 終えた段と、いまの段と、次の段の番
   assert.equal(rungsOf(q, 'hinata')[4].state, 'done'); assert.equal(rungsOf(q, 'hinata')[4].skipped, true); assert.equal(rungsOf(q, 'hinata')[5].state, 'cur');
   assert.ok(rungsOf(winAll(p, 'hinata'), 'hinata').every(r => r.state === 'done'), '終えた道すじは全部が終えた段');
   assert.deepEqual(rungsOf(loadStory(mem()), 'rin').slice(0, 3).map(r => r.state), ['cur', 'next', 'far']);
+});
+
+// 2026-11-29 依頼主「10 分以上離脱させない仕組みを確実に」: 勝ったあとの見通し（次に何が起きるか・あと何話か）
+test('見通し: コマが仲間になるまで あと何話 → そのあとは この物語のこり何話 → 終えたら無し', () => {
+  let p = loadStory(mem());
+  p = recordStage(p, 'hinata', 'h1', 'win', { sec: 90, rescued: 1 });
+  assert.deepEqual(goalAfter(p, 'hinata'), { kind: 'unlock', who: 'koma', left: 5 });
+  p = winAll(p, 'hinata', IDS('hinata').slice(1, 5));
+  assert.deepEqual(goalAfter(p, 'hinata'), { kind: 'unlock', who: 'koma', left: 1 });
+  p = recordStage(p, 'hinata', 'h6', 'win', { sec: 90, rescued: 1 });
+  assert.deepEqual(goalAfter(p, 'hinata'), { kind: 'left', left: 6 });
+  assert.deepEqual(goalAfter(p, 'rin'), { kind: 'left', left: 12 }, 'コマはもう仲間（もう一方の道ではのこりだけ）');
+  p = winAll(p, 'hinata', IDS('hinata').slice(6));
+  assert.equal(goalAfter(p, 'hinata'), null, '終えた道は無し');
 });
