@@ -67,3 +67,17 @@ test('前の場面の背景を引きつぐ。台本の全場面が、止まら�
     for (const ef of [q.state]) assert.equal(ef.flip, false, `${id}.${part} の回転が残らない`);
   }
 });
+
+// 2026-11-28 C1・C7: 会話の背景で仕掛けを 1 回起こす（!omen）・一枚絵（!cg id / !cg off）
+test('!omen は仕掛けの出来事、!cg は一枚絵（off で消える）。とばしても一枚絵は残らない', () => {
+  const p = createScenePlayer([c('omen', 'low'), l('hinata', 'surprise', 'a'), c('cg', 'cg_bridge'), l('rin', 'happy', 'b'), c('cg', 'off'), l('hinata', 'normal', 'c')], { hero: 'hinata' });
+  let r = p.next();
+  assert.deepEqual(r.effects, [{ type: 'omen', key: 'low' }]);
+  r = p.next();
+  assert.deepEqual(r.effects, [{ type: 'cg', id: 'cg_bridge' }]); assert.equal(p.state.cg, 'cg_bridge');
+  r = p.next();
+  assert.deepEqual(r.effects, [{ type: 'cg', id: null }]); assert.equal(p.state.cg, null);
+  const q = createScenePlayer([c('cg', 'cg_end'), l('hinata', 'happy', 'a')], { hero: 'hinata' });
+  q.skip();
+  assert.equal(q.state.cg, null);
+});

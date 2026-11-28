@@ -8,6 +8,54 @@ import { createScenePlayer } from './scene.js';
 const BASE = new URL('./', import.meta.url).href;
 const sprite = (id, expr) => BASE + spritePath(id, expr);
 export const bgUrl = id => `${BASE}bg/${id}.webp`;
+export const cgUrl = id => `${BASE}cg/${id}.webp`;
+
+// ---- 立ち絵の動き・目パチ・口パク（2026-11-28 依頼主「会話の立ち絵に動き・まばたき・口パクをつける」）----
+// 表情が変わった時の動き: 跳ねる＝驚き・喜び、一歩前＝強気、沈む＝落ちこみ（背を向ける・振りむくは台本の !back・!turn）
+const MOTION = { surprise: 'hop', happy: 'hop', win: 'hop', serious: 'step', attack: 'step', sad: 'sink', lose: 'sink', worry: 'sink', ouch: 'sink' };
+export const motionOf = expr => MOTION[expr] || null;
+// 口パクの長さ（台詞の字数で。文字送りの速さに関係なく、読み上げたぶんだけ動く）・まばたきの間と長さ
+export const talkMs = (len, lang = 'ja') => Math.round(Math.min(2600, Math.max(400, len * (lang === 'en' ? 28 : 70))));
+export const blinkGapMs = r => Math.floor(4000 + r * 2000);
+export const BLINK_MS = 90;
+const FLAP_MS = 120;
+
+// 目を閉じた絵・口の開いた絵は、差分の切り抜き（chara/<絵>/<表情>.e.webp・.m.webp と chara/patches.json の矩形）を
+// 元の絵に重ねて、その場で 1 枚にする（全部の絵を持つと zip が重い）。差分の無い絵・読めないときは、動かさないだけ
+let patches = null;
+const loadPatches = () => patches || (patches = fetch(`${BASE}chara/patches.json`).then(r => (r.ok ? r.json() : {})).catch(() => ({})));
+const READY = new Map(), MAKING = new Map(), MAX_FRAMES = 30;
+const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+function framesOf(who, expr) {
+  const k = `${who}/${expr}`;
+  if (READY.has(k)) { const v = READY.get(k); READY.delete(k); READY.set(k, v); return v; }   // 使った順に並べ直す（古いものから捨てる）
+  if (!MAKING.has(k) && typeof document !== 'undefined') MAKING.set(k, makeFrames(who, expr).then(v => { READY.set(k, v); trimFrames(); }).catch(() => READY.set(k, null)));
+  return null;
+}
+function trimFrames() {
+  while (READY.size > MAX_FRAMES) {
+    const [k, v] = READY.entries().next().value;
+    READY.delete(k); MAKING.delete(k);
+    if (v) for (const u of [v.e, v.m]) if (u) URL.revokeObjectURL(u);
+  }
+}
+async function makeFrames(who, expr) {
+  const path = spritePath(who, expr), m = path.match(/chara\/([^/]+)\/([^/.]+)\.webp$/);
+  const ent = m && (await loadPatches())[m[1]]?.[m[2]];
+  if (!ent || !(ent.e || ent.m)) return null;
+  const base = await loadImg(BASE + path), out = { base: BASE + path };
+  for (const kk of ['e', 'm']) {
+    if (!ent[kk]) continue;
+    const patch = await loadImg(`${BASE}chara/${m[1]}/${m[2]}.${kk}.webp`), [x, y, w, h] = ent[kk];
+    const c = document.createElement('canvas'); c.width = base.naturalWidth; c.height = base.naturalHeight;
+    const g = c.getContext('2d'); g.drawImage(base, 0, 0); g.drawImage(patch, x, y, w, h);   // 差し替えの絵は周りが透けている。消さずに上に重ねるだけ
+    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+    if (!blob) continue;
+    out[kk] = URL.createObjectURL(blob);
+    await loadImg(out[kk]);   // 先に読んでおく（入れ替えた瞬間に消えないように）
+  }
+  return out;
+}
 
 // 「とばす」は、場面が出た直後（0.3 秒）は効かない（2 度押しで、次の場面＝一度きりの結末まで消さないように）
 export const skipAllowed = (startAt, now) => now - startAt > 300;
@@ -23,7 +71,7 @@ export function typedCount(len, sec, speed, lang = 'ja') {
 export const autoWait = (len, lang = 'ja') => Math.max(1.1, len * (lang === 'en' ? 0.04 : 0.085));
 
 // 演出の長さ（ミリ秒）。ひかえめ（calm）のときは揺れ・光を出さず、短くする
-const DUR = { chapter: 1900, flash: 320, shake: 380, steps: 2100, flip: 1300, bg: 700, sepia: 400, dark: 350 };
+const DUR = { chapter: 1900, flash: 320, shake: 380, steps: 2100, flip: 1300, bg: 700, sepia: 400, dark: 350, cg: 650, omen: 1300 };
 const PROP_DUR = { plane: 1500, 'blink-coral': 1700, 'blink-teal': 1700, 'blink-lav': 1700, ledger: 700, letter: 700, halves: 1600, marks: 900, memory: 700, title: 1400 };
 // 出したまま残す小道具（次の背景・次の小道具・場面の終わりまで）
 const STAY = new Set(['ledger', 'letter', 'halves', 'marks', 'memory', 'title']);
@@ -115,12 +163,26 @@ function propHtml(name) {
   }
 }
 
-// この場面で使う絵を先に読む（背景・立ち絵）
+// 仕掛けの前ぶれ（!omen）の絵。盤の上に文字を出さないのと同じで、ここも文字なし
+const OMEN_COLORS = ['#ff5d6c', '#46d483', '#4c9dff', '#ffcf3f', '#b57bff'];
+function omenHtml(key) {
+  switch (key) {
+    case 'low': return '<i class="om-sky"></i>';
+    case 'fill': return Array.from({ length: 30 }, (_, i) => { const row = Math.floor(i / 12), x = (i % 12) * 8.6 + (row % 2) * 4.3 - 2 + ((i * 37) % 7) * 0.4; return `<i class="om-blk" style="left:${x.toFixed(1)}%;bottom:${(row * 6.2 + ((i * 13) % 5) * 0.5).toFixed(1)}vmin;--c:${OMEN_COLORS[(i * 3 + row) % 5]};animation-delay:${(((i * 7) % 30) * 0.035).toFixed(2)}s"></i>`; }).join('');
+    case 'shield': return '<svg class="om-shield" viewBox="0 0 100 120" aria-hidden="true"><path d="M50 6l38 14v34c0 28-17 50-38 60C29 104 12 82 12 54V20z" fill="rgba(110,205,255,.5)" stroke="#effaff" stroke-width="6"/><path d="M50 22l24 9v23c0 18-10 32-24 39" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/></svg>';
+    case 'slow': return '<svg class="om-clock" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="rgba(14,10,34,.78)" stroke="#ffd98a" stroke-width="5"/>' + Array.from({ length: 12 }, (_, i) => `<rect x="48.5" y="9" width="3" height="${i % 3 ? 5 : 9}" fill="#e8d9a8" transform="rotate(${i * 30} 50 50)"/>`).join('') + '<rect class="om-hand" x="48" y="14" width="4" height="38" rx="2" fill="#fff3c4"/><circle cx="50" cy="50" r="4" fill="#fff3c4"/></svg>';
+    case 'coop': return '<svg class="om-bell" viewBox="0 0 100 110" aria-hidden="true"><path d="M50 12c-18 0-28 14-28 34v20l-8 14h72l-8-14V46c0-20-10-34-28-34z" fill="#ffd35a" stroke="#8a5a12" stroke-width="4"/><circle cx="50" cy="90" r="8" fill="#ffd35a" stroke="#8a5a12" stroke-width="4"/><circle class="om-ring" cx="50" cy="52" r="46" fill="none" stroke="#fff3c4" stroke-width="3"/></svg>';
+    default: return '';
+  }
+}
+
+// この場面で使う絵を先に読む（背景・立ち絵・一枚絵）
 export function preloadScene(entries) {
   const done = new Set();
   const load = src => { if (done.has(src)) return; done.add(src); const im = new Image(); im.src = src; };
   for (const e of entries || []) {
     if (e.cue === 'bg') load(bgUrl(e.a[0]));
+    else if (e.cue === 'cg' && e.a[0] && e.a[0] !== 'off') load(cgUrl(e.a[0]));
     else if (e.cue === 'prop' && (e.a[0] === 'marks' || e.a[0] === 'memory')) for (const w of ['akariY', 'shizukuY']) for (const x of ['happy', 'lose']) load(sprite(w, x));
     else if (e.who && e.who !== '-') load(sprite(e.who, e.expr));
   }
@@ -134,11 +196,13 @@ export function playScene(root, entries, { hero, bg = null, title = null, onLine
   return new Promise(resolve => {
     const $ = sel => root.querySelector(sel);
     const player = createScenePlayer(entries, { hero, bg });
-    const el = { world: $('.stworld'), a: $('.stbg.a'), b: $('.stbg.b'), top: $('.stp.top'), left: $('.stp.l'), right: $('.stp.r'), prop: $('.stprop'), tower: $('.sttower'), card: $('.stcard'), flash: $('.stflash'), box: $('.stbox'), name: $('.stname'), text: $('.sttext'), tri: $('.stnext'), skip: $('.stskip'), autoBtn: $('.stauto'), logBtn: $('.stlogbtn'), logPanel: $('.stlog') };
+    const el = { world: $('.stworld'), a: $('.stbg.a'), b: $('.stbg.b'), top: $('.stp.top'), left: $('.stp.l'), right: $('.stp.r'), prop: $('.stprop'), cg: $('.stcg'), omen: $('.stomen'), tower: $('.sttower'), card: $('.stcard'), flash: $('.stflash'), box: $('.stbox'), name: $('.stname'), text: $('.sttext'), tri: $('.stnext'), skip: $('.stskip'), autoBtn: $('.stauto'), logBtn: $('.stlogbtn'), logPanel: $('.stlog') };
     const rain = root.__rain || (root.__rain = createRain($('.stfx'), { calm: () => root.__calm === true }));
     root.__calm = calm;
     const startAt = performance.now();
     let ended = false, typing = null, shownAt = 0, hurry = null, busy = false, autoTimer = 0, autoOn = auto ? auto.on : false;
+    let animRaf = 0, talkSeat = null, talkStart = 0, talkUntil = 0;
+    const blink = {};
     preloadScene(entries);
 
     function finish(how) {
@@ -150,6 +214,7 @@ export function playScene(root, entries, { hero, bg = null, title = null, onLine
       el.skip.onclick = null; el.autoBtn.onclick = null; el.logBtn.onclick = null; el.logPanel.onclick = null;
       el.logPanel.hidden = true; el.prop.innerHTML = ''; el.prop.hidden = true; el.tower.hidden = true; el.card.hidden = true; el.box.classList.remove('idle');
       el.world.classList.remove('flip', 'sepia', 'dark', 'shake'); el.top.hidden = true;
+      cancelAnimationFrame(animRaf); setCg(null); clearOmen();
       rain.stop();
       if (bind) bind(null);
       resolve(how);
@@ -167,13 +232,19 @@ export function playScene(root, entries, { hero, bg = null, title = null, onLine
       back.classList.add('on'); front.classList.remove('on');
     }
     function setSprite(img, slot, seat) {
-      if (!slot) { img.hidden = true; img.dataset.id = ''; return; }
-      const src = sprite(slot.who, slot.expr), swap = img.dataset.id !== slot.who;
+      if (!slot) { img.hidden = true; img.dataset.id = ''; img.dataset.expr = ''; img.classList.remove('hop', 'fwd', 'sink'); return; }
+      const src = sprite(slot.who, slot.expr), swap = img.dataset.id !== slot.who, changed = !swap && img.dataset.expr !== slot.expr;
       img.hidden = false;
       if (swap) { img.style.visibility = 'hidden'; img.onload = img.onerror = () => { img.style.visibility = ''; }; img.classList.remove('enter'); void img.offsetWidth; if (!calm) img.classList.add('enter'); }
       if (img.src !== src) img.src = src;
+      img.dataset.src = src;
       if (img.complete && img.naturalWidth) img.style.visibility = '';
-      img.dataset.id = slot.who;
+      img.dataset.id = slot.who; img.dataset.expr = slot.expr;
+      // 表情が変わった時の動き（入ってくる時は入る動きだけ）。ひかえめ（calm）では動かさない
+      const mo = calm || slot.shade ? null : motionOf(slot.expr);
+      img.classList.toggle('fwd', mo === 'step'); img.classList.toggle('sink', mo === 'sink');
+      if (changed && mo === 'hop') { img.classList.remove('hop'); void img.offsetWidth; img.classList.add('hop'); }
+      framesOf(slot.who, slot.expr);
       const c = CHAR[slot.who];
       img.style.setProperty('--cc', c ? c.color.main : '#fff');
       img.classList.toggle('dim', player.state.speaker !== seat);
@@ -186,6 +257,35 @@ export function playScene(root, entries, { hero, bg = null, title = null, onLine
       setSprite(el.left, s.left, 'left'); setSprite(el.right, s.right, 'right'); setSprite(el.top, s.top, 'top');
       root.classList.toggle('hastop', !!s.top);
     }
+    // 目パチ（4〜6 秒に 1 回）と口パク（話している人だけ、台詞の長さのあいだ）。差分がまだ無い絵は動かさない
+    function animate(now) {
+      animRaf = requestAnimationFrame(animate);
+      for (const [seat, img] of [['left', el.left], ['right', el.right], ['top', el.top]]) {
+        const slot = player.state.slots[seat];
+        if (!slot || img.hidden || slot.shade || slot.back || slot.who === 'nanashi') continue;
+        const fr = framesOf(slot.who, slot.expr);
+        if (!fr || img.dataset.id !== slot.who || img.dataset.expr !== slot.expr) continue;
+        const b = blink[seat] || (blink[seat] = { next: now + blinkGapMs(Math.random()), until: 0 });
+        if (now >= b.next) { b.until = now + BLINK_MS; b.next = now + blinkGapMs(Math.random()); }
+        let want = fr.base;
+        if (now < b.until && fr.e) want = fr.e;
+        else if (seat === talkSeat && now < talkUntil && fr.m && Math.floor((now - talkStart) / FLAP_MS) % 2 === 1) want = fr.m;
+        if (img.dataset.src !== want) { img.src = want; img.dataset.src = want; }
+      }
+    }
+    function setCg(id) {
+      if (!el.cg) return;
+      if (!id) { el.cg.classList.remove('on'); root.classList.remove('cgon'); return; }
+      el.cg.style.backgroundImage = `url("${cgUrl(id)}")`;
+      el.cg.classList.remove('on'); void el.cg.offsetWidth; el.cg.classList.add('on'); root.classList.add('cgon');
+    }
+    function showOmen(key) {
+      if (!el.omen) return;
+      el.omen.innerHTML = omenHtml(key);
+      el.omen.className = 'stomen'; void el.omen.offsetWidth; el.omen.classList.add(key, 'on');
+      sfx({ low: 'garbage', fill: 'garbage', shield: 'glint', slow: 'reveal', coop: 'sparkle' }[key] || 'reveal');
+    }
+    function clearOmen() { if (el.omen) { el.omen.className = 'stomen'; el.omen.innerHTML = ''; } }
 
     // --- 演出 ---
     async function play(ef) {
@@ -202,6 +302,8 @@ export function playScene(root, entries, { hero, bg = null, title = null, onLine
         case 'se': sfx(ef.name); break;
         case 'steps': await showTower(ef.from, ef.to, ms); break;
         case 'prop': showProp(ef.name); if (ms) await sleep(ms); if (!STAY.has(ef.name)) clearProp(); break;
+        case 'cg': setCg(ef.id); if (ef.id) sfx('reveal'); if (ms) await sleep(ms); break;
+        case 'omen': showOmen(ef.key); if (ms) await sleep(ms); break;
         default: break;
       }
     }
@@ -276,6 +378,7 @@ export function playScene(root, entries, { hero, bg = null, title = null, onLine
       log.push({ name, text });
       if (log.length > 120) log.shift();
       shownAt = performance.now();
+      talkSeat = narr ? null : player.state.speaker; talkStart = shownAt; talkUntil = shownAt + talkMs([...text].length, getLang());
       type(text);
       if (onLine) onLine(line);
     }
@@ -326,7 +429,8 @@ export function playScene(root, entries, { hero, bg = null, title = null, onLine
     addEventListener('keydown', onKey, true);
     el.text.textContent = ''; el.name.hidden = true; el.box.classList.add('idle'); el.tri.classList.remove('on');
     for (const im of [el.left, el.right, el.top]) { im.hidden = true; im.dataset.id = ''; }
-    clearProp(); el.tower.hidden = true; el.card.hidden = true;
+    clearProp(); el.tower.hidden = true; el.card.hidden = true; setCg(null); clearOmen();
+    animRaf = requestAnimationFrame(animate);
     if (bg) setBg(bg, true);
     if (bind) bind({ next, skip: userSkip, close: () => { player.skip(); finish('skipped'); } });   // close: 画面を離れるとき（待たずに終える）
     if (player.done) { finish('done'); return; }

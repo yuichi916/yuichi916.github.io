@@ -91,7 +91,7 @@ export function tutorialCfg(cfg, kind, step) {
   return { ...cfg, naraberuRiseStartSec: 1e6, naraberuRiseEndSec: 1e6, ...(step && step.cfg) };
 }
 
-// ---- 物語の 1 話の遊び方（遊びながら覚える。文は盤の外に 1 行だけ、あとは手本の手と影）----
+// ---- 物語の 1 話の遊び方（先にやらせる。文は盤の外に 1 行だけ、止まったときだけ手の影）----
 // 各課題: {id, line: 辞書のキーの頭（.mouse / .key / .touch を足す）, setup(board), goal(board, events),
 //          demo: 手本の手 [{act:'aim', col} | {act:'drop'} | {act:'rotate'}], showcase?: 見せるだけの相手の盤を置く}
 export const STORY_TUTORIAL = {
@@ -107,13 +107,6 @@ export const STORY_TUTORIAL = {
       id: 'connect', line: 'stut.connect',
       setup(b) { b.grid = tsGrid(['RRR...']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: R }; },
       goal: (b, ev) => has(ev, 'pop'),
-      demo: [{ act: 'aim', col: 3 }, { act: 'drop' }],
-    },
-    {
-      // 2 連鎖の手ほどき: お手本をゆっくり見せて、消えるたびに数える（notes: 盤の外の 1 行を変える段の数）
-      id: 'chain2', line: 'stut.chain2', notes: 2, slow: 0.6,
-      setup(b) { b.grid = tsGrid(['..R..G', '.RR.GG']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
-      goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
       demo: [{ act: 'aim', col: 3 }, { act: 'drop' }],
     },
     {
@@ -139,12 +132,6 @@ export const STORY_TUTORIAL = {
       demo: [{ act: 'swap', x: 2, row: 11, grab: 'right' }],
     },
     {
-      id: 'chain2', line: 'stut.nchain2', notes: 2, slow: 0.6, waitMs: 4200,
-      setup(b) { fillFromRows(b, ['..G...', 'GGRR.R', 'BYPBYP']); b.cursor = { x: 4, y: BOTTOM - 1 }; },
-      goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
-      demo: [{ act: 'swap', x: 4, row: 11, grab: 'right' }],
-    },
-    {
       // 左の 2 枚（緑と赤）を入れ替えるだけで、赤→黄→青と緑の 3 連鎖が続く階段。
       // 見せる相手つきの課題はどちらの道も最後に置く（盤が 1 枚から 2 枚に変わるのは 1 度だけで、そのまま試合へ）
       id: 'bigchain', line: 'stut.nbigchain', showcase: true,
@@ -163,14 +150,26 @@ export const STORY_TUTORIAL = {
     },
   ],
 };
-// 時計番の手ほどき（6 話）: 3 連鎖の階段と、間に差し込む（アクティブ連鎖）。間のあいだは時間がゆっくり（gapSlow）
-STORY_TUTORIAL.gapT = [
+// 2 連鎖の手ほどき（3 話、はじめて りん／ひなた と戦う前）。1 話で教えるのは 動かす・消す・向こうに降る の 3 つだけ（2026-11-28 依頼主）
+STORY_TUTORIAL.chain2T = [
   {
-    id: 'chain3', line: 'stut.chain3', notes: 3, slow: 0.6,
-    setup(b) { b.grid = tsGrid(['.B....', 'RGB...', 'RGB...', 'RGB...']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
-    goal: (b, ev) => has(ev, 'pop', e => e.chain >= 3),
-    demo: [{ act: 'aim', col: 0 }, { act: 'drop' }],
+    // 2 連鎖の手ほどき: 盤は少しゆっくり。消えるたびに数える（notes: 盤の外の 1 行を変える段の数）
+    id: 'chain2', line: 'stut.chain2', notes: 2, slow: 0.6,
+    setup(b) { b.grid = tsGrid(['..R..G', '.RR.GG']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
+    goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
+    demo: [{ act: 'aim', col: 3 }, { act: 'drop' }],
   },
+];
+STORY_TUTORIAL.chain2N = [
+  {
+    id: 'chain2', line: 'stut.nchain2', notes: 2, slow: 0.6, waitMs: 4200,
+    setup(b) { fillFromRows(b, ['..G...', 'GGRR.R', 'BYPBYP']); b.cursor = { x: 4, y: BOTTOM - 1 }; },
+    goal: (b, ev) => has(ev, 'pop', e => e.chain >= 2),
+    demo: [{ act: 'swap', x: 4, row: 11, grab: 'right' }],
+  },
+];
+// 時計番の手ほどき（6 話）: 間に差し込む（アクティブ連鎖）だけ。間のあいだは時間がゆっくり（gapSlow）。3 連鎖は教えず、試合で起きたらほめる
+STORY_TUTORIAL.gapT = [
   {
     // 赤を消している間に、次の緑の組を 3 列目へ置くと、落ちてきた緑とつながって 2 連鎖になる
     id: 'gap', line: 'stut.gapt', notes: 2, slow: 0.45, gapSlow: 0.4, pieces: 2,
@@ -181,12 +180,6 @@ STORY_TUTORIAL.gapT = [
 ];
 STORY_TUTORIAL.gapN = [
   {
-    id: 'chain3', line: 'stut.nchain3', notes: 3, slow: 0.6, waitMs: 6200,
-    setup(b) { fillFromRows(b, ['Y.....', 'GRG...', 'RBBG..', 'RYYBRP']); b.cursor = { x: 0, y: BOTTOM - 2 }; },
-    goal: (b, ev) => has(ev, 'pop', e => e.chain >= 3),
-    demo: [{ act: 'swap', x: 0, row: 10, grab: 'right' }],
-  },
-  {
     // 赤が消えて緑が浮いている間に、右の緑を下へ差し込むと 2 連鎖になる（始めから赤がそろっている）
     id: 'gap', line: 'stut.gapn', notes: 2, slow: 0.45, gapSlow: 0.4, waitMs: 2600, auto: true,
     cfg: { naraberuHoverFrames: 40 },
@@ -195,10 +188,30 @@ STORY_TUTORIAL.gapN = [
     demo: [{ act: 'gapswap', x: 2, row: 12, grab: 'right' }],
   },
 ];
+// 3 連鎖の階段（物語では教えない。稽古場の「階段」の題だけが使う）
+export const STAIRS = {
+  tsunagu: {
+    id: 'chain3', line: 'stut.chain3', notes: 3, slow: 0.6,
+    setup(b) { b.grid = tsGrid(['.B....', 'RGB...', 'RGB...', 'RGB...']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
+    goal: (b, ev) => has(ev, 'pop', e => e.chain >= 3),
+    demo: [{ act: 'aim', col: 0 }, { act: 'drop' }],
+  },
+  naraberu: {
+    id: 'chain3', line: 'stut.nchain3', notes: 3, slow: 0.6, waitMs: 6200,
+    setup(b) { fillFromRows(b, ['Y.....', 'GRG...', 'RBBG..', 'RYYBRP']); b.cursor = { x: 0, y: BOTTOM - 2 }; },
+    goal: (b, ev) => has(ev, 'pop', e => e.chain >= 3),
+    demo: [{ act: 'swap', x: 0, row: 10, grab: 'right' }],
+  },
+};
 // 課題のまとまり（話の tutorial）→ その盤の派
-export const TUTORIAL_KIND = { tsunagu: 'tsunagu', naraberu: 'naraberu', raise: 'naraberu', gapT: 'tsunagu', gapN: 'naraberu' };
-// お手本の自動に切りかえる目安: 失敗の回数か、課題を始めてからの遊んだ秒
-export const TUT_HELP = { misses: 2, sec: 14 };
+export const TUTORIAL_KIND = { tsunagu: 'tsunagu', naraberu: 'naraberu', raise: 'naraberu', chain2T: 'tsunagu', chain2N: 'naraberu', gapT: 'tsunagu', gapN: 'naraberu' };
+// 手の影の目安（2026-11-28 依頼主「遊び方は先にやらせて、止まったときだけ薄い手の影で見せる（自動で動くお手本はやめる）」）:
+// さわらずに idleSec 秒（失敗したあとは retryIdleSec 秒）たったら、薄い手の影が 1 回だけ動いて消える。見せたあとは、また同じだけ待つ
+export const TUT_HELP = { idleSec: 6, retryIdleSec: 3 };
+export function hintDue({ now, lastInputAt, hintAt, misses }) {
+  const wait = (misses > 0 ? TUT_HELP.retryIdleSec : TUT_HELP.idleSec) * 1000;
+  return now - Math.max(lastInputAt || 0, hintAt || 0) >= wait;
+}
 
 // 物語の課題の盤: 勝手にせり上がらず、つなぐ派の組はゆっくり落ちる（手本を見てから動かせるように）
 export function storyTutorialCfg(cfg, step) {

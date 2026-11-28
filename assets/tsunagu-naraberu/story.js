@@ -35,25 +35,25 @@ const HERO = { hinata: { hero: 'hinata', heroKind: 'tsunagu' }, rin: { hero: 'ri
 
 // 話: opp 相手、level・atk 相手の段と攻撃の倍率、help 手助け、bg 試合の背景、cfg その試合だけの決まりの数、setup 盤の仕込み、
 // rules 仕掛け（match・render・app が読む）: flip 相手の盤がさかさ／breakSec 雲が割れる秒／fill 始めから積む段／shield 小さい攻撃をはね返す盾／
-// slow 連鎖の間だけ時間がゆっくり／low 空が低い（使える段が減る）／coop 共闘
+// slow 連鎖の間だけ時間がゆっくり／low 空が低い（使える段が減る）／coop 共闘。
+// 新しい仕掛けは 1 話に 1 つずつ（2026-11-28 C2）: 盾は 8 話で単独（8 話の「早くから激しい」は外した）→ 10 話で空が低いと組み合わせる。6 話の時計番は ゆっくり だけ
 const stage = (route, id, o) => ({
   id, route, ...HERO[route], help: null, rules: {}, tipsKey: `tip.story.${id}`, title: SCRIPT[id].title,
   intro: SCRIPT[id].intro, preMatch: SCRIPT[id].pre || [], mid: SCRIPT[id].mid || null, honki: SCRIPT[id].honki || null, outroWin: SCRIPT[id].win, ...o,
 });
 const BOOST = [[40, 1.5], [70, 2.2], [100, 3]];
 const LONG_WARN = { tsunaguLandSec: 6, naraberuLandSec: 6 };   // 予告が長い（打ち消し合いになりやすい）
-const RUSH = { openingSec: 25, feverStartSec: 50 };            // 早くから激しい
 
 export const STORY = {
   hinata: [
     ['h1', { opp: 'momo', oppKind: 'tsunagu', level: 'はじめて', bg: 'akane_roof', tutorial: 'tsunagu', help: { rescue: 2, opening: false, clearCells: 2, boost: BOOST } }],
     ['h2', { opp: 'suzu', oppKind: 'naraberu', level: 'かんたん', bg: 'akane_roof', help: { rescue: 1, clearCells: 0.8 }, setup: fallenGray, shade: true, rules: { flip: true } }],
-    ['h3', { opp: 'rin', oppKind: 'naraberu', level: 'やさしい', atk: 0.7, bg: 'akane_roof', help: { rescue: 1, clearCells: 1 }, shade: true, rules: { flip: true } }],
+    ['h3', { opp: 'rin', oppKind: 'naraberu', level: 'やさしい', atk: 0.7, bg: 'akane_roof', tutorial: 'chain2T', help: { rescue: 1, clearCells: 1 }, shade: true, rules: { flip: true } }],
     ['h4', { opp: 'rin', oppKind: 'naraberu', level: 'やさしい', atk: 0.85, bg: 'akane_roof', breakBg: 'sky_break_asagi', help: { rescue: 2, clearCells: 1.2 }, shade: true, rules: { flip: true, breakSec: 35 } }],
     ['h5', { opp: 'yuiN', oppKind: 'naraberu', level: 'やさしい', atk: 1, bg: 'awai_shop', help: { rescue: 2, clearCells: 1.2 }, rules: { fill: 4 } }],
-    ['h6', { opp: 'komaT', oppKind: 'tsunagu', level: 'かんたん', atk: 0.9, bg: 'awai_clock', tutorial: 'gapT', help: { rescue: 2, clearCells: 0 }, rules: { shield: { chain: 2, open: 8 }, slow: 0.4 } }],
+    ['h6', { opp: 'komaT', oppKind: 'tsunagu', level: 'かんたん', atk: 0.9, bg: 'awai_clock', tutorial: 'gapT', help: { rescue: 2, clearCells: 0 }, rules: { slow: 0.4 } }],
     ['h7', { opp: 'rin', oppKind: 'naraberu', level: 'やさしい', atk: 1.1, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1 }, cfg: LONG_WARN }],
-    ['h8', { opp: 'suzu', oppKind: 'naraberu', level: 'ふつう', atk: 0.8, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1 }, cfg: RUSH }],
+    ['h8', { opp: 'suzu', oppKind: 'naraberu', level: 'ふつう', atk: 0.8, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1 }, rules: { shield: { chain: 2, open: 8 } } }],
     ['h9', { opp: 'momo', oppKind: 'tsunagu', level: 'かんたん', atk: 0.95, bg: 'akane_dusk', help: { rescue: 2, clearCells: 1 }, rules: { low: 2 } }],
     ['h10', { opp: 'akari', oppKind: 'tsunagu', level: 'やさしい', atk: 0.45, bg: 'akane_home', help: { rescue: 2, clearCells: 0.5 }, rules: { shield: { chain: 2, open: 12 }, low: 1 } }],
     ['h11', { opp: 'nanashiN', ally: 'rin', oppKind: 'naraberu', level: 'ふつう', atk: 1, bg: 'bridge_star', help: { rescue: 2, clearCells: 0 }, rules: { coop: { hp: 150, power: 0.55 } } }],
@@ -62,12 +62,12 @@ export const STORY = {
   rin: [
     ['r1', { opp: 'suzu', oppKind: 'naraberu', level: 'はじめて', bg: 'asagi_tide', tutorial: 'naraberu', help: { rescue: 2, opening: false, clearCells: 1.5, boost: BOOST } }],
     ['r2', { opp: 'momo', oppKind: 'tsunagu', level: 'かんたん', atk: 0.75, bg: 'asagi_town', tutorial: 'raise', help: { rescue: 1, clearCells: 1.5 }, shade: true, rules: { flip: true } }],
-    ['r3', { opp: 'hinata', oppKind: 'tsunagu', level: 'やさしい', atk: 0.75, bg: 'asagi_tide', help: { rescue: 2, clearCells: 1.5 }, shade: true, rules: { flip: true } }],
+    ['r3', { opp: 'hinata', oppKind: 'tsunagu', level: 'やさしい', atk: 0.75, bg: 'asagi_tide', tutorial: 'chain2N', help: { rescue: 2, clearCells: 1.5 }, shade: true, rules: { flip: true } }],
     ['r4', { opp: 'hinata', oppKind: 'tsunagu', level: 'やさしい', atk: 0.85, bg: 'asagi_tide', breakBg: 'sky_break_akane', help: { rescue: 2, clearCells: 1.5 }, shade: true, rules: { flip: true, breakSec: 35 } }],
     ['r5', { opp: 'yuiT', oppKind: 'tsunagu', level: 'やさしい', atk: 1, bg: 'awai_shop', help: { rescue: 2, clearCells: 1.5 }, rules: { fill: 4 } }],
-    ['r6', { opp: 'komaN', oppKind: 'naraberu', level: 'かんたん', atk: 1, bg: 'awai_clock', tutorial: 'gapN', help: { rescue: 2, clearCells: 0 }, rules: { shield: { chain: 2, open: 8 }, slow: 0.4 } }],
+    ['r6', { opp: 'komaN', oppKind: 'naraberu', level: 'かんたん', atk: 1, bg: 'awai_clock', tutorial: 'gapN', help: { rescue: 2, clearCells: 0 }, rules: { slow: 0.4 } }],
     ['r7', { opp: 'hinata', oppKind: 'tsunagu', level: 'やさしい', atk: 1.1, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1.2 }, cfg: LONG_WARN }],
-    ['r8', { opp: 'momo', oppKind: 'tsunagu', level: 'ふつう', atk: 0.8, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1.2 }, cfg: RUSH }],
+    ['r8', { opp: 'momo', oppKind: 'tsunagu', level: 'ふつう', atk: 0.8, bg: 'awai_bridge', help: { rescue: 2, clearCells: 1.2 }, rules: { shield: { chain: 2, open: 8 } } }],
     ['r9', { opp: 'suzu', oppKind: 'naraberu', level: 'ふつう', atk: 1, bg: 'asagi_town', help: { rescue: 2, clearCells: 1 }, rules: { low: 2 } }],
     ['r10', { opp: 'shizuku', oppKind: 'naraberu', level: 'ふつう', atk: 1, bg: 'asagi_attic', help: { rescue: 2, clearCells: 0 }, rules: { shield: { chain: 2, open: 10 }, low: 2 } }],
     ['r11', { opp: 'nanashiT', ally: 'hinata', oppKind: 'tsunagu', level: 'ふつう', atk: 1, bg: 'bridge_star', help: { rescue: 2, clearCells: 0 }, rules: { coop: { hp: 180, power: 0.85 } } }],
