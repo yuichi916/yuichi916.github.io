@@ -276,12 +276,12 @@ body[data-screen="opening"] #world{display:block}
 #heroPick .pkhit:hover b::after,#heroPick .pkhit:focus-visible b::after{transform:scaleX(1);opacity:1}
 #heroPick .pkhit:focus-visible{outline:none}
 /* 見本の盤（2026-11-28 依頼主「つなぐ派とならべる派のパズルがどういうものか、目で見て分かるように」）: 名前の外側に、その子のパズルが動き続ける盤。箱にしない */
-#heroPick .pkdemo{position:absolute;width:calc(var(--s)*26);height:calc(var(--s)*31);pointer-events:none;transition:opacity .3s}
-#heroPick .pkhit.h .pkdemo{left:calc(50% + var(--s)*44);top:calc(var(--s)*6)}
-#heroPick .pkhit.r .pkdemo{right:calc(50% + var(--s)*31);bottom:calc(var(--s)*3)}
+#heroPick .pkdemo{position:absolute;width:calc(var(--s)*22);height:calc(var(--s)*40);pointer-events:none;transition:opacity .3s}
+#heroPick .pkhit.h .pkdemo{left:calc(50% + var(--s)*44);top:calc(var(--s)*4)}
+#heroPick .pkhit.r .pkdemo{right:calc(50% + var(--s)*31);bottom:0}
 #heroPick.go .pkdemo{opacity:0}
-/* 縦長: ひなたは名前の下、りんは「主人公をえらぶ」と名前の間 */
-@media (max-aspect-ratio:3/4){ #heroPick .pkhit.h .pkdemo{left:calc(50% + var(--s)*9);top:calc(var(--s)*36)} #heroPick .pkhit.r .pkdemo{right:calc(50% + var(--s)*12);bottom:calc(var(--s)*33)} }
+/* 縦長: ひなたは名前の下（メニューのボタンにかからない高さ）、りんは右上（左上は「主人公をえらぶ」と名前の間がせまい） */
+@media (max-aspect-ratio:3/4){ #heroPick .pkhit.h .pkdemo{left:calc(50% + var(--s)*9);top:calc(var(--s)*27)} #heroPick .pkhit.r .pkdemo{right:max(8px,2vw);left:auto;top:calc(var(--s)*11);bottom:auto} }
 /* 縦の画面: 英語の名前（Hinata）が右にはみ出した（11/28 の点検）→ 字の間を詰めて少し小さく */
 @media (max-aspect-ratio:3/4){ #heroPick .pkhit b{letter-spacing:.04em;font-size:max(26px,calc(var(--s)*7))} }
 #heroPick .kvc{transition:filter .3s,opacity .5s}

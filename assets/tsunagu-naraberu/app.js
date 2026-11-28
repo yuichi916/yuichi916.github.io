@@ -264,7 +264,7 @@ function openHeroPick({ fromOpening = false } = {}) {
   clearTimeout(tutTimer); hand.stop();
   ui.renderHeroPick($('heroCards'));
   if (pickDemos) pickDemos.stop();
-  pickDemos = createPickDemos([...$('heroCards').querySelectorAll('.pkdemo')], { calm: () => settings.reduceMotion });
+  pickDemos = createPickDemos([...$('heroCards').querySelectorAll('.pkdemo')], { calm: () => settings.reduceMotion, touch: mobile });
   $('heroPick').classList.remove('go', 'go-hinata', 'go-rin');
   $('heroPick').classList.toggle('fromop', fromOpening);
   worldFor('pick'); $('world').classList.remove('flip');
