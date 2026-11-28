@@ -31,3 +31,30 @@ test('会話の画面の文: 日英にある', () => {
   }
   setLang('ja');
 });
+
+// 2026-11-28 依頼主「会話の立ち絵に動き・まばたき・口パクをつける」
+test('立ち絵の動き: 驚き・喜びは跳ねる、強気は一歩前、落ちこみは沈む。ほかは動かない', async () => {
+  const { motionOf } = await import('../../assets/tsunagu-naraberu/storyui.js');
+  for (const e of ['surprise', 'happy', 'win']) assert.equal(motionOf(e), 'hop', e);
+  for (const e of ['serious', 'attack']) assert.equal(motionOf(e), 'step', e);
+  for (const e of ['sad', 'lose', 'worry', 'ouch']) assert.equal(motionOf(e), 'sink', e);
+  for (const e of ['normal', 'think', 'pout', 'pinch', '知らない']) assert.equal(motionOf(e), null, e);
+});
+test('口パクは台詞の長さだけ（0.4〜2.6 秒、英語は字が多いので短め）。まばたきの間は 4〜6 秒', async () => {
+  const { talkMs, blinkGapMs, BLINK_MS } = await import('../../assets/tsunagu-naraberu/storyui.js');
+  assert.equal(talkMs(2, 'ja'), 400); assert.equal(talkMs(20, 'ja'), 1400); assert.equal(talkMs(200, 'ja'), 2600);
+  assert.ok(talkMs(40, 'en') < talkMs(40, 'ja'));
+  assert.equal(blinkGapMs(0), 4000); assert.equal(blinkGapMs(0.999), 5998); assert.ok(BLINK_MS >= 70 && BLINK_MS <= 110);
+});
+test('目パチ・口パクの差分の目録（patches.json）は、元の絵の中の矩形で、どの絵にもある', async () => {
+  const fs = await import('node:fs');
+  const P = new URL('../../assets/tsunagu-naraberu/chara/patches.json', import.meta.url);
+  if (!fs.existsSync(P)) return;   // 絵ができるまでは、目パチ・口パクなしで動く
+  const man = JSON.parse(fs.readFileSync(P, 'utf8'));
+  for (const [id, exprs] of Object.entries(man)) for (const [ex, r] of Object.entries(exprs)) for (const k of ['e', 'm']) {
+    if (!r[k]) continue;
+    const [x, y, w, h] = r[k];
+    assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 479 && y + h <= 720, `${id} ${ex} ${k}`);
+    assert.ok(fs.existsSync(new URL(`../../assets/tsunagu-naraberu/chara/${id}/${ex}.${k}.webp`, import.meta.url)), `${id}/${ex}.${k}.webp`);
+  }
+});

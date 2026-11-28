@@ -16,13 +16,15 @@ function effectOf(cue, a) {
     case 'item': return { type: 'item', id: a[0] };
     case 'shake': return { type: 'shake' };
     case 'flip': case 'sepia': case 'dark': return { type: cue, on: ON(a[0]) };
+    case 'omen': return { type: 'omen', key: a[0] };                       // 会話の背景で仕掛けを 1 回起こす（11/28 C1）
+    case 'cg': return { type: 'cg', id: a[0] && a[0] !== 'off' ? a[0] : null };   // 一枚絵（off で消す。11/28 C7）
     default: return null;   // 立ち絵の出入り（in・out・turn・back）は席だけを変える
   }
 }
 
 export function createScenePlayer(entries, { hero, bg = null } = {}) {
   let i = 0, done = !entries || !entries.length;
-  const state = { bg, fx: { kind: 'none', n: 0 }, slots: { left: null, right: null, top: null }, speaker: null, flip: false, sepia: false, dark: false, line: null };
+  const state = { bg, fx: { kind: 'none', n: 0 }, slots: { left: null, right: null, top: null }, speaker: null, flip: false, sepia: false, dark: false, cg: null, line: null };
   const seatOf = who => ['left', 'right', 'top'].find(k => state.slots[k] && state.slots[k].who === who) || null;
 
   function put(seat, who, expr = 'normal', shade = false) {
@@ -40,6 +42,7 @@ export function createScenePlayer(entries, { hero, bg = null } = {}) {
     if (ef.type === 'bg') state.bg = ef.id;
     else if (ef.type === 'fx') state.fx = { kind: ef.kind, n: ef.n };
     else if (ef.type === 'flip' || ef.type === 'sepia' || ef.type === 'dark') state[ef.type] = ef.on;
+    else if (ef.type === 'cg') state.cg = ef.id;
     return ef;
   }
   function speak(line) {
@@ -50,7 +53,7 @@ export function createScenePlayer(entries, { hero, bg = null } = {}) {
     state.slots[seat] = { ...state.slots[seat], expr: line.expr, shade: !!line.shade || (state.slots[seat].shade && line.shade !== false && !!line.shade) };
     state.speaker = seat;
   }
-  function finish() { done = true; state.line = null; state.speaker = null; state.flip = false; state.sepia = false; state.dark = false; }
+  function finish() { done = true; state.line = null; state.speaker = null; state.flip = false; state.sepia = false; state.dark = false; state.cg = null; }
 
   return {
     state,

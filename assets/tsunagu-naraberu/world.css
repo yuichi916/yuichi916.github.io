@@ -483,3 +483,43 @@ body.lefthand #padT{flex-direction:row-reverse}
 .person b{color:var(--cc);font-size:15px}
 .person p{margin:2px 0 0;font-size:13px;line-height:1.6;color:#e6e0f6;word-break:auto-phrase}
 .person p.deep{color:#ffe9b8}
+
+/* 2026-11-28 依頼主「会話の立ち絵に動き・まばたき・口パクをつける」「山場の一枚絵」（storyui.js の motionOf・setCg・showOmen） */
+/* 動きは transform と別の translate で（暗くなる・背を向ける・さかさの transform と重ねられる） */
+.stp{translate:0 0;transition:filter .22s ease,transform .22s ease,translate .32s cubic-bezier(.3,.7,.3,1)}
+.stp.fwd.l{translate:2.6vw 0} .stp.fwd.r{translate:-2.6vw 0}
+.stp.sink{translate:0 14px}
+.stp.hop{animation:stHop .42s cubic-bezier(.3,.7,.3,1)}
+@keyframes stHop{0%{translate:0 0}38%{translate:0 -22px}72%{translate:0 3px}100%{translate:0 0}}
+.stp.top.fwd,.stp.top.sink{translate:0 0}
+body.calm .stp.hop{animation:none} body.calm .stp.fwd,body.calm .stp.sink{translate:0 0}
+/* 一枚絵: 世界（回る）の外に出す。出ている間は立ち絵を隠し、会話の箱はそのまま */
+.stcg{position:absolute;inset:0;background:#05040d center/cover no-repeat;opacity:0;pointer-events:none;transition:opacity .65s ease}
+.stcg.on{opacity:1;animation:stCgIn 9s ease-out both}
+@keyframes stCgIn{from{transform:scale(1.04)}to{transform:scale(1)}}
+#story.cgon .stworld .stp{opacity:0;transition:opacity .4s ease}
+body.calm .stcg.on{animation:none}
+/* 仕掛けの前ぶれ（会話の背景で 1 回起こす） */
+.stomen{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.stomen .om-sky{position:absolute;left:-6%;right:-6%;top:0;height:36%;background:linear-gradient(180deg,#0d0a22 0%,#261c4a 64%,rgba(38,28,74,0));box-shadow:0 18px 40px rgba(0,0,0,.45);transform:translateY(-102%)}
+.stomen.low.on .om-sky{animation:omLow 1.2s cubic-bezier(.35,.7,.2,1) forwards}
+@keyframes omLow{0%{transform:translateY(-102%)}70%{transform:translateY(4%)}100%{transform:translateY(0)}}
+.stomen .om-blk{position:absolute;width:13%;height:7vmin;border-radius:14%;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),0 4px 10px rgba(0,0,0,.35);transform:translateY(-120vh)}
+.stomen.fill.on .om-blk{animation:omFill .55s cubic-bezier(.55,0,.85,.55) forwards}
+@keyframes omFill{0%{transform:translateY(-120vh)}86%{transform:translateY(2%)}100%{transform:translateY(0)}}
+.stomen .om-shield{position:absolute;right:max(8%,calc(50% - 470px));bottom:30%;width:min(22vmin,190px);opacity:0;filter:drop-shadow(0 0 18px rgba(170,230,255,.8))}
+.stomen.shield.on .om-shield{animation:omShield 1.2s ease-out forwards}
+@keyframes omShield{0%{opacity:0;transform:scale(.4)}35%{opacity:1;transform:scale(1.12)}55%{transform:scale(.96)}100%{opacity:.85;transform:scale(1)}}
+.stomen .om-clock{position:absolute;left:50%;top:14%;width:min(34vmin,280px);translate:-50% 0;opacity:0}
+.stomen.slow.on .om-clock{animation:omFade 1.3s ease-out forwards}
+.stomen .om-hand{transform-origin:50px 50px}
+.stomen.slow.on .om-hand{animation:omHand 2.4s cubic-bezier(.1,.6,.2,1) forwards}
+@keyframes omHand{from{transform:rotate(0)}to{transform:rotate(330deg)}}
+.stomen .om-bell{position:absolute;left:50%;top:12%;width:min(24vmin,200px);translate:-50% 0;opacity:0;transform-origin:50% 8%}
+.stomen.coop.on .om-bell{animation:omFade 1.3s ease-out forwards,omSwing 1.6s ease-in-out 2}
+.stomen .om-ring{transform-origin:50px 52px;opacity:0}
+.stomen.coop.on .om-ring{animation:omRing 1.2s ease-out .2s 2}
+@keyframes omFade{0%{opacity:0}30%{opacity:1}100%{opacity:.75}}
+@keyframes omSwing{0%,100%{rotate:0deg}25%{rotate:12deg}75%{rotate:-12deg}}
+@keyframes omRing{0%{opacity:.9;transform:scale(.6)}100%{opacity:0;transform:scale(1.5)}}
+body.calm .stomen *{animation-duration:.01s!important;animation-iteration-count:1!important}

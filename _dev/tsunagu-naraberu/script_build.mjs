@@ -7,7 +7,7 @@ import path from 'node:path';
 
 export const WHO = ['hinata', 'rin', 'momo', 'suzu', 'yui', 'koma', 'akari', 'shizuku', 'nanashi'];
 export const EXPR = ['normal', 'happy', 'attack', 'ouch', 'pinch', 'win', 'lose', 'surprise', 'think', 'worry', 'pout', 'serious', 'sad'];
-export const CUES = ['chapter', 'bg', 'fx', 'in', 'out', 'turn', 'back', 'shake', 'flash', 'dark', 'sepia', 'flip', 'wait', 'se', 'bgm', 'steps', 'prop', 'item'];
+export const CUES = ['chapter', 'bg', 'fx', 'in', 'out', 'turn', 'back', 'shake', 'flash', 'dark', 'sepia', 'flip', 'wait', 'se', 'bgm', 'steps', 'prop', 'item', 'omen', 'cg'];   // omen 会話の背景で仕掛けを 1 回起こす・cg 一枚絵（11/28）
 export const PARTS = ['intro', 'pre', 'mid', 'honki', 'win', 's0', 's1'];
 
 // 台本の文字 → { 話: { title: {ja, en}, 場面: [{who, expr, shade, ja, en, key} | {cue, a}] } }
