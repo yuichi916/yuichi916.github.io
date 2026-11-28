@@ -95,10 +95,11 @@ def run_combo(browser, size, lang, mode, out):
         return pg.evaluate('window.__tn.story')
 
     def tap_talk():
+        # 会話の送りは #story のどこを押してもよい。字の箱は 1 話の終わりの「世界が回る」間は休んでいて押せないので、画面の真ん中を押す
         if touch:
-            pg.tap('#story .sttext')
+            pg.touchscreen.tap(W / 2, H / 2)
         else:
-            pg.click('#story .sttext')
+            pg.mouse.click(W / 2, H / 2)
 
     def talk_through(limit=12):
         n = 0
@@ -148,6 +149,13 @@ def run_combo(browser, size, lang, mode, out):
         url = f'{BASE}?lang={lang}' + (f'&pgmock=1&pglang={lang}' if mode == 'pgmock' else '')
         t0 = time.time()
         pg.goto(url)
+        # 2026-11-26〜: 初めての人は「主人公をえらぶ」から（ひなた＝つなぐ派で 1 話へ）
+        pg.wait_for_function('window.__tn && window.__tn.screen === "heroPick"', timeout=15000)
+        pg.wait_for_timeout(300)
+        if touch:
+            pg.tap('[data-hero="hinata"]')
+        else:
+            pg.click('[data-hero="hinata"]')
         pg.wait_for_function('window.__tn && window.__tn.screen === "story"', timeout=15000)
         pg.wait_for_timeout(300)
         shot('1_talk')
@@ -171,6 +179,8 @@ def run_combo(browser, size, lang, mode, out):
         if name == 'pc':
             pg.set_viewport_size({'width': 800, 'height': 800})
             pg.wait_for_timeout(500)
+            # 2026-11-28〜: 先にやらせる。手の影は、さわらずに 6 秒たってから 1 回だけ薄く出る
+            pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.hinting', timeout=12000)
             outside, seen = 0, 0
             for _ in range(24):
                 r = pg.evaluate("""() => {
@@ -198,6 +208,8 @@ def run_combo(browser, size, lang, mode, out):
             if not cur or cur['step'] != step:
                 fail(f'2 expected step {step}, got {cur}')
                 break
+            # 2026-11-28〜: 大連鎖の課題は、相手の盤が入ってくる間（hold）は押しても効かない
+            pg.wait_for_function(f'window.__tn.story.stut && window.__tn.story.stut.step === "{step}" && !window.__tn.story.stut.hold', timeout=15000)
             act_to_col(col)
             if step != 'bigchain':
                 pg.wait_for_function(f'!window.__tn.story.stut || window.__tn.story.stut.step !== "{step}"', timeout=12000)
@@ -214,7 +226,7 @@ def run_combo(browser, size, lang, mode, out):
             if best < 18:
                 fail(f'2 opponent junk {best} < 18')
         pg.wait_for_function('window.__tn.screen === "story"', timeout=10000)
-        talk_through()
+        talk_through(60)   # 2026-11-28〜: 1 話の終わりの会話は「世界が回る」場面つきで長い
 
         # 3: 試合は autopilot で勝つ（負けたら もう一回）
         won = False
@@ -264,7 +276,7 @@ def run_combo(browser, size, lang, mode, out):
             pg.evaluate("() => document.getElementById('btnStoryNext').click()")
         pg.wait_for_timeout(200)
         pg.evaluate("() => document.getElementById('btnStoryNext').click()")
-        talk_through(20)
+        talk_through(90)   # 勝ったあとの会話（山場の一枚絵つき）と 2 話の始めの会話
         if screen() == 'vs':
             pg.wait_for_function('window.__tn.screen === "play"', timeout=6000)
         pg.wait_for_function('window.__tn.screen === "play" && window.__tn.story.phase === "match" && window.__tn.story.stage === "h2"', timeout=10000)
@@ -321,11 +333,12 @@ def run_combo(browser, size, lang, mode, out):
         jp_check('title')
         boxes('title', [['#btnStart', '#btnContinue']])
         if lang == 'en':
-            logo = pg.evaluate("(() => { const i = document.querySelector('#title .logoimg'); const r = i.getBoundingClientRect(); return { imgShown: getComputedStyle(i).display !== 'none' && r.width > 0, text: document.querySelector('#title .logo').innerText }; })()")
-            if logo['imgShown']:
-                fail('5 en title shows the Japanese logo image')
-            if 'Tsuna' not in logo['text']:
-                fail(f'5 en title has no text logo: {logo["text"]!r}')
+            # 2026-11-23〜: 英語の題名は英字のロゴの画像（brand/logo_en.webp）。日本語のロゴの画像は出さない
+            logo = pg.evaluate("(() => { const i = document.querySelector('#title .logoimg'); const r = i.getBoundingClientRect(); return { imgShown: getComputedStyle(i).display !== 'none' && r.width > 0 && i.complete && i.naturalWidth > 0, src: i.getAttribute('src'), alt: i.alt }; })()")
+            if not logo['imgShown'] or not (logo['src'] or '').endswith('logo_en.webp'):
+                fail(f'5 en title does not show the English logo image: {logo}')
+            if JP.search(logo['alt'] or ''):
+                fail(f'5 en title logo alt has Japanese: {logo["alt"]!r}')
         if cont['hidden'] or '2' not in cont['text']:
             fail(f'4 continue button {cont}')
         if touch:
@@ -333,7 +346,7 @@ def run_combo(browser, size, lang, mode, out):
         else:
             pg.click('#btnContinue')
         pg.wait_for_function('window.__tn.screen === "story" && window.__tn.story.stage === "h2"', timeout=8000)
-        talk_through(20)
+        talk_through(60)
         pg.wait_for_timeout(300)
         # 6: メニュー（とじて開く）
         pg.evaluate('window.__tn.openScreen("menu")')
@@ -343,7 +356,8 @@ def run_combo(browser, size, lang, mode, out):
         boxes('menu', [['#menu .mbtn', '#menu h2']])
     except Exception as e:  # noqa: BLE001
         if str(e) != 'stop':
-            fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400])
+            line = [f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename == __file__][-1:]
+            fail('exception: ' + ''.join(traceback.format_exception_only(type(e), e)).strip()[:400] + f' (e2e_m1.py line {line})')
             try:
                 shot('zz_error')
             except Exception:  # noqa: BLE001

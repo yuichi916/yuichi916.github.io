@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # ツナラベ！ 終章（ユイと 2 戦・本気・結末・解禁）の通しの確認（実画面・Python Playwright、channel="chrome"）。
 # ※ 2026-11-26 物語を「あと十二段」（24 話・結末 3）に作り直したので、この確認は旧物語（hf1・hf2・rf1・rf2）前提で通らない。役目は e2e_s1.py（route・resume・legacy）と story.test.mjs が引き継いだ。
+# ※ 2026-11-28 honki_input（本気の 2 秒の操作を持ち越さない）は、12 話を使う形で e2e_s1.py の honki_input に移した。
 # 使い方: python _dev/tsunagu-naraberu/serve.py & python _dev/tsunagu-naraberu/e2e_m5.py <出力の場所> [名前の絞り込み]
 # 確かめること:
 #  third_speaker  終章 1 の会話: 右の立ち絵がりん → ユイに入れ替わる（名前と絵が食い違わない）
