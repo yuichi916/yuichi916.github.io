@@ -150,6 +150,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
   const randPiece = () => ({ a: rng.int(cfg.colorsT) + 1, b: rng.int(cfg.colorsT) + 1 });
   const fallFrames = Math.round(cfg.tsunaguFallSec * 60);
   const popFrames = Math.round(cfg.tsunaguPopSec * 60);
+  const chainDrops = cfg.tsunaguChainDrops ?? Infinity;   // 連鎖の最中、消える 1 段に置ける組の数
   const exitRow = 1 + (cfg.lowRows || 0);   // 組の出口（空が低い試合では、この段がふさがったら負け）
 
   const B = {
@@ -162,6 +163,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
     phase: 'spawn',
     chain: 0,
     lingerUntil: 0, // 連鎖の最後の段のあと、組を置いてそろえば続きになる刻み（この刻みまで）
+    stepDrops: 0,   // いまの連鎖の段（消えている最中）に置いた組の数（cfg.tsunaguChainDrops まで。2026-11-28）
     timer: 0,
     fallTimer: 0,
     frame: 0,
@@ -228,13 +230,16 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
     placePiece(B.grid, B.piece);
     B.piece = null;
     ev.push({ type: 'lock' });
-    // 連鎖の最中に置いた組は、盤に入って連鎖の次の段（消える → 落ちる → そろうか見る）にそのまま加わる。次の組はすぐ出す
-    if (B.phase === 'pop') { spawn(ev); return; }
+    // 連鎖の最中に置いた組は、盤に入って連鎖の次の段（消える → 落ちる → そろうか見る）にそのまま加わる。
+    // 次の組は、消える 1 段に置ける数（tsunaguChainDrops）まではすぐ出し、それを超えたらその段が消え終わってから出す
+    // （2026-11-28 依頼主「連打で適当にアクティブ連鎖ができてしまう」: 0.5 秒の間に何組でも落とせていた）
+    if (B.phase === 'pop') { B.stepDrops++; if (B.stepDrops < chainDrops) spawn(ev); return; }
     checkPop(ev, true);
   }
 
   // fromLock: 組を置いた直後（盤は落ち着いている）。false は連鎖の段のあと（落ちたあと）
   function checkPop(ev, fromLock) {
+    B.stepDrops = 0;   // 連鎖の次の段（または連鎖の終わり）: また置ける
     const groups = findGroups(B.grid);
     if (groups.length) {
       // 連鎖の続き: 連鎖の段のあと、または最後の段のあとの猶予のうちに置いた組でそろった
@@ -341,7 +346,7 @@ export function createTsunagu({ cfg, seed, takeGarbage }) {
         B.poppingGarbage = null;
         applyGravity(B.grid);
         checkPop(ev, false);
-      } else if (!B.piece) spawn(ev);   // 出口が空くのを待っていた組
+      } else if (!B.piece && B.stepDrops < chainDrops) spawn(ev);   // 出口が空くのを待っていた組（この段に置ける数を使い切ったら出さない）
     } else if (B.phase === 'garbage') {
       if (--B.timer <= 0) { B.phase = 'spawn'; spawn(ev); }
     } else if (B.phase === 'fall' && B.chain > 0 && B.frame > B.lingerUntil) endLinger();
