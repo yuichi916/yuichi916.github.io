@@ -30,12 +30,13 @@ const two = (key, voice, color, unlock) => [
   chara({ id: `${key}N`, key, art: key, voiceId: key, voice, faction: 'naraberu', partner: 'kakutan', color, unlock }),
 ];
 const YUI_COLOR = { main: '#d7b3ff', sub: '#7fe3ef' }, KOMA_COLOR = { main: '#e0b96f', sub: '#8a6b3d' }, GRAY_COLOR = { main: '#a9aec2', sub: '#5b6076' };
-export const YUI = two('yui', false, YUI_COLOR, 'yui');
+// 声: 2026-11-28 ユイ・コマ・アカリ・シズクにも掛け声 17 種（gen_voice_v2.py の VOICE_ID）
+export const YUI = two('yui', true, YUI_COLOR, 'yui');
 export const EXTRA = [
   ...YUI,
-  ...two('koma', false, KOMA_COLOR, 'koma'),
-  chara({ id: 'akari', voice: false, faction: 'tsunagu', partner: 'punimaru', color: { main: '#ff9a4d', sub: '#c9853f' }, unlock: 'elders' }),
-  chara({ id: 'shizuku', voice: false, faction: 'naraberu', partner: 'kakutan', color: { main: '#6fb7e0', sub: '#3a5f8c' }, unlock: 'elders' }),
+  ...two('koma', true, KOMA_COLOR, 'koma'),
+  chara({ id: 'akari', voice: true, faction: 'tsunagu', partner: 'punimaru', color: { main: '#ff9a4d', sub: '#c9853f' }, unlock: 'elders' }),
+  chara({ id: 'shizuku', voice: true, faction: 'naraberu', partner: 'kakutan', color: { main: '#6fb7e0', sub: '#3a5f8c' }, unlock: 'elders' }),
 ];
 // 戦う相手としてだけ出る（選べない）
 const NANASHI = two('nanashi', false, GRAY_COLOR, null);

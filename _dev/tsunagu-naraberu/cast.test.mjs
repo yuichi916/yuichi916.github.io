@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CHAR, CHARACTERS, EXTRA, SELECTABLE, EXPRESSIONS, LINE_KEYS, roster, spritePath, hasVoice } from '../../assets/tsunagu-naraberu/characters.js';
+import { CHAR, CHARACTERS, EXTRA, SELECTABLE, EXPRESSIONS, LINE_KEYS, roster, spritePath, hasVoice, voicePath } from '../../assets/tsunagu-naraberu/characters.js';
 import { setLang } from '../../assets/tsunagu-naraberu/i18n.js';
 import { SCRIPT } from '../../assets/tsunagu-naraberu/story-script.js';
 import { loadSettings, saveSettings, unlockedChars, DEFAULTS } from '../../assets/tsunagu-naraberu/settings.js';
@@ -26,12 +26,15 @@ test('台本に出る人・戦う相手の絵が、表情 7 種と札の分そ�
   for (const id of ['akariY', 'shizukuY']) for (const ex of ['normal', 'happy', 'lose']) assert.ok(existsSync(assetDir + spritePath(id, ex)), `${id} ${ex}`);
 });
 
-test('名前とせりふ: 日英がそろい、英語に日本語が混じらない', () => {
+const VOICED = new Set(['yuiT', 'yuiN', 'komaT', 'komaN', 'akari', 'shizuku']);
+test('名前とせりふ: 日英がそろい、英語に日本語が混じらない。試合に出る人には声がある', () => {
   for (const lang of ['ja', 'en']) {
     setLang(lang);
-    for (const id of ['yuiT', 'komaT', 'komaN', 'akari', 'shizuku', 'nanashiT', 'nanashiN', 'yui', 'koma', 'nanashi', 'akariY', 'shizukuY']) {
+    for (const id of ['yuiT', 'yuiN', 'komaT', 'komaN', 'akari', 'shizuku', 'nanashiT', 'nanashiN', 'yui', 'koma', 'nanashi', 'akariY', 'shizukuY']) {
       const c = CHAR[id];
-      assert.ok(c.name && !c.name.startsWith('chara.'), id); assert.equal(hasVoice(id), false);
+      // 声: 2026-11-28 試合に出るユイ・コマ・アカリ・シズクにも掛け声（依頼主「声は選んで」）。会話だけの名前・ななしは声なし
+      assert.ok(c.name && !c.name.startsWith('chara.'), id); assert.equal(hasVoice(id), VOICED.has(id), id);
+      if (VOICED.has(id)) for (const k of LINE_KEYS) assert.ok(existsSync(assetDir + voicePath(id, k)), `${id} ${k} の声`);
       for (const k of LINE_KEYS) { assert.ok(c.lines[k] && !c.lines[k].startsWith('chara.'), `${id}.${k}`); if (lang === 'en') assert.doesNotMatch(c.lines[k], JP, `${id}.${k}`); }
     }
   }

@@ -14,7 +14,12 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ASSET = ROOT / "assets" / "tsunagu-naraberu"
 OUT = ASSET / "voice"
 TAKES = pathlib.Path("E:/tmp/tsunarabe_voice/takes")
-VOICE_ID = {"hinata": "HxuFAkkGVeQs1sDIMF5g", "rin": "JTlYtJrcTzPC71hMLOxo", "momo": "hMK7c1GPJmptCzI4bQIu", "suzu": "B8gJV1IhpuegLxdpXFOE"}
+VOICE_ID = {"hinata": "HxuFAkkGVeQs1sDIMF5g", "rin": "JTlYtJrcTzPC71hMLOxo", "momo": "hMK7c1GPJmptCzI4bQIu", "suzu": "B8gJV1IhpuegLxdpXFOE",
+            # 2026-11-28 依頼主「声は選んで」: voice_audition.py の試し録り（候補 4 つ×台詞 3 つ×2 本）から、読み・高さ・人物に合うかで選んだ
+            "yui": "nvAEN8lxUT4UJcAyxcCQ",      # Koume – Sweet & Playful（いたずら好きの子）
+            "koma": "wGSNAQwhUbFf1J43d5Tw",     # Toru – 少年から青年の落ち着いた声（えらそうな時計じかけの子）
+            "akari": "xE6NbKmUvY3BhBzNAYsV",    # Chieko – Warm, Witty Grandma（ただ 1 つの年配の女の人の声。気の強いおばあさん）
+            "shizuku": "ap9zmSxmFHMISXHjqIvs"}  # Naoko – Composed, Delicate（ていねいで静かな人。高さ 164Hz でアカリと聞き分けられる）
 # 強さの段（2 ふだん・3 少し張る・4 強く・5 いちばん強い）
 LEVEL = {"select": 2, "start": 3, "c1": 2, "c2": 2, "c3": 3, "c4": 4, "c5": 5, "ouch": 3, "danger": 3, "win": 4, "lose": 2,
          "f1": 3, "f2": 4, "f3": 4, "f4": 5, "off": 3, "hurt": 3}   # f1〜f4 決め技・off 相殺・hurt 重い被弾（11/28）
@@ -24,6 +29,10 @@ TAG = {
     "momo": {3: "[cheerful]", 4: "[cheerful]", 5: "[excited]"},
     "rin": {3: "[confident]", 4: "[determined]", 5: "[intense]"},
     "suzu": {3: "[playful]", 4: "[excited]", 5: "[shouting]"},
+    "yui": {3: "[playful]", 4: "[excited]", 5: "[shouting]"},
+    "koma": {3: "[confident]", 4: "[determined]", 5: "[intense]"},
+    "akari": {3: "[confident]", 4: "[excited]", 5: "[shouting]"},
+    "shizuku": {3: "[calm]", 4: "[determined]", 5: "[intense]"},
 }
 # 台詞の種類で強さ 2 でも付ける指示（悲しい・痛いは指示がないと明るく読まれる）
 KIND_TAG = {"lose": "[disappointed]", "ouch": "[startled]", "danger": "[nervous]", "hurt": "[pained]"}
@@ -34,16 +43,22 @@ READ = {"くっ…！": "くぅ…！", "きゃっ…！": "きゃあ…！", "�
         "立て直す": "たてなおす", "すずの勝ち": "すずのかち", "解析完了": "かいせきかんりょう", "最適解": "さいてきかい",
         "証明、終了": "しょうめい、しゅうりょう", "びっくり箱": "びっくりばこ", "大・爆・発": "だい、ばく、はつ",
         "計算ミス": "けいさんミス", "計算どおり": "けいさんどおり", "当然の結果": "とうぜんのけっか", "負けない": "まけない",
-        "勝ちっ": "かち", "よろしくね": "ヨロシクね", "勝っちゃった": "かっちゃった", "負けちゃった": "まけちゃった", "次は": "つぎは"}
+        "勝ちっ": "かち", "よろしくね": "ヨロシクね", "勝っちゃった": "かっちゃった", "負けちゃった": "まけちゃった", "次は": "つぎは",
+        # 試し録りで、どの声も同じに読み違えた語（11/28）: 浅葱→あさにじ・茜→あかん。打鐘・大時計は聞き取りの側がずれる
+        "浅葱": "あさぎ", "茜": "あかね", "大時計": "おおどけい", "打鐘": "だしょう", "年の功": "としのこう", "五十年": "ごじゅうねん",
+        "分です": "ぶんです", "正午の鐘": "しょうごのかね", "十二打": "じゅうにだ", "定刻": "ていこく", "誤差": "ごさ", "長針と短針": "ちょうしんとたんしん", "秒針": "びょうしん", "腰": "こし", "参りましょう": "まいりましょう"}
 MODELS = [("eleven_v4", 3), ("eleven_v3", 2)]
 
 
 def lines_from_js():
     # 台詞は辞書（text-ja.js）から引く。Node の既定は英語なので、先に日本語にする（英語で 189 本作ってしまった 11/28）
     base = "file:///" + str(ASSET).replace("\\", "/")
-    js = f"const i = await import('{base}/i18n.js'); i.setLang('ja'); const m = await import('{base}/characters.js'); console.log(JSON.stringify(m.CHARACTERS));"
+    # 物語で会う人たち（EXTRA）も入れる。ユイ・コマは 2 人分のキャラで声は 1 つなので、声の名前（voiceId）でまとめる
+    js = f"const i = await import('{base}/i18n.js'); i.setLang('ja'); const m = await import('{base}/characters.js'); console.log(JSON.stringify([...m.CHARACTERS, ...m.EXTRA]));"
     out = subprocess.run(["node", "--input-type=module", "-e", js], capture_output=True, text=True, encoding="utf-8", check=True)
-    d = {c["id"]: c["lines"] for c in json.loads(out.stdout)}
+    d = {}
+    for c in json.loads(out.stdout):
+        d.setdefault(c.get("voiceId") or c["id"], c["lines"])
     assert re.search(r"[ぁ-ん]", d["hinata"]["c1"]), d["hinata"]["c1"]
     return d
 
@@ -58,7 +73,7 @@ def speak(text):
     return re.sub(r"^、+", "", t)
 
 
-OVERRIDE = {("rin", "win"): "[confident]", ("momo", "lose"): "[sad]"}
+OVERRIDE = {("rin", "win"): "[confident]", ("momo", "lose"): "[sad]", ("akari", "lose"): "[thoughtful]", ("shizuku", "lose"): "[thoughtful]"}
 
 
 def direction(cid, key):
