@@ -81,7 +81,7 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
     return {
       kind: 'site', language: null, store,
       ready() {}, audioEnabled: () => true, onAudio: audio.add, onPause: pause.add, paused: isPaused,
-      interstitial: () => Promise.resolve({ shown: false }), ev() {}, externalLinks: true, onLateLoad() {},
+      interstitial: () => Promise.resolve({ shown: false }), rewardedOk: false, rewarded: () => Promise.resolve(false), ev() {}, externalLinks: true, onLateLoad() {},
     };
   }
 
@@ -151,9 +151,11 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
     // 広告が閉じても、焦点が外にあるあいだは まとめた一時停止が変わらず知らせが来ない → 広告の状態が変わるたびに読み直す。
     // Bridge は広告の知らせを先に出し、理由はそのあとで書き換えるので、読み直しは書き換えのあと（次の小さな刻み）
     bridge.advertisement?.on?.(E.INTERSTITIAL_STATE_CHANGED, () => queueMicrotask(resync));
+    bridge.advertisement?.on?.(E.REWARDED_STATE_CHANGED, () => queueMicrotask(resync));
   } catch { /* 知らせが無い版でも遊べる */ }
   watchVisibility(resync);
 
+  const rewardedOk = () => { try { return !!bridge.advertisement?.isRewardedSupported; } catch { return false; } };
   let readySent = false;
   return {
     kind: 'bridge',
@@ -187,6 +189,25 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
         try { ad.on?.(E.INTERSTITIAL_STATE_CHANGED, onState); ad.showInterstitial(placement); } catch { fin(); return; }
         poll = setInterval(() => { if (!busy()) fin(); }, 150);
         safety = setTimeout(fin, 60000);
+      });
+    },
+    // 報酬つき広告（2026-11-28、一筆花火 2 と同じ作り）: 最後まで見て rewarded が来たら true。途中で閉じた・失敗・対応していない場は false。
+    // 報酬は rewarded のときだけ（closed で渡すと見ずに取れる: Bridge の説明）。広告の間の一時停止・消音は理由 'rewarded' で場から来る
+    get rewardedOk() { return rewardedOk(); },
+    rewarded(placement) {
+      return new Promise(resolve => {
+        if (!rewardedOk()) { resolve(false); return; }
+        const ad = bridge.advertisement;
+        let got = false, done = false, safety = 0;
+        const on = s => { if (s === 'rewarded') got = true; if (s === 'closed') fin(got); if (s === 'failed') fin(false); };
+        const fin = v => {
+          if (done) return;
+          done = true; clearTimeout(safety);
+          try { ad.off?.(E.REWARDED_STATE_CHANGED, on); } catch { /* */ }
+          resolve(v);
+        };
+        try { ad.on?.(E.REWARDED_STATE_CHANGED, on); ad.showRewarded(placement); } catch { fin(false); return; }
+        safety = setTimeout(() => fin(got), 120000);
       });
     },
     ev(name, data = {}) { try { bridge.analytics?.send?.(name, stamp(data)); } catch { /* 送れなくても遊べる */ } },

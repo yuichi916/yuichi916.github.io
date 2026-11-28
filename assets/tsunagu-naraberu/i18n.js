@@ -27,9 +27,10 @@ export function t(key, vars) {
 
 const norm = (v) => (typeof v === 'string' && v ? (v.toLowerCase().startsWith('ja') ? 'ja' : 'en') : null);
 
-// Bridge があるときは Bridge の言語だけで決める（要件 3.4.2: ブラウザの言語を見ない）
+// Bridge があるときは、遊ぶ人がゲームの中で選んだ言葉（保存。選んだときだけ書く）→ Bridge の言語で決める
+// （要件 3.4.2: ブラウザの言語を見ない。保存の決まり: 選んだ言葉も設定として保存する。2026-11-28）
 export function pickLang({ bridge = null, query = null, saved = null, nav = null } = {}) {
-  if (typeof bridge === 'string' && bridge) return norm(bridge);
+  if (typeof bridge === 'string' && bridge) return norm(saved) ?? norm(bridge);
   return norm(query) ?? norm(saved) ?? norm(nav) ?? 'en';
 }
 

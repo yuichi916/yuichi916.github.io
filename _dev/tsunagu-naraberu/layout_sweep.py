@@ -18,7 +18,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else 'layout_out'
 BASE = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else 'http://127.0.0.1:8861/tsunagu-naraberu.html'
 ONLY_SIZE = sys.argv[3] if len(sys.argv) > 3 else ''
 ONLY_SCREEN = sys.argv[4] if len(sys.argv) > 4 else ''
-SIZES = [(360, 640, True), (390, 844, True), (844, 390, True), (640, 360, True), (800, 800, False), (1024, 1024, False),
+SIZES = [(360, 640, True), (390, 844, True), (844, 390, True), (640, 360, True), (360, 360, True), (800, 800, False), (1024, 1024, False),   # 360x360: Playgama の正方形の最小（一筆花火 2 の点検）
          (1280, 720, False), (1366, 768, False), (1920, 1080, False)]
 
 CHECK_JS = r"""

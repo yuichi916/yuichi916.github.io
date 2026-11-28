@@ -769,6 +769,8 @@ export default {
   'climb.lost': 'A light went out ({n} left)',
   'climb.over': 'The climb ends here (best: step {n})',
   'climb.top': 'The top! You climbed all twelve steps',
+  'climb.revive': 'Watch an ad to keep climbing (+1 light)',
+  'climb.reviveNo': 'The ad did not finish, so no light this time',
   'daily.title': 'Daily promises',
   'daily.streak': '{n}-day streak',
   'daily.dojo': 'Solve "{title}" ({kind}) in the Dojo',

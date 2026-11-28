@@ -18,6 +18,9 @@ export function climbFloor(floor, seed, roster, me) {
   };
 }
 export const newClimb = seed => ({ seed, floor: 1, lives: CLIMB_LIVES, done: false });
+// 報酬つき広告で続ける（2026-11-28、一筆花火 2 の「広告を見て続ける」と同じ）: 灯が尽きて終わったときだけ、1 回ののぼりにつき 1 回。灯 1 つで同じ段から
+export const canRevive = c => !!c && c.done && !c.top && !c.revived;
+export const climbRevive = c => ({ ...c, lives: 1, done: false, top: false, revived: true });
 // 試合の結果で進める（勝ち→次の段、12 段で頂上。負け→灯が 1 つ消える）
 export function climbAfter(c, won) {
   if (won) return c.floor >= 12 ? { ...c, done: true, top: true } : { ...c, floor: c.floor + 1 };

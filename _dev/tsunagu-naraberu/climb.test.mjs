@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { roster, CHAR } from '../../assets/tsunagu-naraberu/characters.js';
 import { LEVELS } from '../../assets/tsunagu-naraberu/config.js';
-import { climbFloor, newClimb, climbAfter, CLIMB_LIVES, dateKey, dailyTasks, dailyOf, dailyRecord, streakNow } from '../../assets/tsunagu-naraberu/climb.js';
+import { climbFloor, newClimb, climbAfter, CLIMB_LIVES, dateKey, dailyTasks, dailyOf, dailyRecord, streakNow, canRevive, climbRevive } from '../../assets/tsunagu-naraberu/climb.js';
 import { dojoById } from '../../assets/tsunagu-naraberu/dojo.js';
 
 test('のぼり: 段は上ほど強く、相手は自分以外、最初の 2 段は仕掛けなし。同じ種なら同じ', () => {
@@ -45,4 +45,23 @@ test('毎日の約束: 果たした印・数の積み上げ・3 つ果たすと�
   m2 = dailyRecord(m2, next, { type: 'win', level: 'おに', maxChain: 9, offsets: 9 }).more;
   assert.equal(m2.streak, 2);
   assert.deepEqual(dailyOf(m2, '2026-12-25').done, [false, false, false], '別の日は新しい約束');
+});
+
+// 2026-11-28 報酬つき広告（一筆花火 2 の「広告を見て続ける」と同じ）: 灯が尽きて終わったら、1 回ののぼりにつき 1 回だけ、灯 1 つで同じ段から続けられる
+test('のぼり: 灯が尽きたら 1 回だけ「広告で続ける」。頂上・続けたあとは出さない', () => {
+  let c = newClimb(7, 'hinata');
+  assert.equal(canRevive(c), false, 'まだ終わっていない');
+  for (let i = 0; i < CLIMB_LIVES; i++) c = climbAfter(c, false);
+  assert.equal(c.done, true);
+  assert.equal(canRevive(c), true);
+  const floor = c.floor;
+  c = climbRevive(c);
+  assert.deepEqual([c.done, c.lives, c.floor, c.revived], [false, 1, floor, true], '灯 1 つで同じ段から');
+  c = climbAfter(c, false);
+  assert.equal(c.done, true);
+  assert.equal(canRevive(c), false, '続けるのは 1 回だけ');
+  let top = newClimb(7, 'hinata');
+  for (let i = 0; i < 12; i++) top = climbAfter(top, true);
+  assert.equal(top.top, true);
+  assert.equal(canRevive(top), false, '頂上は出さない');
 });
