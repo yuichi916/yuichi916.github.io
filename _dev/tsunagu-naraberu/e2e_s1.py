@@ -983,7 +983,7 @@ def honki_page(browser, touch):
             pg.keyboard.press('Enter')
         pg.wait_for_timeout(100)
     pg.evaluate('window.__tn.match.frame = 90 * 60')
-    pg.wait_for_function(HK + '.done && ' + HK + '.left > 0.8', timeout=5000)
+    pg.wait_for_function(HK + '.done && ' + HK + '.left > 1.5', timeout=5000, polling=16)   # 本気の 2 秒の始まりで捕まえる（重いときも、はじく間が収まるように）
     return ctx, pg, errs
 
 
@@ -996,19 +996,25 @@ def run_honki_input(browser):
     id0 = pg.evaluate('window.__tn.match.players[0].board.pieceId')
     cdp = ctx.new_cdp_session(pg)
     x, y = B['X'] + 3 * B['s'], B['Y'] + 4 * B['s']
+    inside = 0   # 本気の 2 秒の間に終わったはじき（重いときは 1 回が遅いので、残り 0.4 秒を切ったらやめる）
     for _ in range(4):   # 下へはじく（すぐ落とす）
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
         for k in range(1, 5):
             cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': y + k * B['s'] * 0.8}]})
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+        left = pg.evaluate(HK + '.left')
+        if left <= 0:
+            break
+        inside += 1
+        if left < 0.4:
+            break
         pg.wait_for_timeout(60)
-    left = pg.evaluate(HK + '.left')
     pg.wait_for_function(HK + '.left <= 0', timeout=5000)
     pg.wait_for_timeout(350)
     id1 = pg.evaluate('window.__tn.match.players[0].board.pieceId')
-    rep['touch'] = f'left {left:.2f} after the flicks, pieceId {id0} -> {id1}'
-    if left <= 0.2:
-        fail(rep, 'the flicks were too slow to land inside the honki pause')
+    rep['touch'] = f'{inside} flicks inside the honki pause, pieceId {id0} -> {id1}'
+    if inside < 2:
+        fail(rep, f'only {inside} flicks landed inside the honki pause (too slow to test)')
     if id1 - id0 > 1:
         fail(rep, f'flicks during honki dropped {id1 - id0} pairs after it ended')
     errs_t = errs
@@ -1038,11 +1044,80 @@ def run_honki_input(browser):
     print('   ', json.dumps({k: v for k, v in rep.items() if k != 'fail'}, ensure_ascii=False), flush=True)
 
 
+# 見本の盤 2 枚の、描かれている画素の数と、絵の指紋（変わったかを見る）と、画面の中か
+PICK_DEMO_JS = """() => [...document.querySelectorAll('#heroPick .pkdemo')].map(c => {
+  const r = c.getBoundingClientRect(), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let ink = 0, sum = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 200) { ink++; sum = (sum + d[i - 3] * 3 + d[i - 2] * 5 + d[i - 1] * 7 + i) % 1000003; }
+  return { kind: c.dataset.kind, hero: c.closest('[data-hero]').dataset.hero, ink, sum, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.width > 40,
+           cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+})"""
+
+
+def run_pick_demo(browser):
+    """2026-11-28 依頼主「最初の主人公選択で、つなぐ派とならべる派のパズルがどういうものかを視覚的に分かるようにしてから選べるように」:
+    選ぶ画面に、その子のパズルが動く見本の盤が 2 枚（字の説明は足さない）。見本を押してもその子を選べる。動きを減らす設定では動かさない"""
+    rep = {}
+    for size, mobile in (((1280, 720), False), ((390, 844), True)):
+        ctx, pg, errs = page(browser, size=size, mobile=mobile, save={'tn-op': '1'})
+        if scr(pg) != 'heroPick':
+            fail(rep, f'{size}: first screen {scr(pg)}')
+        # 4 秒のあいだ 0.4 秒ごとに見る（「つなげて消す」が消え終わったあとの約 1 秒は盤が空になる）
+        snaps = []
+        for _ in range(10):
+            pg.wait_for_timeout(400)
+            snaps.append(pg.evaluate(PICK_DEMO_JS))
+        a = snaps[-1]
+        rep[f'{size[0]}'] = [(d['kind'], max(sn[i]['ink'] for sn in snaps)) for i, d in enumerate(a)]
+        if sorted((d['hero'], d['kind']) for d in a) != [('hinata', 'tsunagu'), ('rin', 'naraberu')]:
+            fail(rep, f'{size}: demos should be linkers for hinata and liners for rin: {a}')
+        for i, d in enumerate(a):
+            if not all(sn[i]['inside'] for sn in snaps):
+                fail(rep, f'{size}: the {d["kind"]} demo is off the screen')
+            if max(sn[i]['ink'] for sn in snaps) < 200:
+                fail(rep, f'{size}: the {d["kind"]} demo draws almost nothing')
+            if len({sn[i]['sum'] for sn in snaps}) < 3:
+                fail(rep, f'{size}: the {d["kind"]} demo hardly moved in 4 s')
+        words = pg.evaluate(VISIBLE_TEXT_JS, '#heroPick')
+        if sum(len(w) for w in words) > 20:
+            fail(rep, f'{size}: too much text on the hero pick: {words}')
+        # 見本の盤の真ん中を押すと、その子の物語が始まる
+        rin = [d for d in a if d['hero'] == 'rin'][0]
+        (pg.touchscreen.tap if mobile else pg.mouse.click)(rin['cx'], rin['cy'])
+        try:
+            pg.wait_for_function('window.__tn.screen === "story"', timeout=8000)
+            stage = pg.evaluate('window.__tn.story.stage') or ''
+            if not stage.startswith('r'):
+                fail(rep, f'{size}: pressing the liners demo did not pick rin (stage {stage})')
+        except Exception:  # noqa: BLE001
+            fail(rep, f'{size}: pressing the liners demo did not start a story ({scr(pg)})')
+        if errs:
+            fail(rep, f'{size}: errors: ' + ' | '.join(errs[:3]))
+        ctx.close()
+    # 動きを減らす設定: 絵は出すが動かさない（描くのは開いたときの 1 回だけ。描いた回数を数える）
+    ctx, pg, errs = page(browser, save={'tn-op': '1', 'tn-settings-v2': json.dumps({'reduceMotion': True})})
+    pg.evaluate("() => { window.__pickPaints = 0; const cr = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function (...a) { if (this.canvas.classList.contains('pkdemo')) window.__pickPaints++; return cr.apply(this, a); }; }")
+    pg.evaluate("window.__tn.openScreen('heroPick')")   # 設定の保存がある人は題名から始まる
+    pg.wait_for_timeout(3000)
+    b = pg.evaluate(PICK_DEMO_JS)
+    paints = pg.evaluate('window.__pickPaints')
+    rep['calm'] = {'demos': [(d['kind'], d['ink']) for d in b], 'paints': paints}
+    if len(b) != 2:
+        fail(rep, f'reduce motion: {len(b)} demos on the hero pick')
+    for d in b:
+        if d['ink'] < 200:
+            fail(rep, f'reduce motion: the {d["kind"]} demo draws almost nothing')
+    if paints != 2:
+        fail(rep, f'reduce motion: the demos were painted {paints} times in 3 s (want once each)')
+    done('pick_demo', rep, ctx, errs)
+    print('   ', json.dumps({k: v for k, v in rep.items() if k != 'fail'}, ensure_ascii=False), flush=True)
+
+
 def main():
     runs = [('first', run_first), ('route_hinata', lambda b: run_route(b, 'hinata')), ('route_rin', lambda b: run_route(b, 'rin')), ('resume', run_resume),
             ('legacy', run_legacy), ('settings', run_settings), ('dojo', run_dojo), ('phone', run_phone), ('english', run_english), ('pick_leave', run_pick_leave),
             ('climb_skip', run_climb_skip), ('late_more', run_late_more), ('focus_locked', run_focus_locked), ('tut_pause', run_tut_pause), ('bonus', run_bonus), ('log_keys', run_log_keys),
-            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening), ('raise_hold', run_raise_hold), ('click_swap', run_click_swap), ('talk_frames', run_talk_frames), ('click_drop', run_click_drop), ('honki_input', run_honki_input)]
+            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening), ('raise_hold', run_raise_hold), ('click_swap', run_click_swap), ('talk_frames', run_talk_frames), ('click_drop', run_click_drop), ('honki_input', run_honki_input), ('pick_demo', run_pick_demo)]
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome', headless=True)
         for name, fn in runs:

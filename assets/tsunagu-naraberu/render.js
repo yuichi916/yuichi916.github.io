@@ -192,7 +192,7 @@ function drawNextAndScore(ctx, b, sc, X, Y, s, side, now) {
 }
 
 // ---- 盤 ----
-function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimCol = null, low = 0, noGhost = false) {
+export function drawTsunagu(ctx, b, X, Y, s, t, p, fx, popFrames, outline = false, aimCol = null, low = 0, noGhost = false) {
   const g = b.grid;
   const popping = new Set((b.popping || []).map(([x, y]) => y * 6 + x));
   const popGar = new Set((b.poppingGarbage || []).map(([x, y]) => y * 6 + x));
@@ -336,7 +336,7 @@ function drawPanelFace(ctx, x, y, s) {
   ctx.restore();
 }
 
-function drawNaraberu(ctx, b, X, Y, s, t, p, fx, cfg) {
+export function drawNaraberu(ctx, b, X, Y, s, t, p, fx, cfg) {
   const FL = cfg.naraberuClearFlash, FA = cfg.naraberuClearFace, PO = cfg.naraberuClearPop;
   const lift = b.rise * s;
   ctx.save();
