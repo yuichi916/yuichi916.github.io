@@ -2,7 +2,8 @@
 // play(demo, device, where, { padLabel }): demo=[{act:'aim', col}|{act:'drop'}|{act:'rotate'}（つなぐ派）
 //   | {act:'swap', x, row, grab}|{act:'raise', frames}（ならべる派）]、device='mouse'|'key'|'touch'|'pad'、
 // where(col, row) → 画面の座標 {x, y}（col は列の番号、row は見える盤の上から 1 段目＝1。毎コマ呼ぶので窓の大きさが変わってもついてくる）。
-// padLabel(name) → コントローラーのボタンの札の字（A・×など）。くり返し見せ、stop() で止める
+// padLabel(name) → コントローラーのボタンの札の字（A・×など）。くり返し見せ、stop() で止める。
+// once: 1 回だけ動いて消える（止まったときの手の影、2026-11-28）・faint: 薄く出す。play は 1 回分の秒を返す
 const SPAWN_COL = 2;   // 組が出てくる列
 const HOVER_ROW = 6;   // 手が動く高さ（盤の中ほど）
 const LEAD = 0.35, TAIL = 0.9;
@@ -79,15 +80,17 @@ function elCenter(sel) {
 export function createHand(el) {
   el.innerHTML = '<div class="hand-ring"></div><div class="hand-icon"></div>';
   const ring = el.querySelector('.hand-ring'), icon = el.querySelector('.hand-icon');
-  let raf = 0, segs = [], total = 0, t0 = 0, device = 'mouse', where = null;
+  let raf = 0, segs = [], total = 0, t0 = 0, device = 'mouse', where = null, once = false, peak = 1;
 
   function frame(now) {
+    const cyc = LEAD + total + TAIL;
+    if (once && (now - t0) / 1000 >= cyc) { stopNow(); return; }
     raf = requestAnimationFrame(frame);
-    const u = ((now - t0) / 1000) % (LEAD + total + TAIL) - LEAD;
+    const u = ((now - t0) / 1000) % cyc - LEAD;
     if (u < 0 || u > total + TAIL * 0.6) { el.style.opacity = '0'; return; }
     const pose = poseAt(segs, Math.min(u, total));
     const fade = u > total ? 1 - (u - total) / (TAIL * 0.6) : Math.min(1, (u + LEAD) / LEAD);
-    el.style.opacity = String(Math.max(0, fade));
+    el.style.opacity = String(Math.max(0, fade) * peak);
     // 盤の外のボタンを指すときは、見えているそのボタンの真ん中（無ければ盤の座標）
     const at = pose.el ? elCenter(pose.el) : null;
     const p = at || where(pose.col, pose.row);
@@ -111,9 +114,13 @@ export function createHand(el) {
     if (r) ring.style.transform = `translate(${r.x}px, ${r.y}px) translate(-50%, -50%) scale(${0.7 + 0.5 * (pose.press || 0)})`;
   }
 
+  function stopNow() { cancelAnimationFrame(raf); raf = 0; el.hidden = true; el.classList.remove('faint'); }
+
   return {
-    play(demo, dev, whereFn, { padLabel = n => n } = {}) {
+    play(demo, dev, whereFn, { padLabel = n => n, once: one = false, faint = false } = {}) {
       cancelAnimationFrame(raf);
+      once = one; peak = faint ? 0.55 : 1;
+      el.classList.toggle('faint', faint);
       device = ['touch', 'key', 'pad'].includes(dev) ? dev : 'mouse';
       segs = build(demo, device, padLabel);
       total = segs.reduce((s, x) => s + x.dur, 0);
@@ -123,8 +130,9 @@ export function createHand(el) {
       el.hidden = false;
       el.style.opacity = '0';
       raf = requestAnimationFrame(frame);
+      return LEAD + total + TAIL;
     },
-    stop() { cancelAnimationFrame(raf); raf = 0; el.hidden = true; },
+    stop: stopNow,
     get playing() { return raf !== 0 && !el.hidden; },
   };
 }

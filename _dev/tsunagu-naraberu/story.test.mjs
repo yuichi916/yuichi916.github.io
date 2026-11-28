@@ -43,11 +43,12 @@ test('話: 続けて同じ相手・同じ仕掛けにならない', () => {
   }
 });
 
-test('話: 1 話は遊び方つき・はじめての CPU、6 話は間の手ほどき、4 話は雲が割れる、11 話は共闘、12 話は本気', () => {
+test('話: 1 話は遊び方つき・はじめての CPU、6 話は間の手ほどき、8 話は盾、4 話は雲が割れる、11 話は共闘、12 話は本気', () => {
   for (const r of ROUTES) {
     const s = STORY[r];
     assert.equal(s[0].level, 'はじめて'); assert.equal(s[0].tutorial, r === 'hinata' ? 'tsunagu' : 'naraberu');
-    assert.equal(s[5].tutorial, r === 'hinata' ? 'gapT' : 'gapN'); assert.ok(s[5].rules.shield && s[5].rules.slow);
+    assert.equal(s[5].tutorial, r === 'hinata' ? 'gapT' : 'gapN'); assert.ok(s[5].rules.slow && !s[5].rules.shield, '6 話は ゆっくり だけ（盾と同時に初めて出さない 11/28）');
+    assert.ok(s[7].rules.shield && Object.keys(s[7].rules).length === 1, '盾は 8 話で単独'); assert.ok(s[9].rules.shield && s[9].rules.low, '10 話で 盾と空が低い を組み合わせる');
     assert.ok(s[3].rules.breakSec && s[3].mid && s[3].breakBg); assert.ok(s[10].rules.coop && CHAR[s[10].ally]);
     assert.ok(s[11].honki && LEVELS[s[11].honkiLevel] && s[11].honkiAtk > 0);
     for (const i of [1, 2, 3]) assert.ok(s[i].rules.flip && s[i].shade, s[i].id);

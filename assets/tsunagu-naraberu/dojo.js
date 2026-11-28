@@ -2,7 +2,7 @@
 // {id, title, line, vars, setup(board), goal(board, events), demo, pieces?, pending?, cfg?, gapSlow?, watchSlow?}。
 // 盤は dojo_gen.mjs が探した「答えが 1 つに決まる盤」（dojo-data.js）と、物語の手ほどきの盤。星: ゆっくり 1・本番 2・本番を 1 回目で 3
 import { DOJO_BOARDS } from './dojo-data.js';
-import { STORY_TUTORIAL } from './tutorial.js';
+import { STORY_TUTORIAL, STAIRS } from './tutorial.js';
 import { emptyGrid } from './tsunagu.js';
 import { fillFromRows, BOTTOM, TOP } from './naraberu.js';
 
@@ -31,31 +31,32 @@ function genN(id, title, o = {}) {
     goal, demo: [{ act: 'swap', x: d.x, row: d.row, grab: 'right' }], ...o,
   };
 }
-const from = (list, i, o) => ({ ...list[i], ...o });
+const from = (st, o) => ({ ...st, ...o });
+const stepOf = (list, id) => list.find(s => s.id === id);
 const mirrorT = rows => rows.map(r => [...r].reverse().join(''));
 
 export const DOJO = {
   tsunagu: [
     genT('t-c2a', 'dojo.title.chain'), genT('t-c2b', 'dojo.title.chain'), genT('t-two', 'dojo.title.two'),
-    from(STORY_TUTORIAL.gapT, 0, { id: 't-stairs', title: 'dojo.title.stairs', vars: { n: 3 }, pieces: 1 }),
+    from(STAIRS.tsunagu, { id: 't-stairs', title: 'dojo.title.stairs', vars: { n: 3 }, pieces: 1 }),
     genT('t-c3a', 'dojo.title.chain'),
-    from(STORY_TUTORIAL.gapT, 1, { id: 't-gap1', title: 'dojo.title.gap', vars: {} }),
+    from(stepOf(STORY_TUTORIAL.gapT, 'gap'), { id: 't-gap1', title: 'dojo.title.gap', vars: {} }),
     {
-      ...STORY_TUTORIAL.gapT[1], id: 't-gap2', title: 'dojo.title.gap', vars: {}, line: 'dojo.tgap2',
+      ...stepOf(STORY_TUTORIAL.gapT, 'gap'), id: 't-gap2', title: 'dojo.title.gap', vars: {}, line: 'dojo.tgap2',
       setup(b) { b.grid = tsGrid(mirrorT(['GG....', 'RRR...'])); b.piece = { x: 2, y: 1, rot: 0, a: 1, b: 3 }; b.next = [{ a: 2, b: 2 }, { a: 3, b: 3 }]; },
       demo: [{ act: 'aim', col: 2 }, { act: 'drop' }, { act: 'aim', col: 3 }, { act: 'drop' }],
     },
     genT('t-off', 'dojo.title.offset', { line: 'dojo.toff', pending: 8, cfg: NO_LAND, goal: (b, ev) => has(ev, 'attack', e => e.offset > 0 && e.chain >= 2) }),
     genT('t-c4', 'dojo.title.chain'), genT('t-c5', 'dojo.title.chain'),
-    from(STORY_TUTORIAL.tsunagu, 3, { id: 't-master', title: 'dojo.title.master', line: 'dojo.tmaster', vars: { n: 5 }, showcase: false, pieces: 1 }),
+    from(stepOf(STORY_TUTORIAL.tsunagu, 'bigchain'), { id: 't-master', title: 'dojo.title.master', line: 'dojo.tmaster', vars: { n: 5 }, showcase: false, pieces: 1 }),
   ],
   naraberu: [
     genN('n-c2a', 'dojo.title.chain'), genN('n-c2b', 'dojo.title.chain'), genN('n-x4', 'dojo.title.combo'),
-    from(STORY_TUTORIAL.gapN, 0, { id: 'n-stairs', title: 'dojo.title.stairs', vars: { n: 3 } }),
+    from(STAIRS.naraberu, { id: 'n-stairs', title: 'dojo.title.stairs', vars: { n: 3 } }),
     genN('n-c3a', 'dojo.title.chain'), genN('n-x5', 'dojo.title.combo'),
-    from(STORY_TUTORIAL.gapN, 1, { id: 'n-gap1', title: 'dojo.title.gap', vars: {} }),
+    from(stepOf(STORY_TUTORIAL.gapN, 'gap'), { id: 'n-gap1', title: 'dojo.title.gap', vars: {} }),
     {
-      ...STORY_TUTORIAL.gapN[1], id: 'n-gap2', title: 'dojo.title.gap', vars: {}, line: 'dojo.ngap2',
+      ...stepOf(STORY_TUTORIAL.gapN, 'gap'), id: 'n-gap2', title: 'dojo.title.gap', vars: {}, line: 'dojo.ngap2',
       setup(b) { fillFromRows(b, ['...G..', '...G..', '..GRRR']); b.cursor = { x: 2, y: BOTTOM }; },
       demo: [{ act: 'gapswap', x: 2, row: 12, grab: 'left' }],
     },
@@ -68,7 +69,7 @@ export const DOJO_KIND = { tsunagu: 'tsunagu', naraberu: 'naraberu' };
 export const TIER = { tsunagu: [1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4], naraberu: [1, 1, 1, 2, 2, 2, 3, 3, 3, 4] };
 export const dojoById = id => [...DOJO.tsunagu, ...DOJO.naraberu].find(d => d.id === id) || null;
 
-// 星: ゆっくりで 1、本番で 2、本番を 1 回目（お手本の自動なし）で 3
+// 星: ゆっくりで 1、本番で 2、本番を 1 回目で 3（auto は前の お手本の自動。いまは常に false）
 export function starsFor({ speed, misses, auto }) { return speed === 'slow' ? 1 : misses === 0 && !auto ? 3 : 2; }
 // 開いている題: 1 題目と、前の題に星が 1 つ以上ある題
 export const isOpen = (stars, kind, i) => i === 0 || (stars[DOJO[kind][i - 1].id] || 0) >= 1;

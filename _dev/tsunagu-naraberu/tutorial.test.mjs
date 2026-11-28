@@ -89,7 +89,7 @@ function storyRun(m, demo, frames) {
   for (let f = 0; f < frames; f++) ev.push(...m.step([{ ...NONE, ...mouse.next(m.players[0].board) }]));
   return ev;
 }
-STORY_TUTORIAL.tsunagu.forEach((st, i) => {
+[...STORY_TUTORIAL.tsunagu, ...STORY_TUTORIAL.chain2T].forEach((st, i) => {
   test(`物語の課題 ${i + 1} ${st.id}: 始めは未達、demo のとおりに動かすと達成`, () => {
     const m0 = storyMake(st);
     assert.equal(st.goal(m0.players[0].board, []), false, '始めた直後は未達');
@@ -101,9 +101,11 @@ STORY_TUTORIAL.tsunagu.forEach((st, i) => {
     for (const dev of ['mouse', 'key', 'touch']) assert.ok(`${st.line}.${dev}` in JA && `${st.line}.${dev}` in EN, `${st.line}.${dev}`);
   });
 });
-test('物語の課題は 置く → つなげる → 大連鎖（大連鎖だけ見せる相手つき）', () => {
-  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => s.id), ['place', 'connect', 'chain2', 'bigchain']);
-  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => !!s.showcase), [false, false, false, true]);
+// 2026-11-28 依頼主「1 話で教えるのは 3 つだけ」: 動かす・消す・向こうに降る（大連鎖の見せ場）。2 連鎖は 3 話（はじめて りん と戦う話）の前へ
+test('物語の 1 話の課題は 置く → つなげる → 大連鎖（大連鎖だけ見せる相手つき）の 3 つ。2 連鎖は 3 話の前', () => {
+  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => s.id), ['place', 'connect', 'bigchain']);
+  assert.deepEqual(STORY_TUTORIAL.tsunagu.map(s => !!s.showcase), [false, false, true]);
+  assert.deepEqual(STORY_TUTORIAL.chain2T.map(s => s.id), ['chain2']);
 });
 test('物語の課題の盤: 勝手に落ちるのは遅い', () => {
   assert.ok(storyTutorialCfg(CFG, STORY_TUTORIAL.tsunagu[0]).tsunaguFallSec > CFG.tsunaguFallSec);
@@ -123,7 +125,7 @@ function storyRunN(m, demo, frames) {
   for (let f = 0; f < frames; f++) ev.push(...m.step([NONE]));
   return ev;
 }
-[...STORY_TUTORIAL.naraberu, ...STORY_TUTORIAL.raise].forEach((st, i) => {
+[...STORY_TUTORIAL.naraberu, ...STORY_TUTORIAL.raise, ...STORY_TUTORIAL.chain2N].forEach((st, i) => {
   test(`物語の課題 naraberu ${i + 1} ${st.id}: 始めは未達、demo のとおりで達成`, () => {
     assert.equal(st.goal(storyMakeN(st).players[0].board, []), false, '始めた直後は未達');
     const idle = storyRunN(storyMakeN(st), [], 60);
@@ -135,12 +137,14 @@ function storyRunN(m, demo, frames) {
   });
 });
 test('物語の課題 naraberu は 入れ替え → 3 つ並べる → 大連鎖（見せる相手つき）。せり上げは r2 の試合の前に 1 つだけ', async () => {
-  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => s.id), ['swap', 'line3', 'chain2', 'bigchain']);
-  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => !!s.showcase), [false, false, false, true]);
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => s.id), ['swap', 'line3', 'bigchain']);
+  assert.deepEqual(STORY_TUTORIAL.naraberu.map(s => !!s.showcase), [false, false, true]);
   assert.deepEqual(STORY_TUTORIAL.raise.map(s => s.id), ['raise']);
+  assert.deepEqual(STORY_TUTORIAL.chain2N.map(s => s.id), ['chain2']);
   const { STORY } = await import('../../assets/tsunagu-naraberu/story.js');
   const { TUTORIAL_KIND } = await import('../../assets/tsunagu-naraberu/tutorial.js');
-  assert.equal(STORY.rin[0].tutorial, 'naraberu'); assert.equal(STORY.rin[1].tutorial, 'raise'); assert.equal(STORY.rin[2].tutorial, undefined);
+  assert.equal(STORY.rin[0].tutorial, 'naraberu'); assert.equal(STORY.rin[1].tutorial, 'raise'); assert.equal(STORY.rin[2].tutorial, 'chain2N');
+  assert.equal(STORY.hinata[0].tutorial, 'tsunagu'); assert.equal(STORY.hinata[1].tutorial, undefined); assert.equal(STORY.hinata[2].tutorial, 'chain2T');
   for (const r of ['hinata', 'rin']) for (const st of STORY[r]) if (st.tutorial) assert.equal(TUTORIAL_KIND[st.tutorial], st.heroKind, st.id);
 });
 test('せり上げの課題は 1 段で合格。パネルを入れ替えても合格にならない', () => {
@@ -190,14 +194,28 @@ test('連鎖の手ほどき: お手本の間の一言・段ごとの一言・4 �
     if (!st.notes) continue;
     for (const k of ['w', ...Array.from({ length: st.notes }, (_, i) => `n${i + 1}`)]) { assert.ok(`${st.line}.${k}` in JA && `${st.line}.${k}` in EN, `${name} ${st.line}.${k}`); assert.doesNotMatch(EN[`${st.line}.${k}`], /[぀-ヿ一-鿿]/); }
   }
-  for (const k of ['stut.watch', 'stut.try', 'stut.skipWatch']) assert.ok(k in JA && k in EN, k);
+  for (const k of ['stut.try', 'stut.fall']) assert.ok(k in JA && k in EN, k);
 });
+// 3 連鎖は教えない（試合で起きたらほめるだけ）。時計番の手ほどきは「間」だけ
 test('間の手ほどき: つなぐは連鎖の途中に置いて、ならべるは浮いている間に差し込んで、2 連鎖になる（何もしなければならない）', () => {
   for (const name of ['gapT', 'gapN']) {
-    const st = STORY_TUTORIAL[name][1];
+    assert.deepEqual(STORY_TUTORIAL[name].map(s => s.id), ['gap'], name);
+    const st = STORY_TUTORIAL[name][0];
     assert.equal(st.id, 'gap'); assert.ok(st.gapSlow < 1 && st.slow < 1);
     const m = createPractice({ cfg: storyTutorialCfg(CFG, st), kind: name === 'gapT' ? 'tsunagu' : 'naraberu', seed: 1, setup: st.setup });
     const ev = []; for (let f = 0; f < 400; f++) ev.push(...m.step([NONE]));
     assert.equal(st.goal(m.players[0].board, ev), false, name);
   }
+});
+
+// 2026-11-28 依頼主「遊び方は先にやらせて、止まったときだけ薄い手の影で見せる（自動で動くお手本はやめる）」
+test('手の影は さわらずに 6 秒（失敗したあとは 3 秒）で 1 回だけ。自動で盤を動かすお手本の目安はもう無い', async () => {
+  const { TUT_HELP, hintDue } = await import('../../assets/tsunagu-naraberu/tutorial.js');
+  assert.deepEqual(TUT_HELP, { idleSec: 6, retryIdleSec: 3 });
+  assert.equal(hintDue({ now: 5900, lastInputAt: 0, hintAt: 0, misses: 0 }), false);
+  assert.equal(hintDue({ now: 6100, lastInputAt: 0, hintAt: 0, misses: 0 }), true);
+  assert.equal(hintDue({ now: 3100, lastInputAt: 0, hintAt: 0, misses: 1 }), true, '失敗したあとは早め');
+  assert.equal(hintDue({ now: 8000, lastInputAt: 0, hintAt: 6100, misses: 0 }), false, '見せたあとは、また 6 秒待つ');
+  assert.equal(hintDue({ now: 12200, lastInputAt: 0, hintAt: 6100, misses: 0 }), true);
+  assert.equal(hintDue({ now: 9000, lastInputAt: 4000, hintAt: 0, misses: 0 }), false, 'さわったら数え直し');
 });

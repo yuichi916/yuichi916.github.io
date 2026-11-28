@@ -92,27 +92,44 @@ def run_first(browser):
     pg.screenshot(path=f'{OUT}/first_1_chapter.png')
     skip_talk(pg)
     pg.wait_for_function('window.__tn.story.stut', timeout=15000)
+    # 2026-11-28: 先にやらせる。始めは手の影なし、さわらずに 6 秒で薄い手の影が 1 回だけ
     s = st(pg)['stut']
-    if not s['watch'] or s['step'] != 'place':
-        fail(rep, f'tutorial starts with watch: {s}')
-    pg.wait_for_timeout(1500)
-    pg.screenshot(path=f'{OUT}/first_2_watch.png')
-    pg.mouse.click(640, 400)
-    pg.wait_for_timeout(500)
-    if st(pg)['stut']['watch']:
-        fail(rep, 'click did not end the demo')
-    pg.evaluate("window.__tn.finishTut('chain2')")
-    pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "chain2"', timeout=15000)
-    if not st(pg)['stut']['watch']:
-        fail(rep, 'chain lesson should start with a demo')
+    if s['watch'] or s['step'] != 'place' or s['hinting']:
+        fail(rep, f'tutorial should start with the player trying, no hand yet: {s}')
+    pg.wait_for_timeout(2500)
+    if st(pg)['stut']['hinting']:
+        fail(rep, 'the hand shadow came before the player stalled')
     for _ in range(40):
-        s = st(pg)['stut']
-        if s and s['note'] >= 2:
+        if st(pg)['stut']['hinting']:
             break
-        pg.wait_for_timeout(250)
-    if not (st(pg)['stut'] and st(pg)['stut']['note'] >= 2):
-        fail(rep, 'chain lesson notes did not count to 2')
-    pg.screenshot(path=f'{OUT}/first_3_chain_note.png')
+        pg.wait_for_timeout(200)
+    if not st(pg)['stut']['hinting']:
+        fail(rep, f'no hand shadow after stalling: {st(pg)["stut"]}')
+    pg.screenshot(path=f'{OUT}/first_2_hint.png')
+    if pg.evaluate("!document.getElementById('hand').classList.contains('faint')"):
+        fail(rep, 'the hand shadow is not faint')
+    for _ in range(30):
+        if not st(pg)['stut']['hinting']:
+            break
+        pg.wait_for_timeout(200)
+    if st(pg)['stut']['hinting']:
+        fail(rep, 'the hand shadow kept looping')
+    # 1 話の 3 つ目: 大連鎖を自分で起こすと、消した色が向こうの盤に降り、盤の外の 1 行が言う
+    pg.evaluate("window.__tn.finishTut('bigchain')")
+    pg.wait_for_function('window.__tn.story.stut && window.__tn.story.stut.step === "bigchain" && !window.__tn.story.stut.hold', timeout=15000)
+    for k in ('ArrowLeft', 'ArrowLeft', 'ArrowUp'):
+        pg.keyboard.press(k); pg.wait_for_timeout(120)
+    for _ in range(60):
+        s = st(pg)['stut']
+        if not s or s['fell']:
+            break
+        pg.wait_for_timeout(200)
+    s = st(pg)['stut']
+    if s and not s['fell']:
+        fail(rep, f'the cleared colors did not fall on the other board: {s}')
+    elif s and '向こうの町' not in pg.inner_text('#tutMsg'):
+        fail(rep, 'the fall line did not show')
+    pg.screenshot(path=f'{OUT}/first_3_fall.png')
     if not to_match(pg):
         fail(rep, f'no match: {st(pg)}')
     pg.evaluate('window.__tn.win(0)')
@@ -254,10 +271,8 @@ def run_dojo(browser):
         fail(rep, 'trial 2 open before trial 1')
     pg.click('[data-dojo="0"]')
     pg.wait_for_function('window.__tn.story.stut', timeout=15000)
-    if not st(pg)['stut']['watch']:
-        fail(rep, 'first try of a trial should start with the demo')
-    pg.evaluate('window.__tn.endWatch()')
-    pg.wait_for_timeout(400)
+    if st(pg)['stut']['watch']:
+        fail(rep, 'trials should start with the player trying')
     pg.evaluate('window.__tn.finishTut()')
     pg.wait_for_function('window.__tn.screen === "dojo"', timeout=15000)
     pg.reload()
@@ -288,14 +303,11 @@ def run_phone(browser):
     skip_talk(pg)
     pg.wait_for_function('window.__tn.story.stut', timeout=15000)
     pg.wait_for_timeout(800)
-    for sel in ('#tutLine', '#btnTutTry'):
-        if inside(pg, sel) is False:
-            fail(rep, f'{sel} outside the screen')
-    pg.screenshot(path=f'{OUT}/phone_watch.png')
-    pg.tap('#btnTutTry')
-    pg.wait_for_timeout(500)
+    if inside(pg, '#tutLine') is False:
+        fail(rep, '#tutLine outside the screen')
+    pg.screenshot(path=f'{OUT}/phone_try.png')
     if st(pg)['stut']['watch']:
-        fail(rep, 'try button did not end the demo')
+        fail(rep, 'the phone tutorial should start with the player trying')
     done('phone', rep, ctx, errs)
 
 

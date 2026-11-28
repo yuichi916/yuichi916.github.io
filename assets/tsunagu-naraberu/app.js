@@ -17,14 +17,13 @@ import { loadSettings, saveSettings, unlockedChars, KEY_V2 } from './settings.js
 import { createPractice } from './practice.js';
 import { mountControls } from './controls.js';
 import { loadRecords, saveRecords, recordResult } from './records.js';
-import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, TUTORIAL_KIND, TUT_HELP, storyTutorialCfg } from './tutorial.js';
+import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, TUTORIAL_KIND, hintDue, storyTutorialCfg } from './tutorial.js';
 import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
 import { storyEntry, rungsOf, PEOPLE, peopleMet, ROUTES, STORY, ENDINGS, BONUS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, bonusOpen, markBonus, resetStory, stepsNow, stageHelp, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createCoop } from './coop.js';
-import { createDemoPlay } from './demoplay.js';
 import { createPerf } from './perf.js';
 import { createQuality } from './quality.js';
 import { createShowcase } from './showcase.js';
@@ -617,29 +616,27 @@ async function afterTutorial() {
   runStoryMatch();
 }
 
-// 遊び方の課題。1 つずつ、お手本（盤が本当に動く）→ やってみる。文は盤の外に 1 行、あとは手本の手と落ちる場所の影
+// 遊び方の課題。1 つずつ、先にやらせる（2026-11-28 依頼主「遊び方は先にやらせて、止まったときだけ薄い手の影で見せる（自動で動くお手本はやめる）」）。
+// 文は盤の外に 1 行。さわらずに止まったときだけ、薄い手の影が 1 回動いて消える（hintDue）
 function startStoryTutorial() {
   story.phase = 'tut';
   const name = story.stage.tutorial;
-  stut = { kind: TUTORIAL_KIND[name], steps: STORY_TUTORIAL[name], idx: 0, misses: 0, frames: 0, demo: null, watch: false };
+  stut = { kind: TUTORIAL_KIND[name], steps: STORY_TUTORIAL[name], idx: 0, misses: 0, frames: 0, watch: false };
   arena(story.stage.bg);
-  startStoryStep({ watch: wantsWatch(stut.steps[0]) });
+  startStoryStep();
 }
-// お手本を見せる課題か（見せ場の大連鎖は、自分の手で起こすまで見せない）
-const wantsWatch = st => settings.demoFirst !== false && st.watch !== false && !st.showcase;
-// watch: お手本を見せる。retry: 失敗してのやり直し（2 回で お手本の自動）。auto: 時間がかかりすぎて お手本の自動
-function startStoryStep({ retry = false, auto = false, watch = false } = {}) {
+// retry: 失敗してのやり直し（手の影が早めに出る）
+function startStoryStep({ retry = false } = {}) {
   clearTimeout(tutTimer);
   const st = stut.steps[stut.idx], sg = tutStage();
   if (retry) stut.misses++;
-  else if (!auto) { stut.misses = 0; stut.frames = 0; }
-  const demo = watch || auto || stut.misses >= TUT_HELP.misses;
+  else { stut.misses = 0; stut.frames = 0; }
   // 1 枚の盤から見せる相手つきの 2 枚へ変わるとき: 自分の盤を横へすべらせて相手を迎える（終わるまで盤は止めておく）
   const entering = !!st.showcase && screen === 'play' && !!match && match.players.length === 1;
   const cfg = storyTutorialCfg(CFG, st);
   const seed = 11 + stut.idx;
   match = st.showcase ? createShowcase({ cfg, kind: stut.kind, oppKind: sg.oppKind, seed, setup: st.setup }) : createPractice({ cfg, kind: stut.kind, seed, setup: st.setup, pending: st.pending || 0 });
-  Object.assign(stut, { events: [], done: false, locked: false, popped: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), dev: null, holdUntil: 0, raiseLatch: true, calm: 0, demo: demo ? createDemoPlay(st.demo) : null, demoFrames: 0, watch, note: 0 });
+  Object.assign(stut, { events: [], done: false, locked: false, popped: false, retryAt: 0, lastSwapAt: 0, lastInputAt: performance.now(), hintAt: 0, dev: null, holdUntil: 0, raiseLatch: true, calm: 0, watch: false, note: 0, fell: false });
   const ids = st.showcase ? [sg.hero, sg.opp] : [sg.hero, null];
   ais = st.showcase ? [null, null] : [null];
   labels = st.showcase ? storyLabels(sg) : [CHAR[sg.hero].name];
@@ -656,26 +653,32 @@ function startStoryStep({ retry = false, auto = false, watch = false } = {}) {
     tutTimer = setTimeout(() => { if (stut === keep) refreshStoryHelp(); }, holdMs);   // 手本の手は盤が止まってから
   }
   refreshStoryHelp();
-  pf.ev(stut.dojo ? 'dojo' : 'tut', { stage: sg.id, step: st.id, s: watch ? 'watch' : demo ? 'auto' : 'show', n: stut.misses });
+  pf.ev(stut.dojo ? 'dojo' : 'tut', { stage: sg.id, step: st.id, s: 'try', n: stut.misses });
 }
-// 盤の外の 1 行（「おてほん」か「やってみよう」の札つき）と手本の手を、最後に触った入力に合わせて出し直す
+// 盤の外の 1 行（「やってみよう」の札つき）を、最後に触った入力に合わせて出し直す。手の影はここでは出さない（止まったときだけ storyHint）
 function refreshStoryHelp() {
   if (!stut) return;
   const st = stut.steps[stut.idx];
   stut.dev = lastDevice;
   const tag = $('tutTag'), msg = $('tutMsg');
-  tag.textContent = t(stut.watch ? 'stut.watch' : 'stut.try');
-  $('tutLine').classList.toggle('watch', !!stut.watch);
-  $('btnTutTry').hidden = !stut.watch;
-  const note = stut.note && st.notes && !stut.dojo ? t(`${st.line}.n${Math.min(stut.note, st.notes)}`) : null;
+  tag.textContent = t('stut.try');
+  $('tutLine').classList.remove('watch');
+  $('btnTutTry').hidden = true;
+  const note = stut.fell ? t('stut.fall') : stut.note && st.notes && !stut.dojo ? t(`${st.line}.n${Math.min(stut.note, st.notes)}`) : null;
   if (note) msg.textContent = note;
-  else if (stut.watch && st.notes && !stut.dojo) msg.textContent = t(`${st.line}.w`);
   else if (lastDevice === 'pad') msg.innerHTML = glyphHtml(t(`${st.line}.pad`, st.vars), curPadKind());
   else msg.textContent = t(`${st.line}.${lastDevice}`, st.vars);
   $('tutLine').hidden = false;
   document.body.classList.toggle('teach-raise', st.id === 'raise' && !stut.done);   // せり上げのボタンを光らせる
-  // 手本の手は、盤が動いている間と一時停止の画面の上には出さない。お手本の間は、盤を動かしている手として出す
-  if (!stut.done && screen === 'play' && !(performance.now() < stut.holdUntil) && !(stut.watch && stut.popped)) hand.play(st.demo, lastDevice, handWhere, { padLabel: n => glyphText(n, curPadKind()) });
+}
+// 止まったときの薄い手の影: 1 回だけ動いて消える。盤が動いている間・置いて落ち着くのを待つ間・一時停止の上には出さない
+function storyHint(now) {
+  const st = stut.steps[stut.idx];
+  if (stut.done || stut.popped || stut.locked || stut.retryAt || hand.playing || screen !== 'play' || now < stut.holdUntil) return;
+  if (!hintDue({ now, lastInputAt: stut.lastInputAt, hintAt: stut.hintAt, misses: stut.misses })) return;
+  const sec = hand.play(st.demo, lastDevice, handWhere, { padLabel: n => glyphText(n, curPadKind()), once: true, faint: true });
+  stut.hintAt = now + sec * 1000;
+  pf.ev(stut.dojo ? 'dojo' : 'tut', { stage: tutStage().id, step: st.id, s: 'hint', n: stut.misses });
 }
 // いまの遊び方・稽古の持ち主（物語の話か、稽古場）
 const tutStage = () => (stut && stut.stage) || story.stage;
@@ -767,12 +770,12 @@ function startDojo(kind, i) {
   const st = DOJO[kind][i], mine = CHAR[settings.chars[0]];
   const hero = mine && mine.faction === kind ? mine.id : kind === 'tsunagu' ? 'hinata' : 'rin';
   clearTimeout(tutTimer); story = null; tut = null; arena('awai_clock');
-  stut = { kind, steps: [st], idx: 0, misses: 0, frames: 0, demo: null, watch: false, dojo: { i, speed: dojoSpeed }, stage: { id: 'dojo', hero, opp: 'komaT', oppKind: kind } };
+  stut = { kind, steps: [st], idx: 0, misses: 0, frames: 0, watch: false, dojo: { i, speed: dojoSpeed }, stage: { id: 'dojo', hero, opp: 'komaT', oppKind: kind } };
   loadCharacter(hero);
-  startStoryStep({ watch: !(more.dojo[st.id] >= 1) && settings.demoFirst !== false });
+  startStoryStep();
 }
 function dojoDone(st) {
-  const d = stut.dojo, n = starsFor({ speed: d.speed, misses: stut.misses, auto: !!stut.demo });
+  const d = stut.dojo, n = starsFor({ speed: d.speed, misses: stut.misses, auto: false });
   more = recordDojo(more, st.id, n); saveMore(store, more);
   dailyEvent({ type: 'dojo', id: st.id });
   pf.ev('dojo', { step: st.id, s: 'done', stars: n, speed: d.speed, misses: stut.misses });
@@ -783,13 +786,6 @@ function dojoDone(st) {
   tutLater(() => { if (stut !== keep) return; stut = null; match = null; $('tutLine').hidden = true; arena(null); openScreen('dojo'); }, 1800);
 }
 
-// お手本を切り上げて、やってみる
-function endWatch() {
-  if (!stut || !stut.watch) return;
-  pf.ev(stut.dojo ? 'dojo' : 'tut', { stage: tutStage().id, step: stut.steps[stut.idx].id, s: stut.done ? 'watched' : 'watch_skip' });
-  startStoryStep({});
-}
-$('btnTutTry').onclick = e => { e.stopPropagation(); endWatch(); };
 function handWhere(col, row) {
   const L = renderer.layout?.boards[0];
   if (!L) return null;
@@ -799,11 +795,13 @@ function handWhere(col, row) {
   return { x: r.left + L.X + (col + 0.5) * L.s, y: r.top + L.Y + (row - 0.5 - rise) * L.s };
 }
 function checkStoryTut(ev, humanInput) {
-  if (!stut || stut.done) return;
+  if (!stut) return;
+  // 見せ場: 消した色が向こうの盤に降った瞬間に、盤の外の 1 行で言う（1 話で教える 3 つ目「向こうに降る」。降るのは達成のあとのこともある）
+  if (stut.steps[stut.idx].showcase && !stut.fell && ev.some(e => e.type === 'garbage' && e.p === 1)) { stut.fell = true; refreshStoryHelp(); }
+  if (stut.done) return;
   const now = performance.now();
   stut.frames++;
-  if (humanInput) { stut.lastInputAt = now; if (hand.playing && !stut.watch) hand.stop(); }
-  else if (!hand.playing && !stut.popped && now - stut.lastInputAt > 6000) refreshStoryHelp();   // 6 秒さわらなければ、もう一度見せる
+  if (humanInput) { stut.lastInputAt = now; if (hand.playing) hand.stop(); }
   if (stut.dev !== lastDevice) refreshStoryHelp();
   stut.events.push(...ev);
   const st = stut.steps[stut.idx], b = match.players[0].board;
@@ -820,16 +818,13 @@ function checkStoryTut(ev, humanInput) {
   if (stut.kind === 'naraberu' && stut.lastSwapAt && !stut.retryAt && now - stut.lastSwapAt > (st.waitMs || 2000) && !b.S.some(v => v)) stut.retryAt = now;
   // 始めから消え始める課題（間の手ほどき）: 何もしないまま盤が静まったら、やり直す
   if (st.auto && stut.popped && !stut.retryAt && stut.kind === 'naraberu') { stut.calm = b.S.some(v => v) ? 0 : stut.calm + 1; if (stut.calm > 50) stut.retryAt = now; }
-  // お手本の自動: やり終えて 8 秒たっても達成しない（起きないはず）ときは、止めずに次へ
-  if (stut.demo) { if (++stut.demoFrames > 60 * 8) storyStepDone(st); return; }
   // 見せ場で何かが消えたのに達成しないまま、盤が 2 秒静か: やり直す（連鎖のあとは操作を切っているので、ここで止まらないように）
   if (st.showcase && stut.popped && !stut.retryAt) {
     stut.calm = (stut.kind === 'tsunagu' ? b.phase === 'pop' : b.S.some(v => v)) ? 0 : stut.calm + 1;
     if (stut.calm > 120) stut.retryAt = now;
   }
   if (stut.retryAt && now >= stut.retryAt) { startStoryStep({ retry: true }); return; }
-  // 時間がかかりすぎ: お手本が実際に動かして見せる（連鎖の最中・置いて落ち着くのを待つ間は始めない）
-  if (stut.frames > TUT_HELP.sec * 60 && !stut.locked && !stut.popped && !stut.retryAt) startStoryStep({ auto: true });
+  storyHint(now);
 }
 // 遊び方・稽古の「次へ」は、試合の画面にいるときだけ進める（一時停止・設定・Playgama の一時停止の間は待つ。ほかの画面へ移ったらやめる）
 function tutLater(fn, ms) {
@@ -842,17 +837,15 @@ function storyStepDone(st) {
   hand.stop();
   document.body.classList.remove('teach-raise');
   const keep = stut;
-  // お手本が終わった: ひと呼吸おいて、やってみる
-  if (stut.watch) { tutLater(() => { if (stut === keep && stut.watch) endWatch(); }, st.notes ? 1500 : 900); return; }
   if (stut.dojo) { dojoDone(st); return; }
-  pf.ev('tut', { stage: story.stage.id, step: st.id, s: 'done', auto: !!stut.demo, sec: Math.round(stut.frames / 60) });
+  pf.ev('tut', { stage: story.stage.id, step: st.id, s: 'done', n: stut.misses, sec: Math.round(stut.frames / 60) });
   const f = $('okFlash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
   audio.move();
   // 大連鎖は、相手におじゃまが降り切るまで見せてから
   tutLater(() => {
     if (stut !== keep) return;
     stut.idx++;
-    if (stut.idx < stut.steps.length) { startStoryStep({ watch: wantsWatch(stut.steps[stut.idx]) }); return; }
+    if (stut.idx < stut.steps.length) { startStoryStep(); return; }
     stut = null; $('tutLine').hidden = true; hand.stop();
     match = null;
     afterTutorial();
@@ -1086,8 +1079,7 @@ function inGap(pl) {
 function timeScale() {
   if (stut) {
     const st = stut.steps[stut.idx], pl = match.players[0];
-    if (stut.dojo && !stut.watch) return stut.dojo.speed === 'slow' ? (st.gapSlow && (inGap(pl) || pl.board.phase === 'pop') ? st.gapSlow : 0.6) : 1;
-    if (stut.watch && st.slow) return st.slow;
+    if (stut.dojo) return stut.dojo.speed === 'slow' ? (st.gapSlow && (inGap(pl) || pl.board.phase === 'pop') ? st.gapSlow : 0.6) : 1;
     return st.gapSlow && (inGap(pl) || pl.board.phase === 'pop') ? st.gapSlow : 1;
   }
   const k = (story || (match && match.practice)) ? settings.gameSpeed || 1 : 1;   // 物語・れんしゅうだけ、試合の速さの設定が効く
@@ -1244,7 +1236,6 @@ addEventListener('keydown', e => {
   mouse.cancel(); setDevice('key');
   // Esc はブラウザが全画面の解除に使うので使わない（Playgama の要件 1.5.2）。一時停止は P
   const pauseKey = e.code === 'KeyP' && !keyBound('KeyP');
-  if (screen === 'play' && stut && stut.watch && !pauseKey) { e.preventDefault(); endWatch(); return; }
   if (screen === 'play') { if (pauseKey) pause(); return; }
   if (screen === 'pause' && (pauseKey || e.code === 'Backspace')) { e.preventDefault(); resume(); return; }
   if (screen === 'loading') return;
@@ -1397,7 +1388,6 @@ canvas.addEventListener('pointermove', e => {
   if (c) { mouse.aim(c.x); setDevice('mouse'); }
 });
 canvas.addEventListener('pointerdown', e => {
-  if (stut && stut.watch && screen === 'play') { setDevice(e.pointerType === 'mouse' ? 'mouse' : mobile ? 'touch' : 'mouse'); endWatch(); return; }
   if (e.pointerType !== 'mouse') { setDevice(mobile ? 'touch' : 'mouse'); return; }
   setDevice('mouse');
   if (!mouseOn()) return;
@@ -1574,11 +1564,10 @@ function autoInput(p) {
   if (autoFor !== match) { autoFor = match; autoAI = makeAI(match.players[0].kind, 'つよい', 4242); }
   return { ...autoAI.next(match.players[0].board, match.players[0].pending.D) };   // CPU の入力は書き換えられない物なので写す（マウスの入力を足すため）
 }
-// 遊び方で人の操作を効かせない間: お手本の自動の間と、見せ場の大連鎖が始まったあと
-const tutHandsOff = () => !!stut && (!!stut.demo || (stut.popped && !!stut.steps[stut.idx].showcase));
+// 遊び方で人の操作を効かせない間: 見せ場の大連鎖が始まったあと
+const tutHandsOff = () => !!stut && stut.popped && !!stut.steps[stut.idx].showcase;
 function simulate(n, t) {
   for (let k = 0; k < n && match && !match.result; k++) {
-    if (stut && stut.watch && input.padActive && !stut.done) { endWatch(); return; }
     if (tutHandsOff()) { drag = null; borderPress = null; mouse.cancel(); if (gesture) gesture.cancel(); }
     if (drag && match.players[0].kind === 'naraberu' && touchDragStep(match.players[0].board, drag)) input.tap(0, 'a');
     if (input.pollPads(() => (navigator.getGamepads ? navigator.getGamepads() : [])).pause && !match.result) { pause(); return; }
@@ -1602,12 +1591,9 @@ function simulate(n, t) {
       if (p === 0 && stut && stut.raiseLatch) { if (held) { held = false; presses = 0; } else stut.raiseLatch = false; }
       inputs[p].bHeld = raiseTap[p].next(presses, held);
     }
-    // お手本の自動の間と、見せ場の大連鎖が始まったあとは、人の操作を効かせない（せっかくの連鎖を崩さない）
-    if (tutHandsOff()) {
-      for (const n2 of Object.keys(inputs[0])) inputs[0][n2] = false;
-      if (stut.demo) Object.assign(inputs[0], stut.demo.next(match.players[0].board));
-    }
-    const humanInput = !ais[0] && !(stut && stut.demo) && Object.values(inputs[0]).some(Boolean);
+    // 見せ場の大連鎖が始まったあとは、人の操作を効かせない（せっかくの連鎖を崩さない）
+    if (tutHandsOff()) for (const n2 of Object.keys(inputs[0])) inputs[0][n2] = false;
+    const humanInput = !ais[0] && Object.values(inputs[0]).some(Boolean);
     input.endFrame();
     const pre = phys.snapshot(match);
     const ev = match.step(inputs);
@@ -1837,14 +1823,14 @@ window.__tn = {
       progress: JSON.parse(JSON.stringify(progress)),
       stage: story ? story.stage.id : null, phase: story ? story.phase : null, tries: story ? story.tries : 0,
       // hold: 相手の盤が入ってくる間（盤は止まっていて、押しても効かない）
-      stut: stut ? { idx: stut.idx, step: stut.steps[stut.idx].id, done: stut.done, watch: !!stut.watch, note: stut.note, hold: performance.now() < stut.holdUntil, misses: stut.misses, auto: !!stut.demo, frames: stut.frames } : null,
+      stut: stut ? { idx: stut.idx, step: stut.steps[stut.idx].id, done: stut.done, watch: false, note: stut.note, hold: performance.now() < stut.holdUntil, misses: stut.misses, frames: stut.frames, hintAt: stut.hintAt, hinting: hand.playing, fell: stut.fell } : null,
       rescues: match && match.rescues ? match.rescues.slice() : null,
       honki: { done: honkiCount > 0, count: honkiCount, left: honkiLeft },
       broke: breakDone, arena: $('arena').dataset.bg || null, coop: match && match.coop ? { hp: match.boss.hp, max: match.boss.max, bell: match.boss.bell } : null,
       shield: match && match.shield ? match.shield : null, slow: match ? timeScale() : 1,
     };
   },
-  startStory, endWatch,
+  startStory,
   // 検証用: いまの試合を、この結果で終える
   win(p = 0) { if (match && !match.result) { match.result = { winner: p, frames: match.frame }; finish(); return true; } return false; },
   autopilot(on) { autopilot = !!on; autoFor = null; },

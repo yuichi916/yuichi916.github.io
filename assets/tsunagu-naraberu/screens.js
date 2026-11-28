@@ -75,7 +75,6 @@ export function renderOptions(el, s, tab = 'sound', { mobile = false } = {}) {
   } else if (tab === 'easy') {
     body = row(t('opt.textSpeed'), ['slow', 'normal', 'fast', 'instant'].map(v => chip(s, 'textSpeed', v, t(`opt.textSpeed.${v}`))).join(''))
       + onoff(s, 'autoTalk', t('opt.autoTalk'))
-      + onoff(s, 'demoFirst', t('opt.demoFirst'), t('opt.demoFirst.note'))
       + onoff(s, 'storyHelp', t('opt.storyHelp'), t('opt.storyHelp.note'))
       + row(t('opt.gameSpeed'), [0.8, 1].map(v => `<button class="chip${s.gameSpeed === v ? ' sel' : ''}" type="button" data-optn="gameSpeed:${v}">${esc(t(`opt.gameSpeed.${v === 1 ? 'normal' : 'slow'}`))}</button>`).join(''), t('opt.gameSpeed.note'));
   } else {
