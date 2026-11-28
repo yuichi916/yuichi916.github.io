@@ -52,7 +52,8 @@ const slider = (s, key, label, test) => row(label, `<input type="range" min="0" 
 const onoff = (s, key, label, note) => row(label, chip(s, key, true, t('common.on')) + chip(s, key, false, t('common.off')), note);
 
 export function renderOptions(el, s, tab = 'sound', { mobile = false } = {}) {
-  const tabs = OPT_TABS.map(k => `<button class="otab${k === tab ? ' sel' : ''}" type="button" data-otab="${k}">${ICONS[`opt_${k}`] || ''}<span>${esc(t(`opt.tab.${k}`))}</span></button>`).join('');
+  // 言葉の札がある見出し（data）は地球の印（要件 3.4.4: 今の言葉が読めなくても、歯車 → 地球でたどれる。2026-11-29）
+  const tabs = OPT_TABS.map(k => `<button class="otab${k === tab ? ' sel' : ''}" type="button" data-otab="${k}">${ICONS[k === 'data' ? 'globe' : `opt_${k}`] || ''}<span>${esc(t(`opt.tab.${k}`))}</span></button>`).join('');
   let body = '';
   if (tab === 'sound') {
     body = slider(s, 'master', t('opt.master')) + slider(s, 'bgm', t('opt.bgm'), true) + slider(s, 'se', t('opt.se'), true) + slider(s, 'voice', t('opt.voice'), true);

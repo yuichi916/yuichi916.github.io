@@ -1113,11 +1113,67 @@ def run_pick_demo(browser):
     print('   ', json.dumps({k: v for k, v in rep.items() if k != 'fail'}, ensure_ascii=False), flush=True)
 
 
+def story_to_result(pg, route, sid, winner=0):
+    """物語の話を始めて試合まで進め、この勝ち負けで終えて結果の画面を出す"""
+    pg.evaluate(f"() => {{ window.__tn.startStory('{route}', '{sid}'); }}")
+    for _ in range(200):
+        s = st(pg)
+        if scr(pg) == 'play' and s['phase'] == 'match' and pg.evaluate('window.__tn.match.frame') > 20:
+            break
+        if scr(pg) == 'story':
+            pg.evaluate("document.querySelector('#story .stskip') && document.querySelector('#story .stskip').click()")
+        elif s['stut'] and not s['stut']['done']:
+            pg.evaluate('window.__tn.finishTut()')
+        elif scr(pg) == 'vs':
+            pg.keyboard.press('Enter')
+        pg.wait_for_timeout(100)
+    pg.evaluate(f'window.__tn.win({winner})')
+    pg.wait_for_function('window.__tn.screen === "result"', timeout=15000)
+    pg.wait_for_timeout(300)
+
+
+def run_auto_next(browser):
+    """2026-11-29 依頼主「10 分以上離脱させない仕組みを確実に」: 勝ったら結果の画面に見通しの 1 行が出て、何もしなくても次の会話へ進む。
+    結果の画面のほかの所を押したら進まない。負けたときは自動では進まない"""
+    rep = {}
+    ctx, pg, errs = page(browser, save={'tn-op': '1'})
+    pg.mouse.click(300, 25)
+    story_to_result(pg, 'hinata', 'h2')
+    goal = pg.evaluate("() => { const e = document.getElementById('resultGoal'); return e.hidden ? null : e.textContent; }")
+    rep['goal'] = goal
+    if goal != 'あと 5 話でコマが仲間に':   # 1 話をとばして 2 話に勝った（勝った・とばした話が 1 つ）
+        fail(rep, f'goal line after winning h2: {goal}')
+    if not pg.evaluate("() => document.getElementById('btnStoryNext').classList.contains('autonext')"):
+        fail(rep, 'the next button does not show the auto-advance line')
+    try:
+        pg.wait_for_function('window.__tn.screen === "story"', timeout=9000)
+    except Exception:  # noqa: BLE001
+        fail(rep, f'did not move on by itself after a win (screen {scr(pg)})')
+    # 止める: 結果の画面のほかの所を押す
+    pg.evaluate("() => window.__tn.openScreen('menu')")
+    pg.wait_for_timeout(300)
+    story_to_result(pg, 'hinata', 'h3')
+    box = pg.evaluate("() => { const r = document.getElementById('resultTitle').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    pg.mouse.click(box[0], box[1])
+    pg.wait_for_timeout(8000)
+    if scr(pg) != 'result':
+        fail(rep, f'moved on although the player touched the result screen ({scr(pg)})')
+    # 負けたら自動では進まない・見通しも出さない
+    pg.evaluate("() => window.__tn.openScreen('menu')")
+    pg.wait_for_timeout(300)
+    story_to_result(pg, 'hinata', 'h3', winner=1)
+    lost = pg.evaluate("() => ({ goal: !document.getElementById('resultGoal').hidden, auto: document.getElementById('btnStoryNext').classList.contains('autonext') })")
+    pg.wait_for_timeout(7500)
+    if lost['goal'] or lost['auto'] or scr(pg) != 'result':
+        fail(rep, f'after a loss: {lost}, screen {scr(pg)}')
+    done('auto_next', rep, ctx, errs)
+
+
 def main():
     runs = [('first', run_first), ('route_hinata', lambda b: run_route(b, 'hinata')), ('route_rin', lambda b: run_route(b, 'rin')), ('resume', run_resume),
             ('legacy', run_legacy), ('settings', run_settings), ('dojo', run_dojo), ('phone', run_phone), ('english', run_english), ('pick_leave', run_pick_leave),
             ('climb_skip', run_climb_skip), ('late_more', run_late_more), ('focus_locked', run_focus_locked), ('tut_pause', run_tut_pause), ('bonus', run_bonus), ('log_keys', run_log_keys),
-            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening), ('raise_hold', run_raise_hold), ('click_swap', run_click_swap), ('talk_frames', run_talk_frames), ('click_drop', run_click_drop), ('honki_input', run_honki_input), ('pick_demo', run_pick_demo)]
+            ('focus_lost', run_focus_lost), ('pause_enter', run_pause_enter), ('one_pick', run_one_pick), ('versus', run_versus), ('setup_row', run_setup_row), ('opening', run_opening), ('raise_hold', run_raise_hold), ('click_swap', run_click_swap), ('talk_frames', run_talk_frames), ('click_drop', run_click_drop), ('honki_input', run_honki_input), ('pick_demo', run_pick_demo), ('auto_next', run_auto_next)]
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome', headless=True)
         for name, fn in runs:

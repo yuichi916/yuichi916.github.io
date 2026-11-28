@@ -81,6 +81,7 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
     return {
       kind: 'site', language: null, store,
       ready() {}, audioEnabled: () => true, onAudio: audio.add, onPause: pause.add, paused: isPaused,
+      deviceType: null,
       interstitial: () => Promise.resolve({ shown: false }), rewardedOk: false, rewarded: () => Promise.resolve(false), ev() {}, externalLinks: true, onLateLoad() {},
     };
   }
@@ -160,6 +161,8 @@ export async function createPlatform({ bridge = globalThis.bridge ?? null, local
   return {
     kind: 'bridge',
     language: bridge.platform?.language ?? null,
+    // 端末の種類（mobile・tablet・desktop・tv）。操作の形はこれで決める（要件 1.5.4: 画面の幅で決めない。2026-11-29）
+    deviceType: (() => { try { return bridge.device?.type ?? null; } catch { return null; } })(),
     store,
     ready() {
       if (readySent) return;

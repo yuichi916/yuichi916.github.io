@@ -22,7 +22,7 @@ import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
 import { createPlatform, withTimeout } from './platform.js';
-import { storyEntry, rungsOf, PEOPLE, peopleMet, ROUTES, STORY, ENDINGS, BONUS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, bonusOpen, markBonus, resetStory, stepsNow, stageHelp, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
+import { goalAfter, storyEntry, rungsOf, PEOPLE, peopleMet, ROUTES, STORY, ENDINGS, BONUS, HONKI, honkiDue, breakDue, endingFor, markTrueSeen, bonusOpen, markBonus, resetStory, stepsNow, stageHelp, unlocks, chapterOf, stagesOf, STORY_KEY, loadStory, saveStory, startStage, recordStage, skipStage, assistFor, canSkip, helpFor, nextStageId, isFresh, stageById, routeOf, firstStageCleared, stageCpuAtk } from './story.js';
 import { createCoop } from './coop.js';
 import { createPerf } from './perf.js';
 import { createQuality } from './quality.js';
@@ -98,7 +98,8 @@ document.addEventListener('visibilitychange', () => {
 }, { capture: true });   // 場の一時停止（screen が pause に変わる）より先に
 const quality = createQuality();   // 画面の細かさ（重い機種では 1 段ずつ下げる）
 const perf = createPerf({ send: d => pf.ev('performance_sample', { ...d, build_version: BUILD, px: quality.scale(devicePixelRatio) }) });
-const mobile = matchMedia('(pointer: coarse)').matches || innerWidth < 600;
+// 指の操作（画面のボタン・なぞり）にするか。Playgama では Bridge の端末の種類に従う（要件 1.5.4: 画面の幅で決めない・タブレットの横向きも指。2026-11-29）
+const mobile = pf.deviceType ? ['mobile', 'tablet'].includes(pf.deviceType) : (matchMedia('(pointer: coarse)').matches || innerWidth < 600);
 if (firstVisit && matchMedia('(prefers-reduced-motion: reduce)').matches) settings.reduceMotion = true;
 if (mobile && settings.mode === '2p') settings.mode = 'cpu';
 const save = () => saveSettings(store, settings);
@@ -179,11 +180,42 @@ const hand = createHand($('hand'));
 const BACK = { menu: 'title', setup: 'versus', records: 'versus', options: 'menu', tutpick: 'dojo', heroPick: 'menu', dojo: 'menu', storymap: 'menu', versus: 'menu' };
 let optTab = 'sound', optBack = 'menu';   // 設定の見出し・設定から戻る先（一時停止から開いたら pause）
 let pickDemos = null;   // 主人公を選ぶ画面の見本の盤（画面が出ている間だけ動かす）
+// 勝ったら、そのまま次へ（2026-11-29 依頼主「10 分以上離脱させない仕組みを確実に」。一筆花火 2 の autoNext と同じ考え）:
+// 結果の画面の「つぎへ」を AUTO_NEXT 秒で押す。ボタンの下に減っていく線。ほかの所を押す・Enter とスペース以外のキー・画面が変わったら止める。
+// タブが隠れている・場が止めているときは進めない
+const AUTO_NEXT = 6;
+let autoNextT = 0;
+function disarmAutoNext() { clearTimeout(autoNextT); autoNextT = 0; const b = document.getElementById('btnStoryNext'); if (b) b.classList.remove('autonext'); }
+function armAutoNext() {
+  disarmAutoNext();
+  const b = $('btnStoryNext');
+  if (b.hidden || screen !== 'result') return;
+  b.style.setProperty('--auto', `${AUTO_NEXT}s`);
+  b.classList.add('autonext');
+  autoNextT = setTimeout(() => {
+    autoNextT = 0; b.classList.remove('autonext');
+    if (screen !== 'result' || b.hidden || b.disabled || document.visibilityState !== 'visible' || pf.paused()) return;
+    pf.ev('auto_next', { mode: climb && !climb.done && !story ? 'climb' : 'story', stage: story ? story.stage.id : '' });
+    b.click();
+  }, AUTO_NEXT * 1000);
+}
+// ほかの所を押した・Enter とスペース以外のキーを押したら、自動で次へは止める（結果を読みたい人・ほかのボタンへ行く人）
+document.getElementById('result').addEventListener('pointerdown', e => { if (!e.target.closest('#btnStoryNext')) disarmAutoNext(); }, true);
+addEventListener('keydown', e => { if (screen === 'result' && !['Enter', 'NumpadEnter', 'Space'].includes(e.code)) disarmAutoNext(); }, true);
+// 勝ったあとの見通しの 1 行: g = goalAfter() の答え・{kind:'climb', left}・null（出さない）
+function showGoal(g) {
+  const el = $('resultGoal');
+  if (!g) { el.hidden = true; el.textContent = ''; return; }
+  const one = g.left === 1 ? '1' : '';
+  el.textContent = g.kind === 'climb' ? t(`climb.goal${one}`, { n: g.left }) : t(`story.goal.${g.kind}${one}`, { n: g.left, who: g.who ? t(`chara.${g.who}.name`) : '' });
+  el.hidden = false;
+}
 function show(id) {
   if (id !== 'controls' && cancelRebind) cancelRebind();
   for (const el of document.querySelectorAll('.overlay')) el.classList.toggle('on', el.id === id);
   screen = id || 'play';
   if (screen !== 'heroPick' && pickDemos) pickDemos.stop();
+  if (screen !== 'result') disarmAutoNext();
   if (!['vs', 'play', 'pause', 'result', 'options', 'controls'].includes(screen)) fixedMatch = null;
   document.body.dataset.screen = screen;
   document.body.classList.toggle('inmatch', !!match && !match.result && ['pause', 'options', 'controls'].includes(screen));
@@ -772,7 +804,8 @@ function finishClimb(r) {
   const title = climb.done ? t(climb.top ? 'climb.top' : 'climb.over', { n: more.climbBest || 0 }) : won ? t('climb.cleared', { n: climb.floor - 1 }) : t('climb.lost', { n: climb.lives });
   ui.renderResult({ title, best: [], statsHtml: statsHtmlOf(r), win: { id: playChars[won ? 0 : 1], expr: 'win' }, lose: { id: playChars[won ? 1 : 0], expr: 'lose' } });
   setResultMode('climb', won ? 'win' : 'lose');
-  setTimeout(() => show('result'), 900);
+  showGoal(won && !climb.done ? { kind: 'climb', left: 13 - climb.floor } : null);
+  setTimeout(() => { show('result'); if (won && !climb.done) armAutoNext(); }, 900);
 }
 
 // ---- 稽古場 ----
@@ -940,10 +973,12 @@ function finishStage(r) {
     lose: w === null ? { id: playChars[1], expr: 'normal', shade } : match.coop ? { id: playChars[1], expr: w === 0 ? 'win' : 'lose' } : { id: playChars[1 - w], expr: 'lose', shade: shade && w === 0 },
   });
   setResultMode('story', res);
-  setTimeout(() => { if (story && story.phase === 'result') show('result'); }, 900);
+  showGoal(res === 'win' ? goalAfter(progress, st.route) : null);
+  setTimeout(() => { if (story && story.phase === 'result') { show('result'); if (res === 'win') armAutoNext(); } }, 900);
 }
 // 結果の画面のボタン: 物語（勝ち→つぎへ、負け→コツ・もう一回・2 回負けたら とばす）と、ふつうの対戦
 function setResultMode(mode, res) {
+  showGoal(null);
   // 報酬つき広告で続ける札: のぼりで灯が尽きて終わったときだけ（1 回ののぼりにつき 1 回・場が対応しているとき）
   $('btnRevive').hidden = !(mode === 'climb' && canRevive(climb) && pf.rewardedOk);
   if (mode === 'climb') {
