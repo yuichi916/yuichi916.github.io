@@ -1369,7 +1369,7 @@ for (const btn of document.querySelectorAll('[data-pad]')) {
   btn.addEventListener('pointerleave', up);
 }
 let drag = null, gesture = null;
-// ---- マウス（パソコン）: つなぐ派は、マウスの横の位置で組が列を追い、左クリックで落とす。右クリック・ホイール・組の上のクリックで回す ----
+// ---- マウス（パソコン）: つなぐ派は、マウスの横の位置で組が列を追い、左クリックで落とす。右クリック・ホイールで回す（「クリックで落とす」を切ると左クリックも回す） ----
 const mouse = createTsunaguMouse();
 let lastDevice = mobile ? 'touch' : 'mouse';   // 最後に触った入力（遊び方の 1 行と手本の手を合わせる）
 const mouseOn = () => !mobile && match && screen === 'play' && humans.length === 1 && humans[0] === 0 && match.players[0].kind === 'tsunagu';
@@ -1397,10 +1397,9 @@ canvas.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (e.button === 2) { mouse.rotate('b'); return; }
   if (e.button !== 0) return;
-  const p = match.players[0].board.piece;
-  const onPiece = p && [[p.x, p.y], [p.x + [0, 1, 0, -1][p.rot], p.y + [-1, 0, 1, 0][p.rot]]].some(([x, y]) => x === c.x && y === c.y);
-  if (onPiece) mouse.rotate('b');
-  else { mouse.aim(c.x); if (settings.mouseDrop !== false) mouse.drop(); }
+  // 左クリックの意味は設定だけで決める。組の上かどうかで変えると、落ちてくる組と重なった瞬間だけ回ってしまう（2026-11-28）
+  if (settings.mouseDrop === false) { mouse.rotate('b'); return; }
+  mouse.aim(c.x); mouse.drop();
 });
 canvas.addEventListener('contextmenu', e => { if (match && screen === 'play') e.preventDefault(); });
 let wheelAt = 0;

@@ -252,7 +252,7 @@ export function createRaiseTap(frames) {
 }
 
 // つなぐ派のマウス操作（パソコン）: 狙った列へ組を 1 刻み 1 列ずつ寄せ、着いたら落とす。回すのは寄せるより先。
-// aim(列)=マウスの横の位置、rotate('a'|'b')=右クリック・ホイール・組の上のクリック、drop()=左クリック、cancel()=キーを押した
+// aim(列)=マウスの横の位置、rotate('a'|'b')=右クリック・ホイール（「クリックで落とす」なしなら左クリックも）、drop()=左クリック、cancel()=キーを押した
 export function createTsunaguMouse() {
   let target = null, dropWanted = false, sentFrom = null;
   const rots = [];
