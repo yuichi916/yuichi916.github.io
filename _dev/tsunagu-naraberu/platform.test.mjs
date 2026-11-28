@@ -274,3 +274,41 @@ test('platform: get が遅れても保存を消さない（遅れて届いた保
   assert.deepEqual(b.lastSet, [['tn-muted'], ['1']], '届いた保存と重なるキーは書かず、ほかは書く');
   assert.deepEqual(late, [1]);
 });
+
+// 2026-11-28 報酬つき広告（一筆花火 2 と同じ作り。Bridge の説明「報酬は rewarded のときだけ。closed で渡すと見ずに取れる」）
+function rewardBridge(supported = true) {
+  const b = fakeBridge({});
+  b.EVENT_NAME.REWARDED_STATE_CHANGED = 'rewarded_state_changed';
+  b.rewShown = [];
+  Object.assign(b.advertisement, { isRewardedSupported: supported, showRewarded(p) { b.rewShown.push(p); } });
+  return b;
+}
+test('platform: 報酬つき広告は、最後まで見て rewarded が来たときだけ true', async () => {
+  const b = rewardBridge();
+  const pf = await createPlatform({ bridge: b });
+  assert.equal(pf.rewardedOk, true);
+  const p = pf.rewarded('climb_continue');
+  assert.deepEqual(b.rewShown, ['climb_continue']);
+  for (const s of ['loading', 'opened', 'rewarded', 'closed']) b.emit('rewarded_state_changed', s);
+  assert.equal(await p, true);
+});
+test('platform: 報酬つき広告を途中で閉じた・失敗したら false', async () => {
+  const b = rewardBridge();
+  const pf = await createPlatform({ bridge: b });
+  const p1 = pf.rewarded('climb_continue');
+  for (const s of ['loading', 'opened', 'closed']) b.emit('rewarded_state_changed', s);
+  assert.equal(await p1, false, '閉じた');
+  const p2 = pf.rewarded('climb_continue');
+  b.emit('rewarded_state_changed', 'failed');
+  assert.equal(await p2, false, '失敗');
+});
+test('platform: 報酬つき広告に対応していない場・サイトでは出さない', async () => {
+  const b = rewardBridge(false);
+  const pf = await createPlatform({ bridge: b });
+  assert.equal(pf.rewardedOk, false);
+  assert.equal(await pf.rewarded('climb_continue'), false);
+  assert.deepEqual(b.rewShown, []);
+  const site = await createPlatform({ bridge: null, local: memStorage() });
+  assert.equal(site.rewardedOk, false);
+  assert.equal(await site.rewarded('climb_continue'), false);
+});

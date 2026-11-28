@@ -28,7 +28,9 @@ GAME = ROOT / "assets" / "tsunagu-naraberu"
 DEFAULT_OUT = Path(r"E:\tmp\tsunarabe_pg")
 BRIDGE = '<script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"></script>'
 PLACEMENTS = ["again", "setup", "menu", "stage_next", "stage_retry", "stage_skip"]
-CONFIG = {"platforms": {}, "advertisement": {"interstitial": {"placements": [{"id": p} for p in PLACEMENTS]}}}
+REWARDED = ["climb_continue"]   # のぼりで灯が尽きたら「広告を見てつづける」（2026-11-28）
+CONFIG = {"platforms": {}, "advertisement": {"interstitial": {"placements": [{"id": p} for p in PLACEMENTS]},
+                                             "rewarded": {"placements": [{"id": p} for p in REWARDED]}}}
 FONTS = [("M PLUS Rounded 1c", [500, 800, 900], "all"), ("JetBrains Mono", [500, 600], "ascii")]
 FONT_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
            "Chrome/124.0 Safari/537.36")
@@ -117,20 +119,27 @@ def reachable_modules(game):
 
 
 def preloads(stage):
-    """Bridge の初期化を待つ間に読み始めるもの: ゲームの module 全部と、最初の画面（主人公を選ぶ）の 2 人の札の絵"""
+    """Bridge の初期化が終わってから読み始めるもの（読み込み係 pg_loader.js が先読みの指示にする）: ゲームの module 全部と、
+    最初の画面（主人公を選ぶ）の 2 人の札の絵。起動前の HTML には先読みを置かない（Playgama の決まり: Bridge のあとでゲームを読む）"""
     base = "assets/tsunagu-naraberu/"
-    links = [f'<link rel="modulepreload" href="{base}{n}">' for n in reachable_modules(stage / "assets" / "tsunagu-naraberu")]
-    links += [f'<link rel="preload" as="image" href="{base}chara/{h}/select.webp">' for h in ("hinata", "rin")]
-    return "\n".join(links)
+    pre = [f"{base}{n}" for n in reachable_modules(stage / "assets" / "tsunagu-naraberu")]
+    pre += [f"{base}chara/{h}/select.webp" for h in ("hinata", "rin")]
+    return "<script>window.__tnPre=" + json.dumps(pre) + "</script>"
 
 
 def pre_boot(h, static):
     """ゲームの module を読むまで（Bridge の初期化を待つ数秒）に見える画面を Playgama 用にする:
     サイトへのリンクを隠す（body.noext）・アイコンを最初から絵で入れる・文字だけの data-i18n の中身を英語に（要件 3.4.1・1.2.6）"""
     en, icons = static["en"], static["icons"]
-    h, n = re.subn(r'<body\b([^>]*)>', lambda m: f'<body{m.group(1)} class="noext">', h, count=1)
-    if n != 1 or 'class=' in h[h.index('<body'):h.index('<body') + 60].split('class="noext"')[0]:
+    h, n = re.subn(r'<body\b([^>]*)>', lambda m: f'<body{m.group(1)} class="noext preboot">', h, count=1)
+    if n != 1 or 'class=' in h[h.index('<body'):h.index('<body') + 60].split('class="noext preboot"')[0]:
         raise RuntimeError("body tag")
+    # Bridge の初期化が終わるまでゲームの絵・字形を読まない（Playgama の決まり。2026-11-28）: 絵は src を data-pgsrc にしておき
+    # （読み込み係が戻す）、起動前（body.preboot）は背景の絵の層を出さず、端末の字形で描く
+    h, n = re.subn(r'(<img\b[^>]*?\s)src="(assets/[^"]+)"', r'\1data-pgsrc="\2"', h)
+    if n < 8:
+        raise RuntimeError(f"img tags {n}")
+    h = h.replace("</head>", '<style>body.preboot #world{display:none}body.preboot *{font-family:system-ui,-apple-system,"Segoe UI",sans-serif!important}</style>\n</head>', 1)
 
     def icon(m):
         name = m.group(3)

@@ -38,7 +38,11 @@ body{
     linear-gradient(180deg,#0d0b1f,#151236 60%,#0b0a1a);
   color:var(--ink);font-family:"M PLUS Rounded 1c",sans-serif;overflow:hidden;
   -webkit-user-select:none;user-select:none;touch-action:none;
+  -webkit-touch-callout:none;   /* 長押しで絵の保存などのメニューを出さない（Playgama の点検、2026-11-28） */
 }
+img{-webkit-user-drag:none}
+/* 読み込み中は上の帯のボタンを見せない（押しても動かないため。Playgama の点検、2026-11-28） */
+body:has(#loading.on) .bar button{visibility:hidden}
 .mono{font-family:"JetBrains Mono",monospace}
 .bar{position:fixed;top:0;left:0;right:0;height:56px;z-index:30;display:flex;align-items:center;justify-content:space-between;
   padding:0 clamp(10px,2vw,24px);background:rgba(10,9,26,.95);border-bottom:1px solid var(--line)}
@@ -394,6 +398,8 @@ body:not([data-screen="play"]) #ctlBar{display:none}
   .resnext{display:none}
   .row{margin:0 0 6px} .slider{margin:2px 0} .chip{padding:5px 12px;font-size:13px}
 }
+/* とても低い正方形（360x360 など。Playgama の最小の正方形）: 結果は 2 人の絵と数字の表を出さず、題・札・ボタンを画面の中に（数字は戦績で見られる） */
+@media (max-width:620px) and (max-height:420px){ .rescast{display:none} #resultStats{display:none} #resultTitle{font-size:22px;margin-bottom:2px} #resultBest{margin-bottom:6px} #resultTip{display:none} }
 /* 小さい縦の画面（360x640 など）: 結果の絵と数字を詰めて「もう一回／つぎへ」を画面の中に */
 @media (max-width:620px) and (max-height:700px){
   .rescast{height:118px} #resWin{height:118px} #resLose{height:78px}
@@ -549,7 +555,7 @@ body:not([data-screen="play"]) #ctlBar{display:none}
       <div id="resultBest"></div>
       <div id="resultStats"></div>
       <p id="resultTip" hidden></p>
-      <div class="btns"><button class="big" id="btnAgain" type="button" data-i18n="result.again">もう一回</button><button class="big" id="btnStoryNext" type="button" data-i18n="story.next" hidden>つぎへ</button><button class="big" id="btnStoryRetry" type="button" data-i18n="story.retry" hidden>もう一回</button></div>
+      <div class="btns"><button class="big" id="btnRevive" type="button" hidden data-i18n="climb.revive">広告を見て つづける（灯 +1）</button><button class="big" id="btnAgain" type="button" data-i18n="result.again">もう一回</button><button class="big" id="btnStoryNext" type="button" data-i18n="story.next" hidden>つぎへ</button><button class="big" id="btnStoryRetry" type="button" data-i18n="story.retry" hidden>もう一回</button></div>
       <div class="btns" style="margin-top:10px"><button class="btn2" id="btnSetup" type="button" data-i18n="result.setup">キャラを選び直す</button><button class="btn2" id="btnStorySkip" type="button" data-i18n="story.skip" hidden>この話をとばす</button><button class="btn2" id="btnMenu" type="button" data-i18n="result.menu">メニュー</button></div>
       <p class="resnext" data-ext data-i18n-html="result.next"></p>
     </div>

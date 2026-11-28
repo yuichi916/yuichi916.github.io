@@ -58,6 +58,8 @@ class BuildPlaygama(unittest.TestCase):
         ids = {p['id'] for p in cfg['advertisement']['interstitial']['placements']}
         self.assertEqual(ids, PLACEMENTS)
         self.assertNotIn('minimumDelayBetweenInterstitial', cfg.get('advertisement', {}))
+        # のぼりで灯が尽きたら「広告を見てつづける」（報酬つき広告。2026-11-28）
+        self.assertEqual({p['id'] for p in cfg['advertisement']['rewarded']['placements']}, {'climb_continue'})
 
     def test_zip_layout(self):
         self.assertIn('index.html', self.names)
@@ -96,9 +98,24 @@ class BuildPlaygama(unittest.TestCase):
         self.assertEqual(bad, [])
         self.assertRegex(self.html, r'data-i18n="load\.loading"[^>]*>Loading')
 
-    def test_modules_and_hero_cards_are_preloaded(self):
-        # Bridge の初期化を待つ間に、ゲームの module 全部と 2 人の札の絵を読み始める（module の読み込みの数珠つなぎを無くす）
-        pre = re.findall(r'<link rel="modulepreload" href="([^"]+)">', self.html)
+    def test_images_and_fonts_wait_for_bridge_init(self):
+        # 2026-11-28 同じ決まり: 起動前の HTML の絵は src を持たない（data-pgsrc。読み込み係が初期化のあとで戻す）。
+        # 起動前は背景の絵の層（#world）を出さず、端末の字形で描く（字形のファイルも初期化のあとで読む）
+        self.assertEqual(re.findall(r'<img\b[^>]*\ssrc="assets/', self.html), [])
+        self.assertGreaterEqual(len(re.findall(r'<img\b[^>]*\sdata-pgsrc="assets/', self.html)), 8)
+        body = re.search(r'<body\b[^>]*>', self.html).group(0)
+        self.assertRegex(body, r'class="[^"]*\bpreboot\b')
+        self.assertRegex(self.html, r'body\.preboot #world\{display:none\}')
+        self.assertRegex(self.html, r'body\.preboot \*\{font-family:[^}]*!important\}')
+
+    def test_modules_and_hero_cards_are_preloaded_after_bridge_init(self):
+        # 2026-11-28 Playgama の決まり「bridge.initialize() を待ってから、ゲームのエンジンと素材を読む」（SDK の必須の手順）:
+        # 起動前の HTML には先読みを置かず、先読みの一覧（window.__tnPre）だけを渡す。読み込み係が初期化のあとで入れる
+        self.assertNotIn('rel="modulepreload"', self.html)
+        self.assertNotIn('rel="preload"', self.html)
+        m = re.search(r'window\.__tnPre\s*=\s*(\[[^\]]*\])', self.html)
+        self.assertIsNotNone(m)
+        pre = json.loads(m.group(1))
         game = self.stage / 'assets' / 'tsunagu-naraberu'
         seen, todo = set(), ['app.js']
         while todo:
@@ -108,10 +125,10 @@ class BuildPlaygama(unittest.TestCase):
             seen.add(n)
             todo += re.findall(r"from '\./([\w-]+\.js)'", (game / n).read_text(encoding='utf-8'))
         self.assertGreater(len(seen), 20)
-        self.assertEqual(set(pre), {'assets/tsunagu-naraberu/' + n for n in seen})
-        self.assertLess(self.html.index('playgama-bridge.js'), self.html.index('modulepreload'))
+        mods = {x for x in pre if x.endswith('.js')}
+        self.assertEqual(mods, {'assets/tsunagu-naraberu/' + n for n in seen})
         for hero in ['hinata', 'rin']:
-            self.assertIn(f'<link rel="preload" as="image" href="assets/tsunagu-naraberu/chara/{hero}/select.webp">', self.html)
+            self.assertIn(f'assets/tsunagu-naraberu/chara/{hero}/select.webp', pre)
         # 先読みするファイルは全部 zip にある
         for n in pre:
             self.assertIn(n, self.names)

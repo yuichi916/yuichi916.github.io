@@ -31,7 +31,7 @@ import { playScene, bgUrl, createRain } from './storyui.js';
 import { createOpening } from './opening.js';
 import { setWorld, renderMap, renderOptions, renderDojo } from './screens.js';
 import { DOJO, TIER, starsFor, isOpen, loadMore, saveMore, recordDojo } from './dojo.js';
-import { climbFloor, newClimb, climbAfter, CLIMB_LIVES, dateKey, dailyTasks, dailyOf, dailyRecord, streakNow } from './climb.js';
+import { climbFloor, newClimb, climbAfter, CLIMB_LIVES, dateKey, dailyTasks, dailyOf, dailyRecord, streakNow, canRevive, climbRevive } from './climb.js';
 import { createHand } from './hand.js';
 import { createPickDemos } from './pickdemo.js';
 import { padKind, glyphHtml, glyphText } from './padglyph.js';
@@ -522,6 +522,20 @@ const climbRetry = () => { if (climb && !climb.done) runClimbFloor(); };
 $('btnStoryNext').onclick = () => (climb && !climb.done && !story ? climbNext() : storyNext());
 $('btnStoryRetry').onclick = () => (climb && !climb.done && !story ? climbNext() : storyRetry());
 async function climbNext() { if (adWaiting) return; await adBreak('again'); if (climb && !climb.done) runClimbFloor(); }
+// 広告を見て続ける（2026-11-28、一筆花火 2 の「広告を見て続ける」と同じ）: 最後まで見たら灯 1 つで同じ段から。
+// 途中で閉じた・失敗したら灯は戻さず、札は残す（もう一度見るか、ふつうにやめられる）
+let reviving = false;
+$('btnRevive').onclick = async () => {
+  if (reviving || !climb || !canRevive(climb)) return;
+  reviving = true; $('btnRevive').disabled = true; audio.ensure();
+  const ok = await pf.rewarded('climb_continue');
+  reviving = false; $('btnRevive').disabled = false;
+  pf.ev('revive', { ok, floor: climb.floor });
+  if (!ok) { ui.toast(t('climb.reviveNo'), 2400); return; }
+  $('btnRevive').hidden = true;
+  climb = climbRevive(climb);
+  runClimbFloor();
+};
 $('btnStorySkip').onclick = () => storySkip();
 $('btnResume').onclick = () => resume();
 $('btnRetry').onclick = () => {
@@ -930,6 +944,8 @@ function finishStage(r) {
 }
 // 結果の画面のボタン: 物語（勝ち→つぎへ、負け→コツ・もう一回・2 回負けたら とばす）と、ふつうの対戦
 function setResultMode(mode, res) {
+  // 報酬つき広告で続ける札: のぼりで灯が尽きて終わったときだけ（1 回ののぼりにつき 1 回・場が対応しているとき）
+  $('btnRevive').hidden = !(mode === 'climb' && canRevive(climb) && pf.rewardedOk);
   if (mode === 'climb') {
     $('btnAgain').hidden = true; $('btnSetup').hidden = true; $('btnStorySkip').hidden = true; $('resultTip').hidden = true;
     $('btnStoryNext').hidden = climb.done || res !== 'win'; $('btnStoryRetry').hidden = climb.done || res === 'win';

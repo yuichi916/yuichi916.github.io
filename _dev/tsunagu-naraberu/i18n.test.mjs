@@ -35,9 +35,13 @@ test('applyDom: 文字・HTML・属性を辞書から入れる', () => {
   assert.deepEqual(at.attrs, { alt: 'Hello, {name}', title: 'Hello, {name}' });
 });
 
-test('pickLang: Bridge があればそれだけで決める', () => {
+// 2026-11-28 Playgama の点検（一筆花火 2 と同じ）: 遊ぶ人がゲームの中で選んだ言葉は保存して次も使う（保存の決まり「言葉を選べるなら、その選択も保存する」）。
+// 選んでいない人は場の言葉（3.4.2）。ブラウザの言葉と ?lang は見ない
+test('pickLang: Bridge があれば、遊ぶ人が選んだ言葉（保存）→ 場の言葉。ブラウザと ?lang は見ない', () => {
   assert.equal(pickLang({ bridge: 'ja', nav: 'en-US' }), 'ja');
-  assert.equal(pickLang({ bridge: 'ru', query: 'ja', saved: 'ja', nav: 'ja' }), 'en');
+  assert.equal(pickLang({ bridge: 'ru', query: 'ja', nav: 'ja' }), 'en');
+  assert.equal(pickLang({ bridge: 'en', saved: 'ja', nav: 'en-US' }), 'ja');
+  assert.equal(pickLang({ bridge: 'ja', saved: 'en' }), 'en');
 });
 
 test('pickLang: サイトは ?lang → 保存 → ブラウザ → en', () => {

@@ -769,6 +769,8 @@ export default {
   'climb.lost': '灯がひとつ消えた（のこり {n}）',
   'climb.over': 'のぼりはここまで（最高 {n} 段）',
   'climb.top': '頂上！ 十二段をのぼりきった',
+  'climb.revive': '広告を見て つづける（灯 +1）',
+  'climb.reviveNo': '広告が最後まで流れなかったので、灯は戻りません',
   'daily.title': '毎日の約束',
   'daily.streak': '{n} 日つづいている',
   'daily.dojo': '稽古「{title}」（{kind}）を解く',
