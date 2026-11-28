@@ -135,7 +135,9 @@ def to_screen(pg, name):
             if pg.evaluate(f'{tn}.screen') != 'story':
                 break
             pg.wait_for_timeout(260)
-            pg.click('#story .sttext')
+            # 会話は画面のどこを押しても進む。1 話の終わりの「世界が回る」の間は字の箱が休んでいて押せないので、人と同じく真ん中を押す
+            vp = pg.viewport_size
+            pg.mouse.click(vp['width'] / 2, vp['height'] / 2)
         pg.wait_for_function(f'{tn}.screen === "play" && {tn}.story.stut', timeout=8000)
         pg.wait_for_timeout(900)
         return 'tut'
