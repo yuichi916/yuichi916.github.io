@@ -210,9 +210,9 @@ def main() -> int:
         if kind == "playgama":
             html = re.sub(r"(<meta charset=[^>]*>)", r"\1\n" + BRIDGE, html, count=1)
             html = playgama_boot(html)
+        (stage / n).write_text(html, encoding="utf-8")  # どの書き出し先でも、ページを 1 枚ずつ書く（2026-11-29: itch 用で HTML が出ていなかった）
     if kind == "playgama":
         (stage / "playgama-bridge-config.json").write_text(BRIDGE_CONFIG, encoding="utf-8")
-        (stage / n).write_text(html, encoding="utf-8")
 
     zpath = OUT / f"hanabi-{kind}.zip"
     if zpath.exists():
