@@ -226,7 +226,14 @@
     var B = K.Boot, real = bootProg(), ok = real >= 1; if (ok && !S.loadedAt) S.loadedAt = S.bootT;
     if (B.go != null || B.t < BT.RUN0) return; var s = B.t - BT.RUN0;
     if (s < BT.TRIP) { var want = ok ? BT.TRIP : Math.min(BT.TRIP - 0.1, pkInv(real * 0.99)), v = (S.bootFast ? 4.5 : ok ? 2.6 : 1.6) * dt; s = Math.min(want, s + v); B.speed = 0; B.t = BT.RUN0 + s; if (s >= BT.TRIP) B.speed = 1; }
-    if (ok && s >= BT.TRIP) B.want = true;
+    if (ok && s >= BT.TRIP) { if (soundReady()) B.want = true; else B.wait = true; }
+  }
+  // もう音を出せるか: 押した・キーを打った／ブラウザが音を許している／配信先の中（配信先の画面で押してから始まる）／消音にしてある
+  function soundReady() {
+    if (S.gest || K.PF.kind !== 'none' || root.bridge || root.CrazyGames) return true; /* 配信先の SDK がある時は、起き終わる前でも待たない */
+    try { if (navigator.userActivation && navigator.userActivation.hasBeenActive) return true; } catch (e) { }
+    if (K.audio.ctx && K.audio.ctx.state === 'running') return true;
+    return !!(K.save && K.save.set && K.save.set.mute);
   }
 
   // ---------- 更新 ----------
@@ -349,7 +356,7 @@
     // 長押しで字が選ばれない・メニューが出ない
     document.addEventListener('contextmenu', function (ev) { ev.preventDefault(); }); document.addEventListener('selectstart', function (ev) { ev.preventDefault(); });
     // 音はブラウザが押されるまで止めているので、最初に押された・キーを打った時に起こす
-    var wake = function () { K.audio.init(); }; ['pointerdown', 'keydown', 'touchend'].forEach(function (n) { root.addEventListener(n, wake, true); });
+    var wake = function () { S.gest = true; K.audio.init(); }; ['pointerdown', 'keydown', 'touchend'].forEach(function (n) { root.addEventListener(n, wake, true); });
     I.tapCb = function () { if (S.screen === 'boot') { K.audio.init(); bootTap(); } else if (S.screen === 'op') K.OP.skip(); else if (S.screen === 'finale') K.Finale.tap(); else if (S.screen === 'aed' && K.AED) K.AED.tap(); else if (S.screen === 'play') { if (!skipFail() && beatable() && (!I.lastType || I.lastType === 'mouse' || I.lastType === 'pen')) S.beatReq = true; } };
     I.tapUpCb = function () { if (S.screen === 'play' && beatable() && I.lastType !== 'mouse') S.beatReq = true; };
     // Esc は使わない（ブラウザが全画面をやめるのに使う）。一時停止は P・Space と画面のボタン、OP を飛ばすのは押す・Space・Enter

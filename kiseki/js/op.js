@@ -424,11 +424,14 @@
       // 闇が寄ってくる（押したあと）
       if (g > 0.2) darkHole(x, dpx, dpy, Math.exp(lerp(Math.log(1500), Math.log(82.5), sm((g - 0.2) / 0.7))), sm((g - 0.2) / 0.25), b);
       x.save(); x.globalAlpha = da; x.translate(dpx, dpy); x.scale(1 + sq * 0.6 + gm * 0.25, 1 - sq - gm * 0.3); OA.dot(x, 0, 0, rr, b, 1); x.restore(); Sc.glow(dpx, dpy, rr * 3.5, '#ff6a48', 0.5 * da);
-      if (g < 0 && land > 0.5) { var ha = sm((land - 0.5) / 0.5) * (0.62 + 0.38 * Math.sin(clock * 3.6)); K.sceneText(x, K.t('tapBegin'), DOTB[0] - 20, DOTB[1] + 56, 24, { col: INK, alpha: ha }); x.save(); x.globalAlpha = ha * 0.8; OA.pencil(x, [[DOTB[0] - 66, DOTB[1] + 34], [DOTB[0] - 30, DOTB[1] + 10]], 1.6, 0.9, b); OA.pencil(x, [[DOTB[0] - 30, DOTB[1] + 10], [DOTB[0] - 44, DOTB[1] + 13]], 1.6, 0.9, b + 1); OA.pencil(x, [[DOTB[0] - 30, DOTB[1] + 10], [DOTB[0] - 33, DOTB[1] + 24]], 1.6, 0.9, b + 2); x.restore(); }
+      if (g < 0 && land > 0.5 && !B.wait) { var ha = sm((land - 0.5) / 0.5) * (0.62 + 0.38 * Math.sin(clock * 3.6)); K.sceneText(x, K.t('tapBegin'), DOTB[0] - 20, DOTB[1] + 56, 24, { col: INK, alpha: ha }); x.save(); x.globalAlpha = ha * 0.8; OA.pencil(x, [[DOTB[0] - 66, DOTB[1] + 34], [DOTB[0] - 30, DOTB[1] + 10]], 1.6, 0.9, b); OA.pencil(x, [[DOTB[0] - 30, DOTB[1] + 10], [DOTB[0] - 44, DOTB[1] + 13]], 1.6, 0.9, b + 1); OA.pencil(x, [[DOTB[0] - 30, DOTB[1] + 10], [DOTB[0] - 33, DOTB[1] + 24]], 1.6, 0.9, b + 2); x.restore(); }
     }
+    if (g < 0 && B.wait && s > TRIP + FALL + 0.5) { var hw = sm((s - TRIP - FALL - 0.5) / 0.4), pw = 0.5 + 0.5 * Math.sin(clock * 3.6), tc = K.input && K.input.lastType === 'touch' || (root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
+      K.sceneText(x, tc ? K.T('タップして、はじめる', 'Tap to start') : K.T('クリックして、はじめる', 'Click to start'), 480, 446, 32, { col: RED, alpha: hw * (0.7 + 0.3 * pw), halo: 8 });
+      x.save(); x.globalAlpha = hw * 0.85; OA.pencil(x, [[360, 470], [600, 469]], 1.8, 0.9, b + 3); x.restore(); }
     if (g < 0) K.sceneText(x, K.T('音が出ます', 'sound on'), 480, 500, 18, { col: '#5e6378', alpha: 0.8 * sm((t - 0.6) / 0.4) });
     if (g >= 0.95) B.done = true;
     Sc.present({ cam: 0, A: K.THEMES.blank, time: clock, boil: boil(clock), view: [480, 270, 1], nowX: -9999, reveal: 1, sat: 1 });
   };
-  B.reset = function () { B.t = 0; B.last = null; B.speed = 1; B.go = null; B.want = false; B.done = false; B.scarf = null; };
+  B.reset = function () { B.t = 0; B.last = null; B.speed = 1; B.go = null; B.want = false; B.wait = false; B.done = false; B.scarf = null; };
 })(typeof window !== 'undefined' ? window : globalThis);
