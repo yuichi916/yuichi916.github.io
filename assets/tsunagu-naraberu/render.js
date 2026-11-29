@@ -444,7 +444,7 @@ export function gapLeft(pl, cfg) {
   for (let i = TOP * NC; i < b.S.length; i++) if (b.S[i] === 1 && b.K[i] !== undefined && b.F[i - NC]) return 1;
   return null;
 }
-function drawGapLight(ctx, X, Y, s, frac, now) {
+export function drawGapLight(ctx, X, Y, s, frac, now) {
   const w = s * 6 * Math.max(0, Math.min(1, frac)), h = Math.max(3, s * 0.14), y = Y + s * 12 + 2;
   ctx.save();
   ctx.shadowColor = '#fff0b8'; ctx.shadowBlur = s * 0.5;
