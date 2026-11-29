@@ -2,6 +2,7 @@
 
     python scripts/build_hanabi_package.py portal   # ゲームサイト用（CrazyGames の SDK を読む）
     python scripts/build_hanabi_package.py itch     # SDK なし・物語（story.html と ch/）も入れる
+    python scripts/build_hanabi_package.py web      # SDK なし・物語なし・外リンクなし（日本語だけの「送り火」を外した、英語でも全部遊べる版。Chroma Awards の審査用）
     python scripts/build_hanabi_package.py playgama # Playgama Bridge（YouTube Playables・MSN 等）。物語・外リンクなし、保存は Bridge
 
 字は使う字の切れはしだけを入れる（build_itch_package.py と同じ道具）。
@@ -152,7 +153,7 @@ def playgama_boot(html: str) -> str:
 def main() -> int:
     kind = sys.argv[1] if len(sys.argv) > 1 else "portal"
     # portal = CrazyGames（SDK・物語なし・外へのリンクなし）。itch = itch.io・PLiCy・Game Jolt・ふりーむ 等（物語あり・SDK なし）
-    story = kind not in ("portal", "playgama")
+    story = kind not in ("portal", "playgama", "web")
     stage = OUT / kind
     if stage.exists():
         shutil.rmtree(stage)
