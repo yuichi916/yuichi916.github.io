@@ -73,9 +73,17 @@ export function renderHeroPick(el) {
   el.innerHTML = ['hinata', 'rin'].map(id => `<button class="pkhit ${id === 'rin' ? 'r' : 'h'}" data-hero="${id}" type="button" style="--cc:${CHAR[id].color.main}"><canvas class="pkdemo" data-kind="${CHAR[id].faction}" aria-hidden="true"></canvas><b>${esc(CHAR[id].name)}</b></button>`).join('');
 }
 
+// 見出しの終わりの括弧（「（最高 3 段）」など）を切り出す。括弧の中では折り返さず、入らなければ括弧ごと次の行へ送るため
+export function titleParts(s) {
+  const m = /^(.+?)([（(][^（()）]*[）)])$/u.exec(String(s));
+  return m ? [m[1], m[2]] : [String(s), ''];
+}
+
 export function renderResult({ title, win, lose, best, statsHtml }) {
   const $ = id => document.getElementById(id);
-  $('resultTitle').textContent = title;
+  const [head, tail] = titleParts(title), h = $('resultTitle');
+  h.textContent = head;
+  if (tail) { const sp = document.createElement('span'); sp.className = 'nobr'; sp.textContent = tail; h.append(sp); }
   $('resWin').src = win ? img(win.id, win.expr) : '';
   $('resWin').hidden = !win;
   $('resLose').src = lose ? img(lose.id, lose.expr) : '';
