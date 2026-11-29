@@ -944,6 +944,9 @@ body.story-investigate #fragBar{opacity:1}
 .cs-actions button:hover{background:rgba(240,200,120,.14)}
 #chapterSelect .cs-credit{font-size:.62rem;opacity:.45;margin-top:8px;text-align:center;max-width:90vw}
 </style>
+<!-- 曲と焚き火の音は pCloud から。クリックした瞬間に鳴らせるよう、URL を先に取っておく -->
+<script src="assets/js/pcloud-media.js"></script>
+<script>PCLOUD_MEDIA.prefetch(['assets/sfx-fire.mp3','assets/music-1.mp3','assets/music-2.mp3','assets/music-3.mp3','assets/music-4.mp3','assets/music-5.mp3','assets/music-6.mp3','assets/music-moonlight-caprice.mp3']);</script>
 </head>
 <body>
 
@@ -1362,8 +1365,9 @@ function makeNoiseBuffer(ctx, dur=2){
 function buildSound(name){
   const ctx = ensureCtx();
   if(name === 'fire'){                                   // real recorded campfire crackle (looped)
-    const audio = new Audio('assets/sfx-fire.mp3'); audio.loop = true; audio.volume = 0;
+    const audio = new Audio(); audio.loop = true; audio.volume = 0;
     SOUNDS[name] = { audio, on:false, file:true };
+    PCLOUD_MEDIA.setSrc(audio, 'assets/sfx-fire.mp3', ()=>SOUNDS[name].on);   // pCloud から
     return;
   }
   const buf = makeNoiseBuffer(ctx, 4);
@@ -1481,10 +1485,11 @@ document.getElementById('volumeMusic').addEventListener('input', e=>{
 // ─── MUSIC ───
 function loadMusic(track){
   if(MUSIC[track]) return;
-  const audio = new Audio(`assets/music-${track}.mp3`);
+  const audio = new Audio();
   audio.loop = true;
   audio.volume = MUSIC.master * .7;
   MUSIC[track] = { audio, on:false };
+  PCLOUD_MEDIA.setSrc(audio, `assets/music-${track}.mp3`, ()=>MUSIC[track].on);   // pCloud から
 }
 function toggleMusic(track, btn){
   ensureCtx();

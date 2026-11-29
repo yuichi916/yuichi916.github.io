@@ -342,10 +342,18 @@
 
   /* ---- 文箱BGM: 月光のカプリース ／ 南雲莉翠（なぐもりずの音楽室）---- */
   const BGM_SRC = 'assets/music-moonlight-caprice.mp3';
-  let bgmAudio = null, bgmOn = (localStorage.getItem('cnBgm') !== 'off');
-  function bgmEl() { if (!bgmAudio) { bgmAudio = new Audio(BGM_SRC); bgmAudio.loop = true; bgmAudio.volume = 0.18; } return bgmAudio; }
-  function bgmPlay() { if (bgmOn) { try { bgmEl().play().catch(() => {}); } catch (_) {} } }
-  function bgmStop() { try { if (bgmAudio) bgmAudio.pause(); } catch (_) {} }
+  let bgmAudio = null, bgmOn = (localStorage.getItem('cnBgm') !== 'off'), bgmWant = false;
+  /* 曲は pCloud から (assets/js/pcloud-media.js)。URL がまだ無ければ、取れた時点でまだ開いていれば鳴らす */
+  function bgmEl() {
+    if (!bgmAudio) {
+      bgmAudio = new Audio(); bgmAudio.loop = true; bgmAudio.volume = 0.18;
+      if (window.PCLOUD_MEDIA) window.PCLOUD_MEDIA.setSrc(bgmAudio, BGM_SRC, () => bgmOn && bgmWant);
+      else bgmAudio.src = BGM_SRC;
+    }
+    return bgmAudio;
+  }
+  function bgmPlay() { bgmWant = true; if (bgmOn) { try { const a = bgmEl(); if (a.src) a.play().catch(() => {}); } catch (_) {} } }
+  function bgmStop() { bgmWant = false; try { if (bgmAudio) bgmAudio.pause(); } catch (_) {} }
   function bgmToggle(btn) {
     bgmOn = !bgmOn; try { localStorage.setItem('cnBgm', bgmOn ? 'on' : 'off'); } catch (_) {}
     if (btn) btn.classList.toggle('on', bgmOn);

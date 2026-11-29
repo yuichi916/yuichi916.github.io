@@ -464,6 +464,7 @@ img{-webkit-user-drag:none}
 #opseq.ending{transition:opacity 1.6s ease;opacity:0}
 </style>
 <script data-goatcounter="https://viewsengineer.goatcounter.com/count" async src="//gc.zgo.at/count.js" integrity="sha384-2UjvVpptg4JlEVgJI2PdscrjOjPcil/4F1ZvIMJ81CShQnEDSlPI+l4PfogvTLYi" crossorigin="anonymous"></script>
+<script src="assets/js/pcloud-media.js"></script>
 </head>
 <body>
 <div id="stage">
@@ -535,7 +536,7 @@ img{-webkit-user-drag:none}
     <div style="text-align:right;margin-top:16px"><button class="hbtn" id="smClose">閉じる</button></div>
   </div></div>
 
-  <div id="opseq"><video id="opvideo" playsinline preload="auto" src="assets/seikai/op.mp4"></video><div id="opskip">CLICK TO SKIP ▸</div></div>
+  <div id="opseq"><video id="opvideo" playsinline preload="auto" data-pcloud="assets/seikai/op.mp4"></video><div id="opskip">CLICK TO SKIP ▸</div></div>
   <div id="toast"></div>
   <div id="hint3d">◐ ドラッグ／端末を傾けて見回す</div>
 
@@ -1511,7 +1512,10 @@ setInterval(()=>{ try{ if(!el('title').classList.contains('gone')) paintWhisper(
     seq.classList.remove('ending'); seq.classList.add('show');
     try{ vid.currentTime=0; }catch(e){}
     vid.muted=false; vid.volume=Math.max(0, Math.min(1,(cfg.bgm||70)/100));
-    vid.play().catch(()=>{ vid.muted=true; vid.play().catch(()=>{}); });
+    const go=()=>vid.play().catch(()=>{ vid.muted=true; vid.play().catch(()=>{}); });
+    /* 動画は pCloud から (assets/js/pcloud-media.js)。URL がまだ取れていなければ、取れてから再生する */
+    if(!vid.currentSrc && window.PCLOUD_MEDIA){ PCLOUD_MEDIA.setSrc(vid, 'assets/seikai/op.mp4').then(()=>{ if(playing) go(); }); }
+    else go();
     vid.onended=opEnd;
   }
   seq.addEventListener('click', opEnd);
