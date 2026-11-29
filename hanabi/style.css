@@ -1,5 +1,6 @@
 :root { --gold: #f6cf7a; --gold2: #ffe9b0; --ink: #1c130c; --paper: #efe4cd; --red: #c8331f; --u: min(1vw, 1.78vh); }
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+img { -webkit-user-drag: none; }
 html, body { margin: 0; height: 100%; background: #04060f; overflow: hidden; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", serif; color: #fff; }
 #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
 .hidden { display: none !important; }
@@ -120,7 +121,8 @@ button { font-family: inherit; }
 @keyframes rowin { from { opacity: 0; transform: translateX(-10px); } }
 .purse { font-weight: 800; font-size: clamp(22px, 3.8vmin, 34px); color: #8a4a06; display: flex; gap: 8px; justify-content: center; align-items: center; }
 
-.panel.inter { display: grid; grid-template-columns: minmax(170px, 23%) 1fr; gap: clamp(10px, 2vmin, 24px); width: min(96vw, 1180px); text-align: center; }
+.panel.inter { display: grid; grid-template-columns: minmax(170px, 23%) minmax(0, 1fr); gap: clamp(10px, 2vmin, 24px); width: min(96vw, 1180px); text-align: center; }
+.panel.inter > * { min-width: 0; } /* 11/24 中身の幅で列が広がり、右のボタンと札が枠の外へ切れていた */
 .inter .res { border-right: 1px solid #5a422840; padding-right: clamp(10px, 2vmin, 22px); align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
 .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(6px, 1vmin, 12px); }
 .cards .card { flex: 1 1 14%; max-width: 16%; }
@@ -135,7 +137,9 @@ button { font-family: inherit; }
 .card .pr { font-weight: 800; font-size: clamp(14px, 2.2vmin, 19px); color: #8a4a06; display: flex; align-items: center; gap: 4px; }
 .card.sold { visibility: hidden; }
 .card.cant .pr { color: #a33; }
-.row.bottom { justify-content: space-between; flex-wrap: nowrap; }
+.row.bottom { justify-content: space-between; flex-wrap: wrap; row-gap: 6px; } /* 入りきらない時は段を分ける（切れさせない） */
+.row.bottom #nextBtn { margin-left: auto; max-width: 100%; }
+#nextBtn.ask { font-size: clamp(13px, 2.1vmin, 19px); padding: .85em 1.3em; letter-spacing: .04em; }
 .held { display: flex; gap: 5px; align-items: center; flex: 1; justify-content: center; min-height: 40px; }
 .held .slot { width: clamp(30px, 5.4vmin, 46px); aspect-ratio: 1 / 1.25; border-radius: 6px; box-shadow: inset 0 0 0 1px #5a422855; position: relative; cursor: pointer; }
 .held .slot canvas { width: 100%; height: 100%; display: block; }
@@ -162,13 +166,13 @@ button { font-family: inherit; }
 .toggles { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
 .booklist { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 7px; max-height: 66vh; overflow: auto; padding: 4px; touch-action: pan-y; }
 .bookitem { display: grid; grid-template-columns: 42px 1fr; gap: 6px; text-align: left; background: #fff8ea; border-radius: 6px; padding: 6px; box-shadow: 0 0 0 1px #8a6a3f55; font-size: clamp(12px, 1.9vmin, 15px); line-height: 1.25; }
-.bookitem b { display: block; font-size: 1.12em; } .bookitem canvas { width: 42px; height: 52px; }
+.bookitem > div { min-width: 0; overflow-wrap: anywhere; } .bookitem b { display: block; font-size: 1.12em; } .bookitem canvas { width: 42px; height: 52px; }
 .bookitem.locked { opacity: .35; filter: grayscale(1); }
 #tip { position: fixed; z-index: 9; max-width: 260px; padding: 6px 10px; border-radius: 6px; background: #120c08f0; color: #ffe9b0; font-size: 14px; line-height: 1.3; pointer-events: none; box-shadow: 0 0 0 1px #c79a50; }
 #tip b { display: block; color: #fff; }
 
 @media (orientation: portrait) {
-  .panel.inter { grid-template-columns: 1fr; }
+  .panel.inter { grid-template-columns: minmax(0, 1fr); }
   .inter .res { border-right: 0; border-bottom: 1px solid #5a422840; padding: 0 0 8px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
   .inter .res .res-title { grid-column: 1 / 3; }
   .cards .card { flex: 1 1 30%; max-width: 32%; }
@@ -192,7 +196,6 @@ button { font-family: inherit; }
 .bookhead { grid-column: 1 / -1; font-weight: 800; font-size: clamp(16px, 2.8vmin, 24px); margin-top: 10px; }
 .bookitem .seal { font-size: 28px; color: #c97e16; text-align: center; line-height: 1.5; }
 .achtoast { position: fixed; z-index: 8; left: 50%; bottom: 30px; transform: translateX(-50%); padding: 7px 22px; border-radius: 8px; text-align: center; background: #1a1009f0; color: #ffe9b0; box-shadow: 0 0 0 1px #c79a50, 0 8px 26px #000b; animation: achin 1.9s cubic-bezier(.2, 1.3, .4, 1) both; pointer-events: none; }
-body:has(#inter:not(.hidden)) .achtoast, body:has(#over:not(.hidden)) .achtoast { bottom: auto; top: 8px; }
 .achtoast small { display: block; font-size: 12px; color: #cdb88e; letter-spacing: .1em; } .achtoast b { font-size: 20px; }
 @keyframes achin { 0% { transform: translate(-50%, 40px); opacity: 0; } 12% { transform: translate(-50%, 0); opacity: 1; } 86% { opacity: 1; } 100% { transform: translate(-50%, 10px); opacity: 0; } }
 
@@ -313,7 +316,7 @@ body:has(#inter:not(.hidden)) .achtoast, body:has(#over:not(.hidden)) .achtoast 
   .shop { display: flex; flex-direction: column; }
   .shop .shophead { order: 0; } .shop .cards { order: 1; } .shop .nextinfo { order: 2; } .shop .row.bottom { order: 3; margin-top: 6px; }
   /* 縦画面: 屋台の枠が画面より長くなるので、「次の夜へ」の段を枠の下端に貼りつけて、スクロールしなくても見えるようにする */
-  .inter .shop .row.bottom { position: sticky; bottom: calc(-1 * clamp(14px, 2.4vmin, 28px)); z-index: 3; margin: 6px calc(-1 * clamp(16px, 3vmin, 36px)) 0; padding: 8px clamp(16px, 3vmin, 36px) clamp(10px, 2vmin, 18px); background: var(--paper); box-shadow: 0 -10px 16px -8px #3a24124d; }
+  .inter .shop .row.bottom { position: sticky; bottom: 0; z-index: 3; margin: 6px calc(-1 * clamp(16px, 3vmin, 36px)) 0; padding: 8px clamp(16px, 3vmin, 36px) clamp(10px, 2vmin, 18px); background: var(--paper); box-shadow: 0 -10px 16px -8px #3a24124d; }
 }
 
 /* ---- 縁起物の札（使い切り） */
@@ -343,7 +346,6 @@ body:has(#inter:not(.hidden)) .achtoast, body:has(#over:not(.hidden)) .achtoast 
 .pvt { font-size: clamp(10px, 1.45vmin, 13px); font-weight: 800; padding: 1px 6px; border-radius: 9px; line-height: 1.25; max-width: 100%; }
 .pvt.up { color: #fff; background: #2f8a4a; } .pvt.down { color: #fff; background: #9a4a3a; } .pvt.flat { color: #6a5a4a; background: #e8dcc4; }
 .pvt.best { box-shadow: 0 0 0 2px #ffd46e, 0 0 10px #ffb43a; }
-.pvt.best::before { content: 'おすすめ'; display: block; }
 
 /* ---- 第4弾: 祭りの地図・育つお守り・×倍率・封じ・流派 */
 .fmap { margin-top: 8px; text-align: left; }
@@ -472,10 +474,6 @@ body.ihen-katamuku { background: #020309; }
 .nightname #nName i.goal { display: block; font-style: normal; font-size: max(11px, .62em); font-weight: 700; color: #ffcf7a; letter-spacing: .04em; opacity: .9; }
 .card.nudge { animation: nudge .9s ease-in-out 2; box-shadow: 0 0 0 2px #ffc65e, 0 0 22px #ffb84a99; }
 @keyframes nudge { 0%, 100% { transform: none; } 20% { transform: translateX(-6px) rotate(-2deg); } 40% { transform: translateX(6px) rotate(2deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
-body:has(#hud:not(.hidden)) .achtoast { bottom: auto; top: 21%; } /* 遊んでいる間は、下の教えの帯と重ならない所へ */
-body:has(#inter:not(.hidden)) .achtoast, body:has(#over:not(.hidden)) .achtoast { top: auto; bottom: 92px; padding: 4px 14px; } /* 結果の題に重なっていた（右上でもスマホでは題にかかる）→ 下の固定ボタンの上に小さく */
-body:has(#inter:not(.hidden)) .achtoast b, body:has(#over:not(.hidden)) .achtoast b { font-size: 14px; }
-body:has(#inter:not(.hidden)) .achtoast small, body:has(#over:not(.hidden)) .achtoast small { font-size: 10px; }
 @keyframes achinR { 0% { transform: translateY(-16px); opacity: 0; } 12% { transform: none; opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; } }
 #ovNights small.cmp span { display: inline-block; margin: 0 .45em; white-space: nowrap; } /* 項目の途中で折れない */
 .sndhint { margin-top: 10px; font-size: clamp(13px, 1.6vmin, 16px); color: #ffe7b0; opacity: .85; letter-spacing: .06em; animation: breathe 1.6s ease-in-out infinite; pointer-events: none; }
@@ -695,21 +693,20 @@ body.fuku .goal-stars u:last-child::after { content: '＋札'; margin-left: 3px;
 .bookitem.tl .bkln i { font-style: normal; color: #b0864a; margin-right: .5em; font-size: .85em; }
 .bookitem.tl .bkln.akari, .bookitem.tl .bkln.kon, .bookitem.tl .bkln.hinoko { cursor: pointer; }
 .bookitem.tl .bkln.akari { font-weight: 700; }
-/* ボス戦のカットイン: 斜めの帯に顔と一言。遊びは止めない */
-.cutin { position: fixed; left: 0; right: 0; top: 16%; z-index: 40; height: clamp(92px, 17vh, 150px); pointer-events: none; display: flex; align-items: center; gap: 14px; padding: 0 5vw; background: linear-gradient(90deg, rgba(10, 8, 26, .0), rgba(10, 8, 26, .82) 12%, rgba(10, 8, 26, .82) 88%, rgba(10, 8, 26, 0)); border-top: 2px solid rgba(255, 200, 120, .6); border-bottom: 2px solid rgba(255, 200, 120, .6); transform: translateX(-110%) skewY(-3deg); opacity: 0; }
-.cutin.on { animation: cutIn 1.35s cubic-bezier(.2, .9, .3, 1) forwards; }
-.cutin.intro.on { animation-duration: 1.9s; }
-@keyframes cutIn { 0% { transform: translateX(-110%) skewY(-3deg); opacity: 1; } 16% { transform: translateX(0) skewY(-3deg); opacity: 1; } 84% { transform: translateX(2%) skewY(-3deg); opacity: 1; } 100% { transform: translateX(110%) skewY(-3deg); opacity: 0; } }
-.cutin img { height: 100%; aspect-ratio: 560 / 426; object-fit: cover; border-left: 2px solid rgba(255, 200, 120, .6); border-right: 2px solid rgba(255, 200, 120, .6); }
-.ci-txt { display: flex; flex-direction: column; color: #fff; text-shadow: 0 2px 6px #000; }
-.ci-txt b { font-size: 13px; color: #e9c27a; letter-spacing: .1em; }
-.ci-txt span { font-size: clamp(20px, 3.4vw, 34px); font-weight: 800; }
-.cutin.hurt { border-color: rgba(255, 90, 70, .8); background: linear-gradient(90deg, rgba(60, 6, 10, 0), rgba(60, 6, 10, .85) 12%, rgba(60, 6, 10, .85) 88%, rgba(60, 6, 10, 0)); }
+/* ボス戦のカットイン: 画面の下の小さな札に、顔と一言（11/24: 盤に重なる帯をやめた。置き場所は placeCut） */
+.cutin { position: fixed; left: 12px; bottom: 12px; z-index: 40; height: 84px; width: max-content; max-width: 460px; box-sizing: border-box; pointer-events: none; display: flex; align-items: center; gap: 12px; padding-right: 18px; overflow: hidden; border-radius: 10px; border: 1.5px solid rgba(255, 200, 120, .6); background: rgba(10, 8, 26, .86); box-shadow: 0 4px 16px #0009; opacity: 0; transform: translateX(-14px); transition: opacity .16s, transform .2s; }
+.cutin.on { opacity: 1; transform: none; }
+.cutin img { height: 100%; aspect-ratio: 560 / 426; object-fit: cover; flex: none; border-right: 1.5px solid rgba(255, 200, 120, .6); }
+.ci-txt { display: flex; flex-direction: column; min-width: 0; color: #fff; text-shadow: 0 2px 6px #000; }
+.ci-txt b { font-size: 12px; color: #e9c27a; letter-spacing: .1em; }
+.cutin.hurt { border-color: rgba(255, 90, 70, .85); background: rgba(52, 8, 14, .88); }
 .cutin.hurt.on img { animation: ciShake .35s linear 2; }
-@keyframes ciShake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@keyframes ciShake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 .cutin.atk { border-color: rgba(255, 220, 120, .9); }
-@media (max-aspect-ratio: 4/3) { .cutin { height: clamp(78px, 11vh, 120px); top: 15%; } }
-.ci-txt span { font-size: clamp(17px, 3vw, 32px); text-wrap: pretty; word-break: auto-phrase; }
+.ci-txt span { font-weight: 800; font-size: clamp(14px, 2.5vmin, 22px); line-height: 1.25; text-wrap: pretty; word-break: auto-phrase; }
+body.cutOn .remain, body.cutOn .inkbar { visibility: hidden; }
+@media (orientation: portrait) { .cutin { gap: 9px; padding-right: 12px; } .ci-txt b { font-size: 11px; } .ci-txt span { font-size: clamp(13px, 3.7vw, 18px); } }
+@media (prefers-reduced-motion: reduce) { .cutin { transition: none; } .cutin.hurt.on img { animation: none; } }
 .tl-scene { text-wrap: pretty; line-break: strict; word-break: auto-phrase; }
 .ledger .sum { border-bottom: none; justify-content: center; gap: 10px; font-size: 1.25em; } .ledger .sum b { font-size: 1.15em; }
 
@@ -747,3 +744,182 @@ body.fuku .goal-stars u:last-child::after { content: '＋札'; margin-left: 3px;
 .kk-ln span { text-wrap: balance; } .kakeai:lang(ja) .kk-ln span { word-break: auto-phrase; }
 @media (max-width: 420px) { .kk-ln { font-size: 14px; } }
 @keyframes kkin { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---- build 23a（11/23 通し遊びと依頼主の指摘） ---- */
+/* 実績: 遊んでいる間は右上に小さく（真ん中の題・札と重ねない）。屋台・結果では下の固定ボタンの上に小さく */
+.achtoast.inplay { left: auto; right: 12px; top: 96px; bottom: auto; transform: none; padding: 4px 12px; animation-name: achinR; }
+.achtoast.inplay b { font-size: 15px; } .achtoast.inplay small { font-size: 10px; }
+.achtoast.onpanel { top: auto; bottom: 92px; padding: 4px 14px; } .achtoast.onpanel b { font-size: 14px; } .achtoast.onpanel small { font-size: 10px; }
+.achline { margin: 4px 0 0; font-size: 13px; color: #6a4a26; } .achline small { color: #9a7a4a; margin-right: 6px; font-size: 11px; } .achline b { color: #b0661e; }
+.tipline { margin: 6px auto 0; max-width: 30em; padding: 4px 10px; border-radius: 8px; background: #f3e4c2; color: #4a3418; font-size: 13px; line-height: 1.45; }
+.tipline b { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 6px; background: #c8781e; color: #fff; font-size: 11px; }
+/* 夜のはじめの札: 指を通す（下の玉を押せば線が始まる）。札の間は教えの帯とトラを隠す */
+#nightCard { pointer-events: none; }
+#teach, #tora { transition: opacity .25s; }
+body.ncOn #teach, body.ncOn #tora { visibility: hidden; } /* 帯は出てくる動きで透明度を動かすので、見えなくするのは visibility で */
+/* 左下の札: 盤の下の帯へ。袋の右に小さく */
+.engi { bottom: 12px; left: var(--engiL, 14px); gap: 6px; align-items: flex-end; }
+.engi .engiw { flex-direction: row; gap: 0; }
+.engi button { width: auto; min-width: 52px; height: 40px; padding: 0 10px; font-size: 14px; writing-mode: horizontal-tb; white-space: nowrap; }
+.engi .engiw small { display: none; }
+.engi.first::after { top: auto; bottom: 100%; margin: 0 0 30px; transform: rotate(180deg); }
+@media (orientation: portrait) { .engi { bottom: 62px; left: 14px; } }
+/* 屋台: 袋がいっぱい・もう持っている品は札に書く */
+.card.full { opacity: .62; }
+.card.full::after { content: attr(data-full); position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 2px 4px; border-radius: 6px; background: #5a3a1ee6; color: #ffe9b0; font-size: 11px; font-weight: 700; line-height: 1.3; }
+/* 設定: 点のしくみ */
+.rules { margin: 10px auto 0; max-width: 28em; text-align: left; font-size: 13px; color: #4a3418; }
+.rules summary { cursor: pointer; font-weight: 800; color: #7a4a1a; text-align: center; }
+.rules ul { margin: 6px 0 0; padding-left: 1.2em; line-height: 1.55; } .rules em { font-style: normal; font-weight: 800; color: #b0461e; }
+/* 広告のあと音が戻らない時だけ */
+.sndhint2 { position: fixed; z-index: 30; left: 50%; top: 10px; transform: translateX(-50%); padding: 4px 12px; border-radius: 12px; background: #1a1009e0; color: #ffe9b0; font-size: 13px; pointer-events: none; }
+/* スマホの屋台: 下の固定段を低く・結果の欄を短く（品の札が下に隠れていた） */
+@media (max-width: 700px) {
+  .inter .shop .row.bottom { padding-top: 6px; gap: 6px; }
+  .inter .row.bottom .btn2 { padding: 6px 10px; font-size: 14px; min-height: 0; }
+  .inter .row.bottom .bigbtn.small { padding: 8px 14px; font-size: 18px; flex: 1 1 auto; min-width: 0; }
+  .charmwork div:nth-of-type(n+3) { display: none; }
+}
+/* おすすめの道の札: 始めの玉の下に玉があれば上に（11/23） */
+#tutGo.up span { top: auto; bottom: 48px; }
+/* 図鑑（11/23 依頼主「文字ばっかりで汚い」）: 物語の頁は番号と情景だけの札（押すと読み返す）。技・実績は名前だけ、押すと説明 */
+.bookitem.tl { border: 0; cursor: pointer; font: inherit; color: inherit; text-align: left; grid-template-columns: 30px 1fr; align-items: center; }
+.bookitem.tl .seal { font-size: 18px; line-height: 1; } .bookitem.tl b { font-size: 1em; font-weight: 700; }
+.bookitem.tl small { display: block; margin-top: 2px; font-size: .82em; color: #b0661e; font-weight: 700; }
+.bookitem.ach { cursor: pointer; grid-template-columns: 30px 1fr; align-items: center; } .bookitem.ach .seal { font-size: 20px; line-height: 1.2; }
+.bookitem.ach .bd { display: none; margin-top: 3px; font-size: .9em; color: #6a5236; } .bookitem.ach.open .bd { display: block; }
+#tale { z-index: 60; } /* 図鑑の上でも読み返せる */
+/* 題名: ボタンの下の 1 行・おわる（灯のお別れ） */
+#titleMenu button small.msub { display: block; margin-top: 1px; font-size: .68em; font-weight: 500; opacity: .78; letter-spacing: 0; }
+.bye { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; background: radial-gradient(ellipse at 50% 70%, #1a1230f0, #04060ff8); }
+.bye.hidden { display: none; }
+.bye-stand { position: absolute; left: 50%; bottom: 0; height: min(86vh, 760px); transform: translateX(-62%); pointer-events: none; filter: drop-shadow(0 10px 30px #000c); animation: byeIn .7s ease-out both; }
+.bye-box { position: relative; margin: 0 16px 6vh; width: min(560px, 92vw); padding: 16px 20px 14px; border-radius: 14px; background: #120a06ee; box-shadow: 0 0 0 1px #f6cf7a77, 0 12px 40px #000c; color: #fff1d0; text-align: center; animation: byeIn .7s .15s ease-out both; }
+.bye-box b { display: block; color: #ffc65e; font-size: 15px; letter-spacing: .1em; }
+.bye-box p { margin: 6px 0 8px; font-size: clamp(17px, 2.6vmin, 22px); line-height: 1.6; word-break: auto-phrase; text-wrap: balance; }
+.bye-box small { display: block; margin-bottom: 10px; color: #cdb88e; font-size: 12px; }
+@keyframes byeIn { from { opacity: 0; transform: translate(-62%, 20px); } to { opacity: 1; } }
+.bye-box { animation-name: byeBox; } @keyframes byeBox { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+#tutGo.rt span { top: -14px; left: 44px; transform: none; } #tutGo.lt span { top: -14px; left: auto; right: 44px; transform: none; }
+#tutGo span { background: #05070fb8; }
+.bye-box .btn2 { color: #ffe9b0; background: #2a1a0e; border: 1px solid #f6cf7a99; }
+/* 縦の画面: 「残り N 玉で満開」は右下（小判の上）。袋の絵と重ねない。左下の札は小さく */
+@media (orientation: portrait) { .remain { left: auto; right: 12px; bottom: 104px; transform: none; } .engi button { height: 34px; font-size: 12px; padding: 0 8px; min-width: 0; } }
+/* スマホの屋台: 夜のひとことの間は板を下げて、結果の題に重ねない */
+@media (max-width: 699px) { #inter .panel.inter { transition: margin-top .3s; } body.kkOn #inter .panel.inter { margin-top: 64px; max-height: calc(94vh - 64px); } }
+body.toraOn .remain { visibility: hidden; }
+/* 大仕掛けの夜: 画面の外の玉の数 */
+.offhint { position: absolute; left: 50%; top: 96px; transform: translateX(-50%); padding: 2px 12px; border-radius: 10px; background: #05070fb8; color: #bfe0ff; font-weight: 800; font-size: 14px; white-space: nowrap; pointer-events: none; animation: offPulse 1.4s ease-in-out infinite; }
+.offhint:not(.v) { left: auto; right: 14px; top: 50%; transform: none; }
+@media (orientation: portrait) { .offhint.v { top: 150px; } }
+@keyframes offPulse { 50% { opacity: .5; } }
+@media (orientation: portrait) { #teach { bottom: 150px; } } /* 縦の画面の下の段は 袋・札・残り N 玉・せりふ で埋まるので、教えの帯は盤のすぐ下へ（札・せりふと重なっていた） */ /* 縦の画面: トラ・妖怪のせりふの間は、教えの帯をその上へ（2 行目が枠に隠れていた） */
+/* 物語の地の文（山場の語り）: 名前なし・少し引いた色で */
+.tl-ln.nar { justify-content: center; } .tl-ln.nar .tl-ic { display: none; } .tl-ln.nar .tl-say { color: #cdb88e; background: none; box-shadow: none; text-align: center; } .tl-ln.nar .tl-say b { display: none; }
+/* 売る札: 「やめる」と「売る」を並べる（11/23） */
+.sellpop .sellrow { display: flex; gap: 6px; margin-top: 8px; }
+.sellpop .sellrow .sellbtn { flex: 2; margin-top: 0; }
+.sellpop .sellno { flex: 1; padding: 8px 0; border: 1px solid #c79a5099; border-radius: 6px; background: #2a1a0e; color: #ffe9b0; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+/* 音が止まっている間の知らせ（題名以外の画面）: 音のボタンの下に */
+.sndhint2 { left: auto; right: 12px; top: 92px; transform: none; }
+/* 空にも玉: 一筆の点×倍率の箱と重ならないよう、右上（小さな地図の左）へ */
+.offhint.v { left: auto; right: 34px; top: 118px; transform: none; }
+@media (orientation: portrait) { .offhint.v { top: 196px; right: 30px; } }
+/* おみくじ（11/23） */
+.omi { position: fixed; inset: 0; z-index: 65; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 45%, #2a1608e8, #05070ff4); }
+.omi-box { width: min(380px, 92vw); padding: 18px 18px 16px; border-radius: 14px; background: var(--paper, #f4e6c8); color: #3a2410; text-align: center; box-shadow: 0 0 0 2px #b8893f, 0 16px 50px #000c; }
+.omi-box h3 { margin: 0; font-size: 24px; letter-spacing: .3em; color: #a0281a; }
+.omi-q { margin: 4px 0 10px; font-size: 13px; color: #6a5236; }
+.omi-tube { position: relative; width: 64px; height: 104px; margin: 30px auto 10px; border-radius: 10px 10px 6px 6px; background: linear-gradient(90deg, #6a3212, #a8521e 40%, #6a3212); box-shadow: inset 0 0 0 2px #d8a050; }
+.omi-tube::before { content: '御神籤'; position: absolute; left: 50%; top: 18px; transform: translateX(-50%); writing-mode: vertical-rl; color: #ffe9b0; font-size: 13px; font-weight: 800; letter-spacing: .1em; }
+.omi-tube i { position: absolute; left: 50%; top: -14px; width: 8px; height: 26px; margin-left: -4px; border-radius: 3px; background: #f3dcae; box-shadow: 0 0 0 1px #8a6a3f; opacity: 0; }
+.omi-tube.done i { opacity: 1; top: -26px; transition: top .3s ease-out; }
+.omi-tube.shake { animation: omiShake .12s ease-in-out infinite alternate; }
+@keyframes omiShake { from { transform: rotate(-14deg) translateY(-2px); } to { transform: rotate(14deg) translateY(2px); } }
+.omi-slip { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 auto 8px; padding: 10px 14px; max-width: 300px; border-radius: 4px; background: #fffaf0; box-shadow: 0 0 0 1px #c9a46a, 0 4px 14px #0003; animation: omiOpen .45s cubic-bezier(.2, 1.3, .4, 1) both; }
+.omi-slip.hidden { display: none; }
+.omi-slip .omi-r { font-size: 40px; font-weight: 900; color: #b0261a; writing-mode: vertical-rl; letter-spacing: .08em; line-height: 1; }
+.omi-slip:lang(en) .omi-r, .omi:lang(en) .omi-slip .omi-r { writing-mode: horizontal-tb; font-size: 24px; }
+.omi-slip.kyo .omi-r, .omi-slip.daikyo .omi-r { color: #3a2a6a; }
+.omi-slip .omi-d { font-size: 15px; font-weight: 700; text-align: left; line-height: 1.5; word-break: auto-phrase; text-wrap: balance; }
+@keyframes omiOpen { from { transform: scaleY(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+.omi-tora { margin: 0 0 10px; font-size: 13px; color: #6a4a26; }
+.omi-tora.hidden { display: none; }
+.omi-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.omi-row .hidden { display: none; }
+
+/* 11/23 入り口の幕「触れて、火をつける」（音が止まっている間だけ）: 夜空に火種と導火線だけ。触れると火が登り、最初の一発 */
+.entry { position: fixed; inset: 0; z-index: 70; cursor: pointer; background: radial-gradient(ellipse at 50% 64%, #0d1226d0 0, #03040cf0 72%); transition: opacity .7s ease .35s; }
+.entry .en-fuse { position: absolute; left: 50%; top: 60%; width: 2px; height: 92px; transform: translate(-50%, -100%); background: linear-gradient(#3a2c1e00, #8a6a44 30%, #d8b07a); }
+.entry .en-spark { position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle, #fff7d8 0, #ffc160 34%, #ff6a1a 60%, #ff6a1a00 72%); box-shadow: 0 0 16px 6px #ff8a2a77; animation: enFlick .16s infinite alternate; }
+.entry .en-say { position: absolute; left: 50%; top: calc(60% + 30px); transform: translateX(-50%); font-family: "Yuji Boku", serif; font-size: clamp(20px, 3.4vmin, 32px); color: #ffe9c4; letter-spacing: .14em; text-shadow: 0 0 14px #ff9a3c88, 0 2px 8px #000; white-space: nowrap; animation: enBreath 2.6s ease-in-out infinite; }
+.entry.lit { opacity: 0; pointer-events: none; }
+.entry.lit .en-spark { animation: enClimb .4s ease-in forwards; }
+.entry.lit .en-say { animation: none; opacity: 0; transition: opacity .2s; }
+@keyframes enFlick { from { transform: scale(.82); opacity: .8; } to { transform: scale(1.14); opacity: 1; } }
+@keyframes enBreath { 0%, 100% { opacity: .62; } 50% { opacity: 1; } }
+@keyframes enClimb { to { bottom: 92px; transform: scale(1.5); } }
+body.entryOn :is(#title, #hud, #teach, #tveil, #nightCard, #tutGo, #hand, #guide, #guideRing, #float, #mini, #techFeed, #sndHint) { opacity: 0 !important; } /* 幕の間は文字や札を出さない（透けて重なる） */
+body.entryRev :is(#title, #hud, #teach, #tveil, #nightCard, #tutGo, #hand, #guide, #guideRing, #float, #mini, #techFeed) { transition: opacity .6s ease; }
+.omi-skip { display: block; margin: 12px auto 0; padding: 8px 16px; border: 0; background: none; color: #7a6040; font: inherit; font-size: 13px; letter-spacing: .06em; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } /* 11/24 引かずに進む */
+
+/* 11/24 はみ出しの総ざらい（PC 12 サイズ・スマホ 7 サイズ × 日英）で見つかったもの */
+/* 横持ちのスマホ: おみくじの箱が画面より高く、下のボタンが切れていた → 2 列に */
+@media (max-height: 470px) {
+  .omi-box { width: min(620px, 94vw); max-height: 96vh; overflow: auto; box-sizing: border-box; padding: 10px 16px; display: grid; grid-template-columns: 96px minmax(0, 1fr); grid-template-areas: "h h" "q q" "t s" "t o" "r r" "k k"; column-gap: 14px; align-items: center; }
+  .omi-box h3 { grid-area: h; font-size: 20px; } .omi-q { grid-area: q; margin: 0 0 4px; } .omi-tube { grid-area: t; height: 84px; margin: 24px auto 6px; } .omi-slip { grid-area: s; margin: 0 auto 4px; padding: 6px 12px; max-width: none; } .omi-slip .omi-r { font-size: 30px; } .omi-tora { grid-area: o; margin: 0 0 4px; } .omi-row { grid-area: r; } .omi-skip { grid-area: k; margin-top: 4px; }
+}
+/* 横持ち・低い画面の屋台: 「次の夜へ」の段を枠の下端に貼り、送らなくても見えるように */
+@media (orientation: landscape) and (max-height: 620px) {
+  .inter .shop .row.bottom { position: sticky; bottom: 0; z-index: 3; margin: 6px 0 0; padding: 6px 0 8px; background: var(--paper); box-shadow: 0 -8px 12px -8px #3a24124d; }
+  .inter .row.bottom .btn2 { padding: .4em .8em; } .inter .row.bottom .bigbtn.small { padding: .45em 1.3em; } .inter .row.bottom .held { min-height: 34px; }
+}
+/* 札の名前（英語は横書きで折る） */
+.card .engiart { overflow: hidden; } .card .engiart.en { writing-mode: horizontal-tb; letter-spacing: 0; padding: 0 1px; box-sizing: border-box; overflow-wrap: normal; line-height: 1.15; font-size: clamp(8px, 1.4vmin, 12px); text-align: center; }
+/* 幅 340 以下の小さなスマホ */
+@media (max-width: 340px) {
+  .techsum span { white-space: normal; } .achline b { overflow-wrap: anywhere; } .held .hcap { white-space: normal; max-width: 66px; } .held { gap: 3px; } .hud-top { padding: 0 8px; gap: 4px; } .topright { gap: 6px; }
+}
+
+/* 11/25 題名の空に線を引く・隠しモード「コンの落書き帳」 */
+#title { transition: opacity .25s; } body.tdOn #title { opacity: .3; } body.tdOn #title > * { pointer-events: none !important; }
+#rkBar, #rkDemo { display: none; } body.rakuOn #rkBar { position: absolute; z-index: 2; top: 10px; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px 16px; flex-wrap: wrap; padding: 0 12px; color: #ffe9b0; text-shadow: 0 2px 8px #000; cursor: default; }
+body.rakuOn #rkDemo:not(.hidden) { display: inline-block; position: relative; z-index: 1; }
+#rkBar b { font-family: "Yuji Boku", serif; font-size: clamp(18px, 3vmin, 28px); font-weight: 400; } .rk-purse { font-size: 14px; font-weight: 700; display: inline-flex; gap: 5px; align-items: center; }
+.rk-dots { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; } .rk-dot { width: clamp(28px, 5.4vmin, 40px); height: clamp(28px, 5.4vmin, 40px); padding: 0; border-radius: 50%; border: 1.5px solid #f6cf7a88; background: #090c1ccc; color: #ffe9b0; font: inherit; font-weight: 800; font-size: clamp(12px, 1.9vmin, 15px); line-height: 1; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.rk-dot small { font-size: 8px; letter-spacing: -.1em; color: #ffc65e; line-height: 1; margin-top: 1px; } .rk-dot:disabled { opacity: .35; cursor: default; } .rk-dot.on { background: #ffc65e; color: #3a1502; } .rk-dot.on small { color: #8a2a10; } .rk-dot.s3 { border-color: #ffd76a; box-shadow: 0 0 10px #ffb54a88; }
+body.rakuOn .sk-name { font-size: clamp(22px, min(5vmin, 7vw), 44px); } body.rakuOn .sk-msg { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 16px; text-wrap: pretty; } .rk-no { font-family: "Shippori Mincho B1", serif; font-size: .5em; margin-right: .7em; color: #ffc65e; vertical-align: .12em; letter-spacing: .04em; } .rk-st { font-size: .5em; margin-left: .5em; color: #ffc65e; } .rk-kon { width: clamp(40px, 7vmin, 58px); height: clamp(40px, 7vmin, 58px); border-radius: 50%; object-fit: cover; flex: none; box-shadow: 0 0 0 2px #f6cf7a88; } .rk-ok b { color: #ffc65e; letter-spacing: .08em; }
+body.rakuOn #senko { padding-bottom: 4vh; gap: 8px; }
+.rakuhint { display: flex; align-items: center; gap: 12px; margin: 0 auto 10px; padding: 8px 16px 8px 10px; max-width: min(92%, 560px); border: 0; border-radius: 12px; background: #fff3cf; box-shadow: 0 0 0 2px #d9a441; color: #5a3410; font: inherit; font-weight: 700; font-size: clamp(13px, 2vmin, 17px); line-height: 1.4; text-align: left; cursor: pointer; } .rakuhint span { min-width: 0; text-wrap: pretty; }
+.rakuhint svg { width: clamp(54px, 9vmin, 78px); height: auto; flex: none; border-radius: 10px; background: #131a3a; } .rakuhint polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; } .rk-l0 { stroke: #ffffff2c; stroke-width: 3; stroke-dasharray: 3 5; } .rk-l1 { stroke: #ffc65e; stroke-width: 5; stroke-dasharray: 100; stroke-dashoffset: 100; animation: rkStar 3s ease-in-out infinite; }
+@keyframes rkStar { 0%, 6% { stroke-dashoffset: 100; } 70%, 92% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@media (orientation: landscape) and (max-height: 470px) { #rkBar { top: 4px; } #rkBar b { font-size: 15px; } body.rakuOn .sk-name { font-size: 18px; min-height: 0; } body.rakuOn .sk-msg { font-size: 13px; min-height: 0; } body.rakuOn #senko { padding-bottom: 6px; gap: 3px; } .rk-kon { width: 30px; height: 30px; } body.rakuOn #skNext, #rkDemo { padding: .3em 1em; font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .rk-l1 { animation: none; stroke-dashoffset: 0; } }
+
+/* 読み込みが終わるまでは、押しても動かない札を出さない */
+body:not(.booted) #title .menu, body:not(.booted) #titleMenu, body:not(.booted) #title button { visibility: hidden; }
+body:not(.booted) #title::after { content: 'Loading…'; position: absolute; left: 0; right: 0; top: 62%; text-align: center; color: #ffd98a; font-size: 18px; letter-spacing: .2em; animation: ldp 1.2s ease-in-out infinite alternate; }
+@keyframes ldp { from { opacity: .35; } to { opacity: 1; } }
+
+/* 正方形の窓（決まり 1.6.8）: 貼りつけた段の下に、札が透けて見えていた */
+@media (orientation: portrait) { .inter .shop .row.bottom::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 40px; background: var(--paper); } }
+/* とても小さい窓（360×360 など）: 段を画面の下に置き、送らなくても次の夜へ進める */
+@media (max-height: 430px) and (max-width: 430px) {
+  .panel.inter { padding-bottom: 96px; }
+  .inter .shop .row.bottom { position: fixed; left: 14px; right: 14px; bottom: 12px; margin: 0; padding: 6px 4px 4px; }
+  .inter .row.bottom .held, .inter .row.bottom .heldlab, .inter .row.bottom > .heldrow { display: none; }
+}
+
+/* 11/25 依頼主「英語版はローマ字のほうを大きく」: 英語ではローマ字が主役、筆の「一筆花火」は添え物。2 は赤い判（日本語の「弐」と同じ役） */
+.logo-2 { font-weight: inherit; }
+body.en .logo { display: flex; flex-direction: column; align-items: center; }
+body.en .logo-en { order: -1; padding-left: 0; letter-spacing: .04em; line-height: 1.04; white-space: nowrap; font-size: min(6.3vw, 13.5vmin, 116px); color: #fff8e4; text-shadow: 0 0 34px #ffb25a88, 0 4px 18px #000c; }
+body.en .logo-2 { display: inline-block; margin-left: -.02em; padding: .06em .24em .1em; font-size: .62em; line-height: 1; vertical-align: .24em; color: #ffe9c8; background: #b8322a; border-radius: .12em; letter-spacing: 0; text-shadow: none; box-shadow: 0 0 18px #ff5a3a66; transform: rotate(6deg); }
+body.en .logo-ja, body.en .tveil .logo-ja { font-size: clamp(15px, 4.4vmin, 42px); line-height: 1.1; letter-spacing: .5em; padding-left: .5em; margin-top: .32em; color: var(--gold); text-shadow: 0 2px 10px #000; }
+body.en .logo-no { display: none; }
+body.en .tveil .logo-en { font-size: min(5.8vw, 12vmin, 104px); }
+/* 縦長の画面だけ 2 行。正方形に近い窓は 1 行（2 行だと高すぎて、目標の棒に届く） */
+@media (max-aspect-ratio: 4/5) { body.en .logo-en { font-size: min(13.6vw, 118px); } body.en .tveil .logo-en { font-size: min(12.6vw, 104px); } body.en .logo-en .w1 { display: block; } }
+@media (orientation: landscape) and (max-height: 520px) { body.en .tveil .logo-en { font-size: min(5.4vw, 11vmin); } body.en .tveil .logo-ja { margin-top: .16em; } }
+/* 縦の画面: コツの欄を 2 列ぶんの幅に（半分の幅だと 6 行に折れて、屋台が画面の下へ押し出されていた） */
+@media (orientation: portrait) { .inter .res .tipline { grid-column: 1 / 3; } .inter .res .achline { grid-column: 1 / 3; } }

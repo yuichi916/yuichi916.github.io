@@ -13,7 +13,8 @@ import { THEMES } from './levels.js';
 import { drawCast, CAST } from '../assets/hitofude/cast.js';
 import { track, share, canShare } from './track.js';
 import * as Mem from './memory.js';
-import { TALE, TALE_N, BATTLE, BANTER, VOICED, voiceKey, nextPage, lockReason, pageWorld } from './tale.js';
+import { TALE, TALE_N, BATTLE, BANTER, RAKU_SAY, VOICED, voiceKey, nextPage, lockReason, pageWorld } from './tale.js';
+import { RAKU, RAKU_N, RAKU_COIN, PURSE_MAX, rakuStars, rakuTime, passes, total, degrees, edgeTo, starScore, STAR_OK, STAR_NEAR } from './raku.js';
 import { cleanName } from '../assets/hitofude/names.js';
 
 const $ = (id) => document.getElementById(id);
@@ -43,8 +44,10 @@ const mem = () => DB.meta.mem;
 const NOFF = new URLSearchParams(location.search).has('noff'); // 確かめ用: 速送りを切る
 const save = () => { const j = JSON.stringify(DB); if (!window.HANABI_PG) { try { localStorage.setItem(SAVE, j); } catch { /* 保存できない環境でも遊べる */ } } PF.write(SAVE, j); };
 
-let lang = q.get('lang') || DB.lang || ((navigator.language || 'en').startsWith('ja') ? 'ja' : 'en');
+// 言葉: Playgama では場（Bridge）の言葉だけを見る（決まり 3.4.2。起動のとき PF.lang に合わせる）
+let lang = q.get('lang') || DB.lang || (!window.HANABI_PG && (navigator.language || 'en').startsWith('ja') ? 'ja' : 'en');
 const JA = () => lang === 'ja';
+const langCls = () => { document.body.classList.toggle('en', !JA()); document.documentElement.lang = JA() ? 'ja' : 'en'; }; langCls(); // 英語では題名のローマ字を主役にする（style.css body.en .logo）
 const tr = (ja, en) => (JA() ? ja : en);
 // 音の設定を反映する。場（Playgama・YouTube）が消音している間は、ゲームの設定が ON でも鳴らさない（場の設定を上書きしない）
 const applySound = () => { const m = !!PF.muted; audio.setSound(DB.sound && !m); audio.setMusic(DB.music && !m); };
@@ -103,28 +106,39 @@ function resize() {
   if ((pw !== W || ph !== H) && S.st && S.mode === 'play' && S.st.phase === 'aim' && S.st.strokesUsed === 0) startNight();
 }
 addEventListener('resize', resize);
+// 11/24 依頼主「大天狗、討ち取った！などもはみ出る」: 題の字を、枠の幅に入るまで縮める（字を入れた直後・画面の大きさが変わった時・書体が届いた時）
+function fitText(el) {
+  if (!el) return; el.style.fontSize = ''; const w = el.clientWidth, sw = el.scrollWidth;
+  if (w > 20 && sw > w + 1) el.style.fontSize = Math.max(13, parseFloat(getComputedStyle(el).fontSize) * (w / sw) * 0.965) + 'px';
+}
+const fitTitles = () => ['resTitle', 'ovTitle', 'bkTitle', 'skName', 'pzTitle'].forEach((id) => { const e = $(id); if (e && e.clientWidth) fitText(e); });
+addEventListener('resize', () => requestAnimationFrame(fitTitles));
+document.fonts?.ready?.then(() => fitTitles());
 
 // ------------------------------------------------------------------ 画面の切りかえ
 const SCREENS = ['title', 'newrun', 'inter', 'over', 'pause', 'book', 'senko', 'rankScr'];
-function show(name) { for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name); if (name !== 'none') { hideVeil(); /* 盤の上の題名は、ほかの画面を開いたら消す */ $('hand').classList.add('hidden'); S.guide = false; $('guide').classList.add('hidden'); $('guideRing').classList.add('hidden'); } } // 手本の指は遊んでいる間だけ（屋台に残っていた）
+function clearAch() { (S.achT || []).forEach(clearTimeout); S.achT = []; document.querySelectorAll('.achtoast').forEach((e) => e.remove()); }
+function show(name) { clearAch(); if (name !== 'none') hideCut(); for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name); if (name !== 'none') { hideVeil(); /* 盤の上の題名は、ほかの画面を開いたら消す */ $('hand').classList.add('hidden'); S.guide = false; $('guide').classList.add('hidden'); $('guideRing').classList.add('hidden'); } } // 手本の指は遊んでいる間だけ（屋台に残っていた）
 
 function toTitle() {
+  const wasTitle = S.mode === 'title'; // ランキングが使えると分かった時などに作り直す。引きかけの線は消さない
   PF.stop();
   S.mode = 'title'; S.st = null; S.seq = []; ihenReset(); hideVeil();
   show('title'); $('hud').classList.add('hidden'); $('teach').classList.add('hidden');
   setTheme('summer');
   // 物語の結末を見たあとは、ここが「終わらない祭り」（灯が帰らずに逃げ続けていた世界）になる
   // 前の遊びの終わり方・何日ぶりか・時刻で、一言が変わる（読んだあとで「いま」を記録）
-  const tl = Mem.titleLine(DB.meta); $('tagline').textContent = JA() ? tl.ja : tl.en;
+  if (!wasTitle) { S.td = null; S.tdGo = 0; document.body.classList.remove('tdOn'); }
+  const tl = (DB.meta.wins || 0) > 0 && !DB.meta.raku?.found ? { ja: 'コン「この空に、星をひと筆……コン」', en: 'Kon: "A star in this sky, in one stroke... kon."' } : Mem.titleLine(DB.meta); $('tagline').textContent = JA() ? tl.ja : tl.en;
   if (!S.titleSeen) { S.titleSeen = 1; mem().lastPlay = Date.now(); save(); }
   $('playBtn').textContent = DB.run ? tr('続きから', 'CONTINUE') : tr('あそぶ', 'PLAY');
   { const ci = $('contInfo'), r = DB.run; ci.classList.toggle('hidden', !r);
     if (r) { const wn = Run.worldOf(r.world), where = r.shopState?.sh && r.shopAt === `${r.world}-${r.night}` ? tr(`第 ${r.night} 夜のあとの屋台`, `stalls after night ${r.night}`) : tr(`第 ${r.night} 夜${r.inNight?.used ? 'の途中' : ''}`, `night ${r.night}${r.inNight?.used ? ' (in progress)' : ''}`);
       ci.innerHTML = (S.savedNote ? `<b>${tr('保存しました。', 'Saved. ')}</b>` : '') + tr(`続き：${JA() ? wn.ja : wn.en} ${where}`, `Continue: ${wn.en}, ${where}`); S.savedNote = 0; } }
   const m = $('titleMenu'); m.innerHTML = '';
-  const add = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { audio.unlock(); audio.ui('tap'); f(); }; m.append(b); };
-  if (DB.meta.runs > 0 || DB.run) add(tr('新しい祭り', 'New Run'), openNewRun);
-  if (DB.meta.runs > 0) add(tr('今日の祭り', 'Daily'), startDaily);
+  const add = (t, f, sub) => { const b = document.createElement('button'); b.textContent = t; if (sub) { const sm = document.createElement('small'); sm.className = 'msub'; sm.textContent = sub; b.append(sm); } b.onclick = () => { audio.unlock(); audio.ui('tap'); f(); }; m.append(b); };
+  if (DB.meta.runs > 0 || DB.run) add(tr('新しい祭り', 'New Run'), openNewRun, DB.run ? tr('今の続きをやめて、第 1 夜から', 'Drop this run, start from night 1') : tr('第 1 夜から、はじめる', 'Start from night 1'));
+  if (DB.meta.runs > 0) add(tr('今日の祭り', 'Daily'), startDaily, tr('今日だけの同じ盤。みんなと点をくらべる', "Today's board, same for everyone"));
   if (S.rankOk) add(tr('世界ランキング', 'World Ranking'), () => openRank(DB.run?.daily ? 'daily' : 'daily'));
   else if (PF.lbType() === 'in_game') add(tr('ランキング', 'Leaderboard'), openPgRank);
   else if (PF.lbType() === 'native_popup') add(tr('ランキング', 'Leaderboard'), () => PF.lbPopup());
@@ -135,12 +149,33 @@ function toTitle() {
   if (!window.HANABI_NO_LINKS) add(tr('初代 一筆花火', 'Original Hitofude Hanabi'), () => { const u = window.HANABI_PKG ? 'https://yuichi916.github.io/hitofude.html' : '../hitofude.html'; if (window.HANABI_PKG) window.open(u, '_blank', 'noopener'); else location.href = u; });
   add(tr(`音 ${DB.sound ? 'ON' : 'OFF'}`, `Sound ${DB.sound ? 'ON' : 'OFF'}`), () => { DB.sound = !DB.sound; DB.music = DB.sound; applySound(); save(); toTitle(); });
   add(tr('設定', 'Settings'), () => openSettings('title'));
-  add(JA() ? 'English' : '日本語', () => { lang = JA() ? 'en' : 'ja'; DB.lang = lang; save(); toTitle(); });
+  add(JA() ? 'English' : '日本語', () => { lang = JA() ? 'en' : 'ja'; DB.lang = lang; langCls(); save(); toTitle(); });
+  add(tr('おわる', 'Quit'), sayBye);
   audio.scene('calm');
 }
 // 題名画面で音がまだ止まっている間だけ出す（ブラウザは、画面に一度触れるまで音を出させない）。どこに触れても鳴り始める
-setInterval(() => { const e = $('sndHint'); if (!e) return; const need = S.mode === 'title' && DB.sound && !(audio.ctx && audio.ctx.state === 'running'); e.textContent = tr('♪ 画面に触れると音が出ます', '♪ Tap anywhere for sound'); e.classList.toggle('hidden', !need); }, 400);
+// 11/23 依頼主「最初に何か触るまで音が出ないのはなんとかしたい」: ブラウザは、だれかがページを押すまで音を出させない。
+// Playgama の枠は音の許しを受け継ぐ（allow="autoplay"）ので、外のページが押されたらすぐ鳴るよう 0.3 秒ごとに試す。止まっている間は、どの画面でも知らせる
+setInterval(() => { if (!document.hidden && DB.sound && !PF.muted && !S.adPause && audio.ctx && audio.ctx.state !== 'running') { try { audio.unlock(); } catch { /* まだ許されていない */ } } if (S.entryOn && audio.ctx?.state === 'running') lightEntry('auto'); }, 300);
+setInterval(() => { { const off = DB.sound && !PF.muted && !S.adPause && S.mode !== 'title' && audio.ctx && audio.ctx.state !== 'running' && performance.now() > 2500 && S.adEnd; /* 11/23 依頼主「操作を増やさず自然に始めたい」: はじめの「触れると音が出ます」は出さない（最初に触れた時にそっと鳴り始める）。広告のあとに戻らない時だけ知らせる */ let h = $('sndHint2'); if (off && !h) { h = document.createElement('div'); h.id = 'sndHint2'; h.className = 'sndhint2'; document.body.append(h); } if (h) { h.textContent = S.adEnd ? tr('♪ 画面に触れると音が戻ります', '♪ Tap to bring the sound back') : tr('♪ 画面に触れると音が出ます', '♪ Tap anywhere for sound'); h.classList.toggle('hidden', !off); } }
+  const e = $('sndHint'); if (!e) return; const need = S.mode === 'title' && DB.sound && S.adEnd && !(audio.ctx && audio.ctx.state === 'running'); e.textContent = tr('♪ 画面に触れると音が出ます', '♪ Tap anywhere for sound'); e.classList.toggle('hidden', !need); }, 400);
 
+// 題名画面の「おわる」（11/23 依頼主「タイトル画面に終わるがない。終わるときに灯にしゃべってほしい」）。ブラウザの遊びは窓を閉じられないので、保存して灯のお別れを見せる
+const BYE = {
+  cont: ['続きは、ちゃんと取っておくね。……また、火をつけに来て', "I'll keep your place. ...Come back and light the fire again."],
+  many: ['今夜もありがとう。次の夏も、ここで待ってる', "Thank you for tonight. I'll be waiting here next summer, too."],
+  first: ['もう帰るの？ ……うん、またね。花火、見に来てね', 'Leaving already? ...Okay. See you. Come watch the fireworks.'],
+};
+function sayBye() {
+  save(); PF.ev('bye', { run: DB.run ? 1 : 0 }); PF.stop();
+  const k = DB.run ? 'cont' : (mem().nights || 0) >= 8 ? 'many' : 'first', text = JA() ? BYE[k][0] : BYE[k][1];
+  let el = $('bye'); if (!el) { el = document.createElement('div'); el.id = 'bye'; el.className = 'bye hidden'; document.body.append(el); }
+  el.lang = JA() ? 'ja' : 'en';
+  el.innerHTML = `<img class="bye-stand" src="tale/img/akari_stand.webp" alt=""><div class="bye-box"><b>${tr('灯', 'Akari')}</b><p></p><small>${tr('遊んだところまで保存しました', 'Your progress is saved')}</small><button class="btn2" id="byeBack">${tr('タイトルへ', 'Back to title')}</button></div>`;
+  el.querySelector('p').textContent = text; el.classList.remove('hidden');
+  talePlay('akari', text);
+  $('byeBack').onclick = () => { audio.ui('tap'); taleVoice?.pause(); el.classList.add('hidden'); };
+}
 function openNewRun() {
   show('newrun');
   $('nrTitle').textContent = tr('導火線をえらぶ', 'Choose your fuse');
@@ -172,7 +207,7 @@ const unlockText = (f) => (f.unlock.wins ? tr(`完走 ${f.unlock.wins} 回で開
 $('rankPrev').onclick = () => { S.rank--; audio.ui('tap'); openNewRun(); };
 $('rankNext').onclick = () => { S.rank++; audio.ui('tap'); openNewRun(); };
 $('nrBack').onclick = () => { audio.ui('tap'); toTitle(); };
-$('nrGo').onclick = () => { audio.ui('tap'); beginRun({ fuse: S.fuse, rank: S.rank, school: S.school }); };
+$('nrGo').onclick = () => { audio.ui('tap'); beginRun({ fuse: S.fuse, rank: S.rank, school: S.school, omikuji: true }); };
 
 function openBook() {
   show('book');
@@ -191,8 +226,8 @@ function openBook() {
     const th = document.createElement('div'); th.className = 'bookhead'; th.textContent = tr(`点を伸ばす技 ${got} / ${TECHS.length}`, `Scoring techniques ${got} / ${TECHS.length}`); list.prepend(th);
     { const n = Math.max(0, Math.min(4, (mem().sky || 0) - 1)); if (n > 0) { const sk = document.createElement('div'); sk.className = 'bookhead skyword'; sk.textContent = tr('空の字　', 'Sky letters  ') + Mem.SKY_KANA.map((c, i) => (i < n ? c : '＿')).join(' '); th.before(sk); } }
     let after = th;
-    for (const t of TECHS) { const n = tq[t[0]] || 0, e = document.createElement('div'); e.className = 'bookitem ach' + (n ? '' : ' locked');
-      e.innerHTML = `<span class="seal">${n ? '技' : '・'}</span><div><b>${n ? (JA() ? t[1] : t[2]) : '？？？'}${n ? `<small class="cnt">${tr(`${n} 回`, `×${n}`)}</small>` : ''}</b>${tr('やり方：', 'How: ')}${JA() ? t[3] : t[4]}<br>${tr('効き目：', 'Effect: ')}${JA() ? t[5] : t[6]}</div>`;
+    for (const t of TECHS) { const n = tq[t[0]] || 0, e = document.createElement('div'); e.className = 'bookitem ach' + (n ? '' : ' locked'); e.onclick = () => e.classList.toggle('open');
+      e.innerHTML = `<span class="seal">${n ? '技' : '・'}</span><div><b>${n ? (JA() ? t[1] : t[2]) : '？？？'}${n ? `<small class="cnt">${tr(`${n} 回`, `×${n}`)}</small>` : ''}</b><span class="bd">${tr('やり方：', 'How: ')}${JA() ? t[3] : t[4]}<br>${tr('効き目：', 'Effect: ')}${JA() ? t[5] : t[6]}</span></div>`;
       after.after(e); after = e; } }
   // 妖怪図鑑: 会った妖怪は絵・名前・ひと言・勝ち負け。まだなら影と、どこで会えるか
   { const y = ykRec(), nodes = [], zh = document.createElement('div'); zh.className = 'bookhead'; zh.textContent = tr(`妖怪図鑑 ${ykCount()} / ${ZUKAN.length}`, `Yokai Book ${ykCount()} / ${ZUKAN.length}`); nodes.push(zh);
@@ -212,12 +247,19 @@ function openBook() {
     }
     nodes.push(ch); list.prepend(...nodes); }
   // 灯の物語: 読んだ頁（情景とかけあい。灯とコンの行は押すと声）。まだの頁は数だけ
-  { const T = taleRec(), th = document.createElement('div'); th.className = 'bookhead'; th.textContent = tr(`灯の物語 ${T.n} / ${TALE_N}`, `Akari's Story ${T.n} / ${TALE_N}`); const nodes = [th];
-    TALE.slice(0, T.n).forEach((p, i) => { const e = document.createElement('div'); e.className = 'bookitem tl';
-      e.innerHTML = `<div><b>${i + 1}. ${JA() ? p.scene.ja : p.scene.en}</b></div>`;
-      for (const ln of p.lines) { const r = document.createElement('div'); r.className = 'bkln ' + ln.w; r.innerHTML = `<i>${taleLineName(ln.w, p, taleCast({ who: ln.w, gate: p.gate, w: p.w }))}</i>${JA() ? ln.ja : ln.en}`; if (VOICED.has(ln.w)) r.onclick = (ev) => { ev.stopPropagation(); talePlay(ln.w, JA() ? ln.ja : ln.en); }; e.firstChild.append(r); }
+  { const T = taleRec(), th = document.createElement('div'); th.className = 'bookhead'; th.textContent = tr(`灯の物語 ${T.n} / ${TALE_N}`, `Akari's Story ${T.n} / ${TALE_N}`) + (lastPageReady() ? tr('　・最後の頁が読める（いちばん下）', '  · Last page ready (bottom)') : ''); const nodes = [th];
+    // 11/23 依頼主「妖怪図鑑の最初が文字ばっかりで汚い」: 読んだ頁は番号と情景の 1 行だけ。押すと、その頁を声つきで読み返す
+    TALE.slice(0, T.n).forEach((p, i) => { const e = document.createElement('button'); e.className = 'bookitem tl';
+      e.innerHTML = `<span class="seal">${i + 1}</span><div><b>${JA() ? p.scene.ja : p.scene.en}</b><small>${tr('▶︎ 読み返す', '▶︎ Read again')}</small></div>`;
+      e.onclick = () => { audio.ui('tap'); openTale(p, null, { review: true }); };
       nodes.push(e); });
-    if (T.n < TALE_N) { const e = document.createElement('div'); e.className = 'bookitem locked'; e.innerHTML = `<span class="seal">・</span><div><b>？？？</b>${taleHint() || tr('夜を越えると、続きが読める', 'Clear a night to read on')}</div>`; nodes.push(e); }
+    const p25 = lastPageReady();
+    if (p25) { const e = document.createElement('button'); e.className = 'bookitem tl'; e.innerHTML = `<span class="seal">${TALE_N}</span><div><b>${JA() ? p25.scene.ja : p25.scene.en}</b><small>${tr('▶︎ 読む（最後の頁）', '▶︎ Read (last page)')}</small></div>`; e.onclick = () => { audio.ui('tap'); openTale(p25, () => { if (S.mode === 'title' || S.mode === 'book') openBook?.(); }); }; nodes.push(e); }
+    else if (T.n < TALE_N) { const e = document.createElement('div'); e.className = 'bookitem locked'; e.innerHTML = `<span class="seal">・</span><div><b>？？？</b>${taleHint() || tr('夜を越えると、続きが読める', 'Clear a night to read on')}</div>`; nodes.push(e); }
+    // コンの落書き帳（見つけたあと。大団円のあと・まだ見つけていない間はヒント）
+    if (rakuRec().found || (DB.meta.wins || 0) > 0) { const f0 = rakuRec().found, h = document.createElement('div'); h.className = 'bookhead'; h.textContent = tr(`コンの落書き帳 ${f0 ? `${rakuN()} / ${RAKU_N}` : ''}`, `Kon's Scribble Book ${f0 ? `${rakuN()} / ${RAKU_N}` : ''}`); const e = document.createElement(f0 ? 'button' : 'div'); e.className = f0 ? 'bookitem tl' : 'bookitem locked';
+      e.innerHTML = f0 ? `<span class="seal">★</span><div><b>${tr('難しい一筆書きに挑戦', 'Hard one-stroke puzzles')}</b><small>${tr(`▶︎ ひらく（支度金 ${rakuRec().purse || 0}）`, `▶︎ Open (gift ${rakuRec().purse || 0})`)}</small></div>` : `<span class="seal">・</span><div><b>？？？</b>${tr('題名の空に、星をひと筆で描く', 'Draw a star in one stroke on the title sky')}</div>`;
+      if (f0) e.onclick = () => { audio.ui('tap'); openRaku('book'); }; nodes.push(h, e); }
     list.prepend(...nodes); }
   // 技帳: 妖怪ごとの技と、取った回数 / 挑んだ回数
   const sp = DB.meta.spells || {};
@@ -234,24 +276,61 @@ function openBook() {
   const h = document.createElement('div'); h.className = 'bookhead'; h.textContent = tr(`実績 ${n} / ${ACHIEVEMENTS.length}`, `Achievements ${n} / ${ACHIEVEMENTS.length}`); list.append(h);
   for (const a of ACHIEVEMENTS) {
     const e = document.createElement('div'); e.className = 'bookitem ach' + (got[a.id] ? '' : ' locked');
-    e.innerHTML = `<span class="seal">${got[a.id] ? '★' : '☆'}</span><div><b>${JA() ? a.ja : a.en}</b>${JA() ? a.dj : a.de}</div>`;
+    e.innerHTML = `<span class="seal">${got[a.id] ? '★' : '☆'}</span><div><b>${JA() ? a.ja : a.en}</b><span class="bd">${JA() ? a.dj : a.de}</span></div>`; e.onclick = () => e.classList.toggle('open');
     list.append(e);
   }
 }
 $('bkBack').onclick = () => { audio.ui('tap'); toTitle(); };
 
 function beginRun(o = {}) {
+  const omi = !!o.omikuji;
   S.run = Run.newRun({ fuse: o.fuse || 'asa', rank: o.rank || 0, seed: o.seed, school: o.daily ? 'hon' : (o.school || q.get('school') || 'hon') });
   S.daily = !!o.daily; S.run.daily = S.daily;
   // 練習の周: 初めの 2 周（今日の祭りは除く）
   S.run.assist = !S.daily && (DB.meta.runs || 0) < 2 ? 1 : 0;
   S.run.grand = 1; // 大仕掛けの夜がある周（2026-11-17〜）
-  S.run.rv = 11; DB.meta.ck = null; // 決まりの版 11: 練習の周の第 1 夜は負けても灯が減らない / 10: 世界 2・3 の負けにも情け・世界 2・3 の第 1〜3 夜 ×0.88・コンの身代わり（11/22）/ 2: 囲い / 3: 天の川の夜 / 4: 天の川と世界 2 の大一番（練習の周）の目標をゆるめた / 5: 練習の周の第 1〜3 夜は火が遅い / 7: 金魚すくいの金魚がゆっくり泳ぎ、筆先の近くで止まりかけ、少し大きくすくえる / 8: 世界 1 で負けたら次の挑戦の目標を下げる（情け）・練習の周の第 2 夜に福の神 / 9: 道で趣向を選ばなかった夜にも軽い趣向（夜ごとに中身が変わる）
+  S.run.rv = 12; DB.meta.ck = null; // 決まりの版 12: 線は火より先で止めず指にぴったり付いてくる・玉を通る幅 +6（11/23 依頼主「なぞったはずなのに消えない・線の手応えが薄い」）/ 11: 練習の周の第 1 夜は負けても灯が減らない / 10: 世界 2・3 の負けにも情け・世界 2・3 の第 1〜3 夜 ×0.88・コンの身代わり（11/22）/ 2: 囲い / 3: 天の川の夜 / 4: 天の川と世界 2 の大一番（練習の周）の目標をゆるめた / 5: 練習の周の第 1〜3 夜は火が遅い / 7: 金魚すくいの金魚がゆっくり泳ぎ、筆先の近くで止まりかけ、少し大きくすくえる / 8: 世界 1 で負けたら次の挑戦の目標を下げる（情け）・練習の周の第 2 夜に福の神 / 9: 道で趣向を選ばなかった夜にも軽い趣向（夜ごとに中身が変わる）
   logStart(S.run);
   PF.ev('run_start', { runs: DB.meta.runs || 0, daily: S.daily ? 1 : 0, assist: S.run.assist });
   track(S.daily ? 'run/daily' : 'run/start');
+  if (!S.daily && (DB.meta.raku?.purse || 0) > 0) { const n = Math.min(PURSE_MAX, DB.meta.raku.purse); DB.meta.raku.purse -= n; S.run.coins += n; S.run.bon = n; logOp('B', n); logSave(); const r0 = S.run; setTimeout(() => { if (S.run === r0) toast(tr(`コンの支度金　小判 +${n}`, `Kon's gift: +${n} coins`)); }, omi ? 400 : 1600); }
   DB.run = S.run; save();
+  // おみくじ: 2 周目から、ふつうの祭りの初めに（今日の祭りは引かない。だれも同じ条件で比べる）
+  if (omi && !S.daily && (DB.meta.runs || 0) >= 1) { openOmikuji(() => { DB.run = S.run; save(); startNight(); }); return; }
   startNight();
+}
+// おみくじの画面: 引く → 札がひらく → この運で祭りへ（引き直しは 1 回）
+// おみくじ: 祭りの初めと、大一番（4 夜ごと）に勝つたびに 1 枚（引き直しは 1 回・引かずに進んでもよい。11/24 依頼主「もっと頻繁に引かせたい」）
+// 大一番（4 夜ごと）に勝つたび。はじめての祭りは初めの 1 枚が無いので、最初の夜を越えたところで 1 枚（11/25 依頼主「最初に遊んだ人は引けないまま終わる」）
+const omiDue = () => { const r = S.run; if (!r || S.daily || r.daily || !(r.nightsCleared > 0) || r.omiAt === r.nightsCleared) return false; return r.nightsCleared % 4 === 0 || r.omiAt === undefined; };
+function openOmikuji(done, opts = {}) {
+  const run = S.run; let n = run.omiN || 0, drawn = 0, busy = false;
+  run.omiBase = null; // ここでの値（小判・灯・札）を土台に、引いた運を足す
+  $('omi')?.remove();
+  const el = document.createElement('div'); el.id = 'omi'; el.className = 'omi'; el.lang = JA() ? 'ja' : 'en';
+  el.innerHTML = `<div class="omi-box"><h3>${tr('おみくじ', 'Omikuji')}</h3><p class="omi-q">${opts.again ? (run.nightsCleared % 4 ? tr('はじめての夜を越えたお祝いに、一枚どうぞ', 'You cleared a night: draw a fortune') : tr('大一番のごほうびに、一枚どうぞ', 'Beat the boss: draw a fortune')) : tr('祭りの前に、一枚どうぞ', 'Draw a fortune before the festival')}</p>`
+    + `<div class="omi-tube"><i></i></div><div class="omi-slip hidden"><b class="omi-r"></b><span class="omi-d"></span></div><p class="omi-tora hidden"></p>`
+    + `<div class="omi-row"><button class="btn2 hidden" id="omiRe"></button><button class="bigbtn small" id="omiGo">${tr('おみくじを引く', 'Draw')}</button></div><button class="omi-skip" id="omiSkip">${tr('引かずに進む', 'Skip')}</button></div>`;
+  document.body.append(el); audio.ui('tap');
+  const show = (key, idx) => {
+    logOp('O', key, idx, drawn === 1 ? 1 : 0); $('omiSkip')?.remove();
+    const o = Run.OMIKUJI[key]; Run.applyOmikuji(run, key);
+    const slip = el.querySelector('.omi-slip'); slip.className = 'omi-slip ' + key; slip.querySelector('.omi-r').textContent = JA() ? o.ja : o.en; slip.querySelector('.omi-d').textContent = JA() ? o.dj : o.de;
+    const t = el.querySelector('.omi-tora'); t.textContent = tr(`トラ「${o.tj}」`, `Tora: "${o.te}"`); t.classList.remove('hidden');
+    el.querySelector('.omi-tube').classList.add('done');
+    const re = $('omiRe'); re.textContent = tr('引き直す（1 回）', 'Redraw (once)'); re.classList.toggle('hidden', drawn > 1);
+    $('omiGo').textContent = opts.again ? tr('この運で進む', 'Go on with this fortune') : tr('この運で祭りへ', 'Go with this fortune');
+    if (key === 'daikichi' || key === 'daikyo') { audio.ui('win'); R.flash = Math.max(R.flash, 0.25); } else audio.note(15, { vol: 0.16, dur: 0.5 });
+  };
+  const draw = () => {
+    if (busy) return; busy = true; const tube = el.querySelector('.omi-tube'); tube.classList.remove('done'); tube.classList.add('shake'); el.querySelector('.omi-slip').classList.add('hidden');
+    for (let i = 0; i < 5; i++) setTimeout(() => audio.note(8 + (i % 2) * 3, { vol: 0.1, dur: 0.08 }), i * 120);
+    setTimeout(() => { tube.classList.remove('shake'); busy = false; const idx = n, key = Run.drawOmikuji(run.seed, idx); n++; drawn++; run.omiN = n; show(key, idx); }, 720);
+  };
+  const finish = () => { run.omiAt = run.nightsCleared; DB.run = run; save(); el.remove(); done(); };
+  $('omiGo').onclick = () => { audio.unlock(); if (busy) return; if (!drawn) { draw(); return; } audio.ui('tap'); PF.ev('omikuji', { r: run.omi, re: drawn > 1 ? 1 : 0, nights: run.nightsCleared }); finish(); };
+  $('omiRe').onclick = () => { if (busy || drawn > 1) return; audio.ui('tap'); draw(); };
+  $('omiSkip').onclick = () => { if (busy || drawn) return; audio.unlock(); audio.ui('tap'); PF.ev('omikuji', { r: 'skip', nights: run.nightsCleared }); finish(); };
 }
 function startDaily() {
   const d = new Date(); const key = d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
@@ -259,14 +338,14 @@ function startDaily() {
 }
 $('playBtn').onclick = () => {
   audio.unlock(); audio.ui('tap');
-  if (DB.run) { S.run = Run.fixRun(DB.run); resumeRun(); } else beginRun();
+  if (DB.run) { S.run = Run.fixRun(DB.run); resumeRun(); } else beginRun({ omikuji: true });
 };
 // 屋台でやめていたら、同じ屋台を開き直す（前の夜の結果の欄は「続きから」だけ）
 function reopenShop() {
   const run = S.run, k = run.shopState;
-  S.mode = 'inter'; show('inter'); $('hud').classList.add('hidden'); hideTip();
+  S.mode = 'inter'; $('float').querySelectorAll('.banner').forEach((o) => o.remove()); show('inter'); /* 屋台を開いたら「勝 利」などの大きな字を消す（屋台の題に重なって残っていた） */ $('hud').classList.add('hidden'); hideTip();
   S.sh = k.sh; S.route = k.route || Run.routeChoices(run); S.routeSel = k.sel || 0; S.giftInShop = !!k.gift; S.toraLine = k.tora || ''; S.shopBought = !!k.bought; S.shopNudged = !!k.nudged; S.mapPeek = null; S.rec = null;
-  $('resTitle').textContent = tr(`第 ${run.night} 夜のあと（続きから）`, `After night ${run.night} (continued)`);
+  $('resTitle').textContent = tr(`第 ${run.night} 夜のあと（続きから）`, `After night ${run.night} (continued)`); requestAnimationFrame(fitTitles);
   $('resStars').innerHTML = ''; $('resScore').textContent = ''; $('ledger').innerHTML = ''; $('techSum') && ($('techSum').innerHTML = '');
   $('purse').textContent = run.coins; $('shopTitle').textContent = tr('屋台', 'Festival Stalls'); $('toraSay').textContent = S.toraLine;
   const nk = $('neko'), ng = nk.getContext('2d'); ng.clearRect(0, 0, nk.width, nk.height);
@@ -281,9 +360,10 @@ function resumeRun() {
   if (run.shopAt && run.shopAt === `${run.world}-${run.night}`) {
     logOp('x'); const res = Run.advance(run); if (res === 'world') ckSave(); DB.run = run; save();
     if (res === 'won') return runOver(true);
-    return res === 'world' ? openSenko() : startNight();
+    const go = () => (res === 'world' ? openSenko() : startNight());
+    return omiDue() ? openOmikuji(go, { again: true }) : go();
   }
-  if (!was || !was.used) return startNight();
+  if (!was || !was.used) return omiDue() ? openOmikuji(startNight, { again: true }) : startNight();
   if (was.ev && was.snap && (was.W < was.H) === (W < H)) {
     try {
       const snap = JSON.parse(JSON.stringify(was.snap)), def = Run.nightDef(snap, was.w, was.n);
@@ -302,8 +382,10 @@ function resumeRun() {
 
 // ------------------------------------------------------------------ 夜
 function startNight(resume = null) {
-  hideKakeai(); hideSellPop();
-  const run = S.run, def = resume ? resume.def : Run.nightDef(run, +(q.get('w') || run.world), +(q.get('n') || run.night));
+  hideKakeai(); hideSellPop(); hideNightCard();
+  const run = S.run;
+  if (!resume && run && (run.rv || 1) < 12) { run.rv = 12; S.log = null; if (!window.HANABI_PG) try { localStorage.removeItem(LOGKEY); } catch { /* なくても遊べる */ } } /* 続きの周も、次の夜から版 12 の線に（その周は世界順位に送らない） */
+  const def = resume ? resume.def : Run.nightDef(run, +(q.get('w') || run.world), +(q.get('n') || run.night));
   if (q.get('twist')) def.twist = q.get('twist');
   if (q.get('intrude')) def.intrude = q.get('intrude');
   const W2 = Run.worldOf(def.world);
@@ -316,7 +398,7 @@ function startNight(resume = null) {
   S.mode = 'play'; S.crossed = false; S.seq = []; S.endAfterCount = false; R.zoom = 1; S.timeScale = 1; S.hint = 0; S.shown = 0; S.cnt = null; S.tut = null;
   PF.start(); PF.level('started', def.world, def.night);
   S.nightT0 = performance.now();
-  S.pan = 0; S.panY = 0; S.drag = null; S.panIntro = def.grand && !resume ? 2.4 : 0;
+  S.pan = 0; S.panY = 0; S.drag = null; S.panVX = 0; S.panVY = 0; S.flingX = 0; S.flingY = 0; S.panIntro = def.grand && !resume ? 2.4 : 0;
   { const wr = ((def.world - 1) % 3) + 1, hq = !def.endless && wr === 3 && def.night === 5 && lore() >= 2; document.body.classList.toggle('hudq', hq);
     if (hq && !resume) setTimeout(() => banner(`${tr('札隠し', 'NUMBERS HIDDEN')}<small>${tr('今夜は、数が見えない。……数えなくても、わかるはず', 'Tonight the numbers hide. ...You can feel it without counting.')}</small>`, 58, 2600), 900); }
   document.body.classList.toggle('raid', !!def.raid); S.raidV = null;
@@ -342,11 +424,12 @@ function startNight(resume = null) {
   if (!resume) guestPop(def);
   const tw = def.twist && Run.TWISTS[def.twist];
   const nodeT = ['shoubu', 'chaya', 'tonya', 'ennichi'].includes(def.node) ? Run.NODES[def.node] : null;
-  $('twistTag').textContent = [tw ? (JA() ? tw.ja : tw.en) : '', nodeT ? (JA() ? nodeT.ja : nodeT.en) : '', ...(def.seals || []).map((x) => (JA() ? Run.SEALS[x].ja : Run.SEALS[x].en))].filter(Boolean).join(' ・ ');
+  $('twistTag').textContent = [run.omi && Run.OMIKUJI[run.omi] ? tr(`おみくじ ${Run.OMIKUJI[run.omi].ja}`, `Omikuji: ${Run.OMIKUJI[run.omi].en}`) : '', tw ? (JA() ? tw.ja : tw.en) : '', nodeT ? (JA() ? nodeT.ja : nodeT.en) : '', ...(def.seals || []).map((x) => (JA() ? Run.SEALS[x].ja : Run.SEALS[x].en))].filter(Boolean).join(' ・ ');
   const zl = $('zoneLabels'); zl.innerHTML = '';
   for (const z of S.st.zones) { const e = document.createElement('div'); e.className = 'zl ' + z.kind; e.innerHTML = z.kind === 'oil' ? tr('油<small>火が速い・点 ×3</small>', 'OIL<small>fast flame, POINTS ×3</small>') : tr('水<small>火が遅い</small>', 'WATER<small>slow flame</small>'); e.style.left = (z.x / W) * 100 + '%'; e.style.top = (z.y / H) * 100 + '%'; zl.append(e); }
   // 大一番
   const boss = $('boss');
+  if (def.raid || def.rule) { if (cutOn() && !def.endless) { const wr = ((def.world - 1) % 3) + 1; for (const ln of [...(BATTLE.intro[(def.raid ? 'r' : 'b') + wr] || []), ...BATTLE.atk, ...BATTLE.hurt]) preVoice(ln.w, JA() ? ln.ja : ln.en); } }
   if (!resume && (def.raid || def.rule)) battleIntro(def);
   if (def.raid) { raidIntro(def, run, resume); if (!resume) ykMeet(def.raid.cast, 3200); }
   else if (def.rule) {
@@ -365,14 +448,15 @@ function startNight(resume = null) {
     if (resume) slam(); else { document.body.classList.add('veil'); audio.duck(1.3, 0.12); audio.note(0, { vol: 0.12, dur: 0.9 }); setTimeout(slam, 900); }
   } else {
     boss.classList.add('hidden');
-    if (nodeT) banner(`${JA() ? nodeT.ja : nodeT.en}<small>${tw ? (JA() ? tw.ja : tw.en) + ' ・ ' : ''}${tr(`目標 ${fmt(def.target)}`, `Target ${fmt(def.target)}`)}<br>${JA() ? nodeT.dj : nodeT.de}</small>`, 60, 2400);
+    if (nodeT) banner(`${JA() ? nodeT.ja : nodeT.en}<small>${tr(`目標 ${fmt(def.target)}`, `Target ${fmt(def.target)}`)}</small>`, 60, 2200);
     else if (tw) banner(`${def.twistHide ? tr('今夜の正体は…', 'Tonight is…') + '<br>' : ''}${JA() ? tw.ja : tw.en}`, 64, 1500);
     else if (def.night === 1 && S.tveil) { /* 題名を重ねている */ }
     else if (def.night === 1) banner(`${JA() ? W2.ja : W2.en}<small>${tr(`第 1 夜 ― 目標 ${fmt(def.target)}`, `Night 1 — Target ${fmt(def.target)}`)}</small>`, 54, 2200);
     else banner(`${tr(`第 ${def.night} 夜`, `Night ${def.night}`)}<small>${tr(`目標 ${fmt(def.target)}`, `Target ${fmt(def.target)}`)}${raidLeft(def) ? tr(` ・ 大妖怪まで あと ${raidLeft(def)} 夜`, ` · ${raidLeft(def)} nights to the great yokai`) : ''}</small>`, 54, 1600);
   }
   teachFor(def);
-  if (tw && $('teach').classList.contains('hidden')) { const el = $('teach'); el.innerHTML = `<em>${JA() ? tw.ja : tw.en}</em> ${JA() ? tw.dj : tw.de}`; el.classList.remove('hidden'); }
+  if (tw && def.twistHide && $('teach').classList.contains('hidden')) { const el = $('teach'); el.innerHTML = `<em>${JA() ? tw.ja : tw.en}</em> ${JA() ? tw.dj : tw.de}`; el.classList.remove('hidden'); } // 見えている趣向は札で言うので、帯ではくり返さない
+  preNextTalk(def);
   audio.scene('calm');
 }
 function renderLives() { const r = S.run, el = $('lives'); el.dataset.name = lore() >= 1 || taleRec().n >= 1 ? tr('灯', 'Akari') : ''; el.innerHTML = ''; const max = Math.max(r.lives, r.rank >= 6 ? 1 : r.rank >= 4 ? 2 : 3); for (let i = 0; i < max; i++) { const b = document.createElement('i'); if (i >= r.lives) b.className = 'out'; el.append(b); }
@@ -381,17 +465,17 @@ function renderLives() { const r = S.run, el = $('lives'); el.dataset.name = lor
 // 腕の欄: 星の値（星屑 1 粒の値）と、かすりの数
 function renderTech(bumpPv) {
   const st = S.st; if (!st) return;
-  $('tPv').textContent = fmtM(st.pv); $('tGrL').textContent = tr('かすり', 'Graze'); $('tGr').textContent = st.graze;
-  $('tPv').previousElementSibling.textContent = (innerWidth < 520 ? tr('星屑', 'Dust') : tr('星屑の値', 'Dust value')) + ' ';
+  setT($('tPv'), String(fmtM(st.pv))); setT($('tGrL'), tr('かすり', 'Graze')); setT($('tGr'), String(st.graze));
+  setT($('tPv').previousElementSibling, (innerWidth < 520 ? tr('星屑', 'Dust') : tr('星屑の値', 'Dust value')) + ' ');
   if (bumpPv) bump($('tPv').parentElement);
 }
-function renderStreak(up) { const n = S.st?.streak || 0, el = $('streak'); el.textContent = n > 0 ? tr(`連続満開 ${n}（次は ×${S.st.m.bloomX + Math.min(6, n)}）`, `Bloom streak ${n} (next ×${S.st.m.bloomX + Math.min(6, n)})`) : ''; if (up) { el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); } }
+function renderStreak(up) { const n = S.st?.streak || 0, el = $('streak'); el.textContent = n > 0 ? tr(`連続満開 ${n}（次は ×${S.st.m.bloomX + Math.min(6, n)}）`, `Bloom streak ${n} (next ×${S.st.m.bloomX + Math.min(6, n)})`) : ''; if (up) { restartAnim(el, 'up'); } }
 // 大妖怪（各世界の最後の夜）の名前
 const RAID_NAME = { kamaitachi: ['大鎌鼬', 'Great Kamaitachi'], tengu: ['大天狗', 'Great Tengu'], yukionna: ['雪女郎', 'Snow Matriarch'], kitsune: ['九尾', 'Nine-Tails'], tanuki: ['大狸', 'Great Tanuki'], yamabiko: ['大山彦', 'Great Yamabiko'] };
 const raidName = (def) => { const n = RAID_NAME[def?.raid?.cast] || ['大妖怪', 'Great Yokai']; return JA() ? n[0] : n[1]; };
 function drawBoss(id, face) {
   const c = $('boss'), g = c.getContext('2d'); g.clearRect(0, 0, 280, 280);
-  try { drawCast(g, id, 140, 150, 190, { face, still: true, glow: true }); } catch { /* 絵が無くても遊べる */ }
+  try { drawCast(g, id, 140, 150, 190, { face, still: true, glow: true, tails: id === 'kitsune' && S.st?.level?.raid ? 9 : 1 }); } catch { /* 絵が無くても遊べる */ }
 }
 function raidIntro(def, run, resume) {
   const st = S.st, Rd = st.raid; $('boss').classList.add('hidden');
@@ -438,7 +522,7 @@ function drawRaid(dt) {
     ag.addColorStop(0, `rgba(160,20,60,${0.55 * al})`); ag.addColorStop(0.6, `rgba(90,10,50,${0.28 * al})`); ag.addColorStop(1, 'rgba(40,0,30,0)');
     g.fillStyle = ag; g.beginPath(); g.arc(bx, by, r * 1.6 * pulse * sc, 0, 7); g.fill();
     g.save(); g.globalAlpha = al;
-    try { drawCast(g, Rd && def0()?.raid?.cast, bx, by + r * 0.16, r * 2.5 * sc * (1 + lunge * 0.45) * (1 - V.flash * 0.06), { face: V.face, t, still: false, glow: true }); } catch { /* 絵が無くても戦える */ }
+    try { drawCast(g, Rd && def0()?.raid?.cast, bx, by + r * 0.16, r * 2.5 * sc * (1 + lunge * 0.45) * (1 - V.flash * 0.06), { face: V.face, t, still: false, glow: true, tails: def0()?.raid?.cast === 'kitsune' ? 9 : 1 }); } catch { /* 絵が無くても戦える */ }
     g.restore();
     if (V.flash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,240,220,${V.flash * 0.45})`; g.beginPath(); g.arc(bx, by, r * 1.05, 0, 7); g.fill(); g.restore(); }
   }
@@ -501,7 +585,7 @@ function shotLand(o) {
 }
 function renderLife(lose) {
   const V = S.raidV, st = S.st, el = $('raidLife'); if (!el || !V || !st) return;
-  el.innerHTML = `<small>${tr('あなたの命', 'YOUR LIFE')}</small>` + Array.from({ length: Math.max(V.max0 || 3, V.life) }, (_, i) => `<i class="${i < V.life ? 'on' : i === V.life && lose ? 'brk' : ''}">♥</i>`).join('');
+  el.innerHTML = `<small>${tr('あなたの命', 'YOUR LIFE')}</small>` + Array.from({ length: Math.max(V.max0 || 3, V.life) }, (_, i) => `<i class="${i < V.life ? 'on' : i === V.life && lose ? 'brk' : ''}">♥︎</i>`).join('');
 }
 // 反撃が当たった瞬間（爪がふり下ろされた所）
 function counterHit() {
@@ -615,6 +699,7 @@ function renderBags() {
   const el = $('bags'); el.innerHTML = '';
   for (const id of S.run.charms) { const c = CHARM_BY_ID[id]; if (c) el.append(bagEl(c)); }
   $('hudCoins').innerHTML = `<span class="coin"></span>${S.run.coins + (S.st?.coinsEarned || 0)}`;
+  $('engi').style.setProperty('--engiL', (14 + el.offsetWidth + (el.childElementCount ? 14 : 0)) + 'px'); // 札は袋の右（11/23 依頼主「左下の札と花火が重なる」）
 }
 // お守りの説明 + いまの育ち（育つお守り）
 function charmDesc(c, grow = S.run?.grow) {
@@ -629,7 +714,10 @@ function hideSellPop() { const p = $('sellPop'); if (p && !p.classList.contains(
 // 屋台の持ち物を押したとき: 説明と「売る」ボタンの札（ボタンを押すか、同じ持ち物をもう一度押すと売れる）
 function openSellPop(d, c, i, price) {
   const p = $('sellPop'); p.innerHTML = `<b>${JA() ? c.ja : c.en}</b><span class="ds">${charmDesc(c)}</span>${S.run.charms.length > 1 ? `<small>${tr('‹ › で順番を変える（左から効く）', '‹ › to reorder (left triggers first)')}</small>` : ''}`;
-  const bt = document.createElement('button'); bt.className = 'sellbtn'; bt.innerHTML = tr(`売る　<i class="coin"></i>+${price}`, `Sell　<i class="coin"></i>+${price}`); bt.onclick = (e) => { e.stopPropagation(); sellAt(i); }; p.append(bt);
+  const row = document.createElement('div'); row.className = 'sellrow'; // 11/23 依頼主「売るとやめるも欲しい」
+  const no = document.createElement('button'); no.className = 'sellno'; no.textContent = tr('やめる', 'Cancel'); no.onclick = (e) => { e.stopPropagation(); audio.ui('tap'); hideSellPop(); };
+  const bt = document.createElement('button'); bt.className = 'sellbtn'; bt.innerHTML = tr(`売る　<i class="coin"></i>+${price}`, `Sell　<i class="coin"></i>+${price}`); bt.onclick = (e) => { e.stopPropagation(); sellAt(i); };
+  row.append(no, bt); p.append(row);
   p.classList.remove('hidden'); $('tip').classList.add('hidden'); placeOver(p, d.getBoundingClientRect(), 30);
 }
 function sellAt(i) { Run.sellCharm(S.run, i); logOp('s', i); mem().sold++; audio.note(8, { vol: 0.14, dur: 0.2 }); hideTip(); renderShop(); }
@@ -645,12 +733,14 @@ function achCheck(extra = {}) {
     fusesOpen: Run.FUSES.every((f) => Run.fuseOpen(f, meta)),
     bookFull: Run.unlockedCharms(meta).size >= CHARMS.length,
   });
-  got.forEach((a, i) => setTimeout(() => achToast(a), 500 + i * 2000)); // 1 枚ずつ（重ねない）
+  // 11/23 依頼主「実績が画面が変わったあとも出続けるのが冗長」: 夜を越えた時の実績は屋台の結果の欄に 1 行で並べる
+  if (extra.quiet) { if (got.length) (S.achPend ||= []).push(...got); return got; }
+  S.achT ||= []; got.forEach((a, i) => S.achT.push(setTimeout(() => achToast(a), 400 + i * 1600))); // 1 枚ずつ（重ねない）
   return got;
 }
 function achToast(a) {
-  if (!$('revive').classList.contains('hidden')) { setTimeout(() => achToast(a), 1200); return; }
-  const e = document.createElement('div'); e.className = 'achtoast';
+  if (!$('revive').classList.contains('hidden')) { (S.achT ||= []).push(setTimeout(() => achToast(a), 1200)); return; } /* 画面が変わったら取り消せるように */
+  const e = document.createElement('div'); e.className = 'achtoast ' + (S.mode === 'play' || S.mode === 'retry' ? 'inplay' : 'onpanel');
   e.innerHTML = `<small>${tr('実績', 'Achievement')}</small><b>${JA() ? a.ja : a.en}</b>`;
   document.body.append(e); audio.note(17, { vol: 0.15, dur: 0.5 }); setTimeout(() => audio.note(20, { vol: 0.14, dur: 0.6 }), 90);
   setTimeout(() => e.remove(), 1900);
@@ -679,7 +769,7 @@ function nightEnded() {
   if (def.boss) track(`boss/${bossKey(def)}/win`);
   const stars = R2.stars, rw = R2.rw, interest = R2.interest, gain = R2.gain;
   if (R2.engi) S.gotEngi = R2.engi; S.gotFuku = R2.fuku || null;
-  achCheck({ stars });
+  achCheck({ stars, quiet: true });
   DB.meta.taught.draw = 1;
   // 屋台: ふつうの品・買い戻し・大勝負のほうび・縁日の取り引き（手続きは run.js。確かめ役も同じものを通る）
   S.sh = Run.openShop(run, Run.unlockedCharms(DB.meta)); S.giftInShop = false;
@@ -702,8 +792,9 @@ function nightEnded() {
 function raidLeft(def) { return (S.run?.rv || 1) >= 6 && !def.endless && !def.raid && def.night < 8 ? 8 - def.night : 0; }
 // 数えてから次の夜へ（押せばすぐ）。屋台を開いた時は使わない
 function autoNext(sec) {
-  const b = $('nextBtn'), lab = b.textContent, t0 = performance.now(), mode = S.mode;
+  const b = $('nextBtn'), lab = b.textContent, mode = S.mode; let t0 = performance.now(), tp = t0;
   clearInterval(S.autoT); S.autoT = setInterval(() => {
+    const now = performance.now(); if (S.adPause || document.hidden) t0 += now - tp; tp = now; // 広告の間・頁が隠れている間は、秒読みを止める
     if (S.mode !== mode || !S.interLite || $("giftOv")) { clearInterval(S.autoT); b.textContent = lab; return; }
     const left = Math.ceil(sec - (performance.now() - t0) / 1000);
     if (left <= 0) { clearInterval(S.autoT); b.textContent = lab; PF.ev('auto_next', {}); b.click(); return; }
@@ -731,12 +822,12 @@ function openInter(def, st, stars, rw, interest, gain) {
   const run = S.run;
   // はじめての周の第 1 夜のあとは、結果と「次の夜へ」だけ（11/17: 第 1 夜を越えてすぐ帰る人が多い。15 秒遊んだだけで 6 品・引き直し・地図は重い）。屋台は第 2 夜のあとから
   const lite = (DB.meta.runs || 0) === 0 && !run.daily && def.world === 1 && def.night === 1 && !DB.meta.taught.shop; S.interLite = lite;
-  S.mode = 'inter'; show('inter'); $('inter').classList.toggle('lite', lite); $('hud').classList.add('hidden'); hideTip(); if (!lite) DB.meta.taught.shop = 1;
-  $('resTitle').textContent = def.raid ? tr(`${raidName(def)}、討ち取った！`, `${raidName(def)} Defeated!`) : def.boss ? tr('大一番、勝利！', 'Boss Defeated!') : tr(`第 ${def.night} 夜 大成功`, `Night ${def.night} Clear`);
+  S.mode = 'inter'; $('float').querySelectorAll('.banner').forEach((o) => o.remove()); show('inter'); /* 屋台を開いたら「勝 利」などの大きな字を消す（屋台の題に重なって残っていた） */ $('inter').classList.toggle('lite', lite); $('hud').classList.add('hidden'); hideTip(); if (!lite) DB.meta.taught.shop = 1;
+  $('resTitle').textContent = def.raid ? tr(`${raidName(def)}、討ち取った！`, `${raidName(def)} Defeated!`) : def.boss ? tr('大一番、勝利！', 'Boss Defeated!') : tr(`第 ${def.night} 夜 大成功`, `Night ${def.night} Clear`); requestAnimationFrame(fitTitles);
   const sEl = $('resStars'); sEl.innerHTML = '<span>★</span><span>★</span><span>★</span>';
   [...sEl.children].forEach((c, i) => { if (i < stars) setTimeout(() => { c.classList.add('on'); audio.note(12 + i * 2, { vol: 0.18, dur: 0.5 }); }, 200 + i * 220); });
   $('resScore').textContent = fmt(st.score);
-  renderTechSum(st);
+  renderTechSum(st); renderAchLine(); renderTip(st, lite);
   const rows = [[def.boss ? tr('大一番のごほうび', 'Boss bonus') : tr('今夜のごほうび', 'Night bonus'), rw.base], [tr('残った筆', 'Strokes left'), rw.left], [tr('星', 'Stars'), rw.star], [tr('お守りと玉', 'Charms & shells'), rw.earned], [tr('趣向の上乗せ', 'Twist bonus'), rw.twist], [tr('利息', 'Interest'), interest]].filter((r) => r[1] > 0);
   // 11/21 依頼主「毎夜の結果は文字が多すぎ」: 内訳の行をやめて「小判 +N」の 1 行に（内訳は指したときの title だけ）
   { const sum = rows.reduce((a, r) => a + r[1], 0); $('ledger').innerHTML = sum ? `<div class="sum" title="${rows.map(([a, b]) => `${a} +${b}`).join(' / ')}"><span>${tr('小判', 'Coins')}</span><b>+${sum}</b></div>` : ''; }
@@ -744,20 +835,48 @@ function openInter(def, st, stars, rw, interest, gain) {
   S.shopBought = false; S.shopNudged = false;
   if (lite) S.toraLine = (S.run.rv || 1) >= 6 ? tr('おみごと！ 8 夜目に大妖怪が来る。なぞった花火で戦うよ', 'Nicely done! On night 8 a great yokai comes. Your fireworks are your weapon.') : tr('おみごと！ 次はもっと大きく咲かせよう。屋台は次の夜のあとに開くよ', 'Nicely done! Go bigger next night. The stalls open after night 2.');
   if (!S.toraLine && !DB.meta.taught.buy) S.toraLine = tr('「おすすめ」の品から買ってみて', 'Try the one marked "Best"');
+  // 隠しモードのヒントは少しずつ: 第 1 の大妖怪 → 題名の空に線が引ける／第 2 → かたちがある／大団円 → 星（11/25）
+  if (def.raid && !run.endless && !DB.meta.raku?.found && def.world <= 2) S.toraLine = def.world === 1 ? tr('知ってるかい。題名の空にも、線が引けるんだよ', 'Did you know? You can draw on the title sky, too') : tr('題名の空に、ひと筆で描くと開くものがあるのさ。かたちは、まだ内緒', 'Draw a certain shape on the title sky in one stroke... What shape? Not yet');
   $('toraSay').textContent = S.toraLine || '';
   const nk = $('neko'), ng = nk.getContext('2d'); ng.clearRect(0, 0, nk.width, nk.height);
   try { drawCast(ng, 'neko', 70, 76, 96, { face: 'joy', still: true, glow: false }); } catch { /* 絵が無くても遊べる */ }
-  $('nextBtn').textContent = tr('次の夜へ', 'NEXT NIGHT'); $('shopQuit').textContent = tr('やめる（保存）', 'Quit (saved)');
+  $('nextBtn').textContent = tr('次の夜へ', 'NEXT NIGHT'); $('nextBtn').classList.remove('ask'); $('shopQuit').textContent = tr('やめる（保存）', 'Quit (saved)');
   renderShop(); previewShop(); openGift(); PF.ad();
   // 夜明けの頁: 続きがあれば 1 頁（11/21 依頼主「一夜終わった後に徐々にストーリーや主人公が明らかになって先が気になるように」）
   // 11/21 依頼主「最初は出さないで徐々に。はまったころに多く」: 夜を 3 つ越えてから・最初の 3 頁は夜 2 つに 1 頁（tale.js）。前の世界の頁が残っていれば 2 頁つづけて追いつく
   { const T = taleRec(), tp = run.endless || !talkOn() ? null : nextPage(T.n, T.g, def.world, { nights: mem().nights || 0, last: T.last || 0 });
     const tp2 = tp && pageWorld(T.n + 1) < def.world ? nextPage(T.n + 1, T.g, def.world) : null;
     const after = () => { if (lite && S.mode === 'inter') autoNext(4); };
-    if (tp) openTale(tp, () => (tp2 && S.mode === 'inter' && talkOn() ? openTale(tp2, after, { delay: 200 }) : after()), { delay: def.boss ? 300 : 500 });
+    preTale(tp); preTale(tp2);
+    if (tp) openTale(tp, () => (tp2 && S.mode === 'inter' && talkOn() ? openTale(tp2, after, { delay: 200 }) : after()), { delay: def.boss ? 200 : 120 });
     else { if (lite) autoNext(4); if (talkOn() && !run.endless && T.n >= 1) showKakeai(def.world); } } // 11/19: 30 秒以上遊んだ人の 4 割が 1〜2 分で帰る（第 1 夜のあとの「次の夜へ」で止まる）
   countUp($('purse'), run.coins - gain, run.coins, 0.35 + rows.length * 0.09);
   audio.ui('win'); if (!def.boss) audio.scene('calm');
+}
+// 夜を越えた時の実績（屋台の結果の欄に 1 行）
+function renderAchLine() {
+  let el = $('achLine'); if (!el) { el = document.createElement('div'); el.id = 'achLine'; el.className = 'achline'; $('techSum').after(el); }
+  const a = S.achPend || []; S.achPend = [];
+  el.innerHTML = a.length ? `<small>${tr('実績', 'Achievement')}</small>${a.map((x) => `<b>${esc(JA() ? x.ja : x.en)}</b>`).join('・')}` : '';
+  if (a.length) audio.note(17, { vol: 0.13, dur: 0.45 });
+}
+// 高得点のコツ（11/23 依頼主「点数の仕組みがわかりにくい。冗長にならないように簡潔に」）: 今夜まだ使っていない、いちばん効く手を 1 行だけ。同じコツは 2 回まで
+function scoreTip(st) {
+  const T = (DB.meta.tips ||= {});
+  const c = [
+    ['heat', (st.topHeat || 0) < 1, tr('火を引きつけるほど「熱」：点 ×2〜×4', 'Let the flame get close: HOT = POINTS ×2–×4')],
+    ['mikiri', !st.mikiri, tr('熱いうちに自分で離すと「見切り」：倍率 +1', "Let go while it's hot (Close Call): +1 MULT")],
+    ['bloom', !st.blooms, tr('一筆で全部ひらくと「満開」：倍率 ×2', 'Open every shell in one stroke (Full Bloom): MULT ×2')],
+    ['tsugi', !st.tsugiBest && !!DB.meta.taught.tsugi, tr('離した所の輪から次を引くと、倍率を持ちこめる', 'Start in the ring you left: keep your MULT')],
+    ['gold', true, tr('金の玉は倍率 +1。一筆の早いうちに通す', 'Gold shells give +1 MULT. Thread them early')],
+  ];
+  const t = c.find(([k, on]) => on && (T[k] || 0) < 2); if (!t) return '';
+  T[t[0]] = (T[t[0]] || 0) + 1; save(); return t[2];
+}
+function renderTip(st, lite) {
+  let el = $('tipLine'); if (!el) { el = document.createElement('div'); el.id = 'tipLine'; el.className = 'tipline'; ($('achLine') || $('techSum')).after(el); }
+  const t = lite || S.run?.daily ? '' : scoreTip(st);
+  el.innerHTML = t ? `<b>${tr('コツ', 'TIP')}</b>${t}` : '';
 }
 // 夜の腕前: かすり・星屑・見切り・継ぎ火・技。提灯が増えたら一番前に
 function renderTechSum(st) {
@@ -811,7 +930,7 @@ function toraSay(html, face = 'joy', who = 'neko') {
     const g = toraEl.querySelector('canvas').getContext('2d'); g.clearRect(0, 0, 140, 140);
     try { drawCast(g, who, 70, 76, 96, { face, still: true, glow: false }); } catch { /* 絵が無くても読める */ }
   }
-  toraEl.classList.remove('hidden');
+  toraEl.classList.remove('hidden'); document.body.classList.add('toraOn'); // しゃべっている間は「残り N 玉で満開」を隠す（下の真ん中で重なっていた）
 }
 // 妖怪図鑑（11/21）: DB.meta.yk = { 妖怪: { m: 出会った, w: 勝った, l: 負けた } }。前からの記録（技帳・大一番で負けた回数）からも出会いを起こす
 const ZUKAN = ['neko', 'kamaitachi', 'tengu', 'yukionna', 'kitsune', 'tanuki', 'yamabiko'];
@@ -826,12 +945,13 @@ function ykMeet(id, delay = 2600) {
   if (!id || !CAST[id]) return; const y = ykRec(); if (y[id]?.m) return;
   y[id] = { m: 1, w: 0, l: 0 }; save();
   const c = CAST[id], n = ykCount(); PF.ev('zukan', { id, n });
-  setTimeout(() => {
-    const e = document.createElement('div'); e.className = 'achtoast zukan';
+  S.achT ||= []; S.achT.push(setTimeout(() => {
+    if (S.mode !== 'play' && S.mode !== 'retry') return; // 夜が先に終わったら出さない（屋台に残っていた。図鑑には載っている）
+    const e = document.createElement('div'); e.className = 'achtoast zukan inplay';
     e.innerHTML = `<small>${tr(`妖怪図鑑に載った　${n} / ${ZUKAN.length}`, `New in the Yokai Book  ${n} / ${ZUKAN.length}`)}</small><b>${JA() ? `${c.ja}の${c.name}` : `${c.nameEn} the ${c.en}`}</b>`;
     document.body.append(e); audio.note(15, { vol: 0.15, dur: 0.5 }); setTimeout(() => audio.note(19, { vol: 0.14, dur: 0.7 }), 110);
     setTimeout(() => e.remove(), 2800);
-  }, delay);
+  }, delay));
 }
 function ykResult(def, res) {
   const id = def.rule && (def.boss || def.raid) && Run.RULES[def.rule]?.cast; if (!id) return;
@@ -847,9 +967,10 @@ function guestPop(def) {
   const c = id && CAST[id]; if (!c) return;
   const say = JA() ? c.say : (c.sayEn || c.say), line = kind === 'taunt' ? say.taunt[(def.night + S.run.seed) % say.taunt.length] : say.friend;
   const note = kind === 'taunt' ? tr('次の大一番の相手', 'Your next boss') : tr('大一番で倒した妖怪が、応援に来た', 'The yokai you beat came to cheer you on');
-  setTimeout(() => { if (S.st?.level === def && S.mode === 'play' && !S.coach) { toraSay(`<b>${JA() ? c.name : c.nameEn}</b>${line}<small>${note}</small>`, kind === 'taunt' ? 'taunt' : 'joy', id); S.toraT = 3.6; ykMeet(id, 3900); } }, 900);
+  const go = () => { if (document.body.classList.contains('ncOn')) { setTimeout(go, 400); return; } if (S.st?.level === def && S.mode === 'play' && !S.coach) { toraSay(`<b>${JA() ? c.name : c.nameEn}</b>${line}<small>${note}</small>`, kind === 'taunt' ? 'taunt' : 'joy', id); S.toraT = 3.6; ykMeet(id, 3900); } };
+  setTimeout(go, 900);
 }
-function toraHide() { if (toraEl) { toraEl.classList.add('hidden'); toraEl.dataset.t = ''; } }
+function toraHide() { document.body.classList.remove('toraOn'); if (toraEl) { toraEl.classList.add('hidden'); toraEl.dataset.t = ''; } }
 function coachLine() {
   const st = S.st, name = `<b>${tr('トラ', 'Tora')}</b>`; if (!st) return '';
   let t;
@@ -874,7 +995,7 @@ function offerRevive(kind = 'ad') {
   el.innerHTML = `<div class="gcard${kon ? ' kon' : ''}">${kon ? '<img class="rvkon" src="tale/img/kon_face.webp" alt="">' : ''}<h3>${tr('灯が尽きた', 'Out of lights')}</h3>${miss ? `<p class="rvmiss">${miss}</p>` : ''}`
     + (kon ? `<p>${tr('コン「コンが身代わりになるコン！」<br>灯をひとつ戻して、<b>この夜をもう一度</b>。（1 周に 1 回）', 'Kon: "I\'ll take the hit, kon!"<br>Get a light back and <b>retry this night</b>. (Once per run)')}</p>`
       : `<p>${tr('広告を見ると、灯をひとつ取り戻して<b>この夜をもう一度</b>。（1 周に 1 回）', 'Watch an ad to get a light back and <b>retry this night</b>. (Once per run)')}</p>`)
-    + `<div class="row"><button class="btn2" id="rvNo">${tr('ここまでにする', 'End run')}</button><button class="bigbtn small" id="rvYes">${kon ? tr('▶ もう一度この夜', '▶ Retry this night') : tr('▶ 広告を見て続ける', '▶ Watch & continue')}</button></div><p class="rvmsg" id="rvMsg"></p></div>`;
+    + `<div class="row"><button class="btn2" id="rvNo">${tr('ここまでにする', 'End run')}</button><button class="bigbtn small" id="rvYes">${kon ? tr('▶︎ もう一度この夜', '▶︎ Retry this night') : tr('▶︎ 広告を見て もう一度', '▶︎ Watch ad: retry')}</button></div><p class="rvmsg" id="rvMsg"></p></div>`;
   el.classList.remove('hidden');
   const back = () => { const run = S.run; run.lives = 1; run.retry++; logOp('V'); logSave(); el.classList.add('hidden'); track('run/revive' + (kon ? '/kon' : '')); retryNight(); };
   $('rvNo').onclick = () => { audio.ui('tap'); el.classList.add('hidden'); PF.ev('revive', { ok: 0, declined: 1, kind }); runOver(false); };
@@ -926,7 +1047,9 @@ function pvTag(i) {
   const best = Math.max(...Object.values(S.preview)), pct = Math.round(v * 100);
   const cls = pct >= 1 ? 'up' : pct <= -1 ? 'down' : 'flat';
   if (!(v === best && pct >= 5)) return ''; // 文字を減らす（11/17）: 効く 1 枚にだけ「おすすめ」
-  return `<span class="pvt ${cls} best">${tr(`おすすめ +${pct}%`, `Best +${pct}%`)}</span>`;
+  // 11/23 依頼主「おすすめが 2 回・100% より上の数字がバグに見える」: 2 倍を超えたら「点 ×2.4」の形で言う
+  const x = Math.min(9.9, 1 + v).toFixed(1), txt = pct <= 100 ? tr(`おすすめ +${pct}%`, `Best +${pct}%`) : tr(`おすすめ 点×${x}`, `Best ×${x} pts`);
+  return `<span class="pvt ${cls} best">${txt}</span>`;
 }
 function renderShop() {
   const run = S.run, wrap = $('cards'); wrap.innerHTML = ''; wrap.classList.toggle('many', S.sh.items.filter((x) => !x.gift || S.giftInShop).length > 6);
@@ -937,6 +1060,8 @@ function renderShop() {
     if (it.gift && (S.sh.giftTaken || !S.giftInShop)) return;
     if (S.sh.sold.includes(i)) { b.classList.add('sold'); wrap.append(b); return; }
     if (it.cost > run.coins) b.classList.add('cant');
+    else if ((it.kind === 'charm' || it.kind === 'trade') && !it.gift && run.charms.includes(it.id)) { b.classList.add('full'); b.dataset.full = tr('もう持っている', 'Already held'); }
+    else if ((it.kind === 'charm' || it.kind === 'trade') && !it.gift && run.charms.length >= run.slots) { b.classList.add('full'); b.dataset.full = tr('袋がいっぱい・売ると買える', 'Bag full: sell one first'); }
     if (it.kind === 'charm' || it.kind === 'trade') {
       const c = CHARM_BY_ID[it.id]; if (c.rar !== 'c') b.classList.add(c.rar);
       const art = document.createElement('div'); art.className = 'art'; const cv = document.createElement('canvas'); cv.width = 120; cv.height = 150; drawBag(cv, c); art.append(cv);
@@ -948,10 +1073,10 @@ function renderShop() {
       const price = it.kind === 'trade' ? `<span class="pr life">${tr('灯 1 つ', '1 light')}</span>` : it.gift ? `<span class="pr free">${tr('ただ', 'FREE')}</span>` : `<span class="pr"><i class="coin"></i>${it.cost}</span>`;
       b.insertAdjacentHTML('beforeend', `<span class="nm">${JA() ? c.ja : c.en}</span><span class="ds">${short1(JA() ? c.dj : c.de)}${g ? `<br><b class="gr">${g}</b>` : ''}</span>${pvTag(i)}${price}`);
     } else if (it.kind === 'slot') {
-      b.innerHTML = `<span class="tg" style="background:#5a4228">${tr('袋を広げる', 'Bigger bag')}</span><div class="art engiart">${tr('枠 +1', '+1 slot')}</div><span class="nm">${tr('お守りの枠 +1', '+1 charm slot')}</span><span class="ds">${tr(`持てるお守りが ${run.slots} → ${run.slots + 1} つに（${Run.MAX_SLOTS} まで）`, `Hold ${run.slots} → ${run.slots + 1} charms (max ${Run.MAX_SLOTS})`)}</span><span class="pr"><i class="coin"></i>${it.cost}</span>`;
+      b.innerHTML = `<span class="tg" style="background:#5a4228">${tr('袋を広げる', 'Bigger bag')}</span><div class="art engiart${JA() ? '' : ' en'}">${tr('枠 +1', '+1 slot')}</div><span class="nm">${tr('お守りの枠 +1', '+1 charm slot')}</span><span class="ds">${tr(`持てるお守りが ${run.slots} → ${run.slots + 1} つに（${Run.MAX_SLOTS} まで）`, `Hold ${run.slots} → ${run.slots + 1} charms (max ${Run.MAX_SLOTS})`)}</span><span class="pr"><i class="coin"></i>${it.cost}</span>`;
     } else if (it.kind === 'engi') {
       const E = G.ENGI[it.id], full = (run.engi || []).length >= Run.ENGI_SLOTS;
-      b.innerHTML = `<span class="tg engitag">${tr('札', 'Talisman')}</span><div class="art engiart">${JA() ? E.ja : E.en}</div><span class="nm">${JA() ? E.ja : E.en}</span><span class="ds">${JA() ? E.sj : E.se}${tr('（1 回）', ' (once)')}${full ? tr('<br><b>満杯</b>', '<br><b>Full</b>') : ''}</span><span class="pr"><i class="coin"></i>${it.cost}</span>`;
+      b.innerHTML = `<span class="tg engitag">${tr('札', 'Talisman')}</span><div class="art engiart${JA() ? '' : ' en'}">${JA() ? E.ja : E.en}</div><span class="nm">${JA() ? E.ja : E.en}</span><span class="ds">${JA() ? E.sj : E.se}${tr('（1 回）', ' (once)')}${full ? tr('<br><b>満杯</b>', '<br><b>Full</b>') : ''}</span><span class="pr"><i class="coin"></i>${it.cost}</span>`;
       if (full) b.classList.add('cant');
     } else if (it.kind === 'add' || it.kind === 'thin' || it.kind === 'engrave') {
       const art = document.createElement('div'); art.className = 'art'; const cv = document.createElement('canvas'); cv.width = 120; cv.height = 150;
@@ -972,7 +1097,7 @@ function renderShop() {
       b.append(art);
       b.insertAdjacentHTML('beforeend', `<span class="nm">${sn} Lv${lv + 1}</span><span class="ds">${it.id === 'kin' ? tr('金の玉の倍率 +1（いま +' + (1 + lv) + '）', 'Gold MULT +1 (now +' + (1 + lv) + ')') : tr(`この玉の点 +${Math.max(5, Math.round(G.SHELLS[it.id].pts * 0.5))}（いま ${G.SHELLS[it.id].pts + lv * Math.max(5, Math.round(G.SHELLS[it.id].pts * 0.5))}）`, `+${Math.max(5, Math.round(G.SHELLS[it.id].pts * 0.5))} POINTS (now ${G.SHELLS[it.id].pts + lv * Math.max(5, Math.round(G.SHELLS[it.id].pts * 0.5))})`)}</span>${pvTag(i)}<span class="pr"><i class="coin"></i>${it.cost}</span>`);
     }
-    b.onclick = () => { if (it.cost > run.coins) { audio.note(1, { vol: 0.1, dur: 0.2 }); return; } if (it.kind === 'trade' && run.lives < 2) { toast(tr('灯が 2 つ以上いる', 'Needs 2+ lights')); return; } if ((it.kind === 'charm' || it.kind === 'trade') && run.charms.includes(it.id)) { toast(tr('もう持っている', 'Already held')); return; } if ((it.kind === 'charm' || it.kind === 'trade') && run.charms.length >= run.slots) { toast(tr('袋がいっぱい。持ち物を押して売ろう', 'Bag full. Tap a charm you hold to sell it')); S.toraLine = tr('袋がいっぱい。下の持ち物を押すと売れるよ', 'Your bag is full. Tap a charm below to sell it.'); $('toraSay').textContent = S.toraLine; const hd = $('held'); hd.classList.remove('nudge'); void hd.offsetWidth; hd.classList.add('nudge'); return; } if (it.kind === 'engi' && (run.engi || []).length >= Run.ENGI_SLOTS) { toast(tr('縁起物は 2 つまで', 'You can hold 2 talismans')); return; } buy(i); };
+    b.onclick = () => { if (it.cost > run.coins) { audio.note(1, { vol: 0.1, dur: 0.2 }); return; } if (it.kind === 'trade' && run.lives < 2) { toast(tr('灯が 2 つ以上いる', 'Needs 2+ lights')); return; } if ((it.kind === 'charm' || it.kind === 'trade') && run.charms.includes(it.id)) { toast(tr('もう持っている', 'Already held')); return; } if ((it.kind === 'charm' || it.kind === 'trade') && run.charms.length >= run.slots) { toast(tr('袋がいっぱい。持ち物を押して売ろう', 'Bag full. Tap a charm you hold to sell it')); S.toraLine = tr('袋がいっぱい。下の持ち物を押すと売れるよ', 'Your bag is full. Tap a charm below to sell it.'); $('toraSay').textContent = S.toraLine; const hd = $('held'); restartAnim(hd, 'nudge'); return; } if (it.kind === 'engi' && (run.engi || []).length >= Run.ENGI_SLOTS) { toast(tr('縁起物は 2 つまで', 'You can hold 2 talismans')); return; } buy(i); };
     wrap.append(b);
   });
   const rc = Run.rerollCost(run), rb = $('reroll');
@@ -1031,7 +1156,7 @@ function mapDesc(cols, w, peek) {
   if (tw && x.type !== 'nazo') parts.push(`<em>${JA() ? tw.ja : tw.en}</em> ${JA() ? tw.dj : tw.de}`);
   return parts.join('<br>');
 }
-function nextLabel() { const c = S.route?.[S.routeSel || 0]; return c ? tr(`次へ：${Run.NODES[c.node].ja}`, `Go: ${Run.NODES[c.node].en}`) : tr('次の夜へ', 'NEXT NIGHT'); }
+function nextLabel() { $('nextBtn').classList.remove('ask'); const c = S.route?.[S.routeSel || 0]; return c ? tr(`次へ：${Run.NODES[c.node].ja}`, `Go: ${Run.NODES[c.node].en}`) : tr('次の夜へ', 'NEXT NIGHT'); }
 // 大勝負のほうび: 屋台の前に「3 つから 1 つ」。枠がいっぱいなら、屋台で売ってから選べるように並べる
 function openGift() {
   $('giftOv')?.remove();
@@ -1088,6 +1213,8 @@ function replayScore(rec, run) {
   }
   return G.liveScore(st);
 }
+// 試し打ちの盤の印: お守りで玉の数・種類・置き場所が変わるなら、前の夜の線をそのまま流しても比べられない（11/23 依頼主「金箔・夜長の値がバグる」）
+function boardSig(rec, run) { try { const st = G.newNight({ ...rec.def, target: 1e15 }, rec.W, rec.H, Run.loadoutFor(run)); G.stageRise(st); return st.shells.length + ':' + st.shells.map((q) => q.type + Math.round(q.x) + ',' + Math.round(q.y)).join(';'); } catch { return 'x' + Math.random(); } }
 function previewShop() {
   const rec = S.rec, token = (S.pvToken = (S.pvToken || 0) + 1);
   const cw = $('charmWork'); if (cw) cw.innerHTML = '';
@@ -1098,13 +1225,13 @@ function previewShop() {
   const queue = S.sh.items.map((it, i) => [it, i]).filter(([it]) => it.kind === 'charm' || it.kind === 'recipe' || it.kind === 'trade');
   const step = () => {
     if (S.pvToken !== token || S.mode !== 'inter') return;
-    if (base === null) { base = Math.max(1, replayScore(rec, rec.run)); setTimeout(step, 0); return; }
-    if (owned.length) { const id = owned.shift(), r0 = JSON.parse(JSON.stringify(rec.run)); r0.charms = r0.charms.filter((x) => x !== id); work[id] = base - replayScore(rec, r0); if (!owned.length) renderCharmWork(work); setTimeout(step, 0); return; }
+    if (base === null) { base = Math.max(1, replayScore(rec, rec.run)); S.pvSig = boardSig(rec, rec.run); setTimeout(step, 0); return; }
+    if (owned.length) { const id = owned.shift(), r0 = JSON.parse(JSON.stringify(rec.run)); r0.charms = r0.charms.filter((x) => x !== id); work[id] = boardSig(rec, r0) === S.pvSig ? base - replayScore(rec, r0) : null; if (!owned.length) renderCharmWork(work); setTimeout(step, 0); return; }
     const next = queue.shift(); if (!next) { renderShop(); refreshGiftTags(); return; }
     const [it, i] = next, r2 = JSON.parse(JSON.stringify(rec.run));
     if ((it.kind === 'charm' || it.kind === 'trade') && r2.charms.length >= r2.slots) r2.charms.shift();
     Run.applyItem(r2, it);
-    S.preview[i] = (replayScore(rec, r2) - base) / base;
+    if (boardSig(rec, r2) === S.pvSig) S.preview[i] = (replayScore(rec, r2) - base) / base; // 盤が変わる品には「おすすめ」の数を出さない
     setTimeout(step, 0);
   };
   setTimeout(step, 30);
@@ -1112,7 +1239,9 @@ function previewShop() {
 // 「お守りの働き（この夜）」: 稼いだ点の多い順。効かなかったものも正直に出す
 function renderCharmWork(work) {
   const el = $('charmWork'); if (!el || S.mode !== 'inter') return;
-  const rows = Object.entries(work).sort((a, b) => b[1] - a[1]).map(([id, d]) => { const c = CHARM_BY_ID[id], v = Math.round(d);
+  const rows = Object.entries(work).sort((a, b) => (b[1] ?? -1e15) - (a[1] ?? -1e15)).map(([id, d]) => { const c = CHARM_BY_ID[id];
+    if (d === null) return `<div><span>${JA() ? c.ja : c.en}</span><b class="flat">${esc(short1(JA() ? c.dj : c.de))}</b></div>`; // 盤を変えるお守りは、点でなく効き目を書く
+    const v = Math.round(d);
     return `<div><span>${JA() ? c.ja : c.en}</span><b class="${v > 0 ? 'up' : 'flat'}">${v > 0 ? '+' + fmt(v) + tr(' 点', ' pts') : tr('効かず', 'no effect')}</b></div>`; });
   el.innerHTML = rows.length ? `<h4>${tr('お守りの働き（この夜）', 'What your charms earned tonight')}</h4>${rows.join('')}` : '';
 }
@@ -1167,9 +1296,10 @@ $('nextBtn').onclick = () => {
     const run = S.run, can = S.sh.items.some((it) => !it.gift && it.cost <= run.coins && (it.kind !== 'trade') && (it.kind !== 'charm' || (run.charms.length < run.slots && !run.charms.includes(it.id))));
     if (can) {
       S.shopNudged = true;
-      $('toraSay').textContent = tr(`小判が ${run.coins} 枚あるよ。買っていく？（もう一度押すと進む）`, `${run.coins} coins left. Buy a charm? (Tap again to go)`);
+      $('toraSay').textContent = tr(`小判が ${run.coins} 枚あるよ。買っていく？`, `${run.coins} coins left. Buy a charm?`);
+      $('nextBtn').textContent = tr('もう一度押すと進む', 'Tap again to go'); $('nextBtn').classList.add('ask'); // 11/23: 知らせが押したボタンから遠く、押しても進まないように見えた
       const cards = [...$('cards').querySelectorAll('.card')], best = cards.find((c) => c.querySelector('.pvt.best')) || cards.find((c) => !c.classList.contains('cant'));
-      if (best) { best.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); best.classList.remove('nudge'); void best.offsetWidth; best.classList.add('nudge'); }
+      if (best) { best.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); restartAnim(best, 'nudge'); }
       return;
     }
   }
@@ -1183,7 +1313,9 @@ $('nextBtn').onclick = () => {
   if (res === 'won') return runOver(true);
   if (res === 'world') ckSave();
   DB.run = S.run; save();
-  if (res === 'world') openSenko(); else startNight();
+  const go = () => (res === 'world' ? openSenko() : startNight());
+  if (omiDue()) return openOmikuji(go, { again: true });
+  go();
 };
 
 // ------------------------------------------------------------------ 線香花火: 祭りと祭りのあいだの、静かなひととき
@@ -1209,7 +1341,7 @@ function openIp() {
   ipLayout(); requestAnimationFrame(ipLayout); // 題の位置が決まってから
 }
 function ipLayout() {
-  const k = S.ip; if (!k) return; const cv = $('ipCanvas'); cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
+  const k = S.ip; if (!k) return; if (k.raku) return rakuLayout(k); const cv = $('ipCanvas'); cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
   // 画面の上 10% から、題の上の端までに収める（図形ごとの縦横の広がりも見る）
   const top = innerHeight * 0.1, nameTop = $('skName').getBoundingClientRect().top, bottom = (nameTop > top + 120 ? nameTop : innerHeight * 0.66) - 28;
   const xs = k.fig.n.map((p) => p[0]), ys = k.fig.n.map((p) => p[1]), mnx = Math.min(...xs), mny = Math.min(...ys), w0 = Math.max(...xs) - mnx || 1, h0 = Math.max(...ys) - mny || 1;
@@ -1222,13 +1354,14 @@ function ipEdge(a, b) { return S.ip.fig.e.findIndex((e) => (e[0] === a && e[1] =
 function ipSegDist(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)); return Math.hypot(px - (ax + dx * t), py - (ay + dy * t)); }
 function ipDown(e) {
   const k = S.ip; if (!k || k.done) return; audio.unlock();
-  const j = k.pts.findIndex(([x, y]) => Math.hypot(x - e.clientX, y - e.clientY) < 36);
+  if (k.raku && rakuDown(k)) return;
+  const j = k.pts.findIndex(([x, y]) => Math.hypot(x - e.clientX, y - e.clientY) < (k.raku ? Math.max(24, k.hitR + 4) : 36));
   if (j < 0) { $('skMsg').textContent = tr('点（光る丸）から書き始める', 'Start on a dot'); return; }
   k.drawing = true; k.cur = j; k.used = []; k.path = [[k.pts[j][0], k.pts[j][1]]]; k.len = 0; k.fireD = 0; k.t = 0;
   audio.note(10, { vol: 0.14, dur: 0.3 });
 }
 function ipMove(e) {
-  const k = S.ip; if (!k || !k.drawing || k.done) return;
+  const k = S.ip; if (!k || !k.drawing || k.done) return; if (k.raku) return rakuMove(k, e);
   const x = e.clientX, y = e.clientY, last = k.path[k.path.length - 1]; k.len += Math.hypot(x - last[0], y - last[1]); k.path.push([x, y]);
   // 図形から大きくはみ出したら失敗
   const near = Math.min(...k.fig.e.map(([a, b]) => ipSegDist(x, y, k.pts[a][0], k.pts[a][1], k.pts[b][0], k.pts[b][1])));
@@ -1244,6 +1377,7 @@ function ipMove(e) {
 }
 function ipUp() { const k = S.ip; if (k && k.drawing && !k.done) ipFail(tr('指を離した', 'You lifted your finger')); }
 function ipFail(why) {
+  if (S.ip?.raku) return rakuFail(S.ip, why);
   const k = S.ip; k.drawing = false; k.tries++; k.hint = true; audio.note(1, { vol: 0.14, dur: 0.5 }); hurt();
   if (k.tries >= 3) { k.done = true; return ipReward(3, tr(`${why}……。小判 +3`, `${why}... +3 coins`)); }
   const odd = k.deg.some((d) => d % 2);
@@ -1263,6 +1397,7 @@ function ipReward(got, msg) {
 }
 function ipFx(dt) {
   const k = S.ip, cv = $('ipCanvas'); if (!k || !cv) return; const g = cv.getContext('2d'), d = devicePixelRatio;
+  if (k.raku) return rakuFx(k, g, d, dt);
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = 'round';
   // 追いかける火
   if (k.drawing) { k.t += dt; if (k.t > 1.4) { k.fireD += (150 + (k.t - 1.4) * 45) * dt; if (k.fireD >= k.len - 8 && k.len > 20) ipFail(tr('火に追いつかれた', 'The fire caught you')); } }
@@ -1320,11 +1455,116 @@ function senkoFx(dt) {
   if (Math.random() < risk * dt || k.shake >= 1) { k.drop = 40; endSenko(true); }
   else if (k.t >= 16) endSenko(false);
 }
-$('senko').addEventListener('pointerdown', (e) => { if (e.target.id === 'skNext') return; if (S.ip) return ipDown(e); audio.unlock(); const k = S.sk; if (!k || k.done) return; k.held = true; k.px = e.clientX; k.py = e.clientY; try { $('senko').setPointerCapture(e.pointerId); } catch { /* 無くても動く */ } });
+// ------------------------------------------------------------------ 隠しモード「コンの落書き帳」（11/25）
+// 題名の空に星をひと筆で描くと開く。難しい一筆書き 10 枚（一方通行の矢印・二度なぞる二重線）。★ の数だけ、次の祭りの支度金（小判）。全部書くと虹の線
+const rakuRec = () => { const m = DB.meta; m.raku ||= { found: 0, done: {}, purse: 0 }; m.raku.done ||= {}; return m.raku; };
+const rakuN = () => Object.keys(rakuRec().done).length;
+const rakuOpen = (i) => i < RAKU_N && (!!rakuRec().done[RAKU[i].id] || i <= rakuN() + 1); // 1 枚飛ばして先へ進める
+const rakuFirst = () => { const i = RAKU.findIndex((f) => !rakuRec().done[f.id]); return i < 0 ? 0 : i; };
+function konSay(ln, show = true) { if (!ln) return; const t = JA() ? ln.ja : ln.en; if (show) $('skMsg').innerHTML = `<img class="rk-kon" src="tale/img/kon_face.webp" alt=""><span>${tr(`コン「${t}」`, `Kon: "${t}"`)}</span>`; talePlay('kon', t); }
+function openRaku(i) {
+  const rec = rakuRec(), first = !rec.found; rec.found = 1; save(); achCheck({});
+  S.mode = 'raku'; S.st = null; S.td = null; S.sk = null; S.seq.length = 0; S.rkFromBook = i === 'book'; show('senko'); $('hud').classList.add('hidden'); audio.scene('calm'); document.body.classList.add('rakuOn');
+  PF.ev('raku_open', { first: first ? 1 : 0, n: rakuN() }); track('raku/open');
+  for (const k of ['win', 'miss']) for (const l of RAKU_SAY[k]) preVoice('kon', JA() ? l.ja : l.en); preVoice('kon', JA() ? RAKU_SAY.demo.ja : RAKU_SAY.demo.en);
+  rakuPage(typeof i === 'number' ? i : rakuFirst()); if (first) konSay(RAKU_SAY.open);
+}
+function rakuClose() { S.ip = null; document.body.classList.remove('rakuOn'); try { taleVoice?.pause(); } catch { /* */ } const cv = $('ipCanvas'); cv?.getContext('2d').clearRect(0, 0, cv.width, cv.height); audio.fuse(0, 0); if (S.rkFromBook) { S.mode = 'title'; toTitle(); openBook(); } else toTitle(); }
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !window.HANABI_PG && S.mode === 'raku') rakuClose(); }); // Playgama では Esc を使わない（決まり 1.5.2）
+function rakuNext() { const k = S.ip; if (!k) return rakuClose(); if (k.done && k.i + 1 < RAKU_N) return rakuPage(k.i + 1); rakuClose(); }
+function rakuPage(i) {
+  const fig = RAKU[i], rec = rakuRec();
+  S.ip = { fig, deg: degrees(fig), raku: 1, i, left: passes(fig), used: [], cur: -1, path: [], len: 0, drawing: false, tries: 0, done: false, fireD: 0, t: 0, hint: false, pts: [], demo: null, demoSeen: 0, hitR: 24, tot: 1 };
+  $('skName').innerHTML = `<small class="rk-no">${i + 1} / ${RAKU_N}</small>${JA() ? fig.ja : fig.en}`; // 筆の書体だと 1 が 7 に見えるので、番号は本文の書体で
+  const one = Object.keys(fig.d).length, two = fig.m.length;
+  $('skMsg').innerHTML = `<span>${tr('点から書き始め、すべての線を、指を離さずに一筆で', 'Start on a dot. Trace every line without lifting')}${one ? tr('。矢印は一方通行', '. Arrows are one-way') : ''}${two ? tr('。二重線は二度なぞる', '. Trace double lines twice') : ''}${tr('。火が追ってくる', '. Fire chases you')}</span>`;
+  $('skNext').textContent = tr('題名へ', 'Title'); rakuBar(); ipLayout(); requestAnimationFrame(ipLayout);
+  if (rec.done[fig.id]) $('skName').insertAdjacentHTML('beforeend', `<small class="rk-st">${'★'.repeat(rec.done[fig.id])}</small>`);
+}
+function rakuBar() {
+  let el = $('rkBar'); if (!el) { el = document.createElement('div'); el.id = 'rkBar'; $('senko').prepend(el); }
+  const rec = rakuRec(), k = S.ip; el.innerHTML = `<b>${tr('コンの落書き帳', "Kon's Scribble Book")}</b><div class="rk-dots"></div><span class="rk-purse"><i class="coin"></i>${tr(`支度金 ${rec.purse || 0}`, `Gift ${rec.purse || 0}`)}</span>`;
+  const box = el.querySelector('.rk-dots'); RAKU.forEach((f, i) => { const b = document.createElement('button'), st = rec.done[f.id] || 0, op = rakuOpen(i); b.className = 'rk-dot' + (st ? ' s' + st : '') + (k?.i === i ? ' on' : ''); b.disabled = !op; b.innerHTML = `${i + 1}${st ? `<small>${'★'.repeat(st)}</small>` : ''}`; b.title = op ? (JA() ? f.ja : f.en) : ''; b.onclick = () => { audio.ui('tap'); rakuPage(i); }; box.append(b); });
+  let d = $('rkDemo'); if (!d) { d = document.createElement('button'); d.id = 'rkDemo'; d.className = 'btn2 light'; $('skNext').before(d); d.onclick = () => { const k2 = S.ip; if (!k2?.raku || k2.done || k2.demo) return; audio.ui('tap'); k2.drawing = false; k2.demoSeen = 1; k2.left = passes(k2.fig); k2.used = []; k2.path = []; k2.demo = { t: 0 }; konSay(RAKU_SAY.demo); }; }
+  d.textContent = tr('お手本を見る（★1）', 'Watch Kon (★1)'); d.classList.toggle('hidden', !(k && k.tries >= 4 && !k.done));
+}
+function rakuLayout(k) {
+  const cv = $('ipCanvas'); cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
+  const barB = $('rkBar')?.getBoundingClientRect().bottom || innerHeight * 0.1, top = Math.max(barB + 26, innerHeight * 0.1), nameTop = $('skName').getBoundingClientRect().top, bottom = (nameTop > top + 120 ? nameTop : innerHeight * 0.66) - 26;
+  const xs = k.fig.n.map((p) => p[0]), ys = k.fig.n.map((p) => p[1]), mnx = Math.min(...xs), mny = Math.min(...ys), w0 = Math.max(...xs) - mnx || 1, h0 = Math.max(...ys) - mny || 1;
+  const sz = Math.min(Math.min(innerWidth * 0.76, 760) / w0, (bottom - top) / h0), x0 = innerWidth / 2 - (mnx + w0 / 2) * sz, y0 = top + (bottom - top - h0 * sz) / 2 - mny * sz;
+  k.pts = k.fig.n.map(([u, v]) => [x0 + u * sz, y0 + v * sz]); k.sz = sz;
+  let dm = 1e9, em = 1e9; k.pts.forEach((a, i) => { k.pts.forEach((b, j) => { if (i < j) dm = Math.min(dm, Math.hypot(a[0] - b[0], a[1] - b[1])); }); k.fig.e.forEach(([p, q2]) => { if (p !== i && q2 !== i) em = Math.min(em, ipSegDist(a[0], a[1], k.pts[p][0], k.pts[p][1], k.pts[q2][0], k.pts[q2][1])); }); });
+  k.hitR = Math.max(11, Math.min(30, dm * 0.34, em * 0.62)); k.near = Math.max(30, Math.min(52, em * 1.1));
+  k.tot = k.fig.e.reduce((a, [p, q2], i) => a + Math.hypot(k.pts[p][0] - k.pts[q2][0], k.pts[p][1] - k.pts[q2][1]) * (k.fig.m.includes(i) ? 2 : 1), 0);
+}
+function rakuDown(k) { if (k.demo) { k.demo = null; k.left = passes(k.fig); k.used = []; } k.left = passes(k.fig); return false; }
+function rakuMove(k, e) {
+  const x = e.clientX, y = e.clientY, last = k.path[k.path.length - 1]; k.len += Math.hypot(x - last[0], y - last[1]); k.path.push([x, y]);
+  if (Math.min(...k.fig.e.map(([a, b]) => ipSegDist(x, y, k.pts[a][0], k.pts[a][1], k.pts[b][0], k.pts[b][1]))) > k.near) return rakuFail(k, tr('線をはみ出した', 'You left the lines'));
+  for (let j = 0; j < k.pts.length; j++) {
+    if (j === k.cur) continue; const d = Math.hypot(k.pts[j][0] - x, k.pts[j][1] - y); if (d > k.hitR) continue;
+    const ei = edgeTo(k.fig, k.left, k.cur, j); if (ei === -1) continue;
+    if (ei < 0) { if (d > k.hitR * 0.8) continue; return rakuFail(k, ei === -3 ? tr('矢印の向きにしか進めない', 'Arrows are one-way') : tr('その線は、もうなぞった', 'That line is already traced')); }
+    k.left[ei]--; k.used.push(ei); k.cur = j; audio.note(10 + [0, 2, 4, 5, 7, 9, 12, 14][k.used.length % 8] + Math.floor(k.used.length / 8) * 2, { vol: 0.14, dur: 0.3 });
+    const [wx, wy] = ipToW(k.pts[j][0], k.pts[j][1]); fx.tick(wx, wy, [3, 2, 0.8], 18, 160);
+    if (k.used.length === total(k.fig)) return rakuWin(k);
+    if (!k.fig.n.some((_, q2) => edgeTo(k.fig, k.left, j, q2) >= 0)) return rakuFail(k, tr('行き止まり', 'Dead end'));
+    return;
+  }
+}
+function rakuFail(k, why) {
+  k.drawing = false; k.tries++; k.hint = k.tries >= 2; audio.note(1, { vol: 0.14, dur: 0.5 }); hurt(); buzz([20, 30, 20]); audio.fuse(0, 0);
+  const odd = k.deg.some((d) => d % 2), tip = k.tries >= 2 ? (odd ? tr('書き出しは、光る点から', 'Start from a glowing dot') : tr('どの点からでも書ける形', 'Any dot can be the start')) : tr('もう一度', 'Try again');
+  $('skMsg').innerHTML = `<span>${why}（${total(k.fig) - k.used.length} ${tr('本のこり', 'left')}）。${tip}</span>`;
+  if (k.tries % 3 === 1) konSay(RAKU_SAY.miss[Math.floor(k.tries / 3) % RAKU_SAY.miss.length], false);
+  rakuBar(); PF.ev('raku_miss', { i: k.i, left: total(k.fig) - k.used.length });
+}
+function rakuWin(k) {
+  const rec = rakuRec(), st = rakuStars(k.tries, k.demoSeen), prev = rec.done[k.fig.id] || 0, got = Math.max(0, RAKU_COIN[st] - RAKU_COIN[prev]);
+  k.drawing = false; k.done = true; audio.fuse(0, 0); rec.done[k.fig.id] = Math.max(prev, st); const p0 = rec.purse || 0; rec.purse = p0 + got;
+  const fin = rakuN() === RAKU_N && !rec.all; if (fin) { rec.all = 1; DB.meta.skin = 'niji'; } save(); achCheck({}); PF.ev('raku_win', { i: k.i, st, tries: k.tries, all: fin ? 1 : 0 }); track('raku/win/' + (k.i + 1));
+  k.used.forEach((ei, i) => setTimeout(() => { if (S.ip !== k) return; const [a, b] = k.fig.e[ei]; for (let q2 = 1; q2 <= 2; q2++) { const u = q2 / 3, [wx, wy] = ipToW(k.pts[a][0] + (k.pts[b][0] - k.pts[a][0]) * u, k.pts[a][1] + (k.pts[b][1] - k.pts[a][1]) * u); fx.burst(i % 2 ? 'peony' : 'chrys', wx, wy, 62, i % 3 ? 'kiku' : 'kin', 1); } if (i % 2 === 0) audio.boom(0.6, 0); }, 80 * i));
+  setTimeout(() => { if (S.ip !== k) return; for (const [x, y] of k.pts) { const [wx, wy] = ipToW(x, y); fx.burst('ring', wx, wy, 100, 'kin', 2); } const [cx, cy] = ipToW(innerWidth / 2, innerHeight * 0.42); fx.burst('kamuro', cx, cy, fin ? 300 : 190, 'ootama', 1); audio.boom(2.4, 0); R.flash = 0.2; if (fin) grandFinale(); }, 80 * k.used.length + 250);
+  audio.ui('win'); $('skNext').textContent = k.i + 1 < RAKU_N ? tr('次の落書き', 'Next page') : tr('題名へ', 'Title'); rakuBar();
+  const gtx = got ? tr(`支度金 +${got}（次の祭りの初めに、小判 ${PURSE_MAX} 枚まで）`, `Gift +${got} (up to ${PURSE_MAX} coins at your next run's start)`) : '';
+  $('skMsg').innerHTML = `<span class="rk-ok"><b>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</b> ${tr('一筆、成る！', 'One stroke complete!')} ${gtx}</span>`;
+  if (fin) setTimeout(() => { if (S.ip === k) konSay(RAKU_SAY.all); }, 900); else talePlay('kon', JA() ? RAKU_SAY.win[k.i % RAKU_SAY.win.length].ja : RAKU_SAY.win[k.i % RAKU_SAY.win.length].en);
+}
+function rakuFx(k, g, d, dt) {
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = 'round'; g.lineJoin = 'round';
+  if (k.drawing) { k.t += dt; if (k.t > 1.8) { k.fireD += (k.tot / rakuTime(k.fig)) * dt; audio.fuse(0.35, 0); if (k.fireD >= k.len - 8 && k.len > 20) return rakuFail(k, tr('火に追いつかれた', 'The fire caught you')); } }
+  if (k.demo) { // お手本: 火が順に走る
+    k.demo.t += dt * 2.1; const p = k.fig.s, n = Math.min(p.length - 1, Math.floor(k.demo.t)); const left = passes(k.fig); for (let i = 1; i <= n; i++) { const ei = edgeTo(k.fig, left, p[i - 1], p[i]); if (ei >= 0) left[ei]--; } k.left = left;
+    if (n >= p.length - 1 && k.demo.t > p.length + 0.6) { k.demo = null; k.left = passes(k.fig); $('skMsg').innerHTML = `<span>${tr('やってみよう', 'Your turn')}</span>`; }
+  }
+  const cnt = passes(k.fig), lw = Math.max(3, Math.min(5, k.sz * 0.05));
+  k.fig.e.forEach(([a, b], i) => {
+    const A = k.pts[a], B = k.pts[b], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, two = cnt[i] === 2;
+    for (let q2 = 0; q2 < cnt[i]; q2++) { const o = two ? (q2 ? 4.5 : -4.5) : 0, lit = q2 < cnt[i] - k.left[i]; g.strokeStyle = lit ? '#ffb347' : '#f6cf7a70'; g.lineWidth = lit ? lw + 2 : lw; g.setLineDash(lit ? [] : [8, 9]); g.beginPath(); g.moveTo(A[0] + nx * o, A[1] + ny * o); g.lineTo(B[0] + nx * o, B[1] + ny * o); g.stroke(); }
+    const dir = k.fig.d[i]; g.setLineDash([]);
+    if (dir) { const ux = (dx / L) * dir, uy = (dy / L) * dir, mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, z = Math.max(7, Math.min(11, L * 0.11)), done = !k.left[i]; g.fillStyle = done ? '#ffb347' : '#7fd4ff'; g.strokeStyle = '#04060f'; g.lineWidth = 2; g.beginPath(); g.moveTo(mx + ux * z, my + uy * z); g.lineTo(mx - ux * z - uy * z * 0.85, my - uy * z + ux * z * 0.85); g.lineTo(mx - ux * z * 0.4, my - uy * z * 0.4); g.lineTo(mx - ux * z + uy * z * 0.85, my - uy * z - ux * z * 0.85); g.closePath(); g.stroke(); g.fill(); }
+  });
+  if (k.path.length > 1 && !k.done && k.drawing) { g.strokeStyle = '#fff4d6bb'; g.lineWidth = 2; g.beginPath(); g.moveTo(...k.path[0]); for (const p of k.path) g.lineTo(...p); g.stroke(); }
+  const odd = k.deg.some((v) => v % 2);
+  k.pts.forEach(([x, y], i) => { const glow = k.hint && !k.drawing && !k.done && (!odd || k.deg[i] % 2); g.fillStyle = i === k.cur && k.drawing ? '#fff' : glow ? '#8ef0a0' : '#ffd27a'; g.beginPath(); g.arc(x, y, (i === k.cur && k.drawing ? 1.25 : 1) * Math.max(6, Math.min(10, k.hitR * 0.5)) + (glow ? 2 + Math.sin(R.time * 6) * 2 : 0), 0, 7); g.fill(); });
+  const fire = (x, y) => { g.fillStyle = '#ff7a2a'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); const [wx, wy] = ipToW(x, y); fx.add(wx, wy, (Math.random() - 0.5) * 60, -30 - Math.random() * 60, 0.35, 4, 0, 0, [3, 1.1, 0.3], [1, 0.3, 0.05], 1); };
+  if (k.demo) { const p = k.fig.s, n = Math.min(p.length - 2, Math.floor(k.demo.t)), u = Math.min(1, k.demo.t - n), A = k.pts[p[n]], B = k.pts[p[n + 1]]; fire(A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * u); }
+  if (k.drawing && k.t > 1.8) { let acc = 0; for (let i = 1; i < k.path.length; i++) { const [ax, ay] = k.path[i - 1], [bx, by] = k.path[i], l = Math.hypot(bx - ax, by - ay); if (acc + l >= k.fireD) { const u = (k.fireD - acc) / (l || 1); fire(ax + (bx - ax) * u, ay + (by - ay) * u); break; } acc += l; } }
+}
+// クリアのあとのヒント（大団円の画面）: 星の一筆を絵で見せる。押すとコンが話す
+const starSvg = () => { const v = [0, 2, 4, 1, 3, 0].map((i) => [50 + 42 * Math.cos(-Math.PI / 2 + i * 1.25664), 52 + 42 * Math.sin(-Math.PI / 2 + i * 1.25664)].map((x) => x.toFixed(1)).join(',')).join(' '); return `<svg viewBox="0 0 100 100" aria-hidden="true"><polyline class="rk-l0" points="${v}"/><polyline class="rk-l1" pathLength="100" points="${v}"/></svg>`; };
+function rakuHint(box) {
+  const rec = rakuRec(); if (rec.all) return; const el = document.createElement('button'); el.className = 'rakuhint'; el.type = 'button';
+  el.innerHTML = rec.found ? `<img class="rk-kon" src="tale/img/kon_face.webp" alt=""><span>${tr(`コンの落書き帳 ${rakuN()} / ${RAKU_N}（題名の空に、星をひと筆）`, `Kon's Scribble Book ${rakuN()} / ${RAKU_N} (draw a star on the title sky)`)}</span>` : `${starSvg()}<span>${tr(`コン「${RAKU_SAY.hint.ja}」`, `Kon: "${RAKU_SAY.hint.en}"`)}</span>`;
+  el.onclick = () => talePlay('kon', JA() ? RAKU_SAY.hint.ja : RAKU_SAY.hint.en); box.prepend(el);
+  if (!rec.found) { PF.ev('raku_hint'); const t0 = S.taleEnd; setTimeout(() => { if (S.mode === 'over' && !t0) talePlay('kon', JA() ? RAKU_SAY.hint.ja : RAKU_SAY.hint.en); }, 3200); }
+}
+$('senko').addEventListener('pointerdown', (e) => { if (e.target.closest?.('button')) return; if (S.ip) return ipDown(e); audio.unlock(); const k = S.sk; if (!k || k.done) return; k.held = true; k.px = e.clientX; k.py = e.clientY; try { $('senko').setPointerCapture(e.pointerId); } catch { /* 無くても動く */ } });
 $('senko').addEventListener('pointermove', (e) => { if (S.ip) { for (const ev of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e])) ipMove(ev); return; } const k = S.sk; if (!k || !k.held) return; k.shake += Math.hypot(e.clientX - k.px, e.clientY - k.py) * 0.004; k.px = e.clientX; k.py = e.clientY; });
 const skUp = () => { const k = S.sk; if (k && k.held && !k.done) { if (k.stage >= 0) endSenko(false); else k.held = false; } };
 $('senko').addEventListener('pointerup', () => (S.ip ? ipUp() : skUp())); $('senko').addEventListener('pointercancel', () => (S.ip ? ipUp() : skUp()));
-$('skNext').onclick = () => { audio.ui('tap'); S.sk = null; S.ip = null; const cv = $('ipCanvas'); cv?.getContext('2d').clearRect(0, 0, cv.width, cv.height); startNight(); };
+$('skNext').onclick = () => { audio.ui('tap'); if (S.mode === 'raku') return rakuNext(); S.sk = null; S.ip = null; const cv = $('ipCanvas'); cv?.getContext('2d').clearRect(0, 0, cv.width, cv.height); startNight(); };
 
 function runOver(won) {
   const run = S.run;
@@ -1338,7 +1578,7 @@ function runOver(won) {
   const mercy = won && (run.waitedNights || 0) >= Mem.MERCY_NEED, ME = Mem.mercyEnding(mem());
   meta.mem.lastEnd = { nights: run.nightsCleared, won }; meta.mem.lastPlay = Date.now();
   if (mercy) { meta.mem.mercy = 1; achCheck({}); track('mem/mercy'); }
-  $('ovTitle').textContent = mercy ? tr(ME.title.ja, ME.title.en) : won ? tr('祭り、大団円！', 'The Festival is Complete!') : tr('今夜はここまで', 'The Night Ends');
+  $('ovTitle').textContent = mercy ? tr(ME.title.ja, ME.title.en) : won ? tr('祭り、大団円！', 'The Festival is Complete!') : tr('今夜はここまで', 'The Night Ends'); requestAnimationFrame(fitTitles);
   { const t = $('ovTitle'); t.classList.remove('crack', 'burn'); S.crack = !won && lore() >= 3 ? { x0: null, n: 0 } : null; if (S.crack) t.classList.add('crack'); }
   const sub = [newBest ? `<em class="best">${tr('自己ベスト！', 'New Best!')}</em>` : '', !won && S.miss ? tr(`最後の夜は あと ${fmt(S.miss.n)} 点（${S.miss.pct}%）`, `Last night: ${fmt(S.miss.n)} short (${S.miss.pct}%)`) : ''].filter(Boolean).join(' ');
   if (run.endless) meta.endlessBest = Math.max(meta.endlessBest || 0, run.nightsCleared);
@@ -1366,7 +1606,7 @@ function runOver(won) {
   $('ovTitleBtn').textContent = tr('タイトル', 'Title'); $('ovAgain').textContent = tr('もう一度', 'PLAY AGAIN');
   { const ck = !won && !run.endless && !S.daily && DB.meta.ck && DB.meta.ck.seed === run.seed ? DB.meta.ck : null, cb = $('ovCont');
     cb.classList.toggle('hidden', !ck); $('ovAgain').className = ck ? 'btn2' : 'bigbtn small';
-    if (ck) { cb.innerHTML = tr(`▶ 第 ${ck.world} の世界の頭から`, `▶ Retry World ${ck.world}`) + `<small>${tr('お守り・小判はそのまま', 'Keep charms & coins')}</small>`; $('ovAgain').textContent = tr('はじめから', 'New run'); cb.onclick = () => { audio.ui('tap'); PF.ad(); contRun(ck); }; }
+    if (ck) { cb.innerHTML = tr(`▶︎ 第 ${ck.world} の世界の頭から`, `▶︎ Retry World ${ck.world}`) + `<small>${tr('お守り・小判はそのまま', 'Keep charms & coins')}</small>`; $('ovAgain').textContent = tr('はじめから', 'New run'); cb.onclick = () => { audio.ui('tap'); PF.ad(); contRun(ck); }; }
     if (ck) PF.ev('cont_offer', { w: ck.world, nights: run.nightsCleared }); }
   // Playgama ではタイトルを通らないので、今日の祭りの入口をここにも置く
   // Playgama のランキング（ovRank は自分のサイトの世界ランキングの欄なので別の名前）
@@ -1388,7 +1628,7 @@ Draw the fuse. The flame is right behind you. #HitofudeHanabi`;
   // 24 夜を越えたら、そのまま千秋楽（終わらない祭り）へ続けられる
   const en = $('ovEndless'); en.classList.toggle('hidden', !(won && !run.endless)); en.textContent = tr('千秋楽へ（まだ続ける）', 'ENCORE: keep going');
   S.taleEnd = null;
-  if (won && !run.endless && talkOn()) { const T = taleRec(), tp = nextPage(T.n, T.g, Run.WORLDS.length, { end: 1 }); if (tp) { S.taleEnd = tp; setTimeout(() => { if (S.mode === 'over') openTale(tp, null, { end: 1 }); }, 2600); } }
+  if (won && !run.endless && talkOn()) { const T = taleRec(), tp = nextPage(T.n, T.g, Run.WORLDS.length, { end: 1 }); if (tp) { S.taleEnd = tp; setTimeout(() => { if (S.mode === 'over') openTale(tp, () => { const p25 = lastPageReady(); if (p25 && S.mode === 'over') openTale(p25, null, { delay: 400 }); }, { end: 1 }); }, 2600); } } // 11/23 依頼主「24 話だと不完全燃焼なので 25 話まで読みたい」: 24 頁を閉じたら、そのまま 25 頁（次の年の盆）へ
   // 偽の大団円: 明かし 3 を見たあとに勝つと、題が燃えて問いに変わり、ボタンが「帰る」「帰らない」になる
   if (won && !run.endless && !mercy && lore() >= 3 && !S.taleEnd) {
     loreUp(4); const tt = $('ovTitle');
@@ -1397,6 +1637,7 @@ Draw the fuse. The flame is right behind you. #HitofudeHanabi`;
       $('ovTitleBtn').textContent = tr('帰る', 'Go home'); en.textContent = tr('帰らない（千秋楽へ）', 'Stay (Encore)'); audio.note(3, { vol: 0.16, dur: 1.2 }); }, 700); }, 2400);
   }
 
+  if (won && !run.endless) rakuHint($('ovUnlocks'));
   en.onclick = () => { audio.ui('tap'); Run.startEndless(run); S.log = endLog; logOp('E'); logSave(); S.run = run; DB.run = run; save(); track('run/endless'); startNight(); };
   const endLog = S.log; rankSubmit(run, endLog);
   DB.run = null; S.run = null; save(); S.log = null; if (!window.HANABI_PG) try { localStorage.removeItem(LOGKEY); } catch { /* なくても遊べる */ }
@@ -1411,7 +1652,7 @@ $('ovTitle').addEventListener('pointermove', (e) => { const c = S.crack; if (!c 
     setTimeout(() => { t.textContent = tr('まだ、終わってない', 'It isn\'t over yet'); t.classList.remove('burn'); $('ovUnlocks').insertAdjacentHTML('afterbegin', `<div class="storyline hinoko">${tr('火の子「まって」', 'The little flame: "wait"')}</div>`); once('crack'); }, 700); } });
 addEventListener('pointerup', () => { if (S.crack) S.crack.x0 = null; });
 $('ovDaily').onclick = () => { audio.ui('tap'); startDaily(); };
-$('ovAgain').onclick = () => { audio.ui('tap'); PF.ad(); beginRun({ fuse: S.fuse, rank: S.rank, school: S.school }); };
+$('ovAgain').onclick = () => { audio.ui('tap'); PF.ad(); beginRun({ fuse: S.fuse, rank: S.rank, school: S.school, omikuji: true }); };
 
 // ひと休み
 function openPause() {
@@ -1422,7 +1663,7 @@ function openPause() {
 // 設定: from = 'play'（ひと休み）・'title'・'inter'（屋台）。会話とカットインはここでいつでも切り替えられる
 function openSettings(from) {
   S.setFrom = from; show('pause'); hideTip(); hideKakeai();
-  if (from === 'inter') { clearInterval(S.autoT); $('nextBtn').textContent = tr('次の夜へ', 'NEXT NIGHT'); }
+  if (from === 'inter') { clearInterval(S.autoT); $('nextBtn').textContent = tr('次の夜へ', 'NEXT NIGHT'); $('nextBtn').classList.remove('ask'); }
   $('pzTitle').textContent = from === 'play' ? tr('ひと休み', 'Paused') : tr('設定', 'Settings');
   const lab = () => {
     $('pzSound').textContent = tr(`効果音 ${DB.sound ? 'ON' : 'OFF'}`, `Sound ${DB.sound ? 'ON' : 'OFF'}`);
@@ -1431,6 +1672,7 @@ function openSettings(from) {
     $('pzTouch').textContent = tr(`指の操作：${['ふつう', '先を上に', '先をもっと上に'][touchMode()]}`, `Touch: ${['normal', 'tip above finger', 'tip far above'][touchMode()]}`);
     $('pzTalk').textContent = tr(`会話 ${talkOn() ? 'ON' : 'OFF'}`, `Story talk ${talkOn() ? 'ON' : 'OFF'}`);
     $('pzCut').textContent = tr(`カットイン ${cutOn() ? 'ON' : 'OFF'}`, `Cut-ins ${cutOn() ? 'ON' : 'OFF'}`);
+    $('pzSkin').textContent = tr(`線 ${DB.meta.skin === 'niji' ? '虹' : '金'}`, `Line: ${DB.meta.skin === 'niji' ? 'rainbow' : 'gold'}`); $('pzSkin').classList.toggle('hidden', !DB.meta.raku?.all);
     $('pzHaptic').textContent = tr(`振動 ${DB.haptic === false ? 'OFF' : 'ON'}`, `Vibration ${DB.haptic === false ? 'OFF' : 'ON'}`); $('pzHaptic').classList.toggle('hidden', !navigator.vibrate);
   };
   lab();
@@ -1439,24 +1681,27 @@ function openSettings(from) {
   $('pzTouch').onclick = () => { DB.touchMode = (touchMode() + 1) % 3; save(); lab(); };
   $('pzTalk').onclick = () => { DB.talk = !talkOn(); save(); lab(); PF.ev('set_talk', { on: talkOn() ? 1 : 0 }); };
   $('pzCut').onclick = () => { DB.cut = !cutOn(); save(); lab(); PF.ev('set_cut', { on: cutOn() ? 1 : 0 }); };
+  $('pzSkin').onclick = () => { DB.meta.skin = DB.meta.skin === 'niji' ? '' : 'niji'; save(); lab(); };
   $('pzHaptic').onclick = () => { DB.haptic = DB.haptic === false; save(); lab(); buzz(20); };
-  $('pzLang').onclick = () => { lang = JA() ? 'en' : 'ja'; DB.lang = lang; save(); openSettings(from); };
+  $('pzLang').onclick = () => { lang = JA() ? 'en' : 'ja'; DB.lang = lang; langCls(); save(); openSettings(from); };
   $('pzLang').classList.toggle('hidden', from === 'inter'); // 屋台の途中で言葉を変えると、画面の半分が前の言葉のまま残る
   const play = from === 'play'; $('pzHeld').classList.toggle('hidden', !play); $('pzQuit').classList.toggle('hidden', !play);
   if (play) renderHeld($('pzHeld'), false);
+  { let d = $('pzRules'); if (!d) { $('pzHeld').insertAdjacentHTML('beforebegin', '<details id="pzRules" class="rules"><summary></summary><ul></ul></details>'); d = $('pzRules'); }
+    d.querySelector('summary').textContent = tr('点のしくみ', 'How scoring works'); d.querySelector('ul').innerHTML = ['score', 'heat', 'bloom', 'tsugi', 'dust'].map((k) => `<li>${JA() ? TEACH[k][0] : TEACH[k][1]}</li>`).join(''); }
   $('pzQuit').textContent = tr('タイトルへ（続きから遊べます）', 'Title (you can continue later)'); $('pzResume').textContent = play ? tr('つづける', 'RESUME') : tr('もどる', 'Back');
 }
 function closePause() { S.paused = false; show('none'); last = performance.now(); PF.start(); if (S.st) PF.level('resumed', S.st.level.world, S.st.level.night); }
 $('pauseBtn').onclick = () => { audio.ui('tap'); openPause(); };
 function soundIcon() { $('sndBtn').classList.toggle('off', !DB.sound); }
 // 音を出してよい操作（指を離した時・click・キー）のたびに鳴らし直す。最初の pointerdown だけでは、スマホで無音のまま残ることがある
-for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => audio.unlock(), { capture: true, passive: true });
+for (const t of ['pointerdown', 'mousedown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => audio.unlock(), { capture: true, passive: true }); /* 押した瞬間に動き出す（マウス）。指は離した時にしか許されない */
 $('sndBtn').onclick = () => { audio.unlock(); DB.sound = !DB.sound; DB.music = DB.sound; applySound(); save(); soundIcon(); };
 soundIcon();
 $('pzResume').onclick = () => { audio.ui('tap'); if (S.setFrom === 'title') toTitle(); else if (S.setFrom === 'inter') { show('inter'); renderShop(); } else closePause(); };
 $('pzQuit').onclick = () => { audio.ui('tap'); S.paused = false; pid = null; if (S.run) { DB.run = S.run; save(); S.savedNote = 1; } toTitle(); };
 addEventListener('keydown', (e) => { if ((e.key === 'Escape' && !window.HANABI_PG) || e.key === 'p') { /* Playgama では Esc を使わない（全画面を抜けるキー） */ if (S.paused) closePause(); else openPause(); } });
-function toast(t) { const e = document.createElement('div'); e.className = 'pop gold'; e.textContent = t; e.style.left = '50%'; e.style.top = '30%'; e.style.fontSize = '22px'; e.style.zIndex = 9; e.style.width = 'max-content'; e.style.maxWidth = '92vw'; e.style.whiteSpace = 'normal'; e.style.textAlign = 'center'; /* スマホで長い知らせが画面の外へ切れない */ document.body.append(e); setTimeout(() => e.remove(), 950); }
+function toast(t) { const e = document.createElement('div'); e.className = 'pop gold'; e.textContent = t; e.style.left = '50%'; e.style.top = '30%'; e.style.fontSize = '22px'; e.style.zIndex = 9; e.style.width = 'max-content'; e.style.maxWidth = '84vw'; /* 出はじめに 1.15 倍になるので */ e.style.whiteSpace = 'normal'; e.style.textAlign = 'center'; /* スマホで長い知らせが画面の外へ切れない */ document.body.append(e); setTimeout(() => e.remove(), 950); }
 
 // ------------------------------------------------------------------ 入力
 const q1 = (v) => Math.round(v * 10) / 10;
@@ -1484,26 +1729,38 @@ addEventListener('pointerdown', (e) => { if (CARRY) endCarry(e); }, true);
 canvas.addEventListener('pointerdown', (e) => {
   if (e === carryEnd) return; // 運びを終えたクリック
   audio.unlock(); TOUCH = e.pointerType === 'touch'; hideVeil('board');
+  if (S.mode === 'title') return tdDown(e); // 題名の空に線を引く
   if (S.mode === 'retry' && performance.now() - S.retryAt > 600) { startNight(); return; }
+  // 前の指が残っていたら捨てる（11/23 通し遊び: 大仕掛けの夜に、押しても線が始まらないまま夜が進まなくなった。線を引いている最中・運びの最中でなければ、残った指は古い）
+  if (pid !== null && !CARRY && !(S.st?.stroke?.penDown)) { pid = null; S.tip = null; S.trail.length = 0; if (S.drag) S.drag = null; }
   if (S.mode !== 'play' || !S.st || pid !== null || S.paused) return;
   if (S.cnt) S.cnt.t = S.cnt.dur; // 数え上げの途中でも、触れたらすぐ次へ
   S.tip = { x: e.clientX, y: e.clientY, ramp: 0 };
   if (TOUCH && touchMode() && !DB.meta.taught.tip) { DB.meta.taught.tip = 1; save(); floatText(W / 2, H * 0.3, tr('線の先は、指の少し上に出ます', 'The line tip sits just above your finger'), 'gold', 24, 1800); }
   const p = toWorld(e);
   S.rec?.ev.push([S.st.t, 'd', p.x, p.y]);
-  if (G.penDown(S.st, p.x, p.y)) { pid = e.pointerId; S.press = { t: performance.now(), mouse: e.pointerType === 'mouse' }; S.lastPtr = { clientX: e.clientX, clientY: e.clientY }; try { canvas.setPointerCapture(pid); } catch { /* 無くても動く */ } if (S.teachKey !== 'draw') $('teach').classList.add('hidden'); }
+  if (G.penDown(S.st, p.x, p.y)) { S.trail.length = 0; hideNightCard(); pid = e.pointerId; S.press = { t: performance.now(), mouse: e.pointerType === 'mouse' }; S.lastPtr = { clientX: e.clientX, clientY: e.clientY }; try { canvas.setPointerCapture(pid); } catch { /* 無くても動く */ } if (S.teachKey !== 'draw') $('teach').classList.add('hidden'); }
   else if (S.st.level.grand) { S.rec?.ev.pop(); S.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, pan: S.pan || 0, panY: S.panY || 0 }; S.panIntro = 0; try { canvas.setPointerCapture(e.pointerId); } catch { /* */ } }
 });
+S.trail = [];
+function feedTrail() {
+  const st = S.st, k = st?.stroke; if (!k || !k.penDown || pid === null) { S.trail.length = 0; return; }
+  while (S.trail.length && !k.held) { const p = S.trail.shift(); S.rec?.ev.push([st.t, 'm', p.x, p.y]); G.penMove(st, p.x, p.y); if (!k.penDown) { S.trail.length = 0; return; } }
+}
 const onMove = (e) => {
-  if (S.drag && e.pointerId === S.drag.id) { S.pan = Math.max(0, Math.min(panMax(), S.drag.pan - ((e.clientX - S.drag.x) / innerWidth) * W)); S.panY = Math.max(0, Math.min(panMaxY(), S.drag.panY + ((e.clientY - S.drag.y) / innerHeight) * H)); return; }
+  if (S.td && e.pointerId === S.td.pid) return tdMove(e);
+  if (S.drag && e.pointerId === S.drag.id) { const now = performance.now(), p0 = S.pan || 0, q0 = S.panY || 0; S.pan = Math.max(0, Math.min(panMax(), S.drag.pan - ((e.clientX - S.drag.x) / innerWidth) * W)); S.panY = Math.max(0, Math.min(panMaxY(), S.drag.panY + ((e.clientY - S.drag.y) / innerHeight) * H)); const dts = Math.max(0.008, (now - (S.drag.t || now - 16)) / 1000); S.drag.t = now; S.flingX = (S.pan - p0) / dts; S.flingY = (S.panY - q0) / dts; return; }
   if (e.pointerId !== pid || !S.st) return;
   const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-  for (const ev of (list.length ? list : [e])) { const p = toWorld(ev, tipOff(ev)); S.rec?.ev.push([S.st.t, 'm', p.x, p.y]); G.penMove(S.st, p.x, p.y); }
+  // 11/23 依頼主「指と線の追従が悪い・うまく線が引けないときがある」: 線が火から離れすぎて止まると、伸びられるようになった時に今の指へ一直線に近道して、指でなぞった玉を取りこぼしていた。
+  // 止まっている間も指の通った道を覚えておき、同じ道を順に伸ばす（決まりの側 sim.js は変えない。記録は伸ばした時刻で残すので、試し打ち・ランキングの検算と一致する）
+  for (const ev of (list.length ? list : [e])) { const p = toWorld(ev, tipOff(ev)), l = S.trail[S.trail.length - 1]; if (!l || Math.abs(l.x - p.x) + Math.abs(l.y - p.y) >= 2) S.trail.push(p); }
+  feedTrail();
   tether(e); S.lastPtr = { clientX: e.clientX, clientY: e.clientY };
 };
 canvas.addEventListener('pointermove', onMove);
 addEventListener('pointermove', (e) => { if (CARRY && e.target !== canvas) onMove(e); });
-const release = (e) => { if (S.drag && e.pointerId === S.drag.id) { S.drag = null; return; } if (e.pointerId !== pid) return;
+const release = (e) => { if (S.td && e.pointerId === S.td.pid) return tdUp(e); if (S.drag && e.pointerId === S.drag.id) { if (performance.now() - (S.drag.t || 0) > 90) { S.flingX = 0; S.flingY = 0; } S.drag = null; if (e.pointerId !== pid) return; } if (e.pointerId !== pid) return; // 盤を動かした指と線の指が同じでも、線の後片付けをとばさない
   const k = S.st?.stroke;
   if (e.type === 'pointerup' && !CARRY && S.press?.mouse && k?.penDown && k.len < S.st.m.minLen && performance.now() - S.press.t < 450) { // クリックしただけ → 運びにする
     CARRY = 1; S.carryN = (S.carryN || 0) + 1; if (S.carryN <= 2) PF.ev('carry', { n: S.carryN });
@@ -1511,30 +1768,44 @@ const release = (e) => { if (S.drag && e.pointerId === S.drag.id) { S.drag = nul
     else if (!S.carryTold) { S.carryTold = 1; floatText(W / 2, H * 0.3, tr('線が付いてくる。もう一度クリックでひらく', 'The line follows. Click again to burst'), 'gold', 22, 1800); }
     return;
   }
-  pid = null; S.tip = null; tether(null); if (S.st) { S.rec?.ev.push([S.st.t, 'u']); G.penUp(S.st); } };
+  pid = null; S.tip = null; S.trail.length = 0; tether(null); if (S.st) { S.rec?.ev.push([S.st.t, 'u']); G.penUp(S.st); } };
 // ---- 大仕掛けの夜: 盤が画面より横に長い。線の先が画面の端に近づくと流れる（指が止まっていても線は伸びる）
 const panMax = () => (S.st?.level?.grand ? Math.max(0, S.st.field.x1 + 70 - W) : 0);
 const panMaxY = () => (S.st?.level?.grand?.gh > 1 ? Math.max(0, 60 - S.st.field.y0) : 0);
+// 大仕掛けの夜: 画面の外にまだ玉があることを、端に小さく出す（11/23 通し遊び: 天の川の夜の突破率が 2〜4 割。空にも玉があると気づきにくい）
+function offHint(st) {
+  let el = $('offHint'); if (!el) { el = document.createElement('div'); el.id = 'offHint'; el.className = 'offhint hidden'; $('hud').append(el); }
+  if (!st || !st.level?.grand || S.mode !== 'play' || S.panIntro > 0) { if (!el.classList.contains('hidden')) el.classList.add('hidden'); return; }
+  const vert = st.level.grand.gh > 1, pan = S.pan || 0, panY = S.panY || 0; let n = 0;
+  for (const q of st.shells) { if (q.state !== 'idle' || q.rise > 0) continue; if (vert ? q.y + panY < 20 : q.x - pan > W - 20) n++; }
+  setT(el, n ? (vert ? tr(`▲ 空にも玉 ${n}`, `▲ ${n} more up in the sky`) : tr(`玉 ${n} ▶︎`, `${n} more ▶︎`)) : '');
+  el.classList.toggle('hidden', !n); el.classList.toggle('v', vert);
+}
 function panFrame(dt) {
-  const st = S.st;
+  const st = S.st; offHint(st);
   { const b = R.band; if (b?.rect0) { const off = (S.panY || 0) / H; b.rect[1] = b.rect0[1] + off; b.waterY = b.water0 + off; } } // 昇るほど町は下へ消える
   if (!st || !st.level?.grand || S.mode !== 'play') { if ((S.pan || S.panY) && S.mode !== 'play' && S.mode !== 'retry') { S.pan = 0; S.panY = 0; } miniMap(); grandLabels(); return; }
   const maxY = panMaxY();
+  if (pid === null) { S.panVX = 0; S.panVY = 0; } // 指を離したら、端の流れの速さは持ちこさない
   if (maxY > 0 && S.panIntro > 0) { S.panIntro = Math.max(0, S.panIntro - dt); const u = S.panIntro / 2.4; S.panY = maxY * Math.min(1, Math.max(0, (u - 0.1) / 0.6)); miniMap(); grandLabels(); return; } // 空の上（星座）から地上へ
   if (maxY > 0 && pid !== null && st.stroke && S.lastPtr) {
-    const sy = S.lastPtr.clientY / innerHeight, edge = 0.2; let v = 0;
+    // 11/23 依頼主「画面を移動するのはもっと UX 考えて爽快感が欲しい」: 端の帯を広く（20%→28%）、端ほど速く（最大 1.3 画面/秒）、速さはなめらかに
+    const sy = S.lastPtr.clientY / innerHeight, edge = 0.28; let v = 0;
     if (sy < edge) v = (edge - sy) / edge; else if (sy > 1 - edge) v = -(sy - (1 - edge)) / edge;
-    if (v) { const p0 = S.panY || 0; S.panY = Math.max(0, Math.min(maxY, p0 + v * H * 0.8 * dt));
-      if (S.panY !== p0) { const p = toWorld(S.lastPtr, tipOff(S.lastPtr)); S.rec?.ev.push([st.t, 'm', p.x, p.y]); G.penMove(st, p.x, p.y); } }
+    S.panVY = (S.panVY || 0) + (Math.sign(v) * Math.abs(v) ** 1.4 * H * 1.3 - (S.panVY || 0)) * Math.min(1, dt * 7);
+    if (Math.abs(S.panVY) > 2) { const p0 = S.panY || 0; S.panY = Math.max(0, Math.min(maxY, p0 + S.panVY * dt));
+      if (S.panY !== p0) { S.trail.push(toWorld(S.lastPtr, tipOff(S.lastPtr))); feedTrail(); } } // 盤が流れた分も、指の道の続きとして順に伸ばす（止まっている間に近道しない）
   }
   const max = Math.max(0, st.field.x1 + 70 - W);
   if (S.panIntro > 0) { S.panIntro = Math.max(0, S.panIntro - dt); const u = S.panIntro / 2.4; S.pan = max * Math.min(1, Math.max(0, (u - 0.1) / 0.6)); } // 右端（滝）を見せてから、左の始まりへ
   else if (pid !== null && st.stroke && S.lastPtr) {
-    const sx = S.lastPtr.clientX / innerWidth, edge = 0.2; let v = 0;
+    const sx = S.lastPtr.clientX / innerWidth, edge = 0.28; let v = 0;
     if (sx > 1 - edge) v = (sx - (1 - edge)) / edge; else if (sx < edge) v = -(edge - sx) / edge;
-    if (v) { const p0 = S.pan || 0; S.pan = Math.max(0, Math.min(max, p0 + v * W * 0.9 * dt));
-      if (S.pan !== p0) { const p = toWorld(S.lastPtr, tipOff(S.lastPtr)); S.rec?.ev.push([st.t, 'm', p.x, p.y]); G.penMove(st, p.x, p.y); } }
-  } else if (st.taki && st.taki.front !== null) { S.pan += ((Math.max(0, Math.min(max, st.taki.front - W * 0.5))) - S.pan) * Math.min(1, dt * 4); } // 滝を追う
+    S.panVX = (S.panVX || 0) + (Math.sign(v) * Math.abs(v) ** 1.4 * W * 1.3 - (S.panVX || 0)) * Math.min(1, dt * 7);
+    if (Math.abs(S.panVX) > 2) { const p0 = S.pan || 0; S.pan = Math.max(0, Math.min(max, p0 + S.panVX * dt));
+      if (S.pan !== p0) { S.trail.push(toWorld(S.lastPtr, tipOff(S.lastPtr))); feedTrail(); } }
+  } else if (!S.drag && Math.abs(S.flingX || 0) + Math.abs(S.flingY || 0) > 8) { S.pan = Math.max(0, Math.min(max, (S.pan || 0) + (S.flingX || 0) * dt)); S.panY = Math.max(0, Math.min(maxY, (S.panY || 0) + (S.flingY || 0) * dt)); const f = Math.exp(-dt * 4); S.flingX *= f; S.flingY *= f; }
+  else if (st.taki && st.taki.front !== null) { S.pan += ((Math.max(0, Math.min(max, st.taki.front - W * 0.5))) - S.pan) * Math.min(1, dt * 4); } // 滝を追う
   miniMap(); grandLabels();
 }
 // 大仕掛けの玉の札（字玉の番号・滝・発射台）。玉について動き、ひらいたら消える
@@ -1552,14 +1823,16 @@ function grandLabels() {
   for (const e of [...box.children]) if (!live.has(e.dataset.id)) e.remove();
 }
 // 上の端の細い地図: 盤の全体と、いま見ている範囲
+// 小さな地図の大きさは、画面の大きさ・向きが変わった時だけ測り直す（毎フレーム clientWidth を読んで canvas を作り直していた）
+function miniSize(cv, dw, dh) { const key = innerWidth + 'x' + innerHeight + (cv.classList.contains('v') ? 'v' : 'h'); if (cv._k !== key) { cv._k = key; cv.width = Math.round(cv.clientWidth * 2) || dw; cv.height = Math.round(cv.clientHeight * 2) || dh; } return [cv.width, cv.height]; }
 function miniMap() {
   const cv = $('mini'); if (!cv) return; const st = S.st, on = !!(st && st.level?.grand && S.mode === 'play'); cv.classList.toggle('hidden', !on); if (!on) return;
   const vert = st.level.grand.gh > 1; cv.classList.toggle('v', vert);
-  if (vert) { const f = st.field, Y0 = f.y0 - 60, Y1 = H, w = cv.width = Math.round(cv.clientWidth * 2) || 24, h = cv.height = Math.round(cv.clientHeight * 2) || 300, g = cv.getContext('2d'), sy = (y) => ((y - Y0) / (Y1 - Y0)) * h;
+  if (vert) { const f = st.field, Y0 = f.y0 - 60, Y1 = H, [w, h] = miniSize(cv, 24, 300), g = cv.getContext('2d'), sy = (y) => ((y - Y0) / (Y1 - Y0)) * h;
     g.clearRect(0, 0, w, h); g.fillStyle = '#05070fb0'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff22'; g.fillRect(0, sy(-(S.panY || 0)), w, (H / (Y1 - Y0)) * h);
     for (const s of st.shells) { if (s.state !== 'idle') continue; g.fillStyle = s.mod === 'seiza' ? '#bfe0ff' : s.type === 'kin' ? '#ffd24a' : '#ff8a7a'; g.beginPath(); g.arc((s.x / W) * w * 0.9 + w * 0.05, sy(s.y), s.mod === 'seiza' ? 6 : 3.4, 0, 7); g.fill(); }
     return; }
-  const f = st.field, X0 = 0, X1 = f.x1 + 70, w = cv.width = Math.round(cv.clientWidth * 2) || 400, h = cv.height = Math.round(cv.clientHeight * 2) || 24, g = cv.getContext('2d');
+  const f = st.field, X0 = 0, X1 = f.x1 + 70, [w, h] = miniSize(cv, 400, 24), g = cv.getContext('2d');
   g.clearRect(0, 0, w, h); g.fillStyle = '#05070fb0'; g.fillRect(0, 0, w, h);
   const sx = (x) => ((x - X0) / (X1 - X0)) * w;
   g.fillStyle = '#ffffff22'; g.fillRect(sx(S.pan || 0), 0, (W / (X1 - X0)) * w, h);
@@ -1580,11 +1853,14 @@ function tether(e) {
 const buzz = (p) => { try { if (TOUCH && DB.haptic !== false && navigator.vibrate) navigator.vibrate(p); } catch { /* */ } };
 canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
+// iPhone: 盤の長押し・二度押しで、虫めがねや選択が出ないように（決まり 1.4.5）。音の鍵は touchend・pointerup で開くので変わらない
+for (const el of [canvas, $('ipCanvas')]) el?.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('visibilitychange', () => { audio.mute(document.hidden); if (document.hidden && S.mode === 'play' && !S.paused && !(S.st && S.st.phase === 'stroke')) openPause(); });
 
 // ------------------------------------------------------------------ 見せ方
-const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const NF = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }); const fmt = (n) => NF.format(Math.round(n)); // toLocaleString は呼ぶたびに書式を作り直すので重い（毎フレーム呼ぶ）
+const setT = (el, v) => { if (el && el.textContent !== v) el.textContent = v; }; // 同じ文字を毎フレーム書くと、配置のやり直しが毎回走る（11/23 依頼主「全体的に重い」）
 const panOf = (x) => Math.max(-0.8, Math.min(0.8, (x / W) * 2 - 1));
 const MSG = { live: 0, q: [] };
 function floatText(x, y, text, cls = '', size = 22, life = 950) {
@@ -1595,9 +1871,16 @@ function floatText(x, y, text, cls = '', size = 22, life = 950) {
     if (MSG.live >= 2) { MSG.q.push([x, y, text, cls, size, life]); if (MSG.q.length > 3) MSG.q.shift(); return; }
     MSG.live++; setTimeout(() => { MSG.live--; const n = MSG.q.shift(); if (n) floatText(...n); }, 320);
   }
+  if (!isMsg && $('float').childElementCount > 14) return; // 数の飛び字は同時に 14 まで（大きな連鎖で何十個も作ると重い・読めない）
   const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = text;
+  if (isMsg && life > 1200) e.style.animationDuration = life + 'ms'; /* 長く見せたい言葉は、見せる時間ずっと読めるように（.pop は 0.9 秒で消えていた） */
   e.style.left = ((x - (S.pan || 0)) / W) * 100 + '%'; e.style.top = ((y + (S.panY || 0)) / H) * 100 + '%'; e.style.fontSize = size * (innerHeight / H) + 'px';
   $('float').append(e); setTimeout(() => e.remove(), life);
+  if (isMsg) { // 長い言葉（英語の技の説明など）が画面の横に切れていた。いちばん大きくなる時（1.15 倍）も入るように
+    const vw = innerWidth, max = (vw - 16) / 1.15; let w = e.offsetWidth; if (w > max) { e.style.fontSize = Math.max(11, parseFloat(e.style.fontSize) * max / w) + 'px'; w = e.offsetWidth; }
+    if (w > max) { e.style.whiteSpace = 'normal'; e.style.textAlign = 'center'; e.style.width = Math.floor(max) + 'px'; w = max; }
+    const half = w * 0.575 + 6, px = ((x - (S.pan || 0)) / W) * vw, fx2 = Math.max(half, Math.min(vw - half, px)); if (Math.abs(fx2 - px) > 1) e.style.left = fx2 + 'px';
+  }
 }
 // トラ（屋台の猫）や妖怪が、画面の下から話しかける。触れると閉じて then へ
 function showTalk(who, cast, face, text, then) {
@@ -1613,10 +1896,12 @@ function banner(html, size = 70, life = 1600, cls = '') {
   const e = document.createElement('div'); e.className = 'banner ' + cls; e.innerHTML = html; e.style.fontSize = size * (Math.min(innerWidth, innerHeight) / 720) + 'px'; e.style.animationDuration = life + 'ms';
   $('float').append(e); setTimeout(() => e.remove(), life);
   // 長い英語の名前（Great Kamaitachi など）が縦の画面で左右にはみ出すので、幅に収まるまで縮める
-  const maxW = Math.min(e.clientWidth || innerWidth, innerWidth) * 0.98, sw = e.scrollWidth;
+  const maxW = Math.min(e.clientWidth || innerWidth, innerWidth) * 0.98, sw = e.scrollWidth, over = innerWidth * 0.9;
   if (sw > maxW) e.style.fontSize = (parseFloat(e.style.fontSize) * maxW) / sw + 'px';
+  if (e.scrollWidth > over) e.style.fontSize = (parseFloat(e.style.fontSize) * over) / e.scrollWidth + 'px'; // 出はじめの弾みで少し大きくなるので、画面の 9 割まで
 }
-function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+function restartAnim(el, cls) { if (!el) return; el.classList.remove(cls); requestAnimationFrame(() => el.classList.add(cls)); } // 動きのやり直し: offsetWidth で配置を今すぐ測り直させず、次の描き替えで付け直す（同じフレームに何十回も呼ばれる）
+function bump(el) { if (!el) return; el.classList.remove('bump'); requestAnimationFrame(() => el.classList.add('bump')); } // offsetWidth で配置を今すぐやり直させない（次の描き替えで付け直す）
 // 止め（ヒットストップ）: ルールの時間だけを止め、粒と光は少しだけ動かし続ける。
 // 指が触れている間は止めない（線が飛ぶ）。小さな止めは 0.12 秒に 1 回まで、大きな止めは割りこめる
 function hitStop(ms) {
@@ -1631,18 +1916,23 @@ const GUIDE_SVG = (a, b, c) => `<svg viewBox="0 0 260 64" aria-hidden="true"><pa
 // 夜の始まりの札: 大仕掛け・趣向・封じの夜は、何が起きるかと狙いを大きく見せる（触れると閉じる）
 function nightCard(def) {
   const el = $('nightCard'); if (!el) return; const items = [];
-  if (def.grand?.kind === 'seiza') items.push([tr('大仕掛け「天の川」', 'Grand Set Piece: Milky Way'), tr('盤は空の高みまで続く。線の先を画面の上の端へ運ぶと、夜空へ昇る。<br>空の高い所の<b>北斗七星</b>の星玉を<b>★一から★七まで順に</b>線で通すと、星座が結ばれ<b>満天</b>：倍率 ×2、空の玉がぜんぶ降るようにひらく', 'The board reaches high into the sky: move the tip to the top edge to climb.<br>Thread the <b>Big Dipper</b> stars <b>1 to 7 in order</b> to connect the constellation: <b>Sky Ablaze</b> — MULT ×2 and every shell in the high sky opens.')]);
-  else if (def.grand?.kind === 'moji') items.push([tr('大仕掛け「文字花火」', 'Grand Set Piece: Sky Writing'), tr('盤は横に長い。<b>壱・弐・参・肆</b>の字玉を<b>番号の順に</b>線で通すと、夜空に字が浮かんで倍率 ×2。<br>字玉は爆風では燃えない。違う順番の字玉はひらかずに残る', 'The board is wide. Thread the <b>numbered shells 1–4 in order</b> with your line to write a kanji in the sky: MULT ×2.<br>They ignore blasts, and wrong-order ones stay unlit.')]);
-  else if (def.grand?.kind === 'renpatsu') items.push([tr('大仕掛け「連発」', 'Grand Set Piece: Starmine'), tr('盤は横に長い。盤の中ほどの<b>発射台</b>へ、<b>一筆で 6 つ以上</b>ひらいてから火を届けると、盤のあちこちへ 16 発が次々に打ち込まれる', 'The board is wide. Open <b>6+ shells in one stroke</b>, then reach the <b>Launcher</b> in the middle: 16 shots rain across the board.')]);
-  else if (def.grand) items.push([tr('大仕掛け「火の滝」', 'Grand Set Piece: Fire Falls'), tr('盤は横に長い。線の先を画面の端へ運ぶと、盤が流れる。<br>右端の<b>滝の玉</b>へ、<b>一筆で 6 つ以上</b>ひらいてから火を届けると、火の滝が盤を流れ落ちる', 'The board is wide: move the line tip to the screen edge to scroll.<br>Open <b>6+ shells in one stroke</b>, then reach the <b>Falls shell</b> on the far right to unleash a waterfall of fire.')]);
+  if (def.grand?.kind === 'seiza') items.push([tr('大仕掛け「天の川」', 'Grand Set Piece: Milky Way'), tr('線の先を<b>上の端</b>へ運ぶと空へ昇る。<b>★一〜★七を順に</b>通すと倍率 ×2', 'Take the tip to the <b>top edge</b> to climb. Thread <b>stars 1→7 in order</b>: MULT ×2')]);
+  else if (def.grand?.kind === 'moji') items.push([tr('大仕掛け「文字花火」', 'Grand Set Piece: Sky Writing'), tr('<b>壱・弐・参・肆</b>の字玉を<b>順に</b>線で通すと倍率 ×2', 'Thread the <b>numbered shells 1→4 in order</b>: MULT ×2')]);
+  else if (def.grand?.kind === 'renpatsu') items.push([tr('大仕掛け「連発」', 'Grand Set Piece: Starmine'), tr('<b>一筆で 6 つ以上</b>ひらいて、中ほどの<b>発射台</b>へ火を届けると 16 連発', 'Open <b>6+ in one stroke</b>, then reach the <b>Launcher</b>: 16 shots')]);
+  else if (def.grand) items.push([tr('大仕掛け「火の滝」', 'Grand Set Piece: Fire Falls'), tr('<b>一筆で 6 つ以上</b>ひらいて、右端の<b>滝の玉</b>へ火を届けると火の滝', 'Open <b>6+ in one stroke</b>, then reach the <b>Falls shell</b> at the right')]);
+  const nodeT = ['shoubu', 'chaya', 'tonya', 'ennichi'].includes(def.node) ? Run.NODES[def.node] : null;
+  if (nodeT && !def.rule) items.push([JA() ? nodeT.ja : nodeT.en, JA() ? nodeT.dj : nodeT.de]);
   const tw = def.twist && Run.TWISTS[def.twist];
   if (tw && !def.twistHide) items.push([tr(`趣向「${tw.ja}」`, `Twist: ${tw.en}`), JA() ? tw.dj : tw.de]);
   for (const x of def.rule ? [] : def.seals || []) { const z = Run.SEALS[x]; /* 大一番の封じは名前の札で言う */ if (z) items.push([tr(`封じ「${z.ja}」`, `Seal: ${z.en}`), JA() ? (z.dj || '') : (z.de || '')]); }
   if (!items.length) { el.classList.add('hidden'); return; }
-  el.innerHTML = items.slice(0, 2).map(([a, b]) => `<div class="nc"><h3>${a}</h3><p>${b}</p></div>`).join('') + `<small>${tr('触れると閉じる', 'Tap to close')}</small>`;
-  el.classList.remove('hidden'); clearTimeout(S.ncT); S.ncT = setTimeout(() => el.classList.add('hidden'), def.grand ? 5200 : 3600);
+  const show3 = items.slice(0, 3);
+  el.innerHTML = show3.map(([a, b]) => `<div class="nc"><h3>${a}</h3><p>${b}</p></div>`).join('');
+  // 読める長さだけ出す（11/23 依頼主「面のはじめの説明が長い。読めないときがある」）。線を引き始めたら閉じる。札は指を通す（下の玉を押すと線が始まる）
+  const len = show3.reduce((a, [h, b]) => a + (h + b).replace(/<[^>]+>/g, '').length, 0), life = Math.max(3000, Math.min(8000, JA() ? 1300 + len * 80 : 1300 + len * 40));
+  el.classList.remove('hidden'); document.body.classList.add('ncOn'); clearTimeout(S.ncT); S.ncT = setTimeout(hideNightCard, life);
 }
-$('nightCard')?.addEventListener('pointerdown', () => $('nightCard').classList.add('hidden'));
+function hideNightCard() { clearTimeout(S.ncT); $('nightCard')?.classList.add('hidden'); document.body.classList.remove('ncOn'); }
 // 夜空に字を描く: 字を小さな画に書いて、字の画素の所に火花を置く
 function skyKanji(ch) {
   const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d');
@@ -1667,13 +1957,19 @@ function taleName(p, id) {
   if (p.who === 'note') return tr('秘伝帳（じいちゃんの字）', "Grandpa's notebook");
   if (p.who === 'mem') return tr('灯の記憶', "Akari's memory");
   if (p.who === 'hinoko') return tr('追ってきた火', 'The flame that followed');
+  if (p.who === 'jii') return tr('じいちゃん', 'Grandpa');
+  if (p.who === 'nar') return '';
   if (p.who === 'tora') return tr('トラ', 'Tora');
   if (p.gate && p.gate[0] === 'r' && RAID_NAME[id]) return JA() ? RAID_NAME[id][0] : RAID_NAME[id][1];
   const c = CAST[id]; return c ? (JA() ? `${c.ja}の${c.name}` : `${c.nameEn} the ${c.en}`) : tr('妖怪', 'Yokai');
 }
+// 25 頁（次の年の盆）: 大妖怪を討って 24 頁まで読んでいれば、すぐ読める（大団円の 24 頁のあとに続けて開く・図鑑からも）
+const lastPageReady = () => { const T = taleRec(), p = TALE[TALE_N - 1]; return T.n === TALE_N - 1 && p && (!p.gate || T.g[p.gate]) ? p : null; };
+const lastPageHint = () => tr('灯の物語の最後の頁（25）は、図鑑から読める', "Akari's last page (25) is ready in the Book");
 // 続きを読むには何が要るか（負けた画面・帳）
 function taleHint() {
   const T = taleRec(); if (!T.n || T.n >= TALE_N) return '';
+  if (T.n === TALE_N - 1 && TALE[T.n]?.gate && T.g[TALE[T.n].gate]) return lastPageHint(); // 11/23 依頼主「25 話の開放がわからない」: 最後の頁は「次の年の盆」の話。千秋楽で夜を越えても出ない
   const w = S.run?.world || 1, L = lockReason(T.n, T.g, Run.WORLDS.length), W = L && Run.WORLDS[L.w - 1];
   if (!L) return tr(`夜を越えていくと、灯の物語のつづき（${T.n + 1} / ${TALE_N}）`, `Keep clearing nights to read Akari's story ${T.n + 1} / ${TALE_N}`);
   if (L.kind === 'boss') return tr(`灯の物語のつづきは、「${W.ja}」の大一番に勝つと読める`, `Beat the boss of ${W.en} to read on in Akari's story`);
@@ -1684,13 +1980,31 @@ const talkOn = () => DB.talk !== false;
 // カットイン（ボス戦の顔と台詞）。前は会話と同じ切り替えだったので、まだ決めていなければ会話に合わせる
 const cutOn = () => (DB.cut ?? DB.talk) !== false;
 let taleVoice = null;
+// 声の先読み（11/23 依頼主「声が出るのが遅い」: 行を出してから声を取りに行っていた）。夜の始まりに、その夜のあとに出そうな頁とひとことの声を読んでおく
+const VCACHE = new Map();
+function preVoice(who, text) {
+  if (!(VOICED.has(who) || String(who).startsWith('yokai.')) || !DB.sound || PF.muted) return;
+  const u = `tale/voice/${voiceKey(who, text)}.mp3`; if (VCACHE.has(u)) return;
+  try { const a = new Audio(); a.preload = 'auto'; a.src = u; VCACHE.set(u, a); if (VCACHE.size > 48) VCACHE.delete(VCACHE.keys().next().value); } catch { /* 読めなくても遊べる */ }
+}
+// 声の持ち主: 妖怪は、その頁に出ている妖怪の声（yokai.<名>）
+const voiceOf = (ln, p) => (ln.w === 'yokai' ? 'yokai.' + taleCast({ who: 'yokai', gate: p.gate, w: p.w }) : ln.w);
+function preTale(p) { if (p) for (const ln of p.lines) preVoice(voiceOf(ln, p), JA() ? ln.ja : ln.en); }
+function preNextTalk(def) {
+  try {
+    if (!talkOn() || !S.run || S.run.endless) return;
+    const T = taleRec(); preTale(nextPage(T.n, T.g, def.world, { nights: (mem().nights || 0) + 1, last: T.last || 0 }));
+    const wk = String(((def.world - 1) % 3) + 1), list = BANTER[+wk]; if (list?.length) { const k = (((DB.meta.banter || {})[wk] ?? -1) + 1) % list.length; for (const ln of list[k]) preVoice(ln.w, JA() ? ln.ja : ln.en); }
+  } catch { /* 先読みできなくても遊べる */ }
+}
 // 声を鳴らす。鳴った長さ（秒）を返す Promise（鳴らせなければ 0）
-function talePlay(who, text) {
+function talePlay(who, text, onStart) {
   return new Promise((res) => {
-    try { taleVoice?.pause(); if (!VOICED.has(who) || !DB.sound || PF.muted || S.adPause) return res(0);
-      const v = taleVoice = new Audio(`tale/voice/${voiceKey(who, text)}.mp3`); v.volume = 1;
-      v.onended = () => res(v.duration || 0); v.onerror = () => res(0); v.play().then(() => audio.duck(Math.max(1.5, (v.duration || 2) + 0.4), 0.4)).catch(() => res(0));
-    } catch { res(0); }
+    const st0 = () => { if (onStart) { const f = onStart; onStart = null; f(); } };
+    try { taleVoice?.pause(); if (!(VOICED.has(who) || String(who).startsWith('yokai.')) || !DB.sound || PF.muted || S.adPause) { st0(); return res(0); }
+      const u = `tale/voice/${voiceKey(who, text)}.mp3`, v = taleVoice = VCACHE.get(u) || new Audio(u); VCACHE.delete(u); v.volume = 1; try { v.currentTime = 0; } catch { /* 読み込み前 */ }
+      v.onended = () => res(v.duration || 0); v.onerror = () => { st0(); res(0); }; v.addEventListener('playing', st0, { once: true }); v.play().then(() => audio.duck(Math.max(1.5, (v.duration || 2) + 0.4), 0.4)).catch(() => { st0(); res(0); });
+    } catch { st0(); res(0); }
   });
 }
 // 話し手の小さい絵（灯は顔・コンは顔・トラと妖怪は絵・帳は「帳」・火は光）
@@ -1700,6 +2014,7 @@ function taleIcon(who, f, id) {
   else if (who === 'kon') { const im = new Image(); im.src = 'tale/img/kon_face.webp'; im.alt = ''; ic.append(im); }
   else if (id) { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; try { drawCast(cv.getContext('2d'), id, 64, 72, 92, { face: who === 'tora' ? 'idle' : 'taunt', still: true, glow: false }); } catch { /* 絵が無くても読める */ } ic.append(cv); }
   else if (who === 'note') ic.textContent = '帳';
+  else if (who === 'jii') ic.textContent = '源'; // じいちゃん（源）
   return ic;
 }
 function taleLineName(who, p, id) {
@@ -1708,7 +2023,7 @@ function taleLineName(who, p, id) {
 }
 function openTale(p, done, opts = {}) {
   const T = taleRec(), idx = TALE.indexOf(p), el = $('tale'); if (!el || idx < 0) { done?.(); return; }
-  T.n = Math.max(T.n, idx + 1); T.last = mem().nights || 0; save(); PF.ev('tale', { n: idx + 1 }); track(`tale/${idx + 1}`);
+  if (!opts.review) { T.n = Math.max(T.n, idx + 1); T.last = mem().nights || 0; save(); PF.ev('tale', { n: idx + 1 }); track(`tale/${idx + 1}`); }
   el.lang = JA() ? 'ja' : 'en'; // 日本語の折り返し（word-break: auto-phrase）は lang が ja のときだけ効く
   $('tlHead').textContent = tr(`灯の物語　${idx + 1} / ${TALE_N}`, `Akari's Story  ${idx + 1} / ${TALE_N}`);
   $('tlScene').textContent = JA() ? p.scene.ja : p.scene.en;
@@ -1718,7 +2033,7 @@ function openTale(p, done, opts = {}) {
   el.classList.remove('hidden', 'done', 'out', 'in'); el.classList.toggle('end', !!p.end); el.classList.toggle('first', idx === 0);
   const yid = taleCast({ who: 'yokai', gate: p.gate, w: p.w });
   let i = 0, tm = 0, closed = false, finished = false, tok = 0;
-  const finish = () => { finished = true; el.classList.add('done'); $('tlTail').textContent = p.tail ? (JA() ? p.tail.ja : p.tail.en) : ''; $('tlNext').textContent = tr('さわって つづける', 'Tap to continue'); };
+  const finish = () => { finished = true; el.classList.add('done'); $('tlTail').textContent = p.tail ? (JA() ? p.tail.ja : p.tail.en) : ''; $('tlNext').textContent = tr('さわって つづける', 'Tap to continue'); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); }; /* 結びの一言が出ると欄が縮み、最後の行が隠れていた */
   const step = () => {
     clearTimeout(tm); if (closed) return;
     if (i >= p.lines.length) { finish(); return; }
@@ -1728,10 +2043,10 @@ function openTale(p, done, opts = {}) {
     row.append(taleIcon(ln.w, ln.f, id), say); log.append(row); log.scrollTop = log.scrollHeight;
     if (ln.w === 'kon') el.classList.add('konhop'), setTimeout(() => el.classList.remove('konhop'), 520);
     const my = ++tok, t0 = performance.now(), read = JA() ? Math.min(4200, 900 + text.length * 75) : Math.min(5600, 1100 + text.length * 55);
-    talePlay(ln.w, text).then((d) => { if (my !== tok || closed) return; tm = setTimeout(step, Math.max(d ? 450 : 0, read - (performance.now() - t0))); });
+    talePlay(ln.w === 'yokai' ? 'yokai.' + yid : ln.w, text).then((d) => { if (my !== tok || closed) return; tm = setTimeout(step, Math.max(d ? 450 : 0, read - (performance.now() - t0))); });
   };
   const close = () => { if (closed) return; closed = true; clearTimeout(tm); el.onclick = null; S.taleKey = null; taleVoice?.pause(); audio.ui('tap'); el.classList.add('out'); setTimeout(() => { el.classList.add('hidden'); el.classList.remove('out', 'in', 'done'); done?.(); }, 260); };
-  const start = () => { if (S.adPause) { tm = setTimeout(start, 300); return; } el.classList.add('in'); tm = setTimeout(step, opts.end ? 1500 : 900); };
+  const start = () => { if (S.adPause) { tm = setTimeout(start, 300); return; } el.classList.add('in'); tm = setTimeout(step, opts.end ? 900 : 260); }; // 11/23 依頼主「会話の始まりが遅くてフリーズしているように見える」: 0.9 秒 → 0.26 秒
   tm = setTimeout(start, opts.delay ?? 0);
   const t0 = performance.now();
   el.onclick = () => { if (performance.now() - t0 < 400 + (opts.delay || 0)) return; if (!el.classList.contains('in')) { clearTimeout(tm); el.classList.add('in'); step(); return; } if (finished) { close(); return; } tok++; taleVoice?.pause(); step(); };
@@ -1751,37 +2066,62 @@ function showKakeai(world) {
     const ln = lines[j], text = JA() ? ln.ja : ln.en, t0 = performance.now(), read = JA() ? Math.min(3400, 900 + text.length * 70) : Math.min(4200, 1000 + text.length * 50);
     const row = document.createElement('div'); row.className = 'kk-ln ' + ln.w;
     const sp = document.createElement('span'); sp.textContent = text;
-    row.append(taleIcon(ln.w, ln.f), sp); el.append(row); el.classList.add('on');
+    row.append(taleIcon(ln.w, ln.f), sp); el.append(row); el.classList.add('on'); document.body.classList.add('kkOn');
     let went = false; const go = (ms) => { if (went || S.kkTok !== my) return; went = true; setTimeout(() => step(j + 1), ms); };
     talePlay(ln.w, text).then((d) => go(Math.max(d ? 350 : 0, read - (performance.now() - t0))));
     setTimeout(() => go(0), Math.max(read, 7000)); // 声が止まって終わりが来なくても先へ
   };
-  setTimeout(() => step(0), 2200); // 夜の結果（題・点・小判）を先に見せてから
+  setTimeout(() => step(0), 1100); // 夜の結果（題・点・小判）を先に見せてから（11/23 2.2 秒 → 1.1 秒）
 }
-function hideKakeai() { const el = $('kakeai'); if (!el) return; S.kkTok = (S.kkTok || 0) + 1; if (el.classList.contains('on')) taleVoice?.pause(); el.classList.remove('on'); setTimeout(() => { if (!el.classList.contains('on')) el.classList.add('hidden'); }, 300); }
+function hideKakeai() { const el = $('kakeai'); document.body.classList.remove('kkOn'); if (!el) return; S.kkTok = (S.kkTok || 0) + 1; if (el.classList.contains('on')) taleVoice?.pause(); el.classList.remove('on'); setTimeout(() => { if (!el.classList.contains('on')) el.classList.add('hidden'); }, 300); }
 addEventListener('keydown', (e) => { if (S.taleKey && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopImmediatePropagation(); S.taleKey(); } }, true);
 
 // ボス戦のカットイン: 始まりの会話・攻めが決まった・やられた。遊びは止めない
+// 11/24 依頼主「カットインで play を邪魔されてしまう」: ①線を引いている間は出さない（終わってから出す・古くなったら捨てる）②盤に重ねない（画面の下の小さな札）
+const cutBusy = () => { const k = S.st?.stroke; return (S.st?.phase === 'stroke' && !!k && k.penDown) || document.body.classList.contains('toraOn'); };
+function cutWhenFree(fn, wait) {
+  const st = S.st, t0 = performance.now(), pend = S.cutPend = (S.cutPend || 0) + 1; // 待ちは 1 つだけ（新しい出番が来たら、前の待ちは捨てる）
+  const tick = () => { if (S.cutPend !== pend || S.st !== st || S.mode !== 'play' || !cutOn()) return; if (!cutBusy()) return fn(); if (performance.now() - t0 < wait) setTimeout(tick, 120); };
+  tick();
+}
+// 置き場所: 下の帯。お守り・縁起物の札・妖怪・小判をよける（縦の画面ではお守りの段の上）
+function placeCut(el) {
+  const vw = innerWidth, vh = innerHeight, tall = vh > vw, box = (id) => { const e = $(id); if (!e || e.classList.contains('hidden')) return null; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 ? r : null; };
+  const bags = box('bags'), engi = box('engi'), boss = box('boss'), h = Math.round(tall ? Math.max(58, Math.min(84, vh * 0.085)) : Math.max(54, Math.min(96, vh * 0.125)));
+  const left = !tall && bags ? bags.right + 14 : 12, bottom = tall ? vh - Math.min(bags ? bags.top : vh - 46, engi ? engi.top : vh - 46) + 8 : 12;
+  const right = boss && boss.bottom > vh - bottom - h - 4 ? boss.left - 8 : vw - (tall ? 12 : 96);
+  el.style.left = Math.round(left) + 'px'; el.style.bottom = Math.round(bottom) + 'px'; el.style.height = h + 'px'; el.style.maxWidth = Math.round(Math.max(150, Math.min(tall ? vw * 0.72 : 460, right - left))) + 'px';
+}
 function showCut(ln, kind) {
   const el = $('cutin'); if (!el || !ln) return; el.lang = JA() ? 'ja' : 'en';
   const img = ln.w === 'kon' ? 'cut_kon' : kind === 'hurt' || ln.f === 'hurt' ? 'cut_hurt' : ln.f === 'angry' ? 'cut_atk' : `akari_${ln.f || 'smile'}`;
   $('ciImg').src = `tale/img/${img}.webp`; $('ciName').textContent = ln.w === 'kon' ? tr('コン', 'Kon') : tr('灯', 'Akari'); $('ciLine').textContent = JA() ? ln.ja : ln.en;
-  el.className = `cutin ${kind} ${ln.w}`; void el.offsetWidth; el.classList.add('on');
-  clearTimeout(S.cutHide); S.cutHide = setTimeout(() => el.classList.remove('on'), (kind === 'intro' ? 1900 : 1350) + (JA() ? 0 : Math.max(0, (ln.en.length - 18) * 30)));
-  talePlay(ln.w, JA() ? ln.ja : ln.en);
+  el.className = `cutin ${kind} ${ln.w}`; placeCut(el);
+  // 11/23 依頼主「カットインの声が遅くてずれる」: 声が鳴り始めたら絵を出す（読みこみが遅くても 0.35 秒で出す）。声が終わるまでは下げない
+  const tok = S.cutTok = (S.cutTok || 0) + 1, base = (kind === 'intro' ? 1900 : 1350) + (JA() ? 0 : Math.max(0, (ln.en.length - 18) * 30));
+  let shownAt = 0, ended = false; const show = () => { if (shownAt || S.cutTok !== tok) return; shownAt = performance.now(); el.classList.add('on'); document.body.classList.add('cutOn'); clearTimeout(S.cutHide); S.cutHide = setTimeout(() => { if (S.cutTok === tok && ended) hideCut(); }, base); };
+  setTimeout(show, 350); setTimeout(() => { if (S.cutTok === tok) hideCut(); }, base + 4200); /* 声の終わりの知らせが来なくても残さない */
+  talePlay(ln.w, JA() ? ln.ja : ln.en, () => requestAnimationFrame(show)).then(() => { ended = true; if (S.cutTok !== tok) return; const left = base - (performance.now() - (shownAt || performance.now())); clearTimeout(S.cutHide); S.cutHide = setTimeout(() => { if (S.cutTok === tok) hideCut(); }, Math.max(250, left)); });
 }
+function hideCut() { $('cutin')?.classList.remove('on'); document.body.classList.remove('cutOn'); }
 function battleCut(kind) {
   if (!cutOn() || !S.st || S.mode !== 'play' || S.coach) return;
-  const now = performance.now(); if (now - (S.cutT || 0) < 2600) return; S.cutT = now;
+  const now = performance.now(); if (now - (S.cutT || 0) < 2600) return;
+  cutWhenFree(() => cutNow(kind), 3200);
+}
+function cutNow(kind) {
+  S.cutT = performance.now();
   // まず灯（やられは痛がる顔・攻めは決めた顔）。コンの一言は 2 回に 1 回、あとから続ける
   const me = BATTLE[kind].filter((l) => l.w === 'akari'), kon = BATTLE[kind].filter((l) => l.w === 'kon'), k = S.cutI = (S.cutI || 0) + 1;
   showCut(me[k % me.length], kind);
-  if (k % 2 === 0 && kon.length) { const st = S.st; setTimeout(() => { if (S.st === st && S.mode === 'play' && cutOn()) { S.cutT = performance.now(); showCut(kon[(k / 2) % kon.length], kind); } }, 1450); }
+  if (k % 2 === 0 && kon.length) { const st = S.st; setTimeout(() => { if (S.st === st && S.mode === 'play' && cutOn() && !cutBusy()) { S.cutT = performance.now(); showCut(kon[(k / 2) % kon.length], kind); } }, 1450); }
 }
 function battleIntro(def) {
   if (!cutOn() || def.endless) return; const wr = ((def.world - 1) % 3) + 1, L2 = BATTLE.intro[(def.raid ? 'r' : 'b') + wr]; if (!L2) return;
   const at = def.raid ? 4300 : 4100;
-  L2.forEach((ln, k) => setTimeout(() => { if (S.st?.level === def && S.mode === 'play' && cutOn()) { S.cutT = performance.now(); showCut(ln, 'intro'); } }, at + k * 2000));
+  // 2 行の掛け合い。引いている間は待ち、1 行目を捨てたら 2 行目も出さない
+  const say = (k) => { if (!L2[k] || S.st?.level !== def) return; cutWhenFree(() => { if (!k && performance.now() - (S.cutT || 0) < 2600) return; /* ほかの一言が出たばかりなら重ねない */ S.cutT = performance.now(); showCut(L2[k], 'intro'); setTimeout(() => say(k + 1), 2000); }, k ? 1500 : 3000); };
+  setTimeout(() => say(0), at);
 }
 const once = (k) => { const m = mem(); m.seen ||= {}; if (m.seen[k]) return false; m.seen[k] = 1; save(); return true; };
 // ---- 点を伸ばす技
@@ -1829,7 +2169,7 @@ function closeGuide() {
 }
 $('guide').addEventListener('click', closeGuide);
 // 追いつかれた・提灯が消えた: 画面のふちを一瞬、暗く赤く
-function hurt() { const e = $('hurt'); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+function hurt() { const e = $('hurt'); restartAnim(e, 'on'); }
 // 揺れ: 爆心から外へ押す一発。ばらばらの揺れ（R.shake）より向きがあるぶん、どこで起きたかが分かる
 function kick(x, y, px) {
   const dx = W / 2 - x, dy = H / 2 - y, l = Math.hypot(dx, dy) || 1;
@@ -1854,6 +2194,19 @@ function handle(ev) {
     }
     case 'ignite': S.lastPop = R.time; audio.note(2, { vol: 0.14, dur: 0.25 }); fx.tick(ev.x, ev.y, [3, 1.8, 0.7], 26, 220); fx.light(ev.x, ev.y, 0.5, 300, [1, 0.6, 0.25], 6); break;
     case 'thread': {
+      // 11/23 依頼主「なぞったはずなのに消えない・制約が直感的にわかりづらい」: 線では燃えない玉（氷・順番ちがい）は、通した瞬間に鈍い音と短い理由
+      if (ev.block) {
+        const s = ev.shell, ice = ev.block === 'ice';
+        audio.note(1, { vol: 0.13, dur: 0.16, pan: panOf(s.x) }); buzz([10, 50, 10]);
+        fx.tick(s.x, s.y, ice ? [0.7, 1.1, 1.8] : [1.2, 1.2, 1.2], 14, 120);
+        const KN = ['一', '二', '三', '四', '五', '六', '七'], KM = ['壱', '弐', '参', '肆', '伍'];
+        const key = ev.block + (ev.want || 0);
+        if (S.blockSaid !== key || R.time - (S.blockSaidT || 0) > 2.5) {
+          S.blockSaid = key; S.blockSaidT = R.time; S.orderSaidT = performance.now();
+          floatText(s.x, s.y - 40, ice ? tr('氷は爆風でとかす', 'Melt ice with a blast') : ev.block === 'seiza' ? tr(`順番がちがう（次は ★${KN[ev.want - 1]}）`, `Wrong order (next: ★${ev.want})`) : tr(`順番がちがう（次は ${KM[ev.want - 1]}）`, `Wrong order (next: ${ev.want})`), 'gold', 24, 1500);
+        }
+        break;
+      }
       const s = ev.shell, n = ev.n, now = R.time;
       FEEL.flow = now - FEEL.flowT < 0.55 ? FEEL.flow + 1 : 1; FEEL.flowT = now;
       const fl = Math.min(FEEL.flow, 12), col = PALETTES[s.type]?.[1] || [1, 1, 0.8];
@@ -1904,7 +2257,7 @@ function handle(ev) {
     case 'taki': for (let i = 0; i < 6; i++) fx.add(ev.x + (Math.random() - 0.5) * 30, ev.y + Math.random() * 12, (Math.random() - 0.5) * 30, 120 + Math.random() * 240, 1.3, 2.4 + Math.random() * 1.6, 0.4, 420, [3, 2.4, 1.4], [1.6, 0.6, 0.2], 1.1); break;
     case 'takiEnd': break;
     case 'mojiStep': { const KN = ['壱', '弐', '参', '肆', '伍']; floatText(ev.x, ev.y - 46, tr(`字玉 ${KN[ev.n - 1]}（${ev.n}/${ev.need}）`, `Glyph ${ev.n}/${ev.need}`), 'gold', 24); audio.note(10 + ev.n * 2, { vol: 0.16, dur: 0.4 }); break; }
-    case 'mojiMiss': { const KN = ['壱', '弐', '参', '肆', '伍']; floatText(ev.x, ev.y - 46, tr(`順番がちがう（次は ${KN[ev.want - 1]}）`, `Wrong order (next: ${ev.want})`), 'gold', 22, 1500); break; }
+    case 'mojiMiss': { if (performance.now() - (S.orderSaidT || 0) < 6000) break; /* 通した時にもう知らせた */ const KN = ['壱', '弐', '参', '肆', '伍']; floatText(ev.x, ev.y - 46, tr(`順番がちがう（次は ${KN[ev.want - 1]}）`, `Wrong order (next: ${ev.want})`), 'gold', 22, 1500); break; }
     case 'mojiDone': { const m = mem(); m.sky = (m.sky || 0) + 1; if (m.sky >= 2 && m.sky <= 5) ev.kanji = Mem.SKY_KANA[m.sky - 2]; if (m.sky >= 5 && (m.lore || 0) >= 4) loreUp(5); save(); }
       techCall('moji'); skyKanji(ev.kanji); banner(`<b class="ik">${ev.kanji}</b><small>${tr('文字花火！ 倍率 ×2', 'Sky writing! MULT ×2')}</small>`, 110, 1900, 'ihen'); audio.boom(2.4, 0); R.flash = Math.max(R.flash, 0.5); $('cMult').textContent = fmtM(ev.mult); bump($('cMult')); break;
     case 'renStart': techCall('ren'); banner(`${tr('連発', 'STARMINE')}<small>${tr('16 発が次々に！', '16 shots incoming!')}</small>`, 64, 1400); audio.boom(2, 0); R.shake = 14; break;
@@ -1916,7 +2269,7 @@ function handle(ev) {
       if (ev.from) { const [fx0, fy0] = ev.from, n = 18; for (let i = 0; i <= n; i++) { const u = i / n; fx.add(fx0 + (ev.x - fx0) * u, fy0 + (ev.y - fy0) * u, 0, 0, 3.2, 2.6, 0, 0, [2.2, 2.6, 3.2], [0.8, 1.1, 1.8], 1.4); } } // 星座の線
       break;
     }
-    case 'seizaMiss': floatText(ev.x, ev.y - 46, tr(`順番がちがう（次は ★${['一', '二', '三', '四', '五', '六', '七'][ev.want - 1]}）`, `Wrong order (next: ★${ev.want})`), 'gold', 22, 1500); break;
+    case 'seizaMiss': if (performance.now() - (S.orderSaidT || 0) < 6000) break; floatText(ev.x, ev.y - 46, tr(`順番がちがう（次は ★${['一', '二', '三', '四', '五', '六', '七'][ev.want - 1]}）`, `Wrong order (next: ★${ev.want})`), 'gold', 22, 1500); break;
     case 'seizaDone': {
       const s6 = st.shells.find((s) => s.mod === 'seiza' && s.seq === 6), wr = ((st.level.world - 1) % 3) + 1;
       if (s6 && !st.level.endless) { const hx = s6.x + 26, hy = s6.y - 18;
@@ -1927,7 +2280,7 @@ function handle(ev) {
     if (ev.type === 'seizaDone') { techCall('seiza'); banner(`${tr('満天', 'SKY ABLAZE')}<small>${tr('北斗七星が結ばれた！ 倍率 ×2', 'The Big Dipper is complete! MULT ×2')}</small>`, 76, 2000); audio.boom(2.6, 0); audio.duck(0.3, 0.6); R.flash = Math.max(R.flash, 0.6); R.shake = 20; $('cMult').textContent = fmtM(ev.mult); bump($('cMult')); } break;
     case 'charmFire': {
       const b = document.querySelector(`#bags .bag[data-id="${ev.id}"]`);
-      if (b) { b.classList.remove('fire'); void b.offsetWidth; b.classList.add('fire'); }
+      if (b) { restartAnim(b, 'fire'); }
       if (ev.dMult && st.stroke) { $('cMult').textContent = fmtM(st.stroke.mult); bump($('cMult')); }
       if (ev.dCoin) { renderBags(); if (ev.x) floatText(ev.x, ev.y + 26, '+' + ev.dCoin, 'coinp', 22); }
       { const c = CHARM_BY_ID[ev.id], now = performance.now(); S.cfAt ||= {};
@@ -1948,14 +2301,14 @@ function handle(ev) {
       break;
     }
     case 'burnScore': // 点の箱が燃える。燃え落ちた点は、数字の玉になって落ちてくる
-      if (ev.take > 0) { const g = $('gScore'); g.classList.remove('burning'); void g.offsetWidth; g.classList.add('burning'); S.shown = st.score; g.textContent = fmt(st.score); floatText(W / 2, H * 0.34, `−${fmt(ev.take)}`, 'burn', 40, 1400); }
+      if (ev.take > 0) { const g = $('gScore'); restartAnim(g, 'burning'); S.shown = st.score; g.textContent = fmt(st.score); floatText(W / 2, H * 0.34, `−${fmt(ev.take)}`, 'burn', 40, 1400); }
       break;
     case 'kazuBack': floatText(ev.x, ev.y - 30, `+${fmt(ev.val)}`, 'gold', 34, 1100); audio.ui('spell'); bump($('gScore')); break;
     case 'kazuLost': floatText(ev.x, H * 0.7, `−${fmt(ev.val)}`, 'lost', 24, 900); audio.note(1, { vol: 0.12, dur: 0.3 }); break;
     case 'ihenClear': floatText(W / 2, H * 0.3, tr('乗り越えた 倍率 +2', 'Overcome! MULT +2'), 'mark', 30, 1200); if (st.stroke) { $('cMult').textContent = fmtM(st.stroke.mult); bump($('cMult')); } break;
     case 'grow': { // 育つお守りが育った
       const b = document.querySelector(`#bags .bag[data-id="${ev.id}"]`);
-      if (b) { b.classList.remove('grew'); void b.offsetWidth; b.classList.add('grew'); }
+      if (b) { restartAnim(b, 'grew'); }
       if (ev.up && ev.x !== undefined) floatText(ev.x, ev.y - 30, tr('育った！', 'Grew!'), 'grow', 20, 800);
       break;
     }
@@ -2092,7 +2445,7 @@ function handle(ev) {
     case 'bake': { const T = { fuku: ['福！ 倍率 +3', 'Luck! +3 MULT'], koban: ['小判 +3', '+3 coins'], tanuki: ['どろん！ 玉が入れかわった', 'Poof! Shells swapped places'], oni: ['鬼だ！ 火が跳ねる', 'Oni! The flame jumps'], tane: ['玉がわいた！', 'More shells!'], kinka: ['金に化けた！', 'Turned to gold!'] }[ev.what]; floatText(ev.x, ev.y - 40, JA() ? T[0] : T[1], ev.what === 'oni' || ev.what === 'tanuki' ? 'mult' : 'gold', 28); audio.note(ev.what === 'oni' ? 2 : 20, { vol: 0.18, dur: 0.4 }); if (ev.what === 'oni') R.shake += 8; if (ev.what === 'tanuki') for (const o of st.shells) if (o.state === 'idle') fx.tick(o.x, o.y, [1.8, 1.8, 2], 8, 90); renderBags(); $('cMult').textContent = fmtM(ev.mult); break; }
     case 'tome': floatText(ev.x, ev.y - 34, tr('火が止まった！', 'Flame stopped!'), 'gold', 26); audio.note(4, { vol: 0.18, dur: 0.6 }); fx.tick(ev.x, ev.y, [1.6, 1.8, 1.4], 24, 150); break;
     case 'juzu': if (ev.ok) { floatText(ev.x, ev.y - 30, `${ev.n}`, 'gold', 34); audio.note(10 + ev.n * 2, { vol: 0.18, dur: 0.35 }); $('cMult').textContent = fmtM(ev.mult); bump($('cMult')); } else { floatText(ev.x, ev.y - 30, tr('順番ちがい', 'Wrong order'), 'mult', 20); audio.note(1, { vol: 0.1, dur: 0.2 }); } break;
-    case 'juzuDone': banner(tr('数珠がつながった！', 'Beads complete!'), 48, 1100); audio.ui('win'); $('cMult').textContent = fmtM(ev.mult); break;
+    case 'juzuDone': banner(tr('玉がぜんぶつながった！', 'Chain complete!'), 48, 1100); audio.ui('win'); $('cMult').textContent = fmtM(ev.mult); break;
     case 'coinPop': floatText(ev.x, ev.y + 26, '+' + ev.n, 'coinp', 24); renderBags(); break;
     case 'crowIn': audio.note(1, { vol: 0.16, dur: 0.18 }); setTimeout(() => audio.note(0, { vol: 0.14, dur: 0.16 }), 120); break;
     case 'crowTake': floatText(ev.x, ev.y - 20, tr('さらわれた！', 'Stolen!'), 'mult', 24); audio.note(2, { vol: 0.14, dur: 0.25 }); break;
@@ -2152,7 +2505,7 @@ function handle(ev) {
 }
 // 点 × 倍率 が一つにまとまって、上の点へ飛んでいく。大きいほど派手に
 function slam(gained) {
-  const el = $('combo'); el.classList.remove('slam'); void el.offsetWidth; el.classList.add('slam');
+  const el = $('combo'); restartAnim(el, 'slam');
   const big = Math.min(1, Math.log10(Math.max(10, gained)) / 5);
   floatText(W / 2, H * 0.27, `+${fmt(gained)}`, 'big', 30 + big * 40);
   audio.boom(0.6 + big * 0.8, 0);
@@ -2227,13 +2580,14 @@ function ribbon(gl, P, vaoF, fuseBuf, cam, VW, VH, k, t, mirror) {
   gl.useProgram(P.fuse.p); gl.bindVertexArray(vaoF);
   gl.bindBuffer(gl.ARRAY_BUFFER, fuseBuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   const U = P.fuse.u;
-  gl.uniform2f(U.uView, VW, VH); gl.uniform3f(U.cam, cam.x, cam.y, cam.z); gl.uniform1f(U.flameS, k.flameS); gl.uniform1f(U.len, k.len); gl.uniform1f(U.time, t); gl.uniform1f(U.heat, k.heatLv); gl.uniform1f(U.on, k.flameOn ? 1 : 0);
+  gl.uniform2f(U.uView, VW, VH); gl.uniform3f(U.cam, cam.x, cam.y, cam.z); gl.uniform1f(U.flameS, k.flameS); gl.uniform1f(U.len, k.len); gl.uniform1f(U.time, t); gl.uniform1f(U.heat, k.heatLv); gl.uniform1f(U.on, k.flameOn ? 1 : 0); gl.uniform1f(U.skin, DB.meta.skin === 'niji' ? 1 : 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, n * 2);
 }
 function drawWorld({ gl, cam, P, vaoSpr, vaoF, sprBuf, sprData, fuseBuf, tex, W: VW, H: VH, MAX_SPR }) {
   const st = S.st, t = R.time;
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const k = st && st.stroke;
+  if (!st && S.td && S.mode === 'title' && S.td.pts.length > 1) ribbon(gl, P, vaoF, fuseBuf, cam, VW, VH, S.td, t, false);
   if (k && k.pts.length > 1) {
     ribbon(gl, P, vaoF, fuseBuf, cam, VW, VH, k, t, false);
     if (st.rule === 'kagami' || st.m.mirror) ribbon(gl, P, vaoF, fuseBuf, cam, VW, VH, k, t, true);
@@ -2436,15 +2790,15 @@ function updateHud(dt) {
   renderRemain();
   const live = S.shown, goal = S.goalEl || (S.goalEl = document.querySelector('.goal'));
   goal.classList.toggle('counting', !!S.cnt);
-  $('gScore').textContent = fmt(S.shown);
-  $('gBar').style.width = Math.min(100, (S.shown / (st.target * 2.5)) * 100) + '%';
+  setT($('gScore'), fmt(S.shown));
+  { const gb = $('gBar'), w = Math.min(100, (S.shown / (st.target * 2.5)) * 100).toFixed(1) + '%'; if (gb.style.width !== w) gb.style.width = w; }
   const r = live / st.target, stars = $('gStars').children;
   for (let i = 0; i < 3; i++) stars[i].classList.toggle('on', r >= [1, 1.6, 2.5][i]);
   goal.classList.toggle('fire', r >= 1);
-  if (r >= 1) goal.style.setProperty('--fire', Math.min(1.6, 0.5 + Math.log(r) / Math.log(5)).toFixed(2));
+  if (r >= 1) { const fv = Math.min(1.6, 0.5 + Math.log(r) / Math.log(5)).toFixed(2); if (goal.style.getPropertyValue('--fire') !== fv) goal.style.setProperty('--fire', fv); }
   // 技のボーナス: 一筆の間、時間で減っていくのを見せる
   const k = st.stroke;
-  if (k?.spell && !k.done) $('spBonus').textContent = tr(`ボーナス ${fmt(G.spellBonus(k))}`, `Bonus ${fmt(G.spellBonus(k))}`);
+  if (k?.spell && !k.done) setT($('spBonus'), tr(`ボーナス ${fmt(G.spellBonus(k))}`, `Bonus ${fmt(G.spellBonus(k))}`));
   // 拾った星屑は 0.3 秒ごとにまとめて「+点」を出す（1 粒ずつだと読めない）
   S.dustAt += dt;
   if (S.dustAcc > 0 && S.dustAt > 0.3) { floatText(S.dustX, S.dustY - 36, '+' + fmt(S.dustAcc), 'dustp', 18 + Math.min(14, S.dustAcc / 40)); S.dustAcc = 0; S.dustAt = 0; }
@@ -2453,6 +2807,20 @@ function updateHud(dt) {
 }
 
 // はじめての夜だけ: 動く手本（玉を順に通る火の粉）
+// 11/23 依頼主「たまに線がゆっくりなるのは何？」: 線は火から離れすぎると、火が来るまで伸びない。待っている間に指が通った道を、薄い点で先に見せる（線はこの道をたどる）
+// 11/23 依頼主「順番通りのやつは難しい」: 次に通す番号の玉に輪、線を引いている間は線の先からその玉へ点線
+function guideFx(dt) {
+  const st = S.st; if (!st || S.mode !== 'play') return;
+  S.gdT = (S.gdT || 0) + dt; const one = Math.max(dt, 0.001) * 1.25, k = st.stroke;
+  if (S.trail.length && k?.penDown) { const step = Math.max(1, Math.floor(S.trail.length / 40)); for (let i = 0; i < S.trail.length; i += step) { const p = S.trail[i]; fx.add(p.x, p.y, 0, 0, one, 4.2, 0, 0, [2.4, 2.0, 1.1], [2.4, 2.0, 1.1], 1.4); } }
+  let nx = null;
+  if (st.moji && st.moji.next) nx = st.shells.find((q) => q.mod === 'moji' && q.seq === st.moji.next && q.state === 'idle');
+  else if (st.seiza && st.seiza.next) nx = st.shells.find((q) => q.mod === 'seiza' && q.seq === st.seiza.next && q.state === 'idle');
+  else { const want = (k ? k.juzu || 0 : 0) + 1; nx = st.shells.find((q) => q.type === 'juzu' && q.num === want && q.state === 'idle' && !q.threaded); }
+  if (!nx || nx.rise > 0) return;
+  { const a = S.gdT * 3.2, r = nx.r + 14 + Math.sin(S.gdT * 6) * 3; for (let i = 0; i < 10; i++) { const t = a + (i / 10) * Math.PI * 2; fx.add(nx.x + Math.cos(t) * r, nx.y + Math.sin(t) * r, 0, 0, one, 3, 0, 0, [2.2, 1.9, 0.9], [2.2, 1.9, 0.9], 1.2); } }
+  if (k?.penDown && k.pts.length) { const p = k.pts[k.pts.length - 1], d = Math.hypot(nx.x - p.x, nx.y - p.y), n = Math.min(24, Math.floor(d / 26)); for (let j = 1; j < n; j++) { const u = (j + ((S.gdT * 2) % 1)) / n; fx.add(p.x + (nx.x - p.x) * u, p.y + (nx.y - p.y) * u, 0, 0, one, 2.4, 0, 0, [2, 1.7, 0.8], [2, 1.7, 0.8], 1.1); } }
+}
 function hintFx(dt) {
   const st = S.st;
   if (S.toraT > 0) { S.toraT -= dt; if (S.toraT <= 0 && !S.coach?.st) toraHide(); }
@@ -2475,8 +2843,25 @@ function hintFx(dt) {
   for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1], d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(2, Math.floor(d / 24)); for (let j = 0; j < n; j++) { const u = (j + ((S.hint * 1.8) % 1)) / n; fx.add(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, 0, 0, one, 3.4, 0, 0, [3, 2.5, 1.4], [3, 2.5, 1.4], 1.25); } }
   // 始める玉: 輪と「ここ」
   go.classList.remove('hidden'); go.style.left = ((a0.x - (S.pan || 0)) / W) * 100 + '%'; go.style.top = (a0.y / H) * 100 + '%';
-  const lab = coach ? tr('おすすめの道', 'Try this route') : MOUSE ? tr('ここを押したまま なぞる', 'Click & hold here, then drag') : tr('ここに指を置いて なぞる', 'Hold here & drag'); if (go.firstChild.textContent !== lab) go.firstChild.textContent = lab;
-  { const sp = go.firstChild; sp.style.marginLeft = '0px'; const r = sp.getBoundingClientRect(), dx = r.left < 8 ? 8 - r.left : r.right > innerWidth - 8 ? innerWidth - 8 - r.right : 0; if (dx) sp.style.marginLeft = dx + 'px'; }
+  const lab = coach ? tr('おすすめの道', 'Try this route') : MOUSE ? tr('ここを押したまま なぞる', 'Click & hold here, then drag') : tr('ここに指を置いて なぞる', 'Hold here & drag');
+  // 札の置き場所は道が決まった時だけ決める（毎フレーム getBoundingClientRect で配置を測り直していた）。
+  // 11/23 依頼主「おすすめの道の表示が花火にかぶる」: 始めの玉の下に玉があれば上に出す。左右は画面の中に収める
+  if (go.firstChild.textContent !== lab || S.hintLabFor !== P) {
+    S.hintLabFor = P; const sp = go.firstChild; sp.textContent = lab; sp.style.marginLeft = '0px';
+    const k = innerWidth / W, sx = (a0.x - (S.pan || 0)) * k, sy = a0.y * (innerHeight / H), hw = Math.max(90, sp.offsetWidth / 2 + 10);
+    const ky = innerHeight / H, hits = (x0, x1, y0, y1) => idle.filter((q) => { if (q === a0) return false; const qx = (q.x - (S.pan || 0)) * k, qy = q.y * ky, rr = q.r * k; return qx > sx + x0 - rr && qx < sx + x1 + rr && qy > sy + y0 - rr && qy < sy + y1 + rr; }).length;
+    const opt = [['', hits(-hw, hw, 40, 92)], ['up', hits(-hw, hw, -92, -40)], ['rt', hits(44, 44 + hw * 2, -18, 18)], ['lt', hits(-44 - hw * 2, -44, -18, 18)]].filter(([d]) => d !== 'rt' || sx + 44 + hw * 2 < innerWidth - 8).filter(([d]) => d !== 'lt' || sx - 44 - hw * 2 > 8);
+    const best = opt.reduce((a, b) => (b[1] < a[1] ? b : a)); go.classList.remove('up', 'rt', 'lt'); if (best[0]) go.classList.add(best[0]);
+    const r = sp.getBoundingClientRect(), dx = r.left < 8 ? 8 - r.left : r.right > innerWidth - 8 ? innerWidth - 8 - r.right : 0; if (dx) sp.style.marginLeft = dx + 'px';
+  }
+  // 案内の板・重ねた題名・目標の棒と重なる時は、小札を別の側へ。どこも空いていなければ出さない（輪と指だけで足りる。板が同じことを言っている）
+  if (performance.now() - (S.hintChk || 0) > 350) {
+    S.hintChk = performance.now(); const sp = go.firstChild, sides = ['', 'up', 'rt', 'lt'], put = (d) => { go.classList.remove('up', 'rt', 'lt'); if (d) go.classList.add(d); };
+    const walls = [$('teach'), document.querySelector('.hud-top .goal'), ...(S.tveil ? document.querySelectorAll('#tveil .logo-en, #tveil .logo-ja, #tveilSub') : [])].filter((e) => e && !e.classList.contains('hidden')).map((e) => e.getBoundingClientRect()).filter((q) => q.width > 0);
+    const bad = () => { const q = sp.getBoundingClientRect(); return q.left < 4 || q.right > innerWidth - 4 || walls.some((w) => q.left < w.right - 3 && q.right > w.left + 3 && q.top < w.bottom - 2 && q.bottom > w.top + 2); };
+    const cur = sides.find((d) => d && go.classList.contains(d)) || '';
+    if (bad()) { const d = sides.find((x) => x !== cur && (put(x), !bad())); if (d === undefined) put(cur); sp.style.visibility = d === undefined ? 'hidden' : ''; } else sp.style.visibility = '';
+  }
   // 手本の手: 0〜0.7 秒 押す / 〜3.3 秒 なぞる / 〜3.9 秒 離す（なぞった玉が光る） / 〜4.6 秒 休む
   const CY = 4.6, c = S.hint % CY, pc = S.hintC ?? c; S.hintC = c;
   let hx = a0.x, hy = a0.y, sc = 1;
@@ -2491,7 +2876,77 @@ function hintFx(dt) {
 // 盤の上の題名（はじめての人の第 1 夜だけ）。触れない飾りで、最初に盤へ触れたら消す
 function titleVeil() { const e = $('tveil'); if (!e) return; $('tveilSub').textContent = tr('線を引け。火が追いかけてくる。', 'Draw the line. The fire is right behind you.') /* やり方は下の札が言う。ここは引き */; e.classList.remove('hidden', 'off', 'dim'); PF.ev('title_veil', {}); clearTimeout(S.tvT); S.tvT = setTimeout(() => { if (S.tveil) e.classList.add('dim'); }, 2600); }
 function hideVeil(how) { if (!S.tveil) return; S.tveil = 0; const e = $('tveil'); if (e) { e.classList.add('off'); setTimeout(() => e.classList.add('hidden'), 700); } if (how) PF.ev('first_touch', { how, sec: Math.round(performance.now() / 1000) }); }
+// 11/23 依頼主「最初の 1 回のタップはしょうがないからやらせて、ただゲームの入り方を工夫したい」:
+// ブラウザは触れるまで音を出させない。音が止まっている間だけ、夜空に火種をひとつ置いて「触れて、火をつける」。
+// 触れると火種が導火線を登り、最初の一発が開く（最初に聞こえる音が、導火線のぱちぱちと最初の花火になる）。音のない花火は上げない
+function entryGate() {
+  if (q.has('noentry') || !DB.sound || PF.muted || S.entryOn || $('entry')) return;
+  if (!audio.ctx || audio.ctx.state === 'running') return; // 音が許されていれば幕は出さない（カタログの Play Now から来た人など）
+  const e = document.createElement('div'); e.id = 'entry'; e.className = 'entry';
+  e.innerHTML = `<div class="en-fuse"><i class="en-spark"></i></div><div class="en-say">${tr('触れて、火をつける', 'Touch to light it')}</div>`;
+  document.body.append(e); document.body.classList.add('entryOn'); S.entryOn = 1; PF.ev('entry_show', {});
+  e.addEventListener('click', () => lightEntry('tap'));
+}
+function lightEntry(how) {
+  const e = $('entry'); if (!S.entryOn || !e) return; S.entryOn = 0;
+  try { audio.unlock(); } catch { /* 無くても進む */ }
+  e.classList.add('lit'); audio.fuse(1, 1); setTimeout(() => audio.fuse(0, 0), 420);
+  const r = e.querySelector('.en-fuse').getBoundingClientRect(), x = (S.pan || 0) + ((r.left + r.width / 2) / innerWidth) * W, y0 = (r.top / innerHeight) * H, y1 = H * 0.22;
+  setTimeout(() => { fx.launch(x, y0, x, y1, 0.55, PALETTES.kiku[0]); audio.launch(0); }, 400);
+  setTimeout(() => { fx.burst(fx.kinds.includes('chrys') ? 'chrys' : fx.kinds[0], x, y1, 240, 'kin', 0); audio.boom(1.2, 0); fx.light?.(x, y1, 0.9, 420, PALETTES.kiku[0], 1.2); }, 950);
+  document.body.classList.add('entryRev'); setTimeout(() => document.body.classList.remove('entryOn'), 900); /* 花火が開くのと同時に、題名や盤の札が浮かぶ */
+  setTimeout(() => { e.remove(); document.body.classList.remove('entryRev'); }, 1700);
+  PF.ev('entry_lit', { how });
+}
+addEventListener('keydown', (e) => { if (S.entryOn && (e.key === ' ' || e.key === 'Enter')) lightEntry('key'); });
+// ---- 題名の空に線を引く（11/25 依頼主「タイトル画面でも線を引けるようにしたい」）。遊びと同じ金の線。少しすると書き出しから火が追いかけ、通ったところが花火になる
+// 星（五芒星）をひと筆で描くと、コンの落書き帳が開く
+function tdDown(e) {
+  if (S.entryOn || S.td?.penDown || S.tdGo || $('title').classList.contains('hidden')) return;
+  const p = toWorld(e); S.td = { pid: e.pointerId, pts: [{ x: p.x, y: p.y, s: 0 }], scr: [[e.clientX, e.clientY]], len: 0, flameS: 0, flameOn: false, penDown: true, heatLv: 0, age: 0, next: 70, n: 0, star: 0, done: 0 };
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* 無くても引ける */ }
+  document.body.classList.add('tdOn'); fx.tick(p.x, p.y, [3, 2, 0.8], 10, 120); audio.note(10, { vol: 0.08, dur: 0.2 });
+}
+function tdMove(e) {
+  const k = S.td; if (!k || !k.penDown) return; const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of (list.length ? list : [e])) {
+    const p = toWorld(ev), l = k.pts[k.pts.length - 1], d = Math.hypot(p.x - l.x, p.y - l.y); if (d < 3 || k.pts.length > 1600) continue;
+    k.len += d; k.pts.push({ x: p.x, y: p.y, s: k.len }); k.scr.push([ev.clientX, ev.clientY]);
+  }
+}
+function tdUp() {
+  const k = S.td; if (!k || !k.penDown) return; k.penDown = false; document.body.classList.remove('tdOn');
+  if (k.len < 46) { S.td = null; return; }
+  k.flameOn = true; const xs = k.scr.map((p) => p[0]), ys = k.scr.map((p) => p[1]), m = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const sc = m > Math.min(innerWidth, innerHeight) * 0.18 ? starScore(k.scr) : 0;
+  if (sc >= STAR_OK) { k.star = 1; k.heatLv = 3; S.tdGo = 1; audio.ui('win'); }
+  else if (sc >= STAR_NEAR && (DB.meta.wins || 0) > 0 && !rakuRec().found) toast(tr('コン「おしいコン！」', 'Kon: "So close, kon!"'));
+  if (!DB.meta.taught.td) { DB.meta.taught.td = 1; save(); PF.ev('title_draw', { star: k.star }); }
+}
+const tdAt = (k, s) => { let i = 1; while (i < k.pts.length - 1 && k.pts[i].s < s) i++; const a = k.pts[i - 1], b = k.pts[i] || a, u = b.s > a.s ? Math.max(0, Math.min(1, (s - a.s) / (b.s - a.s))) : 0; return [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u]; };
+function tdFx(dt) {
+  const k = S.td; if (!k) return; k.age += dt;
+  if (k.done) { k.done += dt; audio.fuse(0, 0); if (k.done > 1.5) S.td = null; return; }
+  if (!k.flameOn) { if (k.age > 0.55 && k.len > 90) k.flameOn = true; else return; }
+  const v = k.penDown ? 120 + k.age * 6 : Math.max(780, k.len * 0.95); k.flameS = Math.min(k.len, k.flameS + v * dt);
+  const [x, y] = tdAt(k, k.flameS); audio.fuse(0.7, 1); fx.light(x, y, 0.2, 240, [1, 0.56, 0.2], 40);
+  for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, w = 60 + Math.random() * 150; fx.add(x, y, Math.cos(a) * w, Math.sin(a) * w - 20, 0.3, 2.2, 2, 120, [3.2, 1.7, 0.5], [1, 0.3, 0.05], 1.4, 1); }
+  const gap = Math.max(96, k.len / 30);
+  while (k.flameS >= k.next && k.n < 40) { const [bx, by] = tdAt(k, k.next), type = k.star ? 'kin' : SHELL_ORDER[Math.floor(Math.random() * 6)]; fx.burst(k.star ? 'ring' : fx.kinds[Math.floor(Math.random() * 6)], bx, by, 52 + Math.random() * 34, type, 0); audio.note(10 + [0, 2, 4, 5, 7, 9, 12][k.n % 7], { vol: 0.1, dur: 0.35, pan: panOf(bx) }); if (k.n % 3 === 0) audio.boom(0.35, panOf(bx)); k.n++; k.next += gap; }
+  if (k.flameS >= k.len - 1) { // 書き終わりまで届いた（引いている途中なら、追いつかれた）
+    k.penDown = false; k.done = 0.001; document.body.classList.remove('tdOn'); audio.fuse(0, 0); fx.burst('chrys', x, y, 150, k.star ? 'kin' : 'kiku', 1); audio.boom(1.1, panOf(x));
+    if (k.star) tdStar(k);
+  }
+}
+function tdStar(k) {
+  const xs = k.pts.map((p) => p.x), ys = k.pts.map((p) => p.y), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, r = (Math.max(...xs) - Math.min(...xs)) / 2;
+  for (let i = 0; i < 5; i++) S.seq.push({ at: 0.1 + i * 0.13, f: () => { const a = -Math.PI / 2 + (i * 4 * Math.PI) / 5; fx.burst('kamuro', cx + Math.cos(a) * r, cy + Math.sin(a) * r, 120, 'kin', 1); audio.note(15 + i * 2, { vol: 0.15, dur: 0.6 }); } });
+  S.seq.push({ at: 0.85, f: () => { fx.burst('peony', cx, cy, 260, 'ootama', 2); audio.boom(2, 0); R.flash = 0.3; } });
+  setTimeout(() => { S.tdGo = 0; if (S.mode === 'title') openRaku(); }, 2300); // 花火が散ってから
+}
 function titleFx(dt) {
+  if (S.entryOn) return; // 火をつけるまでは、音のない花火を上げない
+  tdFx(dt);
   S.titleT -= dt;
   if (S.titleT <= 0) {
     S.titleT = 0.9 + Math.random() * 1.1;
@@ -2513,8 +2968,8 @@ function frame(now) {
   }
   frames++; fpsT += dt; if (fpsT > 0.5) {
     fps = frames / fpsT; frames = 0; fpsT = 0; if (S.fpsEl) S.fpsEl.textContent = `${fps.toFixed(0)} fps ${fx.live()} p x${scaleMax.toFixed(2)}`;
-    slowCount = fps < 42 && !document.hidden ? slowCount + 1 : 0;
-    if (slowCount >= 6 && scaleMax > 0.6) { scaleMax = Math.max(0.6, scaleMax * 0.75); slowCount = 0; resize(); }
+    slowCount = fps < 48 && !document.hidden ? slowCount + 1 : 0;
+    if (slowCount >= 4 && scaleMax > 0.5) { scaleMax = Math.max(0.5, scaleMax * 0.8); slowCount = 0; resize(); } // 重い端末では早めに絵の細かさを下げる（2 秒続いたら）
   }
   try {
     if (S.paused || S.adPause) { dt = 0; }
@@ -2527,6 +2982,7 @@ function frame(now) {
       S.ff = k && !NOFF && !k.penDown && !k.done && !stopped && S.slowT <= 0 && R.time - (S.lastPop || 0) > 0.7 ? Math.min(3, (S.ff || 1) + dt * 2.5) : 1; }
     const sdt = stopped ? dt * 0.08 : dt * S.timeScale * S.ff;
     if (S.mode === 'play' && S.st && !S.paused && !stopped && !S.guide) {
+      if (S.trail.length) feedTrail();
       acc += sdt;
       while (acc >= G.DT && S.mode === 'play' && !S.guide) { acc -= G.DT; G.step(S.st, G.DT); const evs = S.st.events.splice(0); for (const ev of evs) { try { handle(ev); } catch (e) { console.error('handle', ev.type, e); } } }
       const st = S.st;
@@ -2544,9 +3000,9 @@ function frame(now) {
     panFrame(dt);
     R.camY = (R.zoom > 1.001 ? -((S.fy0 ?? H / 2) - H / 2) * (R.zoom - 1) : 0) + (S.panY || 0);
     if (S.mode === 'title') titleFx(dt);
-    if (S.mode === 'senko' && !S.paused) senkoFx(dt);
+    if ((S.mode === 'senko' || S.mode === 'raku') && !S.paused) senkoFx(dt);
     for (let i = S.seq.length - 1; i >= 0; i--) { const e = S.seq[i]; e.at -= dt; if (e.at <= 0) { S.seq.splice(i, 1); e.f(); } }
-    if (!S.paused) { perFrameFx(sdt); hintFx(sdt); fx.update(sdt); }
+    if (!S.paused) { perFrameFx(sdt); hintFx(sdt); guideFx(sdt); fx.update(sdt); }
     R.lights = fx.lights;
     R.flash *= Math.exp(-dt * 6); R.shake *= Math.exp(-dt * 9);
     // 蹴りはばねで戻す（行き過ぎて少し揺れ返す）
@@ -2567,9 +3023,10 @@ async function boot() {
   applySound();
   // 場の言葉に合わせる（自分で選んだ言葉・?lang= が先）
   if (PF.lang && !q.get('lang') && !DB.lang) lang = PF.lang;
+  langCls();
   // 場の一時停止・広告の間は止めて、音を消す
   PF.onPause = (p) => { audio.mute(p); if (p && S.mode === 'play' && !S.paused) openPause(); if (!p) setTimeout(soundResync, 600); };
-  PF.onAd = (on) => { S.adPause = on; audio.mute(on); if (!on) { setTimeout(soundResync, 600); setTimeout(soundResync, 2500); } };
+  PF.onAd = (on) => { S.adPause = on; audio.mute(on); if (!on) { S.adEnd = performance.now(); try { window.focus(); } catch { /* 焦点を枠に戻す（bridge の「見えていない」を解く） */ } [60, 400, 1200, 2500].forEach((ms) => setTimeout(soundResync, ms)); } }; // 11/23 依頼主「広告の後にタップするまで音が出ない」
   // 音の読み直し: 広告が出ていないのに「広告中」「消音」が残っていたら解く（広告のあと音も声も止まったままになるのを防ぐ）。2 秒ごとにも見る
   function soundResync() {
     if (document.hidden) return;
@@ -2578,10 +3035,11 @@ async function boot() {
     const ok = PF.audioOk(); if (PF.muted && ok) { PF.muted = false; fixed.push('pfMuted'); }
     if (!busy && !PF.pausedNow()) audio.mute(false);
     if (fixed.length || !audio.soundOn !== !(DB.sound && !PF.muted)) { applySound(); try { audio.unlock(); } catch { /* */ } }
+    else if (!busy && !S.adPause && DB.sound && !PF.muted && audio.ctx && audio.ctx.state !== 'running') { try { audio.unlock(); } catch { /* 一度触れた画面なら、触れなくても戻せる */ } }
     if (fixed.length) PF.ev('snd_fix', { what: fixed.join(','), mode: S.mode, ok: ok ? 1 : 0, ctx: audio.ctx?.state || '-' });
   }
   setInterval(soundResync, 2000);
-  if (PF.ready) { const j = await PF.load(SAVE); if (j) { try { const c = JSON.parse(j); if ((c.meta?.xp || 0) >= (DB.meta.xp || 0)) { Object.assign(DB, c); S.run = DB.run; } } catch { /* */ } } }
+  if (PF.ready) { const j = await PF.load(SAVE); if (j) { try { const c = JSON.parse(j); if ((c.meta?.xp || 0) >= (DB.meta.xp || 0)) { Object.assign(DB, c); S.run = DB.run; } } catch { /* */ } } if (DB.lang && !q.get('lang')) { lang = DB.lang; langCls(); } } // 自分で選んだ言葉は、次に来た時も
   // 玉の字の筆文字は 0.25 秒だけ待つ。間に合わなければ、ふつうの字で始めて、届いたら描きなおす（遅い回線で起動を止めない）
   const glyphs = '一筆花火金大千灯雫氷鬼尺' + CHARMS.map((c) => c.ja[0]).join('');
   const fontP = document.fonts.load('900 60px "Yuji Boku"', glyphs).catch(() => null);
@@ -2595,18 +3053,22 @@ async function boot() {
   toTitle(); performance.mark('b_title');
   if (q.has('debug')) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:8px;top:60px;font:12px monospace;color:#7f7;z-index:9'; document.body.append(d); S.fpsEl = d; }
   requestAnimationFrame(frame);
-  PF.loadingStop();
+  document.body.classList.add('booted'); // 読み込み中の「Loading」を消し、題名の札を出す
   S.booted = true;
   audio.prefetch(); // 遊べる状態になったら曲を先に読み始める（最初のタップですぐ鳴る）
   // 起動した時点で音の箱を作ってみる。親のページ（Playgama は枠に autoplay を許している）で押して入ってきたなら、題名画面から曲が鳴る。
   // 許されなければ止まったまま待ち、最初に触れたとき（pointerup・click など）に動き出す
   try { audio.unlock(); } catch { /* 無くても遊べる */ }
+  setTimeout(entryGate, 450);
   if (!window.HANABI_PG) try { sessionStorage.removeItem('hanabiRetry'); } catch { /* 無くても動く */ }
   // 新しい人も題名画面から（何のゲームか分かってから始める。「あそぶ」の 1 回が音を確実に鳴らせる操作にもなる）。撮影などは ?play=1
   // 11/16 の数字: 題名画面から始めると、読み込んだ人の約半分が「あそぶ」を押さずに帰った（その前はほぼ全員が第 1 夜へ）。
   // はじめての人は第 1 夜の盤の上に題名を重ね、玉をなぞると題名が消えてそのまま遊べる。続きのある人・遊んだことのある人は題名画面から。撮影などは ?play=1、題名画面の確認は ?title=1
   const fresh = !DB.run && !(DB.meta.runs > 0) && !q.has('title');
   if ((q.has('play') && !DB.run) || fresh) { if (fresh && !q.has('play')) S.tveil = 1; beginRun(); if (S.tveil) titleVeil(); }
+  // 遊べる最初の画面が本当に描かれてから知らせる（Playgama の game_ready）。頁が隠れていて描けない時は少し待って知らせる
+  let told = 0; const ready = () => { if (told++) return; PF.loadingStop(); };
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(ready))); setTimeout(ready, 1500);
 }
 
 // ------------------------------------------------------------------ 世界ランキング
@@ -2640,7 +3102,7 @@ const boardName = (b) => (b.daily ? tr(`今日の祭り（${b.day.slice(4, 6)}/$
 function rankSubmit(run, log) {
   const box = $('ovRank'); if (!box) return;
   box.innerHTML = '';
-  if (!S.rankOk || !log || log.as || !log.ops.some((o) => o[0] === 'n')) return; // 練習の周（as）は出さない
+  if (!S.rankOk || !log || log.as || (run.omi && !log.ops.some((o) => o[0] === 'O')) || !log.ops.some((o) => o[0] === 'n')) return; // 練習の周（as）は出さない。おみくじは、引いたことが記録に残っている周だけ（検算できる。23k より前に引いた周は残っていない）
   const board = { daily: !!log.daily, day: String(log.seed), rank: run.rank, school: run.school };
   const send = async () => {
     box.innerHTML = `<small>${tr('世界ランキングに送っています…', 'Sending to the world ranking...')}</small>`;
@@ -2734,5 +3196,5 @@ function ihenFrame(dt) {
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-window.HANABI = { PF, nightEnded: () => nightEnded(), rankSubmit, offerRevive, runOver, ckSave, contRun, openRank, openPgRank, RANK_API: () => RANK_API, S, G, Run, R, fx, audio, DB, replayScore, startNight, beginRun, grandFinale, openSenko, skyLine, skyShape, get W() { return W; }, get H() { return H; }, toWorld, nightEnded, runOver, peekNext, battleCut: (k) => battleCut(k), showCut: (l, k) => showCut(l, k), BATTLE };
+window.HANABI = { PF, nightEnded: () => nightEnded(), rankSubmit, offerRevive, runOver, ckSave, contRun, openRank, openPgRank, RANK_API: () => RANK_API, S, G, Run, R, fx, audio, DB, replayScore, startNight, beginRun, grandFinale, openSenko, skyLine, skyShape, get W() { return W; }, get H() { return H; }, toWorld, nightEnded, runOver, peekNext, battleCut: (k) => battleCut(k), showCut: (l, k) => showCut(l, k), BATTLE, banner, floatText, toast, openBook, openSettings, openGift, openTale, openIp, fitTitles, openRaku, rakuPage, rakuRec, get RAKU() { return RAKU; }, starScore };
 boot();

@@ -28,10 +28,10 @@ export const TWISTS = {
   katamono: { tier: 1, coin: 2, ja: '型物の夜', en: 'Picture Night', dj: '玉が絵になっている。何筆かけてもいい。全部ひらけば、点が足りなくても突破', de: 'The shells form a picture. Open them all, in as many strokes as you have, and you pass whatever the score' },
   gyoretsu: { tier: 1, coin: 1, ja: '提灯行列', en: 'Lantern Parade', dj: '提灯の列が空を渡っていく', de: 'Rows of lanterns march across the sky' },
   senpatsu: { tier: 1, coin: 1, ja: '千発の夜', en: 'A Thousand Sparks', dj: '小さな玉が空いっぱいに。道をえらんで全部さらえ', de: 'Tiny shells fill the sky. Pick a route and sweep them all' },
-  tome: { tier: 2, coin: 1, ja: '地蔵玉', en: 'Jizo Shells', dj: '線の火でひらくと、火が 1 秒止まる。息つぎに使え', de: 'Lit by your line, they freeze the flame for a second. Catch your breath' },
+  tome: { tier: 2, coin: 1, ja: '止め玉', en: 'Stopper Shells', dj: '線の火でひらくと、火が 1 秒止まる。息つぎに使え', de: 'Lit by your line, they freeze the flame for a second. Catch your breath' },
   meoto: { tier: 2, coin: 2, ja: '夫婦玉', en: 'Twin Shells', dj: '片方ひらくと、離れていてももう片方もひらく。倍率 +1', de: 'Open one and its twin opens too, however far away. +1 MULT' },
   nige: { tier: 2, coin: 3, ja: '逃げ玉', en: 'Runaway Shells', dj: '筆が近づくと逃げる。追いつめれば倍率 +3', de: 'They flee from your brush. Corner them for +3 MULT' },
-  juzu: { tier: 2, coin: 2, ja: '数珠玉', en: 'Prayer Beads', dj: '1 から順に通すほど倍率が上がる。全部つなげば、さらに +5', de: 'Thread them in order for rising MULT. All six: +5 more' },
+  juzu: { tier: 2, coin: 2, ja: '連ね玉', en: 'Chain Beads', dj: '1 から順に通すほど倍率が上がる。全部つなげば、さらに +5', de: 'Thread them in order for rising MULT. All six: +5 more' },
   ryusei: { tier: 2, coin: 2, ja: '流れ玉の夜', en: 'Falling Shells', dj: '引いている間、空から玉が降ってくる。墨は多め', de: 'Shells rain down as long as you keep drawing. Extra ink' },
   abura: { tier: 2, coin: 2, ja: '油と水の川', en: 'Oil and Water', dj: '油の上は火が速いが点 ×3。水の上は火が遅い', de: 'On oil the flame races but POINTS ×3. On water it crawls' },
   ippatsu: { tier: 2, coin: 3, ja: '尺玉一発', en: 'One Grand Shell', dj: '尺玉だけ。熱 ×3 以上で火を入れれば、点が足りなくても突破', de: 'Just one Grand Shell. Light it at HOT ×3+ and you pass, whatever the score' },
@@ -39,7 +39,7 @@ export const TWISTS = {
   karasu: { tier: 3, coin: 3, ja: '烏の夜', en: 'Crows', dj: '烏が玉をさらう。線を通した玉は無事。筆で追い払える', de: 'Crows steal shells. Threaded ones are safe. Shoo them with your brush' },
 };
 export const INTRUDES = {
-  fuku: { ja: '福の神が乱入！', en: 'A lucky god drops in!', dj: '金の玉が降ってきた', de: 'Gold shells appear' },
+  fuku: { ja: '招き猫が乱入！', en: 'A lucky cat drops in!', dj: '金の玉が降ってきた', de: 'Gold shells appear' },
   nezumi: { ja: 'ねずみが乱入！', en: 'Mice on the loose!', dj: 'ねずみ花火が上がった', de: 'Whirling mice appear' },
   oyako: { ja: '親子連れが乱入！', en: 'A family drops in!', dj: '親子玉が上がった', de: 'Mother shells appear' },
   bake: { ja: '化け狸が乱入！', en: 'A tanuki drops in!', dj: '化け玉が混ざった', de: 'Trickster shells appear' },
@@ -148,6 +148,32 @@ export const MODS = {
 export const POUCH_MIN = 8;
 export const MAX_SLOTS = 6;
 export const ENGI_SLOTS = 2;
+// おみくじ（11/23 依頼主「何回でもやりたくなるギミック」→ おみくじ）: 祭りの初めに 1 枚。運はその祭りのあいだ続く。w=出やすさ（合計 100）
+// 凶・大凶は「火が速い・そのかわり点が多い」の賭け。引き直しは祭りに 1 回。くじは種から決まる（同じ祭りで同じくじ）
+export const OMIKUJI = {
+  daikichi: { ja: '大吉', en: 'Great Blessing', w: 6, coins: 12, kin: 2, dj: '小判 +12・金の玉が毎夜 2 つ多い', de: '+12 coins · 2 extra gold shells each night', tj: '大吉！ 今年の夏は、きっと金色だよ', te: 'Great Blessing! This summer will be golden.' },
+  chukichi: { ja: '中吉', en: 'Middle Blessing', w: 14, coins: 8, dj: '小判 +8', de: '+8 coins', tj: '中吉。ほどほどが、いちばん長持ちさ', te: 'Middle Blessing. Moderation lasts the longest.' },
+  shokichi: { ja: '小吉', en: 'Small Blessing', w: 18, engi: 'shaku', dj: '札「尺玉札」を 1 枚', de: 'A Grand Shell talisman', tj: '小吉でも、札は札。大事に使いな', te: 'Small, but a talisman is a talisman. Use it well.' },
+  kichi: { ja: '吉', en: 'Blessing', w: 24, coins: 4, dj: '小判 +4', de: '+4 coins', tj: '吉。まあ、悪くない夜になるよ', te: 'Blessing. Not a bad night ahead.' },
+  suekichi: { ja: '末吉', en: 'Future Blessing', w: 16, lives: 1, dj: '灯 +1（やり直しが 1 回ふえる）', de: '+1 light (one more retry)', tj: '末吉は、あとから良くなるくじさ', te: 'Future Blessing gets better as you go.' },
+  kyo: { ja: '凶', en: 'Curse', w: 15, flameX: 1.12, chipsX: 1.3, dj: '火が少し速い。そのかわり点 ×1.3', de: 'Flame a bit faster, but POINTS ×1.3', tj: '凶かい。……火は速いけど、そのぶん点が出るよ', te: 'A curse, eh. The flame is faster, but the points come too.' },
+  daikyo: { ja: '大凶', en: 'Great Curse', w: 7, flameX: 1.2, chipsX: 1.6, dj: '火が速い。そのかわり点 ×1.6', de: 'Faster flame, but POINTS ×1.6', tj: '大凶は、当たりくじだよ。覚悟しな', te: 'A Great Curse is the jackpot. Brace yourself.' },
+};
+export function drawOmikuji(seed, n = 0) {
+  const rnd = rng32(((seed | 0) * 13 + n * 7919 + 5) >>> 0); rnd(); rnd(); rnd(); let x = rnd() * 100; // 最初の数個は種に引きずられるので捨てる
+  for (const [k, o] of Object.entries(OMIKUJI)) { x -= o.w; if (x < 0) return k; }
+  return 'kichi';
+}
+// 効き目を周に入れる。引き直しのときは、引く前の小判・灯・札に戻してから入れ直す
+export function applyOmikuji(run, key) {
+  const o = OMIKUJI[key]; if (!o) return;
+  if (!run.omiBase) run.omiBase = { coins: run.coins, lives: run.lives, engi: [...(run.engi || [])] };
+  const b = run.omiBase; run.coins = b.coins; run.lives = b.lives; run.engi = [...b.engi];
+  run.omi = key;
+  if (o.coins) run.coins += o.coins;
+  if (o.lives) run.lives += o.lives;
+  if (o.engi && run.engi.length < ENGI_SLOTS) run.engi.push(o.engi);
+}
 export function bossEngi(run) { const ids = Object.keys(ENGI), r = rng32((run.seed * 5 + run.world * 77) >>> 0); return ids[Math.floor(r() * ids.length)]; }
 export const startPouch = (extra = []) => [...Array(10).fill('kiku'), 'kin', 'ootama', 'chouchin', ...extra].map((t) => ({ t, m: null }));
 export function pouchCount(pouch) { const c = {}; for (const x of pouch || []) c[x.t] = (c[x.t] || 0) + 1; return c; }
@@ -189,7 +215,7 @@ export const RANKS = [
   { ja: '名人', en: 'Virtuoso', dj: '上に加えて 目標 +40%・灯 2 つ', de: '+ Targets +40%, 2 lights', target: 1.4, costAdd: 1, flameX: 1.1 },
   { ja: '鍵屋', en: 'Grandmaster', dj: '上に加えて 筆 −1 の夜あり（大一番）', de: '+ Boss nights: 1 less stroke', target: 1.4, costAdd: 1, flameX: 1.1, bossStroke: -1 },
   { ja: '玉屋', en: 'Legend', dj: '上に加えて 目標 +80%・灯 1 つ', de: '+ Targets +80%, 1 light', target: 1.8, costAdd: 1, flameX: 1.15, bossStroke: -1 },
-  { ja: '花火神', en: 'Fireworks God', dj: '上に加えて 持てるお守り −1', de: '+ One fewer charm slot', target: 1.8, costAdd: 1, flameX: 1.2, bossStroke: -1, slots: -1 },
+  { ja: '花火の極み', en: 'Fireworks Legend', dj: '上に加えて 持てるお守り −1', de: '+ One fewer charm slot', target: 1.8, costAdd: 1, flameX: 1.2, bossStroke: -1, slots: -1 },
 ];
 
 // 目標点。作りが育つ前提で、夜ごとに伸びる（_dev/hanabi-bot.mjs で測る）
@@ -367,6 +393,10 @@ export function loadoutFor(run) {
       if (run.school === 'tanpitsu') { m.ink *= 0.45; m.strokesAdd += 4; m.tsugiKeepX = 1; m.tsugiRX = 1.6; m.tsugiWinX = 1.8; }
       if (run.school === 'hoshiyomi') { m.chipsX *= 0.5; m.dustValX = 6; m.dustLifeX = 1.6; m.dustPickX = 1.5; }
       if (run.school === 'okibi') { m.okibi = true; m.ink *= 0.6; m.heatHold = true; }
+      const om = run.omi && OMIKUJI[run.omi]; // おみくじの運（火の速さ・点の倍率・金の玉）
+      if (om?.flameX) m.flameX *= om.flameX;
+      if (om?.chipsX) m.chipsX *= om.chipsX;
+      if (om?.kin) m.addMix.kin = (m.addMix.kin || 0) + om.kin;
     },
   };
   return { charms: [pre, ...charms], recipes: run.recipes, coins: run.coins, streak: run.bloomStreak || 0, pv: run.pv ?? 4, grow: { ...(run.grow || {}) } };
