@@ -1,0 +1,49 @@
+# サイトの大きさの見張り。GitHub Pages の公開サイトは 1GB まで。
+# main に push されるたびに、公開されるツリーの合計を GitHub の API で測る（中身はダウンロードしない）。
+# 950MB を超えたらこの検査が失敗し、GitHub から失敗のメールが届く。800MB を超えたら注意を出す。
+# 手元で測るときは: python scripts/site_size.py
+name: site-size
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 公開されるツリーの大きさを測る
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, collections, urllib.request
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{os.environ['REPO']}/git/trees/{os.environ['SHA']}?recursive=1",
+              headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json"})
+          d = json.load(urllib.request.urlopen(req, timeout=60))
+          if d.get("truncated"):
+              print("::warning::ツリーが大きすぎて一覧が途中で切れました。数字は実際より小さい可能性があります。")
+          blobs = [(t["size"], t["path"]) for t in d["tree"] if t["type"] == "blob"]
+          total = sum(s for s, _ in blobs)
+          dirs = collections.Counter()
+          for s, p in blobs:
+              b = p.split("/")
+              dirs["/".join(b[:2]) if len(b) > 2 else (b[0] if len(b) > 1 else "(root)")] += s
+          print(f"{len(blobs)} files, {total/1e6:.1f}MB")
+          for k, v in dirs.most_common(15):
+              print(f"  {v/1e6:7.1f}MB  {k}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write(f"### サイトの大きさ: {total/1e6:.1f}MB / 1000MB\n\n")
+              for k, v in dirs.most_common(10):
+                  f.write(f"- {v/1e6:.1f}MB `{k}`\n")
+          if total > 950e6:
+              print(f"::error::サイトが {total/1e6:.0f}MB です（上限 1000MB）。重いものを pCloud へ移すか、使っていないものを消してください。")
+              sys.exit(1)
+          if total > 800e6:
+              print(f"::warning::サイトが {total/1e6:.0f}MB です。800MB を超えました。")
+          PY
