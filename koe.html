@@ -308,6 +308,7 @@ img{-webkit-user-drag:none}
 .hide{display:none!important}
 </style>
 <script data-goatcounter="https://viewsengineer.goatcounter.com/count" async src="//gc.zgo.at/count.js" integrity="sha384-2UjvVpptg4JlEVgJI2PdscrjOjPcil/4F1ZvIMJ81CShQnEDSlPI+l4PfogvTLYi" crossorigin="anonymous"></script>
+<script src="assets/js/pcloud-media.js"></script>
 </head>
 <body>
 <div id="gate" role="button" tabindex="0" aria-label="タップ、クリック、またはEnter/Spaceキーで開始"><div id="gatetx">画面をタップ</div></div>
@@ -429,6 +430,8 @@ const BGS={
 const BGM={ title:'koe-title', hibi:'koe-hibi', shigoto:'koe-shigoto', deai:'koe-deai',
   tansaku:'koe-tansaku', mizu:'koe-mizu', fuon:'koe-fuon',
   shoutai:'koe-shoutai', kansei:'koe-kansei', ed:'koe-ed' };
+/* 曲は pCloud に置いてある。最初のタップで鳴らせるよう、URL を先に取っておく */
+PCLOUD_MEDIA.prefetch(Object.values(BGM).map(f=>A+'bgm/'+f+'.mp3'));
 /* 台本のビートからではなく、エンジンのコードから直接名指しされる BGM キー。
    今の呼び出し元は2か所だけ: openGate() の reveal() が 'title'、endEpisode() が 'ed'。
    台本を歩く検査（assertScriptLoadedAndKeys）はビートしか見ないので、ここを
@@ -606,7 +609,10 @@ function playBGM(key){ if(key===bgmKey) return; const file=BGM[key];
   if(!file) throw new Error('koe: 未定義のBGMキー: '+key+'（koe.html の BGM に無い）');
   bgmKey=key;
   const nEl=el('bgm'+(bgmCur==='A'?'B':'A')), cEl=el('bgm'+bgmCur);
-  nEl.src=A+'bgm/'+file+'.mp3'; nEl.volume=0; nEl.play().catch(()=>{});
+  /* 曲は pCloud から (assets/js/pcloud-media.js)。URL が取れていれば今すぐ、まだなら取れてから鳴らす */
+  const p=A+'bgm/'+file+'.mp3'; nEl.volume=0;
+  if(PCLOUD_MEDIA.urlNow(p)){ PCLOUD_MEDIA.setSrc(nEl,p); nEl.play().catch(()=>{}); }
+  else { nEl.pause(); nEl.removeAttribute('src'); PCLOUD_MEDIA.setSrc(nEl,p,()=>bgmKey===key); }
   const tgt=cfg.bgm/100*0.85; let k=0; const iv=setInterval(()=>{ k++; nEl.volume=Math.min(tgt,tgt*k/14); cEl.volume=Math.max(0,(cEl.volume||0)*(1-k/14)); if(k>=14){ clearInterval(iv); cEl.pause(); } },70);
   bgmCur=bgmCur==='A'?'B':'A';
 }

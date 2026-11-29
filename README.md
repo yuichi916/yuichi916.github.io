@@ -26,12 +26,20 @@ JP · EN · ZH-CN · KO · ES · FR · DE · PT · RU · IT
 ├── assets/
 │   ├── og-image.png    # OG画像 (1200x630)
 │   ├── cabin-hero.png  # cabin.html hero背景
-│   ├── music-1.mp3     # cabin: Hollow Meditation
-│   ├── music-2.mp3     # cabin: Forest Lullaby
-│   └── music-3.mp3     # cabin: Night Whisper
+│   └── js/pcloud-media.js  # pCloud に置いた音・動画を鳴らす道具（下の「大きさ」を参照）
 ├── googlea794ff425484fcb3.html  # Google Search Console verification
 └── README.md
 ```
+
+## 大きさ（GitHub Pages は公開サイト 1GB まで）
+
+- 測る: `python scripts/site_size.py`（本番は `python scripts/site_size.py origin/main`）。800MB で注意、950MB で失敗。
+- main への push ごとに `.github/workflows/site-size.yml` が同じ検査をする（950MB を超えると失敗のメールが届く）。
+- 重い動画・曲は pCloud の公開フォルダ `P:\Public Folder\hitoritabi\site-media\<サイト内のパス>` に置き、
+  `assets/js/pcloud-media.js` の表に fileid を足して `<video data-pcloud="...">` か `PCLOUD_MEDIA.setSrc()` で鳴らす。
+  2026-11-29 に移したもの: seikai と kototsugi のオープニング動画、cabin の曲6つ・月光のカプリース・焚き火の音、koe の BGM 10曲。
+- pCloud に置けるのは `<video>`・`<audio>`・`new Audio()` で鳴らすものだけ。`fetch()` で読むもの（GLB など）は
+  pCloud の配信元が CORS を返さないので、サイトに同梱する。
 
 ## アクセスカウンター (GoatCounter)
 
