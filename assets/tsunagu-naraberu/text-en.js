@@ -325,9 +325,9 @@ export default {
   'stut.connect.mouse': 'Move the red pair one to the right. Link 4 and they clear',
   'stut.connect.key': 'Press → once, then ↑ to drop. Link 4 and they clear',
   'stut.connect.touch': 'Swipe one to the right, then flick down. Link 4 and they clear',
-  'stut.bigchain.mouse': 'Drop it in the leftmost column. What will happen?',
-  'stut.bigchain.key': 'Press ← to the left edge, then ↑ to drop. What will happen?',
-  'stut.bigchain.touch': 'Swipe to the left edge and flick down. What will happen?',
+  'stut.bigchain.mouse': 'Click to drop it. What will happen?',
+  'stut.bigchain.key': 'Press ↑ to drop it. What will happen?',
+  'stut.bigchain.touch': 'Flick down to drop it. What will happen?',
 
   // routes (M2a. h3 and r1-r3 are draft lines; the full script comes in M2b)
 
@@ -381,7 +381,7 @@ export default {
   // tutorial lines: controller ({A} etc. become badges) and Liners (Rin's chapter 1)
   'stut.place.pad': 'Press ← on {DPAD} to the left edge, then ↑ to drop',
   'stut.connect.pad': 'Press → on {DPAD} once, then ↑ to drop. Link 4 and they clear',
-  'stut.bigchain.pad': 'Press ← on {DPAD} to the left edge, then ↑. What will happen?',
+  'stut.bigchain.pad': 'Press ↑ on {DPAD} to drop it. What will happen?',
   'stut.nswap.mouse': 'Grab a panel and drag it sideways',
   'stut.nswap.key': 'Press F to swap (move the cursor with the arrows)',
   'stut.nswap.touch': 'Swipe a panel sideways to swap it',

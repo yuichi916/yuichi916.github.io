@@ -110,9 +110,10 @@ export const STORY_TUTORIAL = {
       demo: [{ act: 'aim', col: 3 }, { act: 'drop' }],
     },
     {
-      // 左はしに赤緑の組を落とすだけで、赤→緑→青→黄→赤→緑の 6 連鎖が順に崩れる階段
-      id: 'bigchain', line: 'stut.bigchain', showcase: true,
-      setup(b) { b.grid = tsGrid(['.BYRG.', 'RGBYRG', 'RGBYRG', 'RGBYRG']); b.piece = { x: 2, y: 1, rot: 0, a: R, b: G }; },
+      // 左はしに赤緑の組を落とすだけで、赤→緑→青→黄→赤→緑の 6 連鎖が順に崩れる階段。
+      // 組ははじめから左はしで、列と向きは動かせない（lock）。2026-11-29 Sandbox で、左へ動かさずに落として 13 回失敗した人がいた。見せ場は腕を試す場面ではない
+      id: 'bigchain', line: 'stut.bigchain', showcase: true, lock: { x: 0, rot: 0 },
+      setup(b) { b.grid = tsGrid(['.BYRG.', 'RGBYRG', 'RGBYRG', 'RGBYRG']); b.piece = { x: 0, y: 1, rot: 0, a: R, b: G }; },
       goal: (b, ev) => has(ev, 'pop', e => e.chain >= 5),
       demo: [{ act: 'aim', col: 0 }, { act: 'drop' }],
     },
@@ -211,6 +212,15 @@ export const TUT_HELP = { idleSec: 6, retryIdleSec: 3 };
 export function hintDue({ now, lastInputAt, hintAt, misses }) {
   const wait = (misses > 0 ? TUT_HELP.retryIdleSec : TUT_HELP.idleSec) * 1000;
   return now - Math.max(lastInputAt || 0, hintAt || 0) >= wait;
+}
+
+// 課題の決まり lock（{x, rot}）があれば、つなぐ派の組の列と向きをそれに決め、横と回転の入力を消す（落とす入力は残す）。input を書きかえて返す
+export function applyLock(board, input, lock) {
+  if (!lock || !board || !board.piece) return input;
+  board.piece.x = lock.x;
+  board.piece.rot = lock.rot ?? 0;
+  for (const k of ['left', 'right', 'a', 'b']) input[k] = false;
+  return input;
 }
 
 // 物語の課題の盤: 勝手にせり上がらず、つなぐ派の組はゆっくり落ちる（手本を見てから動かせるように）

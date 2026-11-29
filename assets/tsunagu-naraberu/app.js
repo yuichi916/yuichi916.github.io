@@ -17,7 +17,7 @@ import { loadSettings, saveSettings, unlockedChars, KEY_V2 } from './settings.js
 import { createPractice } from './practice.js';
 import { mountControls } from './controls.js';
 import { loadRecords, saveRecords, recordResult } from './records.js';
-import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, TUTORIAL_KIND, hintDue, storyTutorialCfg } from './tutorial.js';
+import { TUTORIALS, tutorialCfg, STORY_TUTORIAL, TUTORIAL_KIND, hintDue, storyTutorialCfg, applyLock } from './tutorial.js';
 import * as ui from './ui.js';
 import { setLang, getLang, pickLang, applyDom, t, setVariant } from './i18n.js';
 import { fillIcons, setIcon } from './icons.js';
@@ -338,8 +338,6 @@ function playOpening(backTo) { opBack = backTo; worldFor('pick'); $('world').cla
 $('btnOpSkip').onclick = e => { e.stopPropagation(); audio.ensure(); audio.move(); opening.skip(); };
 $('opening').addEventListener('click', e => { if (e.target.closest('button')) return; audio.ensure(); opening.next(); });
 $('btnOpening').onclick = e => { e.stopPropagation(); audio.ensure(); audio.move(); playOpening('title'); };
-// はじめての人だけ。自動の確かめ（navigator.webdriver）では ?op=1 のときだけ流す（ほかの確かめは、主人公を選ぶ画面から始める）
-const wantOpening = () => !store.getItem('tn-op') && (!navigator.webdriver || /[?&]op=1(&|$)/.test(location.search));
 $('btnPickMenu').onclick = () => { audio.move(); openScreen('menu'); };
 
 // ---- 最後に触った入力（マウス・キー・指・コントローラー）: 遊び方の 1 行・手本・盤の下の操作の絵を合わせる ----
@@ -407,7 +405,9 @@ async function boot() {
   await Promise.race([Promise.all(ids.map(id => loadSelect(id).then(step))), new Promise(res => setTimeout(res, 2500))]);
   $('loadText').textContent = t('load.ready');
   if (!freshStart) { openScreen('title'); pf.ready(); loadRest(); return; }
-  if (wantOpening()) playOpening('pick'); else openHeroPick();
+  // オープニングは自動では流さない（2026-11-29 依頼主。Sandbox のブーストで来た約 35 人のうち 8 人以上が、約 30 秒のオープニングの途中で帰った）。
+  // 題名の画面のボタンから見られる
+  openHeroPick();
   // 選ぶ画面にいる間に、どちらを選んでも最初の会話に出る絵だけ。残りは選んだあと（startStory）
   for (const r of ROUTES) { const st = STORY[r][0]; preloadSprites([...st.intro.filter(l => l.who).map(l => [l.who, l.expr]), [st.hero, 'normal'], [st.opp, 'normal']]); preloadArena(st); }
 }
@@ -1649,6 +1649,8 @@ function simulate(n, t) {
     }
     // 見せ場の大連鎖が始まったあとは、人の操作を効かせない（せっかくの連鎖を崩さない）
     if (tutHandsOff()) for (const n2 of Object.keys(inputs[0])) inputs[0][n2] = false;
+    // 列と向きが決まっている課題（ひなたの 1 話の見せ場）: どこを押しても見せ場の 1 手になる
+    if (stut && !stut.dojo && match.players[0].kind === 'tsunagu') applyLock(match.players[0].board, inputs[0], stut.steps[stut.idx].lock);
     const humanInput = !ais[0] && Object.values(inputs[0]).some(Boolean);
     input.endFrame();
     const pre = phys.snapshot(match);
