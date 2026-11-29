@@ -717,7 +717,8 @@ def run_setup_row(browser):
 
 
 def run_opening(browser):
-    """オープニング: はじめての人に自動で流れる。Enter で次の場面、とばすと主人公を選ぶ画面。2 回目は流れない。題名から見直せて、終わると題名へ"""
+    """オープニング: 初めての人にも自動では流さず、すぐ主人公を選ぶ画面（2026-11-29 依頼主。Sandbox のブーストで来た約 35 人のうち 8 人以上が、
+    約 30 秒のオープニングの途中で帰った）。題名のボタンから見られて、Enter で次の場面、とばしても最後まで見ても題名へ戻る"""
     rep = {}
     ctx = browser.new_context(viewport={'width': 1280, 'height': 720})
     ctx.add_init_script(script="if (!sessionStorage.getItem('seeded')) { localStorage.clear(); sessionStorage.setItem('seeded', '1'); }")
@@ -726,9 +727,15 @@ def run_opening(browser):
     pg.on('pageerror', lambda e: errs.append(str(e)[:300]))
     pg.goto(f'{PAGE}?lang=ja&op=1', timeout=90000)
     pg.wait_for_function('window.__tn && window.__tn.screen && window.__tn.screen !== "loading"', timeout=90000)
-    if scr(pg) != 'opening':
-        fail(rep, f'first screen should be the opening: {scr(pg)}')
+    pg.wait_for_timeout(600)
+    if scr(pg) != 'heroPick':
+        fail(rep, f'first screen should be the hero pick, not the opening: {scr(pg)}')
+    pg.evaluate("window.__tn.openScreen('title')")
+    pg.wait_for_timeout(800)
+    pg.click('#btnOpening')
     pg.wait_for_timeout(1500)
+    if scr(pg) != 'opening':
+        fail(rep, f'the title button did not play the opening: {scr(pg)}')
     first = pg.evaluate("[document.getElementById('opening').dataset.scene, document.getElementById('opLine').textContent]")
     if first[0] != 'rain' or '色の雨' not in first[1]:
         fail(rep, f'first scene {first}')
@@ -737,25 +744,12 @@ def run_opening(browser):
     pg.wait_for_timeout(500)
     if pg.evaluate("document.getElementById('opening').dataset.scene") != 'tide':
         fail(rep, 'Enter did not go to the next scene')
-    for _ in range(2):
-        pg.keyboard.press('Enter')
-        pg.wait_for_timeout(400)
-    pg.wait_for_timeout(1600)
-    pg.screenshot(path=f'{OUT}/opening_2_duel.png')
     pg.click('#btnOpSkip')
     pg.wait_for_timeout(500)
-    if scr(pg) != 'heroPick':
+    if scr(pg) != 'title':
         fail(rep, f'after skipping: {scr(pg)}')
-    pg.reload()
-    pg.wait_for_function('window.__tn && window.__tn.screen && window.__tn.screen !== "loading"', timeout=90000)
-    if scr(pg) != 'heroPick':
-        fail(rep, f'the opening played again after it was skipped: {scr(pg)}')
-    pg.evaluate("window.__tn.openScreen('title')")
-    pg.wait_for_timeout(800)
     pg.click('#btnOpening')
     pg.wait_for_timeout(400)
-    if scr(pg) != 'opening':
-        fail(rep, f'the title button did not replay the opening: {scr(pg)}')
     for _ in range(5):
         pg.keyboard.press('Enter')
         pg.wait_for_timeout(300)

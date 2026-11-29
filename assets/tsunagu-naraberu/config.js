@@ -2,7 +2,7 @@
 // 値の決め方と測定結果: docs/tsunagu-naraberu-balance.md
 
 // 版の印。独自のイベント（platform.ev）に必ず付け、どの版で帰ったかを見分ける
-export const BUILD = '2026-11-29c';
+export const BUILD = '2026-11-29d';
 
 export const CFG = {
   // 盤

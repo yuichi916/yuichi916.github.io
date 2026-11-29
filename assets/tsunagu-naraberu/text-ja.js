@@ -325,9 +325,9 @@ export default {
   'stut.connect.mouse': '赤い組を右へ1つ。4つつなげると消えるよ',
   'stut.connect.key': '→で右へ1つ動かして、↑で落とそう。4つつなげると消えるよ',
   'stut.connect.touch': '右へ1マスなぞって、下へはらおう。4つつなげると消えるよ',
-  'stut.bigchain.mouse': 'いちばん左に落としてみて。どうなるかな？',
-  'stut.bigchain.key': '←で左はしへ、↑で落としてみて。どうなるかな？',
-  'stut.bigchain.touch': '左はしへなぞって、はらってみて。どうなるかな？',
+  'stut.bigchain.mouse': 'クリックで落としてみて。どうなるかな？',
+  'stut.bigchain.key': '↑で落としてみて。どうなるかな？',
+  'stut.bigchain.touch': '下へはらって落としてみて。どうなるかな？',
 
   // 道すじ（M2a。h3・r1〜r3 は仮の文。会話の全文は M2b で依頼主が読んで直す）
 
@@ -381,7 +381,7 @@ export default {
   // 遊び方の 1 行: コントローラー（{A} などは札になる）・ならべる派（りんの 1 話）
   'stut.place.pad': '{DPAD}の←で左はしへ、↑で落とそう',
   'stut.connect.pad': '{DPAD}の→で右へ1つ、↑で落とそう。4つつなげると消えるよ',
-  'stut.bigchain.pad': '{DPAD}の←で左はしへ、↑で落としてみて。どうなるかな？',
+  'stut.bigchain.pad': '{DPAD}の↑で落としてみて。どうなるかな？',
   'stut.nswap.mouse': 'パネルをつかんで、となりへドラッグしよう',
   'stut.nswap.key': 'F で入れ替えよう（カーソルは矢印）',
   'stut.nswap.touch': 'パネルを横になぞって、入れ替えよう',
