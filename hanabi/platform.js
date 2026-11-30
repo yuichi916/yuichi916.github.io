@@ -15,6 +15,14 @@ export function createPlatform() {
   const P = {
     ready: false, kind: null, noLocal: false, lang: null, muted: false,
     async init() {
+      // Reddit（Devvit Web）: 同じ場所のサーバー（/api/…）に、名前・この投稿の日・保存を聞く。localStorage は版を上げるたびに消えるので、保存はサーバーにも置く
+      if (window.HANABI_DEVVIT) {
+        try {
+          const j = await (await fetch('/api/me', { headers: { Accept: 'application/json' } })).json();
+          if (j && j.ok) { P.ready = true; P.kind = 'devvit'; P.user = j.name || null; P.avatar = j.avatar || null; P.streak = j.streak || 0; if (/^\d{8}$/.test(j.day || '')) window.HANABI_DAY = j.day; }
+        } catch (e) { console.warn('devvit', e); }
+        return;
+      }
       // Playgama: 保存は Bridge の storage だけ（localStorage を使わない）。言葉・音・一時停止は場の指示に従う
       const B = window.bridge;
       if (B && B.initialize) {
@@ -90,6 +98,7 @@ export function createPlatform() {
     },
     read(key) { try { return sdk?.data ? sdk.data.getItem(key) : null; } catch { return null; } },
     async load(key) {
+      if (P.kind === 'devvit') { try { const j = await (await fetch('/api/save?key=' + encodeURIComponent(key))).json(); return j && typeof j.data === 'string' ? j.data : null; } catch { return null; } }
       // Bridge は JSON の文字列を読み出し時に自動で物に直して返す（そのまま JSON.parse すると失敗し、続きからが消えていた）
       if (pg) { try { const d = await pg.storage.get([key]); const v = d && d[0]; return v == null ? null : (typeof v === 'string' ? v : JSON.stringify(v)); } catch { return null; } }
       return P.read(key);
@@ -97,7 +106,7 @@ export function createPlatform() {
     // 保存。Bridge へは、続けて来た分をまとめて 2.5 秒に 1 回（同じ中身なら書かない）。頁が隠れる時・広告の前はすぐ書く
     write(key, v) {
       try { sdk?.data?.setItem(key, v); } catch { /* */ }
-      if (!pg) return;
+      if (!pg && P.kind !== 'devvit') return;
       if (P.last?.[key] === v) { delete (P.pend || {})[key]; return; }
       (P.pend ||= {})[key] = v;
       if (document.visibilityState === 'hidden') return P.flush();
@@ -105,8 +114,9 @@ export function createPlatform() {
     },
     flush() {
       clearTimeout(P.tm); P.tm = 0;
-      const ks = Object.keys(P.pend || {}); if (!pg || !ks.length) return;
+      const ks = Object.keys(P.pend || {}); if ((!pg && P.kind !== 'devvit') || !ks.length) return;
       const vs = ks.map((k) => P.pend[k]); P.last = { ...P.last, ...P.pend }; P.pend = {};
+      if (P.kind === 'devvit') { ks.forEach((k, i) => { fetch('/api/save', { method: 'POST', keepalive: vs[i].length < 60000, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: k, data: vs[i] }) }).catch(() => { P.last = {}; }); }); return; }
       try { pg.storage.set(ks, vs)?.catch?.(() => { P.last = {}; }); } catch { P.last = {}; }
     },
   };

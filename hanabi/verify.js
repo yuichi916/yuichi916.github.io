@@ -66,6 +66,7 @@ export function verifyRun(log) {
   if (log.daily && (log.fuse !== 'asa' || log.rank !== 0 || log.school !== 'hon')) return fail('daily-header');
   const run = Run.newRun({ seed: log.seed, fuse: log.fuse, rank: log.rank, school: log.school });
   run.daily = !!log.daily; run.assist = log.as ? 1 : 0; run.grand = log.gr ? 1 : 0; run.rv = log.rv || 1;
+  if (log.ln !== undefined) { if (!(Number.isInteger(log.ln) && log.ln >= 1 && log.ln < Run.NIGHTS_PER_WORLD * Run.WORLDS.length)) return fail('header'); run.len = log.ln; } // 短い周（Reddit の今日の祭り）
   const unlocked = Run.unlockedCharms({ xp: Math.max(0, +log.xp || 0) });
   let sh = null, phase = 'night', senko = false;
   for (let k = 0; k < log.ops.length; k++) {
@@ -109,7 +110,7 @@ export function verifyRun(log) {
         if (phase !== 'night' || !senko || !Number.isInteger(op[1]) || op[1] < 0 || op[1] > Run.SENKO_MAX) return fail('senko', k);
         run.coins += op[1]; senko = false;
         break;
-      case 'E': if (phase !== 'won') return fail('endless', k); Run.startEndless(run); phase = 'night'; break;
+      case 'E': if (phase !== 'won' || run.len) return fail('endless', k); Run.startEndless(run); phase = 'night'; break;
       case 'V': // 灯が尽きたあとの復活（コンの身代わり 1 回・広告 1 回まで）。灯をひとつ戻して、同じ夜をもう一度
         if (phase !== 'over' || (run.rvUsed || 0) >= 2) return fail('revive', k);
         run.rvUsed = (run.rvUsed || 0) + 1; run.lives = 1; run.retry++; phase = 'night';

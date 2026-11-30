@@ -3,6 +3,7 @@
     python scripts/build_hanabi_package.py portal   # ゲームサイト用（CrazyGames の SDK を読む）
     python scripts/build_hanabi_package.py itch     # SDK なし・物語（story.html と ch/）も入れる
     python scripts/build_hanabi_package.py web      # SDK なし・物語なし・外リンクなし（日本語だけの「送り火」を外した、英語でも全部遊べる版。Chroma Awards の審査用）
+    python scripts/build_hanabi_package.py devvit   # Reddit（Devvit Web）。web と同じ中身に、Reddit のサーバーとのつなぎ（HANABI_DEVVIT）。CSP のため HTML に直接書いた script は別のファイルに移す
     python scripts/build_hanabi_package.py playgama # Playgama Bridge（YouTube Playables・MSN 等）。物語・外リンクなし、保存は Bridge
 
 字は使う字の切れはしだけを入れる（build_itch_package.py と同じ道具）。
@@ -153,7 +154,7 @@ def playgama_boot(html: str) -> str:
 def main() -> int:
     kind = sys.argv[1] if len(sys.argv) > 1 else "portal"
     # portal = CrazyGames（SDK・物語なし・外へのリンクなし）。itch = itch.io・PLiCy・Game Jolt・ふりーむ 等（物語あり・SDK なし）
-    story = kind not in ("portal", "playgama", "web")
+    story = kind not in ("portal", "playgama", "web", "devvit")
     stage = OUT / kind
     if stage.exists():
         shutil.rmtree(stage)
@@ -199,13 +200,25 @@ def main() -> int:
     text += "".join(htmls.values())
     style = embed_fonts(stage, text)
     # 書き出しの印: HANABI_PKG（サイトの外で動く）、HANABI_NO_STORY（物語を入れない）、HANABI_NO_LINKS（外へのリンクを出さない）
-    flags = "window.HANABI_PKG=1;" + ("" if story else "window.HANABI_NO_STORY=1;window.HANABI_NO_LINKS=1;") + ("window.HANABI_PG=1;window.HANABI_NOSTORE={getItem:function(){return null},setItem:function(){},removeItem:function(){}};" if kind == "playgama" else "")
+    flags = "window.HANABI_PKG=1;" + ("" if story else "window.HANABI_NO_STORY=1;window.HANABI_NO_LINKS=1;") + ("window.HANABI_PG=1;window.HANABI_NOSTORE={getItem:function(){return null},setItem:function(){},removeItem:function(){}};" if kind == "playgama" else "") + ("window.HANABI_DEVVIT=1;" if kind == "devvit" else "")
     for n, html in htmls.items():
         html = localize_fonts(html, style)
         html = html.replace("../assets/hitofude/", "./assets/hitofude/")  # 先読みの印（modulepreload）も書き出し先の場所に
         # 計測（GoatCounter）は自分のサイトだけ。ゲームサイトの中では数えない
         html = re.sub(r'<script data-goatcounter[^>]*></script>\s*', '', html)
-        html = html.replace("</head>", f"<script>{flags}</script></head>", 1)
+        if kind == "devvit":
+            # Devvit の CSP は、HTML に直接書いた script と on〜= の処理を止める。印は flags.js に、ほかの直接の script は _inline<i>.js に移す
+            (stage / "flags.js").write_text(flags + "\n", encoding="utf-8")
+            html = html.replace("</head>", '<script src="flags.js"></script></head>', 1)
+            k = [0]
+            def _out(m):
+                f = f"_inline{k[0]}.js"; k[0] += 1
+                (stage / f).write_text(m.group(1) + "\n", encoding="utf-8")
+                return f'<script src="{f}"></script>'
+            html = re.sub(r"<script>(.*?)</script>", _out, html, flags=re.S)
+            html = re.sub(r'\s+on(?:error|load)="[^"]*"', "", html)
+        else:
+            html = html.replace("</head>", f"<script>{flags}</script></head>", 1)
         if kind == "portal":
             html = html.replace("</head>", SDK + "</head>", 1)
         if kind == "playgama":

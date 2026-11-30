@@ -236,8 +236,10 @@ export const endlessX = (w) => (w > WORLDS.length ? Math.pow(1.6, w - WORLDS.len
 export function startEndless(run) { run.endless = true; run.done = false; run.world = WORLDS.length + 1; run.night = 1; run.retry = 0; run.lives = Math.max(run.lives, 1); }
 export function isBoss(night) { return night === 4 || night === 8; }
 
+// 短い周（run.len 夜で終わる。Reddit の今日の祭りは 4 夜＝第 1 の大一番まで）: いまの夜がその周の最後か
+export const lastNight = (run) => !!run.len && (run.world - 1) * NIGHTS_PER_WORLD + run.night >= run.len;
 // 次の夜の座標
-export const nextCoord = (run) => (run.night < NIGHTS_PER_WORLD ? [run.world, run.night + 1] : run.world < WORLDS.length ? [run.world + 1, 1] : null);
+export const nextCoord = (run) => (lastNight(run) ? null : run.night < NIGHTS_PER_WORLD ? [run.world, run.night + 1] : run.world < WORLDS.length ? [run.world + 1, 1] : null);
 const allowedTier = (w, n) => (w === 1 ? (n <= 4 ? 1 : 2) : w === 2 ? (n <= 2 ? 2 : 3) : 3);
 // 次の夜に行ける寄り道（地図の次の列のうち、いまの道からつながっているもの）。分かれていなければ []
 export function routeChoices(run) {
@@ -369,9 +371,9 @@ export function nightDef(run, world, night) {
 
 // 流派ごとの目標の合わせ（_dev/hanabi-bot.mjs の完走率が本流 ±10 ポイントに入るように）
 export const SCHOOL_TARGET = { hon: 1, tanpitsu: 1.7, hoshiyomi: 1.05, okibi: 2.05 };
-export function newRun({ seed, fuse = 'asa', rank = 0, school = 'hon' } = {}) {
+export function newRun({ seed, fuse = 'asa', rank = 0, school = 'hon', len = 0 } = {}) {
   const f = FUSES.find((x) => x.id === fuse) || FUSES[0];
-  return {
+  const run = {
     seed: seed ?? (Date.now() % 100000000), fuse: f.id, rank, world: 1, night: 1,
     charms: f.start.slice(), recipes: {}, coins: f.coins, slots: 5 + (RANKS[rank]?.slots || 0), rerolls: 0, totalScore: 0, nightsCleared: 0, bestChain: 0, stars: 0,
     shopRound: 0, done: false, won: false,
@@ -379,6 +381,8 @@ export function newRun({ seed, fuse = 'asa', rank = 0, school = 'hon' } = {}) {
     pv: 4, dust: 0, graze: 0, waitedNights: 0, spells: {},
     pouch: startPouch(f.pouch || []), engi: [], grow: {}, school: schoolOf(school).id, lane: 1,
   };
+  if (len > 0) run.len = len; // ふつうの周には項目を足さない（保存と記録を前と同じ形に）
+  return run;
 }
 
 export function loadoutFor(run) {
@@ -462,6 +466,7 @@ export function rerollCost(run) {
 
 export function advance(run) {
   run.rerolls = 0; run.shopRound = 0; run.retry = 0; run.lastNode = null; run.lastNodeGot = null; run.shopAt = null;
+  if (lastNight(run)) { run.done = true; run.won = true; return 'won'; } // 短い周は、最後の夜を越えたら完走
   if (run.night < NIGHTS_PER_WORLD) { run.night++; return 'night'; }
   if (run.world < WORLDS.length || run.endless) { run.world++; run.night = 1; run.lane = 1; return 'world'; } // 千秋楽: 世界 4 から先も続く
   run.done = true; run.won = true;
@@ -480,7 +485,7 @@ export function fuseOpen(f, meta) {
   if (!f.unlock) return true;
   return (f.unlock.wins ? (meta?.wins || 0) >= f.unlock.wins : true) && (f.unlock.best ? (meta?.best || 0) >= f.unlock.best : true);
 }
-export function xpFor(run) { return run.nightsCleared * 5 + (run.won ? 60 : 0) + run.rank * 5; }
+export function xpFor(run) { return run.nightsCleared * 5 + (run.won && !run.len ? 60 : 0) + run.rank * 5; } // 短い周の完走は、祭りの大団円のぶんを足さない
 
 // ---------------------------------------------------------------- 夜の結果と屋台の手続き
 // 画面（main.js）・ボット・ランキングの確かめ役（verify.js）が同じ関数を通るので、1 周をそっくり再現できる

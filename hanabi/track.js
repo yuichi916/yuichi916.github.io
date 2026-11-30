@@ -15,10 +15,13 @@ export function track(path) {
 }
 
 // 外へのリンクを禁じる書き出し（CrazyGames 向け）では共有を出さない
-export const canShare = () => !window.HANABI_NO_LINKS;
+export const canShare = () => !window.HANABI_NO_LINKS || !!window.HANABI_DEVVIT;
 
 // スマホは OS の共有シート、PC は X の投稿画面。ref で、どこから来た人かを数える
 export async function share(text, ref) {
+  if (window.HANABI_DEVVIT) {
+    try { const r = await fetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref }) }); return await r.json(); } catch { return { ok: false }; }
+  }
   const url = SITE + '?ref=' + ref;
   track('share/' + ref);
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;

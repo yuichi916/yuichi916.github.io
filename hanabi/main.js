@@ -138,8 +138,8 @@ function toTitle() {
   const m = $('titleMenu'); m.innerHTML = '';
   const add = (t, f, sub) => { const b = document.createElement('button'); b.textContent = t; if (sub) { const sm = document.createElement('small'); sm.className = 'msub'; sm.textContent = sub; b.append(sm); } b.onclick = () => { audio.unlock(); audio.ui('tap'); f(); }; m.append(b); };
   if (DB.meta.runs > 0 || DB.run) add(tr('新しい祭り', 'New Run'), openNewRun, DB.run ? tr('今の続きをやめて、第 1 夜から', 'Drop this run, start from night 1') : tr('第 1 夜から、はじめる', 'Start from night 1'));
-  if (DB.meta.runs > 0) add(tr('今日の祭り', 'Daily'), startDaily, tr('今日だけの同じ盤。みんなと点をくらべる', "Today's board, same for everyone"));
-  if (S.rankOk) add(tr('世界ランキング', 'World Ranking'), () => openRank(DB.run?.daily ? 'daily' : 'daily'));
+  if (DB.meta.runs > 0 || window.HANABI_DEVVIT) add(tr('今日の祭り', 'Daily'), startDaily, window.HANABI_DEVVIT ? tr(`${REDDIT_DAILY_NIGHTS} 夜・最後は大一番。この投稿の盤はみんな同じ`, `${REDDIT_DAILY_NIGHTS} nights, boss on the last. Same board for everyone on this post`) : tr('今日だけの同じ盤。みんなと点をくらべる', "Today's board, same for everyone"));
+  if (S.rankOk) add(rankTitle(), () => openRank(DB.run?.daily ? 'daily' : 'daily'));
   else if (PF.lbType() === 'in_game') add(tr('ランキング', 'Leaderboard'), openPgRank);
   else if (PF.lbType() === 'native_popup') add(tr('ランキング', 'Leaderboard'), () => PF.lbPopup());
   add(tr('妖怪図鑑・お守り帳', 'Yokai & Charm Book'), openBook);
@@ -282,9 +282,11 @@ function openBook() {
 }
 $('bkBack').onclick = () => { audio.ui('tap'); toTitle(); };
 
+// Reddit の今日の祭りは短い形: 第 1〜4 夜、最後が大一番（11/30 依頼主「短い形にする」。要項の Daily Game は bite-sized。Playgama の記録で 1 夜は中央値 16 秒）
+const REDDIT_DAILY_NIGHTS = 4;
 function beginRun(o = {}) {
   const omi = !!o.omikuji;
-  S.run = Run.newRun({ fuse: o.fuse || 'asa', rank: o.rank || 0, seed: o.seed, school: o.daily ? 'hon' : (o.school || q.get('school') || 'hon') });
+  S.run = Run.newRun({ fuse: o.fuse || 'asa', rank: o.rank || 0, seed: o.seed, school: o.daily ? 'hon' : (o.school || q.get('school') || 'hon'), len: o.daily && window.HANABI_DEVVIT ? REDDIT_DAILY_NIGHTS : 0 });
   S.daily = !!o.daily; S.run.daily = S.daily;
   // 練習の周: 初めの 2 周（今日の祭りは除く）
   S.run.assist = !S.daily && (DB.meta.runs || 0) < 2 ? 1 : 0;
@@ -333,8 +335,18 @@ function openOmikuji(done, opts = {}) {
   $('omiSkip').onclick = () => { if (busy || drawn) return; audio.unlock(); audio.ui('tap'); PF.ev('omikuji', { r: 'skip', nights: run.nightsCleared }); finish(); };
 }
 function startDaily() {
-  const d = new Date(); const key = d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
-  beginRun({ seed: key, daily: true });
+  const d = new Date(); const key = window.HANABI_DAY ? +window.HANABI_DAY : d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); // Reddit では、その投稿の日の盤
+  beginRun({ seed: key, daily: true }); checkPractice(key);
+}
+// Reddit: その日の順位表に載るのは 1 回目だけ（11/30 依頼主「1回目だけにする」）。もう載っていれば、この周は練習。遊ぶ前に分かるように、題（世界の名前）の横に出す
+const practiceTag = () => tr('・練習の周', ' · Practice');
+function checkPractice(day) {
+  S.practice = false;
+  if (!window.HANABI_DEVVIT) return;
+  fetch(`${RANK_API}/top?board=d:${day}`).then((r) => r.json()).then((j) => {
+    if (!S.daily || !S.run || S.run.seed !== +day || !j.me) return;
+    S.practice = true; const w = $('nWorld'); if (S.mode === 'play' && w && !w.textContent.endsWith(practiceTag())) w.textContent += practiceTag();
+  }).catch(() => { /* 分からなければ出さない（順位表はサーバーが決める） */ });
 }
 $('playBtn').onclick = () => {
   audio.unlock(); audio.ui('tap');
@@ -355,6 +367,8 @@ function reopenShop() {
 // 夜の途中で（一筆でも引いたあとに）ページを閉じた・タイトルへ戻ったなら、それを覚えている
 function resumeRun() {
   const run = S.run, was = run.inNight;
+  S.daily = !!run.daily; // 前は beginRun でしか立てていなかった（続きから遊んだ今日の祭りで、共有などが今日の祭りとして動かなかった）
+  if (S.daily) checkPractice(run.seed);
   // 屋台の途中で閉じていたら、その夜は越えたことにして次へ（ごほうびを二度もらわない）
   if (run.shopAt && run.shopAt === `${run.world}-${run.night}` && run.shopState?.sh) return reopenShop();
   if (run.shopAt && run.shopAt === `${run.world}-${run.night}`) {
@@ -406,7 +420,7 @@ function startNight(resume = null) {
   if (!resume && !def.raid) { if (def.rule) { const st0 = S.st; clearTimeout(S.ncD); S.ncD = setTimeout(() => { if (S.st === st0) nightCard(def); }, 4400); } else nightCard(def); } /* 大一番は静かな間と名前のあとに */
   PF.ev('night_start', { idx: (def.world - 1) * 8 + def.night, world: def.world, night: def.night, boss: def.boss ? 1 : 0, raid: def.raid ? 1 : 0, retry: S.run.retry || 0, target: def.target, assist: S.run.assist ? 1 : 0 });
   show('none'); $('hud').classList.remove('hidden');
-  $('nWorld').textContent = (JA() ? W2.ja : W2.en) + (def.endless ? tr(`・千秋楽 ${def.world - Run.WORLDS.length} 巡`, ` · Encore ${def.world - Run.WORLDS.length}`) : '');
+  $('nWorld').textContent = (JA() ? W2.ja : W2.en) + (def.endless ? tr(`・千秋楽 ${def.world - Run.WORLDS.length} 巡`, ` · Encore ${def.world - Run.WORLDS.length}`) : '') + (S.practice && S.daily ? practiceTag() : '');
   $('nName').textContent = tr(`第 ${def.night} 夜`, `Night ${def.night}`);
   { const wr = ((def.world - 1) % 3) + 1, tot = (mem().nights || 0) + 1;
     if (!resume && !def.endless && wr === 1 && def.night === 1 && (DB.meta.runs || 0) >= 1) { $('nName').textContent = tr(`第 ${tot} 夜`, `Night ${tot}`); setTimeout(() => { if (S.st?.level === def) { $('nName').firstChild.textContent = tr(`第 ${def.night} 夜`, `Night ${def.night}`); } }, 700); }
@@ -785,8 +799,15 @@ function nightEnded() {
   if (S.route.length && !DB.meta.taught.map) { DB.meta.taught.map = 1; S.toraLine = tr('道が分かれたよ。下の地図の丸を押して、次の夜をえらんでね。となりの道までしか移れないから、先の大一番まで見て決めて', 'The road forks! Tap a circle on the map below to pick your next night. You can only shift one lane at a time, so plan toward the boss'); }
   DB.run = run; save();
   // 大一番に勝った瞬間: すぐ屋台を出さず、止め・閃光・ゆっくりの大団円を 1.7 秒見せる
-  if (def.boss) { S.mode = 'bosswin'; bossWin(def); setTimeout(() => { if (S.mode === 'bosswin') openInter(def, st, stars, rw, interest, gain); }, 1700); }
-  else openInter(def, st, stars, rw, interest, gain);
+  const goOn = () => (Run.lastNight(run) ? finishShort() : openInter(def, st, stars, rw, interest, gain));
+  if (def.boss) { S.mode = 'bosswin'; bossWin(def); setTimeout(() => { if (S.mode === 'bosswin') goOn(); }, 1700); }
+  else goOn();
+}
+// 短い周（Reddit の今日の祭り）の最後の夜を越えた: 屋台を出さずに完走の画面へ。記録は「次の夜へ」と同じ 'a'（確かめ役も同じ所で終わる）
+function finishShort() {
+  const run = S.run; logOp('a', -1); run.shopState = null; S.sh = null;
+  Run.advance(run); logSave(); DB.run = run; save();
+  runOver(true);
 }
 // 大妖怪の夜まであと何夜か（版 6 から・千秋楽は数えない）
 function raidLeft(def) { return (S.run?.rv || 1) >= 6 && !def.endless && !def.raid && def.night < 8 ? 8 - def.night : 0; }
@@ -1572,13 +1593,14 @@ function runOver(won) {
   const meta = DB.meta, prevEnd = meta.mem?.lastEnd, prevBest = meta.best || 0, beforeSet = Run.unlockedCharms(meta), before = beforeSet.size, fuseBefore = Run.FUSES.filter((f) => Run.fuseOpen(f, meta)).length;
   const newBest = meta.runs > 0 && run.nightsCleared > (meta.best || 0);
   meta.runs = (meta.runs || 0) + 1; meta.xp = (meta.xp || 0) + Math.max(0, Run.xpFor(run) - (run.cont ? (run.ckN || 0) * 5 : 0)); meta.best = Math.max(meta.best || 0, run.nightsCleared);
-  if (won) { meta.wins = (meta.wins || 0) + 1; meta.rankOpen = Math.max(meta.rankOpen || 0, run.rank + 1); }
+  const full = won && !run.len; // 短い周の完走は、勝ち数・段位・大団円の頁に数えない
+  if (full) { meta.wins = (meta.wins || 0) + 1; meta.rankOpen = Math.max(meta.rankOpen || 0, run.rank + 1); }
   achCheck({ stars: 0 });
   const after = Run.unlockedCharms(meta).size, fuseAfter = Run.FUSES.filter((f) => Run.fuseOpen(f, meta)).length;
-  const mercy = won && (run.waitedNights || 0) >= Mem.MERCY_NEED, ME = Mem.mercyEnding(mem());
+  const mercy = full && (run.waitedNights || 0) >= Mem.MERCY_NEED, ME = Mem.mercyEnding(mem());
   meta.mem.lastEnd = { nights: run.nightsCleared, won }; meta.mem.lastPlay = Date.now();
   if (mercy) { meta.mem.mercy = 1; achCheck({}); track('mem/mercy'); }
-  $('ovTitle').textContent = mercy ? tr(ME.title.ja, ME.title.en) : won ? tr('祭り、大団円！', 'The Festival is Complete!') : tr('今夜はここまで', 'The Night Ends'); requestAnimationFrame(fitTitles);
+  $('ovTitle').textContent = mercy ? tr(ME.title.ja, ME.title.en) : won && run.len ? tr('今日の祭り、完走！', 'Daily Festival Complete!') : won ? tr('祭り、大団円！', 'The Festival is Complete!') : tr('今夜はここまで', 'The Night Ends'); requestAnimationFrame(fitTitles);
   { const t = $('ovTitle'); t.classList.remove('crack', 'burn'); S.crack = !won && lore() >= 3 ? { x0: null, n: 0 } : null; if (S.crack) t.classList.add('crack'); }
   const sub = [newBest ? `<em class="best">${tr('自己ベスト！', 'New Best!')}</em>` : '', !won && S.miss ? tr(`最後の夜は あと ${fmt(S.miss.n)} 点（${S.miss.pct}%）`, `Last night: ${fmt(S.miss.n)} short (${S.miss.pct}%)`) : ''].filter(Boolean).join(' ');
   if (run.endless) meta.endlessBest = Math.max(meta.endlessBest || 0, run.nightsCleared);
@@ -1600,7 +1622,7 @@ function runOver(won) {
   const ul = [];
   if (after > before) { const nw = CHARMS.filter((c) => !beforeSet.has(c.id) && Run.unlockedCharms(meta).has(c.id)); ul.push(tr(`新しいお守り「${nw.map((c) => c.ja).join('」「')}」が屋台に並ぶ！`, `New charm${nw.length > 1 ? 's' : ''}: ${nw.map((c) => c.en).join(', ')}!`)); }
   if (fuseAfter > fuseBefore) ul.push(tr('新しい導火線！', 'New fuse!'));
-  if (won && run.rank + 1 < Run.RANKS.length) ul.push(tr('次の段位が開いた！', 'Next rank unlocked!'));
+  if (full && run.rank + 1 < Run.RANKS.length) ul.push(tr('次の段位が開いた！', 'Next rank unlocked!'));
   const order = Run.START_POOL, xp = meta.xp, rest = after < CHARMS.length ? 30 - (xp % 30) : 0;
   $('ovUnlocks').innerHTML = (ul.length ? `<div>${ul.join('  ')}</div>` : '') + (rest ? `<div class="nextun"><span>${tr(`次のお守りまで あと ${rest}`, `Next charm in ${rest} XP`)}</span><i style="width:${((30 - rest) / 30) * 100}%"></i></div>` : '');
   $('ovTitleBtn').textContent = tr('タイトル', 'Title'); $('ovAgain').textContent = tr('もう一度', 'PLAY AGAIN');
@@ -1613,7 +1635,8 @@ function runOver(won) {
   const orb = $('ovPgRank'); orb.textContent = tr('ランキング', 'Leaderboard'); orb.classList.toggle('hidden', PF.lbType() !== 'in_game'); orb.onclick = () => { audio.ui('tap'); openPgRank(); };
   const od = $('ovDaily'); od.textContent = tr('今日の祭り', 'Daily'); od.classList.toggle('hidden', !!(S.daily || run.endless));
   track(`run/${won ? 'win' : 'over'}/n${run.nightsCleared}${S.daily ? '/daily' : ''}`);
-  const sh = $('ovShare'); sh.classList.toggle('hidden', !canShare()); sh.textContent = tr('結果を共有', 'Share');
+  if ($('ovShNote')) $('ovShNote').textContent = '';
+  const sh = $('ovShare'); sh.classList.toggle('hidden', !canShare() || (window.HANABI_DEVVIT && !S.daily)); sh.textContent = window.HANABI_DEVVIT ? tr('点をコメントする', 'Comment my score') : tr('結果を共有', 'Share'); sh.disabled = false;
   const d = new Date(), day = `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
   const msg = JA()
     ? `${S.daily ? `今日の祭り（${day}）
@@ -1624,23 +1647,23 @@ function runOver(won) {
 ` : ''}Hitofude Hanabi 2 — ${won ? 'festival complete!' : `${run.nightsCleared}/24 nights`}
 ${fmt(run.totalScore)} pts, best chain ${run.bestChain}
 Draw the fuse. The flame is right behind you. #HitofudeHanabi`;
-  sh.onclick = () => { audio.ui('tap'); share(msg, S.daily ? 'share-daily' : 'share'); };
+  sh.onclick = () => { audio.ui('tap'); if (window.HANABI_DEVVIT) askComment(sh); else share(msg, S.daily ? 'share-daily' : 'share'); };
   // 24 夜を越えたら、そのまま千秋楽（終わらない祭り）へ続けられる
-  const en = $('ovEndless'); en.classList.toggle('hidden', !(won && !run.endless)); en.textContent = tr('千秋楽へ（まだ続ける）', 'ENCORE: keep going');
+  const en = $('ovEndless'); en.classList.toggle('hidden', !(full && !run.endless)); en.textContent = tr('千秋楽へ（まだ続ける）', 'ENCORE: keep going');
   S.taleEnd = null;
-  if (won && !run.endless && talkOn()) { const T = taleRec(), tp = nextPage(T.n, T.g, Run.WORLDS.length, { end: 1 }); if (tp) { S.taleEnd = tp; setTimeout(() => { if (S.mode === 'over') openTale(tp, () => { const p25 = lastPageReady(); if (p25 && S.mode === 'over') openTale(p25, null, { delay: 400 }); }, { end: 1 }); }, 2600); } } // 11/23 依頼主「24 話だと不完全燃焼なので 25 話まで読みたい」: 24 頁を閉じたら、そのまま 25 頁（次の年の盆）へ
+  if (full && !run.endless && talkOn()) { const T = taleRec(), tp = nextPage(T.n, T.g, Run.WORLDS.length, { end: 1 }); if (tp) { S.taleEnd = tp; setTimeout(() => { if (S.mode === 'over') openTale(tp, () => { const p25 = lastPageReady(); if (p25 && S.mode === 'over') openTale(p25, null, { delay: 400 }); }, { end: 1 }); }, 2600); } } // 11/23 依頼主「24 話だと不完全燃焼なので 25 話まで読みたい」: 24 頁を閉じたら、そのまま 25 頁（次の年の盆）へ
   // 偽の大団円: 明かし 3 を見たあとに勝つと、題が燃えて問いに変わり、ボタンが「帰る」「帰らない」になる
-  if (won && !run.endless && !mercy && lore() >= 3 && !S.taleEnd) {
+  if (full && !run.endless && !mercy && lore() >= 3 && !S.taleEnd) {
     loreUp(4); const tt = $('ovTitle');
     setTimeout(() => { if (S.mode !== 'over') return; tt.classList.add('burn'); setTimeout(() => { tt.textContent = tr('……大団円？', '...Complete?'); tt.classList.remove('burn');
       $('ovUnlocks').insertAdjacentHTML('afterbegin', `<div class="storyline">${tr('トラ', 'Tora')}「${story('fake')}」</div>`);
       $('ovTitleBtn').textContent = tr('帰る', 'Go home'); en.textContent = tr('帰らない（千秋楽へ）', 'Stay (Encore)'); audio.note(3, { vol: 0.16, dur: 1.2 }); }, 700); }, 2400);
   }
 
-  if (won && !run.endless) rakuHint($('ovUnlocks'));
+  if (full && !run.endless) rakuHint($('ovUnlocks'));
   en.onclick = () => { audio.ui('tap'); Run.startEndless(run); S.log = endLog; logOp('E'); logSave(); S.run = run; DB.run = run; save(); track('run/endless'); startNight(); };
   const endLog = S.log; rankSubmit(run, endLog);
-  DB.run = null; S.run = null; save(); S.log = null; if (!window.HANABI_PG) try { localStorage.removeItem(LOGKEY); } catch { /* なくても遊べる */ }
+  DB.run = null; S.run = null; save(); PF.flush?.(); /* 周の終わりはすぐ書く（Reddit: 結果を見てすぐ閉じると、2.5 秒まとめ書きの前に消え、終わった周が次に続きから出ていた） */ S.log = null; if (!window.HANABI_PG) try { localStorage.removeItem(LOGKEY); } catch { /* なくても遊べる */ }
   audio.ui(won ? 'win' : 'lose'); audio.scene(won ? 'finale' : 'calm');
   if (won) grandFinale();
 }
@@ -1652,7 +1675,7 @@ $('ovTitle').addEventListener('pointermove', (e) => { const c = S.crack; if (!c 
     setTimeout(() => { t.textContent = tr('まだ、終わってない', 'It isn\'t over yet'); t.classList.remove('burn'); $('ovUnlocks').insertAdjacentHTML('afterbegin', `<div class="storyline hinoko">${tr('火の子「まって」', 'The little flame: "wait"')}</div>`); once('crack'); }, 700); } });
 addEventListener('pointerup', () => { if (S.crack) S.crack.x0 = null; });
 $('ovDaily').onclick = () => { audio.ui('tap'); startDaily(); };
-$('ovAgain').onclick = () => { audio.ui('tap'); PF.ad(); beginRun({ fuse: S.fuse, rank: S.rank, school: S.school, omikuji: true }); };
+$('ovAgain').onclick = () => { audio.ui('tap'); PF.ad(); if (window.HANABI_DEVVIT && S.daily) { startDaily(); return; } /* Reddit: 同じ投稿の盤をもう一度（順位表は最高点） */ beginRun({ fuse: S.fuse, rank: S.rank, school: S.school, omikuji: true }); };
 
 // ひと休み
 function openPause() {
@@ -1701,6 +1724,32 @@ soundIcon();
 $('pzResume').onclick = () => { audio.ui('tap'); if (S.setFrom === 'title') toTitle(); else if (S.setFrom === 'inter') { show('inter'); renderShop(); } else closePause(); };
 $('pzQuit').onclick = () => { audio.ui('tap'); S.paused = false; pid = null; if (S.run) { DB.run = S.run; save(); S.savedNote = 1; } toTitle(); };
 addEventListener('keydown', (e) => { if ((e.key === 'Escape' && !window.HANABI_PG) || e.key === 'p') { /* Playgama では Esc を使わない（全画面を抜けるキー） */ if (S.paused) closePause(); else openPause(); } });
+// Reddit: 点のコメントは、押す前に「誰の名前で・何が書かれるか」を見せてから（Devvit の決まり）。サーバーが下書きを返す
+const shareErr = (r) => { const e = r && r.error; return e === 'nores' ? tr('順位表に載ってから書けます', 'Your score is not on the board yet') : e === 'dup' ? tr('この投稿には、もうコメントしました', 'You already commented on this post') : e === 'login' ? tr('Reddit にログインすると書けます', 'Log in to Reddit to comment') : tr('コメントできなかった', 'Could not post the comment'); };
+// 結果の札の中、ボタンの下に出す知らせ（すぐ消える toast だと読めず、スマホでは見出しに重なる）
+function shareNote(sh, t) { let n = $('ovShNote'); if (!n) { n = document.createElement('p'); n.id = 'ovShNote'; n.className = 'ovshnote'; sh.parentElement.after(n); } n.textContent = t; }
+async function askComment(sh) {
+  shareNote(sh, '');
+  sh.disabled = true;
+  let d = null; try { d = await (await fetch('/api/share')).json(); } catch { /* 下の知らせで */ }
+  if (!d || !d.ok) { shareNote(sh, shareErr(d)); if (d && d.error === 'dup') sh.textContent = tr('コメント済み', 'Already commented'); else sh.disabled = false; return; }
+  const el = document.createElement('div'); el.id = 'shAsk'; el.lang = JA() ? 'ja' : 'en';
+  const u = `u/${esc(d.name)}`, md = esc(d.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  el.innerHTML = `<div class="gcard"><h3>${tr('自分の名前でコメント', 'Comment as yourself')}</h3>`
+    + `<p>${tr(`<b>${u}</b> として、この投稿の固定コメント（今日の結果）に返信します。名前はみんなに見えます。`, `This posts a reply from <b>${u}</b> under this post's pinned results comment. Everyone can see your username.`)}</p>`
+    + `<div class="shprev" lang="en">${md}</div>`
+    + `<div class="row"><button class="btn2" id="shNo">${tr('やめる', 'Cancel')}</button><button class="bigbtn small" id="shYes">${tr(`${u} でコメント`, `Post as ${u}`)}</button></div><p class="shmsg" id="shMsg"></p></div>`;
+  document.body.append(el);
+  const close = () => { el.remove(); sh.disabled = false; };
+  $('shNo').onclick = () => { audio.ui('tap'); close(); };
+  el.onclick = (e) => { if (e.target === el) close(); };
+  $('shYes').onclick = async () => {
+    audio.ui('tap'); const y = $('shYes'); y.disabled = true; $('shMsg').textContent = '';
+    const r = await share('', 'share-daily');
+    if (r && r.ok) { el.remove(); sh.textContent = tr('コメントしました', 'Commented'); shareNote(sh, tr('固定コメント（今日の結果）の下に載りました', 'Posted under the pinned results comment')); }
+    else { y.disabled = false; $('shMsg').textContent = shareErr(r); }
+  };
+}
 function toast(t) { const e = document.createElement('div'); e.className = 'pop gold'; e.textContent = t; e.style.left = '50%'; e.style.top = '30%'; e.style.fontSize = '22px'; e.style.zIndex = 9; e.style.width = 'max-content'; e.style.maxWidth = '84vw'; /* 出はじめに 1.15 倍になるので */ e.style.whiteSpace = 'normal'; e.style.textAlign = 'center'; /* スマホで長い知らせが画面の外へ切れない */ document.body.append(e); setTimeout(() => e.remove(), 950); }
 
 // ------------------------------------------------------------------ 入力
@@ -3064,8 +3113,12 @@ async function boot() {
   // 新しい人も題名画面から（何のゲームか分かってから始める。「あそぶ」の 1 回が音を確実に鳴らせる操作にもなる）。撮影などは ?play=1
   // 11/16 の数字: 題名画面から始めると、読み込んだ人の約半分が「あそぶ」を押さずに帰った（その前はほぼ全員が第 1 夜へ）。
   // はじめての人は第 1 夜の盤の上に題名を重ね、玉をなぞると題名が消えてそのまま遊べる。続きのある人・遊んだことのある人は題名画面から。撮影などは ?play=1、題名画面の確認は ?title=1
-  const fresh = !DB.run && !(DB.meta.runs > 0) && !q.has('title');
-  if ((q.has('play') && !DB.run) || fresh) { if (fresh && !q.has('play')) S.tveil = 1; beginRun(); if (S.tveil) titleVeil(); }
+  // Reddit: 投稿の小さい画面で押したボタン（hhStart = daily / title）に従う。途中のふつうの周がある人は、今日の祭りで上書きせず題名画面から選ばせる
+  const want = window.HANABI_DEVVIT ? (() => { try { const v = sessionStorage.getItem('hhStart') || localStorage.getItem('hhStart'); sessionStorage.removeItem('hhStart'); localStorage.removeItem('hhStart'); return v; } catch { return null; } })() : null;
+  const fresh = !want && !DB.run && !(DB.meta.runs > 0) && !q.has('title');
+  if (want === 'daily' && DB.run?.daily && !DB.run.done && DB.run.seed === +window.HANABI_DAY) { S.run = Run.fixRun(DB.run); resumeRun(); } // 途中で閉じた今日の祭りは続きから（始め直して盤を覚えられないように。順位表は 1 回目だけ）
+  else if (want === 'daily' && (!DB.run || DB.run.daily)) { S.tveil = 1; startDaily(); titleVeil(); }
+  else if ((q.has('play') && !DB.run) || fresh) { if (fresh && !q.has('play')) S.tveil = 1; beginRun(); if (S.tveil) titleVeil(); }
   // 遊べる最初の画面が本当に描かれてから知らせる（Playgama の game_ready）。頁が隠れていて描けない時は少し待って知らせる
   let told = 0; const ready = () => { if (told++) return; PF.loadingStop(); };
   requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(ready))); setTimeout(ready, 1500);
@@ -3075,29 +3128,31 @@ async function boot() {
 // 1 周の記録（筆の動きと屋台の操作）を残し、終わったら送る。サーバーはありえない点だけを弾き、
 // 上位は手元の確かめ役（_dev/hanabi2-verify.mjs → hanabi/verify.js）が本物のルールで流しなおして、合わないものを隠す
 const LOGKEY = 'hanabi2_log';
-function logStart(run) { S.log = { v: Run.LOG_VERSION, ps: 1, dn: 1, gr: run.grand ? 1 : 0, rv: run.rv || 1, as: run.assist ? 1 : 0, seed: run.seed, fuse: run.fuse, rank: run.rank, school: run.school, daily: !!run.daily, xp: DB.meta.xp || 0, ops: [] }; logSave(); }
+function logStart(run) { S.log = { v: Run.LOG_VERSION, ps: 1, dn: 1, gr: run.grand ? 1 : 0, rv: run.rv || 1, as: run.assist ? 1 : 0, seed: run.seed, fuse: run.fuse, rank: run.rank, school: run.school, daily: !!run.daily, xp: DB.meta.xp || 0, ...(run.len ? { ln: run.len } : {}), ops: [] }; logSave(); }
 function logOp(...op) { if (S.log) S.log.ops.push(op); }
 function logSave() { if (!S.log || window.HANABI_PG) return; try { localStorage.setItem(LOGKEY, JSON.stringify(S.log)); } catch { /* 大きすぎる・保存できない環境: ランキングに出ないだけ */ } }
 // 読みなおしたときは、続きの周回と同じ種の記録だけを使う
 if (!window.HANABI_PG) try { const L = JSON.parse(localStorage.getItem(LOGKEY) || 'null'); if (L && S.run && L.seed === S.run.seed && L.v === Run.LOG_VERSION) S.log = L; } catch { /* なし */ }
-const RANK_API = (() => { const o = q.get('rankapi'); return o && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? o : 'https://hanabi2-rank.yuichi916.workers.dev'; })();
+const RANK_API = window.HANABI_DEVVIT ? '/api/rank' : (() => { const o = q.get('rankapi'); return o && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? o : 'https://hanabi2-rank.yuichi916.workers.dev'; })();
 S.rankOk = false;
+// Reddit の順位表は、この subreddit の中だけ（世界ではない）
+function rankTitle() { return window.HANABI_DEVVIT ? tr('ランキング', 'Leaderboard') : tr('世界ランキング', 'World Ranking'); }
 // アプリ化（PWA）: 本番のサイトでだけ登録する（ゲームサイトの書き出しでは登録しない）
 if (!window.HANABI_PKG && location.hostname === 'yuichi916.github.io' && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* 無くても遊べる */ });
 // ランキングを見に行くのは本番のサイトと、?rankapi= を付けた手元の試験だけ（手元の通しでサーバーへ問い合わせない）
-if (!window.HANABI_PKG && (location.hostname === 'yuichi916.github.io' || q.get('rankapi'))) fetch(RANK_API + '/health').then((r) => r.json()).then((j) => { S.rankOk = !!j.ok && j.v === Run.LOG_VERSION; if (S.rankOk && S.mode === 'title') toTitle(); }).catch(() => { /* ランキングが無くても遊べる */ });
+if (window.HANABI_DEVVIT || (!window.HANABI_PKG && (location.hostname === 'yuichi916.github.io' || q.get('rankapi')))) fetch(RANK_API + '/health').then((r) => r.json()).then((j) => { S.rankOk = !!j.ok && j.v === Run.LOG_VERSION; if (S.rankOk && S.mode === 'title') toTitle(); }).catch(() => { /* ランキングが無くても遊べる */ });
 function playerId() {
   if (!/^[a-f0-9]{32}$/.test(DB.meta.player || '')) { const a = new Uint8Array(16); crypto.getRandomValues(a); DB.meta.player = [...a].map((x) => x.toString(16).padStart(2, '0')).join(''); save(); }
   return DB.meta.player;
 }
-const dayKey = () => { const d = new Date(); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`; };
+const dayKey = () => { if (window.HANABI_DAY) return String(window.HANABI_DAY); const d = new Date(); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`; };
 async function gzipB64(text) {
   const cs = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
   const buf = new Uint8Array(await new Response(cs).arrayBuffer());
   let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
   return btoa(s);
 }
-const boardName = (b) => (b.daily ? tr(`今日の祭り（${b.day.slice(4, 6)}/${b.day.slice(6)}）`, `Daily (${b.day.slice(4, 6)}/${b.day.slice(6)})`) : tr(`歴代 段位 ${b.rank + 1}・${Run.schoolOf(b.school).ja}`, `All-time Rank ${b.rank + 1} · ${Run.schoolOf(b.school).en}`));
+const boardName = (b) => (b.daily ? tr(window.HANABI_DEVVIT ? `${+b.day.slice(4, 6)}/${+b.day.slice(6)} の祭り` : `今日の祭り（${b.day.slice(4, 6)}/${b.day.slice(6)}）`, `Daily (${b.day.slice(4, 6)}/${b.day.slice(6)})`) : tr(`歴代 段位 ${b.rank + 1}・${Run.schoolOf(b.school).ja}`, `All-time Rank ${b.rank + 1} · ${Run.schoolOf(b.school).en}`));
 // 終わった周回を送る。名前がまだなら、終わりの画面で聞く
 function rankSubmit(run, log) {
   const box = $('ovRank'); if (!box) return;
@@ -3105,18 +3160,18 @@ function rankSubmit(run, log) {
   if (!S.rankOk || !log || log.as || (run.omi && !log.ops.some((o) => o[0] === 'O')) || !log.ops.some((o) => o[0] === 'n')) return; // 練習の周（as）は出さない。おみくじは、引いたことが記録に残っている周だけ（検算できる。23k より前に引いた周は残っていない）
   const board = { daily: !!log.daily, day: String(log.seed), rank: run.rank, school: run.school };
   const send = async () => {
-    box.innerHTML = `<small>${tr('世界ランキングに送っています…', 'Sending to the world ranking...')}</small>`;
+    box.innerHTML = `<small>${window.HANABI_DEVVIT ? tr('ランキングに送っています…', 'Sending to the leaderboard...') : tr('世界ランキングに送っています…', 'Sending to the world ranking...')}</small>`;
     try {
       const body = { v: Run.LOG_VERSION, player: playerId(), name: DB.meta.rankName, daily: board.daily, day: board.day, rank: run.rank, school: run.school, fuse: run.fuse, score: run.totalScore, nights: run.nightsCleared, won: !!run.won, log: await gzipB64(JSON.stringify(log)) };
       const r = await fetch(RANK_API + '/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || 'ng');
-      box.innerHTML = `<b>${boardName(board)}</b> ${tr(`世界 ${j.place} 位`, `#${j.place} in the world`)} <small>/ ${j.count}${tr(' 人', '')}${j.kept ? tr('（前の記録のほうが上）', ' (your earlier record is higher)') : ''}</small> <button class="btn2" id="ovRankBtn">${tr('ランキングを見る', 'View ranking')}</button>`;
+      box.innerHTML = `<b>${boardName(board)}</b> ${j.practice ? `${tr('練習の周', 'Practice run')} <small>${tr(`順位表は 1 回目の ${j.place} 位のまま（/ ${j.count} 人）`, `Your first run stays on the board: #${j.place} of ${j.count}`)}</small>` : `${window.HANABI_DEVVIT ? tr(`${j.place} 位`, `#${j.place}`) : tr(`世界 ${j.place} 位`, `#${j.place} in the world`)} <small>/ ${j.count}${tr(' 人', '')}${j.kept ? tr('（前の記録のほうが上）', ' (your earlier record is higher)') : ''}</small>`} <button class="btn2" id="ovRankBtn">${tr('ランキングを見る', 'View ranking')}</button>`;
       $('ovRankBtn').onclick = () => { audio.ui('tap'); openRank(board.daily ? 'daily' : 'all', board); };
       track('rank/submit');
     } catch (e) { box.innerHTML = `<small>${tr('ランキングに送れなかった（あとで遊んだ分は送れます）', 'Could not reach the ranking')}</small>`; }
   };
-  if (DB.meta.rankName) { send(); return; }
+  if (DB.meta.rankName || window.HANABI_DEVVIT) { send(); return; } // Reddit では名前を聞かない（サーバーが Reddit のユーザー名で載せる）
   box.innerHTML = `<div class="rankname"><small>${tr('世界ランキングに載せる名前（12 字まで）', 'Name for the world ranking (max 12)')}</small><input id="rkName" maxlength="12" autocomplete="off"><button class="btn2" id="rkSend">${tr('載せる', 'Submit')}</button><button class="btn2 ghost" id="rkSkip">${tr('載せない', 'Skip')}</button></div>`;
   $('rkSend').onclick = () => {
     const n = cleanName($('rkName').value);
@@ -3148,8 +3203,8 @@ async function openRank(tab = 'daily', pick = null) {
   S.rankView = { tab, rank: pick?.rank ?? S.rankView?.rank ?? 0, school: pick?.school ?? S.rankView?.school ?? 'hon' };
   const v = S.rankView, el = $('rankPanel');
   const tabs = `<div class="rktabs"><button class="${v.tab === 'daily' ? 'on' : ''}" data-t="daily">${tr('今日の祭り', 'Daily')}</button><button class="${v.tab === 'all' ? 'on' : ''}" data-t="all">${tr('歴代', 'All-time')}</button></div>`;
-  const sel = v.tab === 'all' ? `<div class="rksel"><select id="rkRank">${Run.RANKS.map((r, i) => `<option value="${i}"${i === v.rank ? ' selected' : ''}>${tr('段位', 'Rank')} ${i + 1} ${JA() ? r.ja : r.en}</option>`).join('')}</select><select id="rkSchool">${Run.SCHOOLS.map((s) => `<option value="${s.id}"${s.id === v.school ? ' selected' : ''}>${JA() ? s.ja : s.en}</option>`).join('')}</select></div>` : `<div class="rksel"><small>${tr('全員が同じ盤。毎日 9 時（日本時間）に入れかわる', 'Everyone plays the same board. Resets daily at 00:00 UTC')}</small></div>`;
-  el.innerHTML = `<h2>${tr('世界ランキング', 'World Ranking')}</h2>${tabs}${sel}<div class="rklist"><small>${tr('読みこみ中…', 'Loading...')}</small></div><div class="row"><button class="btn2" id="rkBack">${tr('もどる', 'Back')}</button>${v.tab === 'daily' ? `<button class="bigbtn small" id="rkPlay">${tr('今日の祭りを遊ぶ', 'Play the Daily')}</button>` : ''}</div><small class="rknote">${tr('✓ は、本物のルールで流しなおして確かめた記録', '✓ = replayed and verified with the real rules')}</small>`;
+  const sel = v.tab === 'all' ? `<div class="rksel"><select id="rkRank">${Run.RANKS.map((r, i) => `<option value="${i}"${i === v.rank ? ' selected' : ''}>${tr('段位', 'Rank')} ${i + 1} ${JA() ? r.ja : r.en}</option>`).join('')}</select><select id="rkSchool">${Run.SCHOOLS.map((s) => `<option value="${s.id}"${s.id === v.school ? ' selected' : ''}>${JA() ? s.ja : s.en}</option>`).join('')}</select></div>` : `<div class="rksel"><small>${window.HANABI_DEVVIT ? tr('この投稿の盤は、開いた人みんな同じ。新しい祭りの投稿は毎日出ます', 'Everyone on this post plays the same board. A new festival is posted every day.') : tr('全員が同じ盤。毎日 9 時（日本時間）に入れかわる', 'Everyone plays the same board. Resets daily at 00:00 UTC')}</small></div>`;
+  el.innerHTML = `<h2>${rankTitle()}</h2>${tabs}${sel}<div class="rklist"><small>${tr('読みこみ中…', 'Loading...')}</small></div><div class="row"><button class="btn2" id="rkBack">${tr('もどる', 'Back')}</button>${v.tab === 'daily' ? `<button class="bigbtn small" id="rkPlay">${tr('今日の祭りを遊ぶ', 'Play the Daily')}</button>` : ''}</div><small class="rknote">${window.HANABI_DEVVIT ? tr('どの記録も、サーバーが本物のルールで流しなおして確かめています', 'Every run here was replayed and checked on the server with the real rules') : tr('✓ は、本物のルールで流しなおして確かめた記録', '✓ = replayed and verified with the real rules')}</small>`;
   el.querySelectorAll('.rktabs button').forEach((b) => { b.onclick = () => { audio.ui('tap'); openRank(b.dataset.t); }; });
   if ($('rkRank')) { $('rkRank').onchange = (e) => { v.rank = +e.target.value; openRank('all'); }; $('rkSchool').onchange = (e) => { v.school = e.target.value; openRank('all'); }; }
   $('rkBack').onclick = () => { audio.ui('tap'); toTitle(); };
