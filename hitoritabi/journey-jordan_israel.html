@@ -69,7 +69,20 @@
         .lightbox.open { display:flex; }
         .lightbox img { max-width:96vw; max-height:96vh; object-fit:contain; box-shadow:0 0 40px rgba(0,0,0,0.4); }
         .lightbox .close { position:absolute; top:1rem; right:1.5rem; color:var(--washi-ivory); font-size:0.9rem; letter-spacing:0.1em; }
-        @media (max-width:768px) { header { padding:3rem 1rem 2rem; } main { padding:0 1rem; } .photo-collage { grid-template-columns:1fr; } }
+        .film { margin-bottom:5rem; }
+        .film-lead { font-size:1.02rem; line-height:2; color:var(--ink-dark); margin-bottom:1.4rem; }
+        .film-frame { background:rgba(255,255,255,0.7); border:1px solid var(--washi-gray-sakura); padding:0.6rem; }
+        .film-frame video { display:block; width:100%; background:#000; }
+        .film-main video { aspect-ratio:16/9; }
+        .film-bar { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0.6rem 1.2rem; margin-top:0.8rem; font-size:0.9rem; color:var(--ink-medium); }
+        .film-lang button { font:inherit; background:none; border:0; border-bottom:1px solid transparent; color:var(--ink-light); cursor:pointer; padding:0 0.1rem; margin-right:0.9rem; letter-spacing:0.05em; }
+        .film-lang button[aria-pressed="true"] { color:var(--ink-dark); border-bottom-color:var(--accent-red); }
+        .film-bar a { color:var(--ink-medium); }
+        .film-more { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2.2fr); gap:1.6rem; align-items:end; margin-top:2.4rem; }
+        .film-more figcaption { font-size:0.88rem; color:var(--ink-medium); margin-top:0.5rem; line-height:1.7; }
+        .film-short video { aspect-ratio:9/16; }
+        .film-v1 video { aspect-ratio:16/9; }
+        @media (max-width:768px) { header { padding:3rem 1rem 2rem; } main { padding:0 1rem; } .photo-collage { grid-template-columns:1fr; } .film-more { grid-template-columns:1fr; } .film-short { max-width:280px; } }
     </style>
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -93,6 +106,31 @@
         <p class="journey-intro">アブダビ経由でアンマンへ降り立ち、ローマ円形劇場に立つ街並みを見下ろしてから、私はヨルダン川を越えてエルサレム旧市街へ向かいました。岩のドームを仰ぎ、嘆きの壁とオリーブ山を歩いた後、ふたたび東岸へ。死海に浮かび、王の道を南下し、薔薇色の都ペトラと月の谷ワディラムを訪ねる、十日間の砂と祈りの旅です。</p>
     </header>
     <main>
+        <!-- 動画は pCloud の公開フォルダから (../assets/js/pcloud-media.js が src を入れる) -->
+        <section class="film" id="film">
+            <h2 class="chapter-title">映画「砂の六日間」</h2>
+            <p class="chapter-time">11分 / 語りつき</p>
+            <p class="film-lead">この旅で撮った769枚の写真だけで作った、語りつきの旅番組です。ハードディスクで13年眠っていた写真を、撮影時刻から一本の物語にしました。</p>
+            <div class="film-frame film-main">
+                <video id="film-main" controls playsinline preload="metadata" poster="../assets/jordan-film/video/poster_main.jpg" data-pcloud="assets/jordan-film/video/six_days_of_sand_ja_1080p.mp4">
+                    <track kind="subtitles" srclang="ja" label="日本語" src="../assets/jordan-film/video/captions_ja.vtt">
+                </video>
+            </div>
+            <div class="film-bar">
+                <div class="film-lang" role="group" aria-label="言語"><button type="button" data-lang="ja" aria-pressed="true">日本語</button><button type="button" data-lang="en" aria-pressed="false">English</button></div>
+                <div><a href="#" id="film-4k">4K の元ファイル（H.265）</a> · YouTube <a href="https://youtu.be/QRRGMMDil4M" target="_blank" rel="noopener">日本語</a> / <a href="https://youtu.be/hZDQXKoMV34" target="_blank" rel="noopener">English</a></div>
+            </div>
+            <div class="film-more">
+                <figure class="film-short">
+                    <div class="film-frame"><video controls playsinline preload="none" poster="../assets/jordan-film/video/poster_short.jpg" data-pcloud="assets/jordan-film/video/petra_short.mp4"></video></div>
+                    <figcaption>35秒の縦動画。ペトラ遺跡の岩の道を、写真の撮影時刻でたどります。</figcaption>
+                </figure>
+                <figure class="film-v1">
+                    <div class="film-frame"><video controls playsinline preload="none" poster="../assets/jordan-film/video/poster_v1.jpg" data-pcloud="assets/jordan-film/video/six_days_of_sand_v1_1080p.mp4"></video></div>
+                    <figcaption>最初に作った版（語りなし・6分43秒）。</figcaption>
+                </figure>
+            </div>
+        </section>
                         <article class="chapter">
             <h2 class="chapter-title">アブダビ乗継、夜の砂漠ハブ</h2>
             <p class="chapter-time">出発日 経由</p>
@@ -268,5 +306,45 @@
         function openLb(url){document.getElementById('lbimg').src=url;document.getElementById('lb').classList.add('open');}
         function closeLb(){document.getElementById('lb').classList.remove('open');}
         document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLb(); });
+    </script>
+    <script src="../assets/js/pcloud-media.js"></script>
+    <script>
+    (function () {
+        var V = 'assets/jordan-film/video/';
+        var FILM = {
+            ja: { web: V + 'six_days_of_sand_ja_1080p.mp4', k4: V + 'six_days_of_sand_ja_4k.mp4', vtt: '../' + V + 'captions_ja.vtt', label: '日本語' },
+            en: { web: V + 'six_days_of_sand_en_1080p.mp4', k4: V + 'six_days_of_sand_en_4k.mp4', vtt: '../' + V + 'captions_en.vtt', label: 'English' }
+        };
+        var v = document.getElementById('film-main'), cur = 'ja';
+        /* 言語を替えるときは、日英で時間割が同じなので見ていた時刻から続ける */
+        function use(k) {
+            if (k === cur || !FILM[k]) return;
+            var f = FILM[k], at = v.currentTime || 0, playing = !v.paused;
+            cur = k;
+            v.querySelectorAll('track').forEach(function (t) { t.remove(); });
+            var t = document.createElement('track');
+            t.kind = 'subtitles'; t.srclang = k; t.label = f.label; t.src = f.vtt;
+            v.appendChild(t);
+            document.querySelectorAll('.film-lang button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === k)); });
+            v.addEventListener('loadedmetadata', function once() {
+                v.removeEventListener('loadedmetadata', once);
+                if (at > 0) { try { v.currentTime = at; } catch (_) {} }
+                if (playing) v.play().catch(function () {});
+            });
+            v.setAttribute('data-pcloud', f.web);
+            PCLOUD_MEDIA.setSrc(v, f.web);
+        }
+        document.querySelectorAll('.film-lang button').forEach(function (b) {
+            b.addEventListener('click', function () { use(b.dataset.lang); });
+        });
+        /* 4K の元ファイルは新しいタブで開く (配信 URL を取る前にタブを開いておく) */
+        document.getElementById('film-4k').addEventListener('click', function (e) {
+            e.preventDefault();
+            var w = window.open('about:blank', '_blank');
+            PCLOUD_MEDIA.resolve(FILM[cur].k4).then(function (u) {
+                if (w) { w.opener = null; w.location.href = u; } else { location.href = u; }
+            }).catch(function () { if (w) w.close(); });
+        });
+    })();
     </script>
 </body></html>

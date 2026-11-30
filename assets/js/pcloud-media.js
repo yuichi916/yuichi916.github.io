@@ -38,6 +38,14 @@
     'assets/seikai/op.mp4': 96829594374,
     'assets/sfx-fire.mp3': 96829584672,
     'kototsugi/op.mp4': 96829595838,
+    /* ヨルダン・イスラエルの旅の映画 (2026-11-30。hitoritabi/journey-jordan_israel.html で流す。4K は元ファイル H.265) */
+    'assets/jordan-film/video/six_days_of_sand_ja_1080p.mp4': 96851593013,
+    'assets/jordan-film/video/six_days_of_sand_en_1080p.mp4': 96851664551,
+    'assets/jordan-film/video/six_days_of_sand_v1_1080p.mp4': 96851676425,
+    'assets/jordan-film/video/six_days_of_sand_ja_4k.mp4': 96851309846,
+    'assets/jordan-film/video/six_days_of_sand_en_4k.mp4': 96851515542,
+    'assets/jordan-film/video/six_days_of_sand_v1_4k.mp4': 96851194610,
+    'assets/jordan-film/video/petra_short.mp4': 96851079235,
   };
   var TTL = 4 * 60 * 60 * 1000;
   var memo = {};   // path -> {url, t} 取れたもの
