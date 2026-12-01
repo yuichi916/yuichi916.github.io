@@ -339,7 +339,7 @@ function startDaily() {
   beginRun({ seed: key, daily: true }); checkPractice(key);
 }
 // Reddit: その日の順位表に載るのは 1 回目だけ（11/30 依頼主「1回目だけにする」）。もう載っていれば、この周は練習。遊ぶ前に分かるように、題（世界の名前）の横に出す
-const practiceTag = () => tr('・練習の周', ' · Practice');
+const practiceTag = () => tr('​・練習の周', ' · Practice'); // 狭い画面では「・練習の周」ごと次の行へ（#nWorld は keep-all）
 function checkPractice(day) {
   S.practice = false;
   if (!window.HANABI_DEVVIT) return;
@@ -3168,6 +3168,8 @@ function rankSubmit(run, log) {
       if (!j.ok) throw new Error(j.error || 'ng');
       box.innerHTML = `<b>${boardName(board)}</b> ${j.practice ? `${tr('練習の周', 'Practice run')} <small>${tr(`順位表は 1 回目の ${j.place} 位のまま（/ ${j.count} 人）`, `Your first run stays on the board: #${j.place} of ${j.count}`)}</small>` : `${window.HANABI_DEVVIT ? tr(`${j.place} 位`, `#${j.place}`) : tr(`世界 ${j.place} 位`, `#${j.place} in the world`)} <small>/ ${j.count}${tr(' 人', '')}${j.kept ? tr('（前の記録のほうが上）', ' (your earlier record is higher)') : ''}</small>`} <button class="btn2" id="ovRankBtn">${tr('ランキングを見る', 'View ranking')}</button>`;
       $('ovRankBtn').onclick = () => { audio.ui('tap'); openRank(board.daily ? 'daily' : 'all', board); };
+      // Reddit: 今日の祭りを遊ぶと、この subreddit でのユーザーフレアに連続日数が付く（ご本人が選んだフレアは変えない。サーバーが付けた時だけ返る）
+      if (window.HANABI_DEVVIT && j.flair) box.insertAdjacentHTML('beforeend', `<small class="ovflair">${tr('この subreddit でのフレア', 'Your flair in this subreddit')}: <span>${esc(j.flair)}</span></small>`);
       track('rank/submit');
     } catch (e) { box.innerHTML = `<small>${tr('ランキングに送れなかった（あとで遊んだ分は送れます）', 'Could not reach the ranking')}</small>`; }
   };
