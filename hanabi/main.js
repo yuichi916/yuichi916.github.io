@@ -49,6 +49,8 @@ let lang = q.get('lang') || DB.lang || (!window.HANABI_PG && (navigator.language
 const JA = () => lang === 'ja';
 const langCls = () => { document.body.classList.toggle('en', !JA()); document.documentElement.lang = JA() ? 'ja' : 'en'; }; langCls(); // 英語では題名のローマ字を主役にする（style.css body.en .logo）
 const tr = (ja, en) => (JA() ? ja : en);
+// せりふ・名前のかぎかっこは日本語のときだけ。英語は " " で囲む（英語の画面に「」が出ていた）
+const Q = (s) => (JA() ? `「${s}」` : `"${s}"`);
 // 音の設定を反映する。場（Playgama・YouTube）が消音している間は、ゲームの設定が ON でも鳴らさない（場の設定を上書きしない）
 const applySound = () => { const m = !!PF.muted; audio.setSound(DB.sound && !m); audio.setMusic(DB.music && !m); };
 applySound();
@@ -457,10 +459,10 @@ function startNight(resume = null) {
     if (!def.endless && wr === 1 && def.night === 4 && lore() < 1) { taunt = { ja: Mem.STORY.boss14[0], en: Mem.STORY.boss14[1] }; loreUp(1); renderLives(); }
     else if (!def.endless && wr === 3 && def.night === 8 && lore() >= 3) taunt = { ja: `${(DB.meta.runs || 0) + 1} 度目の夏だな、灯。迎え火の主が待っている。`, en: `Your summer number ${(DB.meta.runs || 0) + 1}, Akari. The keeper of the welcoming fire is waiting.` };
     else if (lost >= 1) taunt = { ja: `わたしに ${lost} 度敗れて、まだ来るのね。`, en: `You fell to me ${lost} times, and still you come.` };
-    const seals = (def.seals || []).map((x) => `<br><span class="seal">${tr('封じ', 'Seal')}「${JA() ? Run.SEALS[x].ja : Run.SEALS[x].en}」${JA() ? Run.SEALS[x].dj : Run.SEALS[x].de}</span>`).join('');
+    const seals = (def.seals || []).map((x) => `<br><span class="seal">${tr('封じ', 'Seal ')}${Q(JA() ? Run.SEALS[x].ja : Run.SEALS[x].en)}${tr('', ' ')}${JA() ? Run.SEALS[x].dj : Run.SEALS[x].de}</span>`).join('');
     // 演出の強弱: 静かな間（暗く・曲を引く）→ 一打と揺れで名前を叩きつける
     const st0 = S.st, slam = () => { document.body.classList.remove('veil'); if (S.st !== st0) return; /* 間のうちに夜を出たら名前は出さない */ audio.boom(1.9, 0); R.shake = Math.max(R.shake, 14); R.flash = Math.max(R.flash, 0.25);
-      banner(`${JA() ? r.ja : r.en}<small>${JA() ? r.dj : r.de}${seals}${taunt ? `<br>「${JA() ? taunt.ja : taunt.en}」` : ''}</small>`, 62, taunt || seals ? 3600 : 2600); };
+      banner(`${JA() ? r.ja : r.en}<small>${JA() ? r.dj : r.de}${seals}${taunt ? `<br>${Q(JA() ? taunt.ja : taunt.en)}` : ''}</small>`, 62, taunt || seals ? 3600 : 2600); };
     if (resume) slam(); else { document.body.classList.add('veil'); audio.duck(1.3, 0.12); audio.note(0, { vol: 0.12, dur: 0.9 }); setTimeout(slam, 900); }
   } else {
     boss.classList.add('hidden');
@@ -501,7 +503,7 @@ function raidIntro(def, run, resume) {
   const wr = ((def.world - 1) % 3) + 1;
   const taunt = !def.endless && wr === 3 && lore() >= 3 ? tr(`${(DB.meta.runs || 0) + 1} 度目の夏だな、灯。迎え火の主が待っている。`, `Your summer number ${(DB.meta.runs || 0) + 1}, Akari. The keeper of the welcoming fire is waiting.`) : '';
   const st0 = st, slam = () => { document.body.classList.remove('veil'); if (S.st !== st0) return; audio.boom(2.4, 0); R.shake = Math.max(R.shake, 20); R.flash = Math.max(R.flash, 0.3); S.raidV.flash = 1;
-    banner(`${raidName(def)}<small>${tr('なぞった花火が飛んでいって当たる ・ 速いほど強い', 'Every firework you trace flies at it · faster hits harder')}${taunt ? `<br>「${taunt}」` : ''}</small>`, 66, taunt ? 3800 : 2800); };
+    banner(`${raidName(def)}<small>${tr('なぞった花火が飛んでいって当たる ・ 速いほど強い', 'Every firework you trace flies at it · faster hits harder')}${taunt ? `<br>${Q(taunt)}` : ''}</small>`, 66, taunt ? 3800 : 2800); };
   if (resume) slam(); else { document.body.classList.add('veil'); audio.duck(1.6, 0.12); audio.note(-12, { vol: 0.16, dur: 1.4 }); setTimeout(slam, 1300); }
 }
 const raidCv = $('raidCv');
@@ -667,7 +669,7 @@ function teachFor(def) {
   const el = $('teach'); el.classList.add('hidden'); S.teachKey = null;
   const taught = DB.meta.taught = DB.meta.taught || {};
   const sc = Run.schoolOf(S.run?.school);
-  if (sc.id !== 'hon' && def.id === 1 && def.world === 1) { el.innerHTML = `<em>${tr('流派', 'School')}「${JA() ? sc.ja : sc.en}」</em> ${JA() ? sc.dj : sc.de}`; el.classList.remove('hidden'); return; }
+  if (sc.id !== 'hon' && def.id === 1 && def.world === 1) { el.innerHTML = `<em>${tr('流派', 'School ')}${Q(JA() ? sc.ja : sc.en)}</em> ${JA() ? sc.dj : sc.de}`; el.classList.remove('hidden'); return; }
   if (!taught.draw) return showTeach('draw');
   if (def.raid) { el.innerHTML = tr('花火を<em>なぞって攻撃</em> ・ <em>速く</em>通すほど強い ・ <em>赤い輪</em>から逃げろ', '<em>Trace to attack</em> · <em>Faster</em> hits harder · Escape the <em>red rings</em>'); el.classList.remove('hidden'); return; }
   for (const [k, n] of TEACH_ORDER) if (!taught[k] && def.id >= n && (k !== 'shaku' || def.boss) && (k !== 'loop' || (S.run?.rv || 1) >= 2)) return showTeach(k);
@@ -831,7 +833,7 @@ function bossWin(def) {
   const wr = ((def.world - 1) % 3) + 1; let line = '';
   if (!def.endless && wr === 1 && def.night === 8 && once('win18')) line = story('win18');
   if (!def.endless && wr === 2 && def.night === 8 && lore() >= 2 && once('win28')) { line = story('win28'); loreUp(3); }
-  banner(tr('勝 利', 'VICTORY') + (line ? `<small>「${line}」</small>` : ''), 120, line ? 3200 : 1700);
+  banner(tr('勝 利', 'VICTORY') + (line ? `<small>${Q(line)}</small>` : ''), 120, line ? 3200 : 1700);
   audio.duck(0.3, 0.4); audio.boom(2, 0); audio.ui('win'); audio.scene('finale', 0.2);
   S.stopT = 0.2; R.flash = 0.7; R.shake = 18; S.timeScale = 0.35; S.slowT = 1.4;
   for (let i = 0; i < 40; i++) {
@@ -1174,7 +1176,7 @@ function mapDesc(cols, w, peek) {
   const r2 = { ...run, retry: 0, plan: { ...run.plan, [key]: x.type === 'boss' || x.type === 'plain' ? run.plan?.[key] : { node: x.type, id: x.twist || null, coin: x.coin, hide: x.type === 'nazo', lane: x.lane } } };
   const def = Run.nightDef(r2, w, x.n), tw = x.twist && Run.TWISTS[x.twist];
   const parts = [`<b>${tr(`第 ${x.n} 夜`, `Night ${x.n}`)} ${JA() ? N.ja : N.en}</b>${tr(`目標 ${fmt(def.target)}`, `Target ${fmt(def.target)}`)}${x.coin ? tr(`・小判 +${x.coin}`, ` · +${x.coin} coins`) : ''}`];
-  if (x.type === 'boss' && def.rule) { const r = Run.RULES[def.rule]; parts.push(`<em>${JA() ? r.ja : r.en}</em> ${JA() ? r.dj : r.de}`); for (const s of def.seals) parts.push(`<span class="seal">${tr('封じ', 'Seal')}「${JA() ? Run.SEALS[s].ja : Run.SEALS[s].en}」${JA() ? Run.SEALS[s].dj : Run.SEALS[s].de}</span>`); }
+  if (x.type === 'boss' && def.rule) { const r = Run.RULES[def.rule]; parts.push(`<em>${JA() ? r.ja : r.en}</em> ${JA() ? r.dj : r.de}`); for (const s of def.seals) parts.push(`<span class="seal">${tr('封じ', 'Seal ')}${Q(JA() ? Run.SEALS[s].ja : Run.SEALS[s].en)}${tr('', ' ')}${JA() ? Run.SEALS[s].dj : Run.SEALS[s].de}</span>`); }
   else if (x.type !== 'plain') parts.push(JA() ? N.dj : N.de);
   if (tw && x.type !== 'nazo') parts.push(`<em>${JA() ? tw.ja : tw.en}</em> ${JA() ? tw.dj : tw.de}`);
   return parts.join('<br>');
@@ -1658,7 +1660,7 @@ Draw the fuse. The flame is right behind you. #HitofudeHanabi`;
   if (full && !run.endless && !mercy && lore() >= 3 && !S.taleEnd) {
     loreUp(4); const tt = $('ovTitle');
     setTimeout(() => { if (S.mode !== 'over') return; tt.classList.add('burn'); setTimeout(() => { tt.textContent = tr('……大団円？', '...Complete?'); tt.classList.remove('burn');
-      $('ovUnlocks').insertAdjacentHTML('afterbegin', `<div class="storyline">${tr('トラ', 'Tora')}「${story('fake')}」</div>`);
+      $('ovUnlocks').insertAdjacentHTML('afterbegin', `<div class="storyline">${tr('トラ', 'Tora: ')}${Q(story('fake'))}</div>`);
       $('ovTitleBtn').textContent = tr('帰る', 'Go home'); en.textContent = tr('帰らない（千秋楽へ）', 'Stay (Encore)'); audio.note(3, { vol: 0.16, dur: 1.2 }); }, 700); }, 2400);
   }
 
