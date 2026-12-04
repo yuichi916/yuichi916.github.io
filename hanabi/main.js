@@ -49,6 +49,19 @@ let lang = q.get('lang') || DB.lang || (!window.HANABI_PG && (navigator.language
 const JA = () => lang === 'ja';
 const langCls = () => { document.body.classList.toggle('en', !JA()); document.documentElement.lang = JA() ? 'ja' : 'en'; }; langCls(); // 英語では題名のローマ字を主役にする（style.css body.en .logo）
 const tr = (ja, en) => (JA() ? ja : en);
+// ---- 体験版（2026-12-05 依頼主「Playgama で出ているので、ホームページの広告なしの盤は Playgama にとぶようにして、一部機能限定版に」）
+// このサイト（yuichi916.github.io）をブラウザで開いたときだけ、世界1（8夜）まで。続きは Playgama（無料）へ。
+// Playgama・CrazyGames の中、Microsoft Store のアプリ（start_url の ?src=pwa・アプリの窓）、手元では全部遊べる。手元で体験版を見るには ?trial=1
+// Playgama の書き出しに外のアドレスを入れないよう、行き先は相対（../pg/）で作る
+const TRIAL = (() => { try {
+  if (q.get('trial') === '1') return true;
+  if (window.HANABI_PG || location.hostname !== 'yuichi916.github.io') return false;
+  if (q.get('src') === 'pwa' || /^app-info:/.test(document.referrer || '')) return false;
+  if (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone) return false;
+  return true;
+} catch { return false; } })();
+const trialNow = () => TRIAL && !PF.ready;
+const trialUrl = (ref) => new URL('../pg/?ref=' + ref, location.href).href;
 // 音の設定を反映する。場（Playgama・YouTube）が消音している間は、ゲームの設定が ON でも鳴らさない（場の設定を上書きしない）
 const applySound = () => { const m = !!PF.muted; audio.setSound(DB.sound && !m); audio.setMusic(DB.music && !m); };
 applySound();
@@ -120,11 +133,32 @@ const SCREENS = ['title', 'newrun', 'inter', 'over', 'pause', 'book', 'senko', '
 function clearAch() { (S.achT || []).forEach(clearTimeout); S.achT = []; document.querySelectorAll('.achtoast').forEach((e) => e.remove()); }
 function show(name) { clearAch(); if (name !== 'none') hideCut(); for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name); if (name !== 'none') { hideVeil(); /* 盤の上の題名は、ほかの画面を開いたら消す */ $('hand').classList.add('hidden'); S.guide = false; $('guide').classList.add('hidden'); $('guideRing').classList.add('hidden'); } } // 手本の指は遊んでいる間だけ（屋台に残っていた）
 
+// 体験版: 世界2へ進もうとしたら、続きは Playgama へ
+function trialStop() {
+  if (!trialNow() || !S.run || (S.run.world || 1) < 2) return false;
+  trialEnd(); return true;
+}
+function trialEnd() {
+  PF.stop(); S.mode = 'trial'; S.st = null;
+  show('none'); $('hud').classList.add('hidden');
+  let d = $('trialEnd');
+  if (!d) { d = document.createElement('div'); d.id = 'trialEnd'; d.className = 'screen'; document.body.appendChild(d); }
+  d.innerHTML = `<div class="panel trialpanel"><h2>${tr('体験版はここまで', 'End of the free trial')}</h2>
+<p>${tr('第一の世界を越えました。<br>続きの世界と物語は、<wbr>Playgama で<wbr>無料で遊べます。', 'You cleared the first world.<br>The next worlds and the story continue on Playgama, for free.')}</p>
+<p class="trialnote">${tr('この体験版の進みは、<wbr>Playgama には<wbr>引き継げません。', 'Progress from this trial does not carry over.')}</p>
+<a class="bigbtn" id="trialGo" href="${trialUrl('trial-end')}">${tr('Playgama で続きを遊ぶ', 'Continue on Playgama')}</a>
+<button class="bigbtn small" id="trialBack">${tr('タイトルへ', 'Title')}</button></div>`;
+  d.classList.remove('hidden');
+  try { audio.scene('calm'); } catch { /* 音が無くても進む */ }
+  $('trialBack').onclick = () => { try { audio.ui('tap'); } catch { /* */ } d.classList.add('hidden'); toTitle(); };
+}
 function toTitle() {
   const wasTitle = S.mode === 'title'; // ランキングが使えると分かった時などに作り直す。引きかけの線は消さない
   PF.stop();
   S.mode = 'title'; S.st = null; S.seq = []; ihenReset(); hideVeil();
   show('title'); $('hud').classList.add('hidden'); $('teach').classList.add('hidden');
+  { const tl = $('trialLink'); if (tl) { tl.classList.toggle('hidden', !trialNow()); tl.textContent = tr('体験版です（第一の世界まで）。完全版は Playgama で無料 →', 'Free trial (first world only). Full game on Playgama, free →'); tl.href = trialUrl('trial-title'); } }
+  { const te = $('trialEnd'); if (te) te.classList.add('hidden'); }
   setTheme('summer');
   // 物語の結末を見たあとは、ここが「終わらない祭り」（灯が帰らずに逃げ続けていた世界）になる
   // 前の遊びの終わり方・何日ぶりか・時刻で、一言が変わる（読んだあとで「いま」を記録）
@@ -382,6 +416,7 @@ function resumeRun() {
 
 // ------------------------------------------------------------------ 夜
 function startNight(resume = null) {
+  if (trialStop()) return; // 体験版は世界1まで
   hideKakeai(); hideSellPop(); hideNightCard();
   const run = S.run;
   if (!resume && run && (run.rv || 1) < 12) { run.rv = 12; S.log = null; if (!window.HANABI_PG) try { localStorage.removeItem(LOGKEY); } catch { /* なくても遊べる */ } } /* 続きの周も、次の夜から版 12 の線に（その周は世界順位に送らない） */
@@ -1408,6 +1443,7 @@ function ipFx(dt) {
   if (k.drawing && k.t > 1.4) { let acc = 0; for (let i = 1; i < k.path.length; i++) { const [ax, ay] = k.path[i - 1], [bx, by] = k.path[i], l = Math.hypot(bx - ax, by - ay); if (acc + l >= k.fireD) { const u = (k.fireD - acc) / (l || 1), fxp = ax + (bx - ax) * u, fyp = ay + (by - ay) * u; g.fillStyle = '#ff7a2a'; g.beginPath(); g.arc(fxp, fyp, 9, 0, 7); g.fill(); const [wx, wy] = ipToW(fxp, fyp); fx.add(wx, wy, (Math.random() - 0.5) * 60, -40 - Math.random() * 60, 0.4, 2.4, 1, 80, [3, 1.4, 0.3], [1, 0.3, 0.05], 1.3); break; } acc += l; } }
 }
 function openSenko() {
+  if (trialStop()) return; // 体験版は世界1まで
   if (!q.has('senko')) { S.mode = 'senko'; S.st = null; show('senko'); $('hud').classList.add('hidden'); S.sk = null; openIp(); audio.scene('calm'); return; } // 幕間は一筆書きの儀（?senko で前の線香花火）
   S.mode = 'senko'; S.st = null; show('senko'); $('hud').classList.add('hidden');
   S.sk = { t: 0, held: false, done: false, shake: 0, stage: -1, drop: 0, y: 0, px: 0, py: 0 };
