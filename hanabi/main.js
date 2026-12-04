@@ -284,6 +284,8 @@ $('bkBack').onclick = () => { audio.ui('tap'); toTitle(); };
 
 // Reddit の今日の祭りは短い形: 第 1〜4 夜、最後が大一番（11/30 依頼主「短い形にする」。要項の Daily Game は bite-sized。Playgama の記録で 1 夜は中央値 16 秒）
 const REDDIT_DAILY_NIGHTS = 4;
+// 屋台に並ぶお守りの種類は経験で増える。Reddit の今日の祭り（短い周）だけは、だれでも初めの種類にそろえる（同じ盤で点をくらべるため。確かめ役 verify.js も同じ）
+const shopPool = (run) => Run.unlockedCharms(run.len ? { xp: 0 } : DB.meta);
 function beginRun(o = {}) {
   const omi = !!o.omikuji;
   S.run = Run.newRun({ fuse: o.fuse || 'asa', rank: o.rank || 0, seed: o.seed, school: o.daily ? 'hon' : (o.school || q.get('school') || 'hon'), len: o.daily && window.HANABI_DEVVIT ? REDDIT_DAILY_NIGHTS : 0 });
@@ -786,7 +788,7 @@ function nightEnded() {
   achCheck({ stars, quiet: true });
   DB.meta.taught.draw = 1;
   // 屋台: ふつうの品・買い戻し・大勝負のほうび・縁日の取り引き（手続きは run.js。確かめ役も同じものを通る）
-  S.sh = Run.openShop(run, Run.unlockedCharms(DB.meta)); S.giftInShop = false;
+  S.sh = Run.openShop(run, shopPool(run)); S.giftInShop = false;
   const sl = Mem.shopLine(mem(), run, { buyBack: !!S.sh.back, ext: run.lastExt > 0, waited: st.waited > 0 });
   S.toraLine = sl ? (JA() ? sl.ja : sl.en) : '';
   { const wr = ((def.world - 1) % 3) + 1;
@@ -1305,7 +1307,7 @@ function buy(i) {
   audio.note(14, { vol: 0.18, dur: 0.3 }); setTimeout(() => audio.note(17, { vol: 0.16, dur: 0.4 }), 70);
   hideTip(); renderShop();
 }
-$('reroll').onclick = () => { if (!Run.rerollShop(S.sh, S.run, Run.unlockedCharms(DB.meta))) return; logOp('r'); audio.ui('tap'); renderShop(); previewShop(); }; // 買い戻し・ほうびは引き直しても残す
+$('reroll').onclick = () => { if (!Run.rerollShop(S.sh, S.run, shopPool(S.run))) return; logOp('r'); audio.ui('tap'); renderShop(); previewShop(); }; // 買い戻し・ほうびは引き直しても残す
 $('interSet').onclick = () => { audio.ui('tap'); openSettings('inter'); };
 $('shopQuit').onclick = () => { audio.ui('tap'); DB.run = S.run; save(); S.savedNote = 1; toTitle(); };
 $('nextBtn').onclick = () => {
@@ -3128,7 +3130,7 @@ async function boot() {
 // 1 周の記録（筆の動きと屋台の操作）を残し、終わったら送る。サーバーはありえない点だけを弾き、
 // 上位は手元の確かめ役（_dev/hanabi2-verify.mjs → hanabi/verify.js）が本物のルールで流しなおして、合わないものを隠す
 const LOGKEY = 'hanabi2_log';
-function logStart(run) { S.log = { v: Run.LOG_VERSION, ps: 1, dn: 1, gr: run.grand ? 1 : 0, rv: run.rv || 1, as: run.assist ? 1 : 0, seed: run.seed, fuse: run.fuse, rank: run.rank, school: run.school, daily: !!run.daily, xp: DB.meta.xp || 0, ...(run.len ? { ln: run.len } : {}), ops: [] }; logSave(); }
+function logStart(run) { S.log = { v: Run.LOG_VERSION, ps: 1, dn: 1, gr: run.grand ? 1 : 0, rv: run.rv || 1, as: run.assist ? 1 : 0, seed: run.seed, fuse: run.fuse, rank: run.rank, school: run.school, daily: !!run.daily, xp: run.len ? 0 : DB.meta.xp || 0, ...(run.len ? { ln: run.len } : {}), ops: [] }; logSave(); }
 function logOp(...op) { if (S.log) S.log.ops.push(op); }
 function logSave() { if (!S.log || window.HANABI_PG) return; try { localStorage.setItem(LOGKEY, JSON.stringify(S.log)); } catch { /* 大きすぎる・保存できない環境: ランキングに出ないだけ */ } }
 // 読みなおしたときは、続きの周回と同じ種の記録だけを使う

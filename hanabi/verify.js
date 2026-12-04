@@ -67,7 +67,8 @@ export function verifyRun(log) {
   const run = Run.newRun({ seed: log.seed, fuse: log.fuse, rank: log.rank, school: log.school });
   run.daily = !!log.daily; run.assist = log.as ? 1 : 0; run.grand = log.gr ? 1 : 0; run.rv = log.rv || 1;
   if (log.ln !== undefined) { if (!(Number.isInteger(log.ln) && log.ln >= 1 && log.ln < Run.NIGHTS_PER_WORLD * Run.WORLDS.length)) return fail('header'); run.len = log.ln; } // 短い周（Reddit の今日の祭り）
-  const unlocked = Run.unlockedCharms({ xp: Math.max(0, +log.xp || 0) });
+  // 屋台のお守りの種類。Reddit の今日の祭り（短い周）は、送られた経験を使わず、だれでも初めの種類（ページの shopPool と同じ）
+  const unlocked = Run.unlockedCharms({ xp: log.daily && log.ln !== undefined ? 0 : Math.max(0, +log.xp || 0) });
   let sh = null, phase = 'night', senko = false;
   for (let k = 0; k < log.ops.length; k++) {
     const op = log.ops[k];
@@ -85,7 +86,7 @@ export function verifyRun(log) {
         if (st.phase !== 'over') return fail('unfinished', k);
         if (st.score !== score) return fail('score', k, { got: st.score, claimed: score, w: run.world, n: run.night });
         const r = Run.settleNight(run, st, def);
-        if (r.res === 'clear') { sh = Run.openShop(run, Run.unlockedCharms({ xp: Math.max(0, +log.xp || 0) })); phase = 'shop'; }
+        if (r.res === 'clear') { sh = Run.openShop(run, unlocked); phase = 'shop'; }
         else if (r.res === 'over') phase = 'over';
         senko = false;
         break;
