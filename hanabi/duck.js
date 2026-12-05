@@ -52,11 +52,15 @@ export function duckXY(az) {
 }
 
 const bbox = (P) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; };
-const B0 = bbox(duckXY(0)), B90 = bbox(duckXY(90));
-const UB = { x0: Math.min(B0.x0, B90.x0), y0: Math.min(B0.y0, B90.y0), x1: Math.max(B0.x1, B90.x1), y1: Math.max(B0.y1, B90.y1) };
+// 垂れる量（ハートの高さが単位）。分かった直後に全部が止まって見えないよう、ゆっくり下がる
+export const duckSag = (t) => (2 * t * t) / 400;
+const B0 = bbox(duckXY(0));
+// 収める枠: 回る途中（45〜60°）は 0°・90° より左右に 2 割ほど広がるので、0〜90° を 1° ごとに全部重ねる。下は垂れ始めるまでに下がる分も足す
+const UB = (() => { const U = { ...B0 }; for (let az = 1; az <= 90; az++) { const b = bbox(duckXY(az)); U.x0 = Math.min(U.x0, b.x0); U.y0 = Math.min(U.y0, b.y0); U.x1 = Math.max(U.x1, b.x1); U.y1 = Math.max(U.y1, b.y1); } U.y1 += duckSag(HD.open + HD.hold + HD.orb + HD.duck); return U; })();
 
 // 描いたハートの外枠 box（ワールドの px）から、原点 (ox, oy) と倍率 u（px / ハートの高さ）を決める。
-// ハートは描いた大きさ（短辺の 35〜70% に収める）・描いた位置のまま。正面のハートも真横のアヒルも、画面の 4% の余白の内側に入れる
+// ハートは描いた大きさ（短辺の 35〜70% に収める）・描いた位置のまま。回る途中も垂れる分も、画面の 4% の余白の内側に入れる
+// H に町の屋根の高さを渡すと、その上の空に収める（main.js の tdHeart）
 export function fitDuck(box, W, H) {
   const m = Math.min(W, H), cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
   let u = Math.max(0.35 * m, Math.min(0.70 * m, box.y1 - box.y0));

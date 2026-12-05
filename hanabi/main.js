@@ -14,7 +14,8 @@ import { drawCast, CAST } from '../assets/hitofude/cast.js';
 import { track, share, canShare } from './track.js';
 import * as Mem from './memory.js';
 import { TALE, TALE_N, BATTLE, BANTER, RAKU_SAY, VOICED, voiceKey, nextPage, lockReason, pageWorld } from './tale.js';
-import { RAKU, RAKU_N, RAKU_COIN, PURSE_MAX, rakuStars, rakuTime, passes, total, degrees, edgeTo, starScore, STAR_OK, STAR_NEAR } from './raku.js';
+import { RAKU, RAKU_N, RAKU_COIN, PURSE_MAX, rakuStars, rakuTime, passes, total, degrees, edgeTo, starScore, STAR_OK, STAR_NEAR, heartScore, HEART_OK } from './raku.js';
+import { DUCK_EYE, HD, orbitAz, duckXY, fitDuck, duckSag } from './duck.js';
 import { cleanName } from '../assets/hitofude/names.js';
 
 const $ = (id) => document.getElementById(id);
@@ -162,7 +163,7 @@ function toTitle() {
   setTheme('summer');
   // 物語の結末を見たあとは、ここが「終わらない祭り」（灯が帰らずに逃げ続けていた世界）になる
   // 前の遊びの終わり方・何日ぶりか・時刻で、一言が変わる（読んだあとで「いま」を記録）
-  if (!wasTitle) { S.td = null; S.tdGo = 0; document.body.classList.remove('tdOn'); }
+  if (!wasTitle) { S.td = null; S.tdGo = 0; S.hd = null; document.body.classList.remove('tdOn', 'hdOn'); }
   const tl = (DB.meta.wins || 0) > 0 && !DB.meta.raku?.found ? { ja: 'コン「この空に、星をひと筆……コン」', en: 'Kon: "A star in this sky, in one stroke... kon."' } : Mem.titleLine(DB.meta); $('tagline').textContent = JA() ? tl.ja : tl.en;
   if (!S.titleSeen) { S.titleSeen = 1; mem().lastPlay = Date.now(); save(); }
   $('playBtn').textContent = DB.run ? tr('続きから', 'CONTINUE') : tr('あそぶ', 'PLAY');
@@ -2954,8 +2955,9 @@ function tdUp() {
   const k = S.td; if (!k || !k.penDown) return; k.penDown = false; document.body.classList.remove('tdOn');
   if (k.len < 46) { S.td = null; return; }
   k.flameOn = true; const xs = k.scr.map((p) => p[0]), ys = k.scr.map((p) => p[1]), m = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-  const sc = m > Math.min(innerWidth, innerHeight) * 0.18 ? starScore(k.scr) : 0;
-  if (sc >= STAR_OK) { k.star = 1; k.heatLv = 3; S.tdGo = 1; audio.ui('win'); }
+  const big = m > Math.min(innerWidth, innerHeight) * 0.18, sc = big ? starScore(k.scr) : 0, hs = big ? heartScore(k.scr) : 0;
+  if (hs >= HEART_OK && hs > sc) { k.heart = 1; k.heatLv = 3; S.tdGo = 1; S.seq.length = 0; document.body.classList.add('hdOn'); } // おまけ「横から見たハート」（音は開くまで鳴らさない。題名の字とボタンは消して空だけに。打ち上げ済みの背景の花火も開かせない）
+  else if (sc >= STAR_OK) { k.star = 1; k.heatLv = 3; S.tdGo = 1; audio.ui('win'); }
   else if (sc >= STAR_NEAR && (DB.meta.wins || 0) > 0 && !rakuRec().found) toast(tr('コン「おしいコン！」', 'Kon: "So close, kon!"'));
   if (!DB.meta.taught.td) { DB.meta.taught.td = 1; save(); PF.ev('title_draw', { star: k.star }); }
 }
@@ -2968,10 +2970,49 @@ function tdFx(dt) {
   const [x, y] = tdAt(k, k.flameS); audio.fuse(0.7, 1); fx.light(x, y, 0.2, 240, [1, 0.56, 0.2], 40);
   for (let i = 0; i < 2; i++) { const a = Math.random() * 6.283, w = 60 + Math.random() * 150; fx.add(x, y, Math.cos(a) * w, Math.sin(a) * w - 20, 0.3, 2.2, 2, 120, [3.2, 1.7, 0.5], [1, 0.3, 0.05], 1.4, 1); }
   const gap = Math.max(96, k.len / 30);
-  while (k.flameS >= k.next && k.n < 40) { const [bx, by] = tdAt(k, k.next), type = k.star ? 'kin' : SHELL_ORDER[Math.floor(Math.random() * 6)]; fx.burst(k.star ? 'ring' : fx.kinds[Math.floor(Math.random() * 6)], bx, by, 52 + Math.random() * 34, type, 0); audio.note(10 + [0, 2, 4, 5, 7, 9, 12][k.n % 7], { vol: 0.1, dur: 0.35, pan: panOf(bx) }); if (k.n % 3 === 0) audio.boom(0.35, panOf(bx)); k.n++; k.next += gap; }
+  while (!k.heart && k.flameS >= k.next && k.n < 40) { const [bx, by] = tdAt(k, k.next), type = k.star ? 'kin' : SHELL_ORDER[Math.floor(Math.random() * 6)]; fx.burst(k.star ? 'ring' : fx.kinds[Math.floor(Math.random() * 6)], bx, by, 52 + Math.random() * 34, type, 0); audio.note(10 + [0, 2, 4, 5, 7, 9, 12][k.n % 7], { vol: 0.1, dur: 0.35, pan: panOf(bx) }); if (k.n % 3 === 0) audio.boom(0.35, panOf(bx)); k.n++; k.next += gap; } // ハートは線に沿う花火を上げない（開くハートを見やすく）
   if (k.flameS >= k.len - 1) { // 書き終わりまで届いた（引いている途中なら、追いつかれた）
-    k.penDown = false; k.done = 0.001; document.body.classList.remove('tdOn'); audio.fuse(0, 0); fx.burst('chrys', x, y, 150, k.star ? 'kin' : 'kiku', 1); audio.boom(1.1, panOf(x));
+    k.penDown = false; k.done = 0.001; document.body.classList.remove('tdOn'); audio.fuse(0, 0);
+    if (k.heart) return tdHeart(k); // 書き終わりの菊は出さず、ハートの花火を開く
+    fx.burst('chrys', x, y, 150, k.star ? 'kin' : 'kiku', 1); audio.boom(1.1, panOf(x));
     if (k.star) tdStar(k);
+  }
+}
+// ---------------------------------------------------------------- おまけ「横から見たハート」（言葉なし Short 7作目と同じ星 212 個。duck.js）
+// 描いたハートの大きさで花火が開いて止まり、空が横へ 90°回ると、同じ星がアヒルに見える。場面は HD: 開く → 止まる → 回る → アヒル → 垂れる
+const HD_T1 = HD.open, HD_T2 = HD_T1 + HD.hold, HD_T3 = HD_T2 + HD.orb, HD_T4 = HD_T3 + HD.duck, HD_T5 = HD_T4 + HD.drop;
+const HD_C1 = PALETTES.meoto[0].map((v) => v * 2.6), HD_C2 = PALETTES.meoto[1].map((v) => v * 0.9), HD_EYE = [2.0, 2.5, 3.2], HD_EYESET = new Set(DUCK_EYE);
+function tdHeart(k) {
+  const xs = k.pts.map((p) => p.x), ys = k.pts.map((p) => p.y);
+  const b = R.band, roof = b ? Math.min(H, (b.rect[1] + 0.3 * b.rect[3]) * H) : H; // 町の屋根（帯の上から 3 割）より上の空に収める（町の明かりに沈ませない）
+  const f = fitDuck({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }, W, roof);
+  S.td = null; // 描いた線は、ハートが開いたら消す（回る星の上に残さない）
+  S.hd = { t: 0, ox: f.ox, oy: f.oy, u: f.u, ps: Math.max(2.2, Math.min(3.6, f.u / 110)), seen: 0, az: 0, P0: duckXY(0) }; // ps: 星の粒の大きさ（絵の大きさに合わせる）
+  audio.boom(1.6, 0); R.flash = Math.max(R.flash, 0.25); fx.light(f.ox, f.oy, 1.4, f.u * 2, [1, 0.4, 0.7]);
+}
+function hdFx(dt) {
+  const h = S.hd; if (!h) return; const t0 = h.t, t = (h.t += dt), cross = (x) => t0 < x && t >= x;
+  if (t >= HD_T5) { S.hd = null; S.tdGo = 0; document.body.classList.remove('hdOn'); if (h.seen) achCheck({}); return; } // 題名の字・実績の知らせは、星が消えてから
+  const sag = duckSag(t) * h.u; // ゆっくり垂れていく（止まって見せない）
+  if (t < HD_T4) {
+    const az = t < HD_T2 ? 0 : orbitAz(t - HD_T2), P = az > 0 ? duckXY(az) : h.P0;
+    const e = t < HD_T1 ? 1 - (1 - t / HD_T1) ** 3 : 1;                       // 開く: 中心から一気に広がって止まる
+    const life = 0.05 + Math.min(0.06, (Math.abs(az - h.az) / Math.max(dt, 1e-3)) * 0.0004); h.az = az; // 速く回るほど長い尾（長いと毛糸玉・卵に見えるので短く）
+    const eyeOn = t >= HD_T3; // アヒルの間は、目の星だけ青白く
+    for (let i = 0; i < P.length; i++) { const [x, y] = P[i], c = eyeOn && HD_EYESET.has(i); fx.add(h.ox + x * h.u * e, h.oy + y * h.u * e + sag, 0, 0, life, h.ps, 0, 0, c ? HD_EYE : HD_C1, c ? HD_EYE : HD_C2, 1.2); }
+    if (cross(HD_T2 + 0.367)) audio.whoosh(1.2);                                 // 25→70°の振り切り
+    if (t >= HD_T3) { // アヒル: 目の星が青白く光る
+      let ex = 0, ey = 0; for (const i of DUCK_EYE) { ex += P[i][0]; ey += P[i][1]; } ex = h.ox + (ex / DUCK_EYE.length) * h.u; ey = h.oy + (ey / DUCK_EYE.length) * h.u + sag;
+      const g = Math.min(1, (t - HD_T3) / 0.18); fx.light(ex, ey, 0.5 * g, h.u * 0.5, [0.6, 0.8, 1], 40); fx.add(ex, ey, 0, 0, 0.08, 2.3 * h.ps * g, 0, 0, HD_EYE, HD_EYE, 1.6);
+    }
+  }
+  if (cross(HD_T3)) { // 横から見えた: 記録・実績・計測
+    h.seen = 1; DB.meta.duck = (DB.meta.duck || 0) + 1; save(); // 実績の知らせは、演出が終わってから（アヒルを隠さない）
+    PF.ev('title_heart', { n: DB.meta.duck }); track('title/heart');
+    audio.note(19, { vol: 0.14, dur: 0.5 }); setTimeout(() => audio.note(24, { vol: 0.12, dur: 0.7 }), 110);
+  }
+  if (cross(HD_T4)) { // 垂れて消える
+    for (const [x, y] of duckXY(90)) fx.add(h.ox + x * h.u, h.oy + y * h.u + sag, (Math.random() - 0.5) * 24, 10 + Math.random() * 25, 0.9 + Math.random() * 0.5, h.ps * 0.92, 1.4, 140, HD_C1, [0.35, 0.05, 0.15], 1.1, 1);
   }
 }
 function tdStar(k) {
@@ -2982,7 +3023,8 @@ function tdStar(k) {
 }
 function titleFx(dt) {
   if (S.entryOn) return; // 火をつけるまでは、音のない花火を上げない
-  tdFx(dt);
+  tdFx(dt); hdFx(dt);
+  if (S.hd || S.td?.heart) return; // ハートを描き終えてからアヒルまでは、ほかの花火を上げない（空を見やすく）
   S.titleT -= dt;
   if (S.titleT <= 0) {
     S.titleT = 0.9 + Math.random() * 1.1;

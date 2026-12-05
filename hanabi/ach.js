@@ -54,6 +54,7 @@ export const ACHIEVEMENTS = [
   A('mercy', '迎え火', 'The Welcoming Fire', '火を待ちながら、祭りを越える', 'Finish the festival while waiting for the flame', (c) => c.meta?.mem?.mercy),
   A('raku1', '空の落書き', 'Sky Scribble', '題名の空で、何かを見つける', 'Find something in the title sky', (c) => c.meta?.raku?.found),
   A('raku10', '落書き帳', 'Scribble Book', 'コンの落書き帳を全部書く', "Finish Kon's Scribble Book", (c) => c.meta?.raku?.all),
+  A('duck', '横から見た', 'Seen From the Side', '題名の空で、何かを横から見る', 'See something from the side in the title sky', (c) => c.meta?.duck > 0),
 ];
 export function checkAchievements(meta, ctx) {
   meta.ach = meta.ach || {};

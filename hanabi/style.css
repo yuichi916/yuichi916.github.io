@@ -883,6 +883,8 @@ body.entryRev :is(#title, #hud, #teach, #tveil, #nightCard, #tutGo, #hand, #guid
 
 /* 11/25 題名の空に線を引く・隠しモード「コンの落書き帳」 */
 #title { transition: opacity .25s; } body.tdOn #title { opacity: .3; } body.tdOn #title > * { pointer-events: none !important; }
+/* おまけ「横から見たハート」の間は、空だけを見せる（字もボタンも消し、押せないように） */
+body.hdOn #title { opacity: 0; } body.hdOn #title > * { pointer-events: none !important; }
 #rkBar, #rkDemo { display: none; } body.rakuOn #rkBar { position: absolute; z-index: 2; top: 10px; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 8px 16px; flex-wrap: wrap; padding: 0 12px; color: #ffe9b0; text-shadow: 0 2px 8px #000; cursor: default; }
 body.rakuOn #rkDemo:not(.hidden) { display: inline-block; position: relative; z-index: 1; }
 #rkBar b { font-family: "Yuji Boku", serif; font-size: clamp(18px, 3vmin, 28px); font-weight: 400; } .rk-purse { font-size: 14px; font-weight: 700; display: inline-flex; gap: 5px; align-items: center; }
