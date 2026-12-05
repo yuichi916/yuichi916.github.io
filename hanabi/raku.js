@@ -93,3 +93,36 @@ export function starScore(pts) {
   return Math.max(0, 1 - best / 0.7071);
 }
 export const STAR_OK = 0.78, STAR_NEAR = 0.64;
+
+// ---------------------------------------------------------------- ハートをひと筆で描いたか（題名の空のおまけ「横から見たハート」）
+// 型は sim.js の SHAPES.heart と同じ式（t=0 が上のくぼみ）。閉じた線なので、書き始めのずれは輪をずらして合わせる
+const HEART = resample(Array.from({ length: 121 }, (_, i) => { const t = (i / 120) * 2 * Math.PI; return [(16 * Math.sin(t) ** 3) / 17, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17]; })).slice(0, N - 1);
+export function heartScore(pts) {
+  if (!pts || pts.length < 12) return 0;
+  const p = resample(pts); if (!p) return 0;
+  const size = Math.max(Math.max(...p.map((q) => q[0])) - Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1])) - Math.min(...p.map((q) => q[1])));
+  if (Math.hypot(p[0][0] - p[N - 1][0], p[0][1] - p[N - 1][1]) > size * 0.42) return 0; // 書き出しへ戻っていない
+  // 何周したか: 絵の重心から見て、線が回った角度を輪として一周ぶん足す。ハートは一周、星は二周
+  // （線の向きの曲がりで数えると、くぼみの尖りから書き始めたとき折り返しの向きが揺れて 0°や 720°になる）
+  const ring0 = p.slice(0, N - 1), M = ring0.length, gx = ring0.reduce((a, q) => a + q[0], 0) / M, gy = ring0.reduce((a, q) => a + q[1], 0) / M;
+  let turn = 0; for (let i = 0; i < M; i++) { const a = ring0[i], c = ring0[(i + 1) % M]; let d = Math.atan2(c[1] - gy, c[0] - gx) - Math.atan2(a[1] - gy, a[0] - gx); while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; turn += d; }
+  turn = Math.abs(turn) * 180 / Math.PI; if (turn < 300 || turn > 420) return 0;
+  const b = fitBox(ring0); if (!b) return 0;
+  let best = 9, at = 0, bdir = 1;
+  for (let a = -0.35; a <= 0.351; a += 0.07) {
+    const q = fitBox(rot(HEART, a)); if (!q) continue;
+    for (const dir of [1, -1]) for (let sh = 0; sh < M; sh++) {
+      let s = 0; for (let i = 0; i < M && s < best * M; i++) { const j = (sh + dir * i + M * 2) % M; s += Math.hypot(b[j][0] - q[i][0], b[j][1] - q[i][1]); }
+      if (s / M < best) { best = s / M; at = sh; bdir = dir; }
+    }
+  }
+  // 上のくぼみ: 型の t=0 に当たる所が横の真ん中にあり、両側のふくらみの頂より下がっていること（四角・六角・▽・しずく形・丸と分ける）
+  const yAt = (k) => b[((at + k) % M + M) % M][1], hi = (k0, k1) => { let m = 9; for (let k = k0; k <= k1; k++) m = Math.min(m, yAt(k)); return m; };
+  let notch = -9; for (let k = -2; k <= 2; k++) notch = Math.max(notch, yAt(k));
+  if (Math.abs(b[at][0]) > 0.2 || notch - hi(3, 18) < 0.08 || notch - hi(-18, -3) < 0.08) return 0;
+  // 下のとがり: 型の t=π に当たる所が、横の真ん中で、いちばん下にあること
+  const ti = at + bdir * Math.round(M / 2), low = Math.max(...b.map((q) => q[1])); let tip = -9, tx = 0; for (let k = -3; k <= 3; k++) { const q = b[((ti + k) % M + M) % M]; if (q[1] > tip) { tip = q[1]; tx = q[0]; } }
+  if (low - tip > 0.06 || Math.abs(tx) > 0.25) return 0;
+  return Math.max(0, 1 - best / 0.7071);
+}
+export const HEART_OK = 0.84; // 検査: 崩したハート 208 通りの最低 0.865・でたらめな閉じた落書きの最高 0.820 の間
