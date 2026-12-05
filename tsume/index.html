@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<title>詰将棋を、機械でつくる ― 作り方と確かめ方の全部 | Views Engineer</title>
+<meta name="description" content="詰将棋の記録作や曲詰を、探索プログラムと複数の解図ソフトで作ってきた手順を全部書きました。盤の駒は動かせます。玉方は機械が読んで逃げ、すべての王手の読みも盤の上に描きます。">
+<meta name="theme-color" content="#15100b">
+<link rel="canonical" href="https://yuichi916.github.io/tsume/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Views Engineer">
+<meta property="og:title" content="詰将棋を、機械でつくる ― 作り方と確かめ方の全部">
+<meta property="og:description" content="探索で作り、4つの解図ソフトで確かめる。その手順を全部。盤の駒は動かせて、機械の読みが盤の上に見えます。">
+<meta property="og:url" content="https://yuichi916.github.io/tsume/">
+<meta property="og:image" content="https://yuichi916.github.io/tsume/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ViewsEngineer">
+<meta name="twitter:image" content="https://yuichi916.github.io/tsume/og.jpg">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="preload" href="fonts/koma.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "詰将棋を、機械でつくる ― 作り方と確かめ方の全部",
+  "description": "詰将棋の記録作や曲詰を、探索プログラムと複数の解図ソフトで作ってきた手順と、そこで学んだことの全部。",
+  "url": "https://yuichi916.github.io/tsume/",
+  "datePublished": "2026-12-06",
+  "inLanguage": "ja",
+  "image": "https://yuichi916.github.io/tsume/og.jpg",
+  "author": { "@type": "Person", "name": "Yuichi Murakami", "url": "https://yuichi916.github.io/" },
+  "isPartOf": { "@type": "WebSite", "name": "Views Engineer", "url": "https://yuichi916.github.io/" }
+}
+</script>
+<script data-goatcounter="https://viewsengineer.goatcounter.com/count" async src="//gc.zgo.at/count.js" integrity="sha384-2UjvVpptg4JlEVgJI2PdscrjOjPcil/4F1ZvIMJ81CShQnEDSlPI+l4PfogvTLYi" crossorigin="anonymous"></script>
+<style>
+@font-face{font-family:"Koma";src:url(fonts/koma.woff2) format("woff2");font-weight:800;font-display:block}
+@font-face{font-family:"Pencil";src:url(fonts/pencil.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Akapen";src:url(fonts/akapen.woff2) format("woff2");font-display:swap}
+:root{
+  color-scheme:dark;
+  --bg:#15100b; --ink:#efe6d4; --dim:#c3b49a; --faint:#8f8068; --line:rgba(239,230,212,.14);
+  --shu:#d0442a; --shu2:#ff7a52; --gold:#e2b45a; --paper:#f1e7d2; --paper-ink:#2b2117;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;background:var(--bg)}
+body{background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI",Meiryo,system-ui,sans-serif;
+  line-height:1.85;overflow-x:hidden;overflow-wrap:anywhere;line-break:strict}
+a{color:#f0c27a}
+.mincho{font-family:"Koma","Shippori Mincho B1","Yu Mincho","Hiragino Mincho ProN",serif;font-weight:800}
+
+/* 部屋の明かり: 左上のランプと、机のまわりの暗がり */
+.room{position:relative;isolation:isolate;overflow-x:clip;
+  background:
+    radial-gradient(1100px 700px at 62% 38%, rgba(255,196,120,.17), transparent 62%),
+    radial-gradient(600px 400px at 8% 0%, rgba(255,214,160,.10), transparent 70%),
+    linear-gradient(180deg,#1c150e 0%, #15100b 70%);}
+.room::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.35;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.topnav{max-width:1180px;margin:0 auto;padding:14px 18px;font-size:.84rem;color:var(--faint)}
+.topnav a{color:var(--dim);text-decoration:none}
+.hero{max-width:1180px;margin:0 auto;padding:6px 18px 40px;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:28px;align-items:start}
+.hero-txt{padding-top:34px}
+.hero h1{font-size:clamp(2rem,4.2vw,3.1rem);line-height:1.25;letter-spacing:.02em}
+.hero h1 small{display:block;font-size:.42em;letter-spacing:.06em;color:var(--dim);margin-top:.7em;font-weight:800}
+.hero .lead{margin-top:22px;color:var(--dim);font-size:.98rem}
+.picker{margin-top:26px;display:flex;flex-direction:column;gap:2px}
+.picker button{all:unset;cursor:pointer;display:flex;align-items:baseline;gap:12px;padding:9px 2px;border-bottom:1px solid var(--line);color:var(--dim)}
+.picker button b{font-family:"Koma",serif;font-weight:800;font-size:1.15rem;color:var(--ink)}
+.picker button span{font-size:.82rem}
+.picker button[aria-pressed="true"] b{color:var(--gold)}
+.picker button[aria-pressed="true"]::before{content:"▶";color:var(--shu2);font-size:.7rem;margin-right:-4px}
+.picker button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+/* ── 盤 ───────────────────────────────── */
+.tb{display:grid;grid-template-columns:minmax(0,1fr) 230px;grid-template-areas:"stage slip" "status slip" "bar slip";column-gap:22px;align-items:start}
+.tb-stage{grid-area:stage;perspective:1500px;perspective-origin:50% -10%;padding:8px 0 0}
+.tb-table{transform:rotateX(20deg);transform-origin:50% 100%;transform-style:preserve-3d;display:grid;gap:10px;max-width:600px;margin:0 auto}
+.tb-dai{display:flex;align-items:center;gap:12px;min-height:44px;font-size:.8rem;color:var(--dim)}
+.tb-dai-w{justify-content:flex-start}
+.tb-dai-b{justify-content:flex-end}
+.tb-dai-k{letter-spacing:.08em}
+.tb-dai-v{font-family:"Koma",serif;font-weight:800;color:var(--ink)}
+.tb-dai-p{display:flex;gap:6px;padding:6px 10px;min-height:52px;align-items:center;border-radius:3px;
+  background:linear-gradient(180deg,#b9874a,#9c6c35);box-shadow:inset 0 1px 0 rgba(255,235,200,.35),0 8px 14px rgba(0,0,0,.45)}
+.tb-none{color:#4a3016;font-size:.8rem}
+.tb-board{position:relative;aspect-ratio:1/1;container-type:inline-size;border-radius:2px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .35  0 0 0 0 .2  0 0 0 0 .05  0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 35% 25%, rgba(255,240,205,.5), transparent 65%),
+    linear-gradient(180deg,#e9bd6d,#d49d4b);
+  background-size:cover;
+  box-shadow:0 1px 0 #c38d42,0 3px 0 #b07a33,0 6px 0 #9d6a2b,0 10px 0 #8a5c24,0 14px 0 #74491a,0 30px 46px rgba(0,0,0,.6),0 60px 90px rgba(0,0,0,.35)}
+.tb-grid{position:absolute;inset:4.5%;border:2px solid #3b2612;
+  background-image:linear-gradient(to right,rgba(52,32,14,.85) 1px,transparent 1px),linear-gradient(to bottom,rgba(52,32,14,.85) 1px,transparent 1px);
+  background-size:calc(100%/9) calc(100%/9)}
+.tb-grid::before,.tb-grid::after{content:"";position:absolute;width:6px;height:6px;margin:-3px;border-radius:50%;background:#3b2612;
+  left:33.333%;top:33.333%;box-shadow:calc(var(--w,1px)*0) 0 0 #3b2612}
+.tb-grid::after{left:66.666%;top:66.666%}
+.tb-shape,.tb-cells,.tb-pieces,.tb-ink,.tb-smoke,.tb-stamp{position:absolute;inset:4.5%;width:91%;height:91%}
+.tb-ink,.tb-smoke,.tb-stamp,.tb-shape{pointer-events:none}
+.tb-files{position:absolute;left:4.5%;right:4.5%;top:0;height:4.5%;display:flex;font-size:2.4cqw;color:#4a2f14}
+.tb-ranks{position:absolute;top:4.5%;bottom:4.5%;right:0;width:4.5%;display:flex;flex-direction:column;font-size:2.4cqw;color:#4a2f14}
+.tb-files span,.tb-ranks span{flex:1;display:flex;align-items:center;justify-content:center;font-family:"Koma",serif;font-weight:800}
+.tb-shape-c{position:absolute;width:11.111%;height:11.111%;background:rgba(176,38,18,.2);box-shadow:inset 0 0 0 1px rgba(150,30,12,.32),inset 0 0 14px rgba(176,38,18,.22);opacity:0;transition:opacity .6s}
+.show-shape .tb-shape-c{opacity:1}
+.tb-cell{position:absolute;width:11.111%;height:11.111%}
+.tb-cell.tb-to{cursor:pointer}
+.tb-cell.tb-to::after{content:"";position:absolute;left:50%;top:50%;width:26%;height:26%;margin:-13% 0 0 -13%;border-radius:50%;
+  background:radial-gradient(circle,rgba(208,68,42,.95),rgba(208,68,42,.55) 55%,transparent 72%);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.35);opacity:.65}}
+
+/* 駒: 五角形の木地に彫った字。玉方は逆さ */
+.tb-pc{position:absolute;width:11.111%;height:11.111%;left:calc(var(--x)*11.111%);top:calc(var(--y)*11.111%);
+  transition:left .34s cubic-bezier(.2,.85,.25,1),top .34s cubic-bezier(.2,.85,.25,1),transform .22s,filter .22s,opacity .3s;
+  filter:drop-shadow(0 2px 1px rgba(40,20,0,.55)) drop-shadow(0 5px 5px rgba(0,0,0,.25));cursor:default;transform-style:preserve-3d}
+.tb-pc::before{content:"";position:absolute;inset:6% 10% 5%;clip-path:polygon(50% 0,85% 13%,100% 100%,0 100%,15% 13%);
+  background:
+    linear-gradient(100deg,rgba(255,255,255,.0) 30%,rgba(255,250,235,.35) 48%,rgba(255,255,255,0) 60%),
+    repeating-linear-gradient(88deg,rgba(150,95,30,.10) 0 1px,transparent 1px 5px),
+    linear-gradient(180deg,#f7dfa3,#e6bd6e)}
+.tb-w::before{clip-path:polygon(0 0,100% 0,85% 87%,50% 100%,15% 87%)}
+.tb-pc i{position:absolute;inset:8% 10% 4%;display:flex;align-items:center;justify-content:center;font-style:normal;
+  font-family:"Koma",serif;font-weight:800;font-size:6.1cqw;line-height:1;color:#1e1208;text-shadow:0 1px 0 rgba(255,240,200,.6)}
+.tb-w i{transform:rotate(180deg);inset:4% 10% 8%}
+.tb-pro i{color:#a3180e}
+.tb-k i{font-size:6.4cqw}
+.tb-can{cursor:pointer}
+.tb-can:hover,.tb-lift{transform:translateY(-9%) translateZ(16px);filter:drop-shadow(0 12px 7px rgba(0,0,0,.45))}
+.tb-last::after{content:"";position:absolute;inset:3%;border:2px solid rgba(208,68,42,.55);border-radius:2px;pointer-events:none}
+.tb-drop{transform:translateY(-38%) scale(1.18);opacity:0}
+.tb-out{opacity:.35;transform:translateY(-34%) translateZ(40px)}
+.tb-gone{opacity:0;transform:translateY(-20%) scale(.9)}
+.tb-judged[data-v="role"]::after{content:"役";position:absolute;right:-6%;top:-10%;font:400 3.2cqw "Akapen",serif;color:var(--shu);transform:rotate(-8deg)}
+.tb-judged[data-v="deco"]::after{content:"飾";position:absolute;right:-6%;top:-10%;font:400 3.2cqw "Akapen",serif;color:#2b5fa8}
+.tb-promo{position:absolute;z-index:5;width:22.2%;height:11.111%;display:flex;gap:4%;transform:translate(-25%,-105%)}
+.tb-pick{position:relative;all:unset;flex:1;cursor:pointer;position:relative;filter:drop-shadow(0 6px 6px rgba(0,0,0,.5))}
+.tb-pick::before{content:"";position:absolute;inset:0;clip-path:polygon(50% 0,85% 13%,100% 100%,0 100%,15% 13%);background:linear-gradient(180deg,#f7dfa3,#e6bd6e)}
+.tb-pick i{position:absolute;inset:6% 0 26%;display:flex;align-items:center;justify-content:center;font:800 5.4cqw "Koma",serif;font-style:normal;color:#1e1208}
+.tb-pick.tb-pro i{color:#a3180e}
+.tb-pick small{position:absolute;left:0;right:0;bottom:4%;text-align:center;font-size:2cqw;color:#3b2612}
+.tb-hp{all:unset;position:relative;cursor:pointer;width:38px;height:44px;filter:drop-shadow(0 2px 1px rgba(40,20,0,.55));transition:transform .2s}
+.tb-hp::before{content:"";position:absolute;inset:0;clip-path:polygon(50% 0,85% 13%,100% 100%,0 100%,15% 13%);background:linear-gradient(180deg,#f7dfa3,#e6bd6e)}
+.tb-hp i{position:absolute;inset:6px 0 2px;display:flex;align-items:center;justify-content:center;font:800 21px "Koma",serif;font-style:normal;color:#1e1208}
+.tb-hp b{position:absolute;right:-8px;bottom:-6px;font:400 15px "Pencil",sans-serif;color:#fff3dc}
+.tb-hp.tb-on,.tb-hp:hover{transform:translateY(-6px)}
+.tb-hp:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+/* 読みの書きこみ（赤ペン） */
+.tb-read{stroke:rgba(150,24,10,.75);stroke-width:4;stroke-linecap:round;stroke-dasharray:6 7;animation:draw .25s ease-out}
+.tb-read.tb-dead{stroke:rgba(90,60,40,.35)}
+.tb-read-t{font:800 46px "Koma",serif;fill:rgba(120,20,10,.45);text-anchor:middle}
+.tb-read-x{stroke:#b3200f;stroke-width:6;stroke-linecap:round;fill:none}
+.tb-read-ok{stroke:#1f6b3a;stroke-width:6;fill:none}
+@keyframes draw{from{opacity:0}}
+.tb-arrow{stroke:rgba(70,45,25,.38);stroke-width:5;stroke-linecap:round;stroke-dasharray:3 10}
+.tb-arrow-y{stroke:rgba(190,30,12,.8);stroke-dasharray:none;stroke-width:6}
+.tb-ghost{font:800 52px "Koma",serif;fill:rgba(60,40,20,.28);text-anchor:middle}
+.tb-ghost-y{fill:rgba(170,25,10,.55)}
+.tb-lab{font:400 40px "Akapen",serif;fill:rgba(60,40,20,.6);text-anchor:middle}
+.tb-lab-y{fill:#b51d0c;font-size:50px}
+
+/* 詰みの判子 */
+.tb-stamp{display:flex;align-items:center;justify-content:center;flex-direction:column;opacity:0;transform:scale(1.18) rotate(-14deg);transition:transform .35s cubic-bezier(.3,1.6,.5,1),opacity .2s}
+.tb-stamp span{display:flex;align-items:center;justify-content:center;width:34%;aspect-ratio:1;border:1.4cqw solid rgba(200,40,20,.88);border-radius:12%;
+  font:800 19cqw "Koma",serif;color:rgba(200,40,20,.88);line-height:1;filter:url(#kasure);mix-blend-mode:multiply;background:rgba(255,240,220,.1)}
+.tb-stamp small{margin-top:1.5%;font:400 4.4cqw "Akapen",serif;color:rgba(200,40,20,.9)}
+.tb-stamp-on{opacity:1;transform:scale(1) rotate(-8deg)}
+
+.tb-status{grid-area:status;margin:24px auto 0;max-width:600px;min-height:3.4em;font-size:.95rem;color:var(--dim);text-align:center}
+.tb-status.tb-think{color:var(--gold)}
+.tb-status.tb-good{color:#9fdbb0}
+.tb-status.tb-bad{color:#ffb39c}
+.tb-bar{grid-area:bar;display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:center;margin:10px auto 0;max-width:600px}
+.tb-btn{all:unset;cursor:pointer;font-size:.88rem;color:var(--ink);padding:6px 2px;border-bottom:1px solid rgba(239,230,212,.35)}
+.tb-btn:hover{border-color:var(--gold);color:var(--gold)}
+.tb-btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.tb-btn.tb-eye{color:var(--shu2);border-color:rgba(255,122,82,.55)}
+.tb-btn.tb-on{color:#fff;border-color:var(--shu2)}
+
+/* 棋譜と検査の紙（机の上の紙切れ） */
+.tb-slip{grid-area:slip;position:relative;margin-top:40px;padding:22px 18px 18px;background:var(--paper);color:var(--paper-ink);transform:rotate(1.2deg);
+  box-shadow:0 10px 24px rgba(0,0,0,.45);font-family:"Pencil",sans-serif;font-size:.92rem;line-height:1.7;
+  clip-path:polygon(0 1%,8% 0,22% 1.2%,40% .2%,61% 1%,79% 0,100% .8%,100% 99%,90% 100%,70% 99.2%,48% 100%,27% 99.1%,9% 100%,0 99.2%)}
+.tb-slip::before{content:"";position:absolute;left:38%;top:-6px;width:70px;height:22px;background:rgba(240,225,180,.65);transform:rotate(-4deg);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.tb-slip-h{font-size:.78rem;color:#7a6650;letter-spacing:.1em;margin-bottom:4px}
+.tb-kifu{list-style:none}
+.tb-kifu li span{display:inline-block;width:1.8em;color:#9a8466;font-size:.8em}
+.tb-kifu .tb-empty{color:#9a8466}
+.tb-scan{margin-top:12px}
+.tb-scan-h{font-family:"Akapen",serif;color:#b3200f;font-size:.95rem;line-height:1.5;margin-bottom:6px}
+.tb-scan ul{list-style:none}
+.tb-scan li{display:flex;justify-content:space-between;gap:8px;font-size:.86rem;border-bottom:1px dashed rgba(60,40,20,.2)}
+.tb-scan li em{font-style:normal;font-family:"Akapen",serif}
+.tb-scan li small{font-size:.78em;color:var(--dim)}
+.tb-scan li.tb-y em{color:#b3200f}
+.tb-scan li.tb-n{color:#8c7a64}
+
+/* ── 本文 ─────────────────────────────── */
+.doc{overflow-x:clip;background:linear-gradient(180deg,#15100b,#1a140e 30%,#15100b)}
+.wrap{max-width:760px;margin:0 auto;padding:0 20px}
+.toc{max-width:760px;margin:0 auto;padding:46px 20px 10px;color:var(--dim);font-size:.9rem}
+.toc ol{list-style:none;counter-reset:c;columns:2;column-gap:28px}
+.toc li{counter-increment:c;break-inside:avoid;padding:3px 0}
+.toc li::before{content:"・";color:var(--gold)}
+.toc a{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line)}
+.ch{padding:64px 0 10px}
+.ch h2{font-size:clamp(1.5rem,3vw,2rem);line-height:1.4;margin-bottom:18px}
+.ch h2 .no{display:block;font-size:.8rem;letter-spacing:.2em;color:var(--gold);margin-bottom:6px;font-family:inherit}
+.ch h3{font-size:1.1rem;margin:30px 0 8px;color:#f6edd9}
+.ch p{margin:12px 0;color:#e2d8c4}
+.ch ul,.ch ol{margin:10px 0 10px 1.4em;color:#e2d8c4}
+.ch li{margin:4px 0}
+.ch code{font-family:ui-monospace,Consolas,monospace;font-size:.86em;background:rgba(239,230,212,.08);padding:1px 5px;border-radius:2px}
+.ch pre{margin:14px 0;padding:14px 16px;background:#0f0b07;border-left:3px solid var(--gold);overflow-x:auto;font-size:.82rem;line-height:1.6}
+.ch pre code{background:none;padding:0}
+.ch .tb-status{margin:14px auto 0;text-wrap:balance}
+.ch p,.ch li,.mini-cap{text-wrap:pretty}
+.ch h2{text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+.ch code{white-space:nowrap}
+.ch code.long{white-space:normal;overflow-wrap:anywhere}
+.ch table.lab td:nth-child(2){min-width:9em}
+.ch pre code{white-space:pre}
+.ch table{width:100%;border-collapse:collapse;margin:16px 0;font-size:.88rem}
+.ch table.lab td:first-child{white-space:nowrap}
+@media (max-width:640px){
+  .ch table.stack,.ch table.stack tbody,.ch table.stack tr,.ch table.stack td{display:block;width:auto}
+  .ch table.stack tr:first-child{display:none}
+  .ch table.stack tr{padding:10px 0;border-bottom:1px solid var(--line)}
+  .ch table.stack td{border:none;padding:2px 0}
+  .ch table.stack td:first-child{color:#f6edd9;font-weight:600;white-space:normal}
+  .ch table.stack td+td{color:#d6ccb8;font-size:.95em}
+  .ch table.stack td[data-h]::before{content:attr(data-h) "　";color:var(--gold);font-size:.85em}
+  .ch table.stack{margin:26px 0;border-top:1px solid var(--line)}
+  .ch pre{white-space:pre-wrap;word-break:break-all}
+  .ch pre code{white-space:pre-wrap}
+}
+.ch th,.ch td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.ch th{color:var(--gold);font-weight:600;white-space:nowrap}
+.note{font-family:"Pencil",sans-serif;color:#d9c9ab;transform:rotate(-.6deg);margin:18px 0;padding-left:14px;border-left:2px solid rgba(208,68,42,.6)}
+.src{font-size:.75rem;color:var(--faint)}
+.mini{margin:22px 0 6px}
+.mini .tb{grid-template-columns:minmax(0,1fr) 220px}
+.tb-compact .tb-bar{display:none}
+.tb-compact .tb-table{max-width:430px}
+.tb-compact .tb-status{max-width:430px;font-size:.88rem}
+.tb-noslip{grid-template-columns:1fr !important;grid-template-areas:"stage" "status" "bar"}
+.tb-noslip .tb-slip{display:none}
+.mini-out{font-family:"Pencil",sans-serif;font-size:.9rem}
+.mini-out ul{list-style:none;margin:8px 0}
+.mini-out li{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:2px 0}
+.mini-out li em{font-style:normal;font-family:"Akapen",serif}
+.mini-out li.tb-y em{color:var(--shu2)}
+.go{all:unset;cursor:pointer;display:inline-block;margin:6px 0;padding:6px 0;color:var(--shu2);border-bottom:1px solid rgba(255,122,82,.55);font-size:.95rem}
+.go:hover{color:#fff}
+.go:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.flow{list-style:none;margin:18px 0 22px;padding:0;display:flex;flex-wrap:wrap;gap:6px 0;font-family:"Pencil",sans-serif;font-size:1rem}
+.flow li{position:relative;padding:4px 30px 4px 0;color:#efe2c8}
+.flow li::after{content:"→";position:absolute;right:8px;top:4px;color:var(--shu2);font-family:"Akapen",serif}
+.flow li:last-child::after{content:""}
+.flow li:last-child{color:var(--shu2)}
+.flow small{display:block;font-size:.72rem;color:var(--faint);margin-top:-4px}
+.terms{margin:22px 0 6px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0}
+.terms summary{cursor:pointer;color:var(--gold);font-size:.92rem}
+.terms th{width:8.5em}
+.mini-cap{font-size:.82rem;color:var(--faint);margin-top:4px}
+.mini-acts{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px}
+.foot{max-width:760px;margin:0 auto;padding:60px 20px 80px;color:var(--faint);font-size:.86rem}
+.foot a{color:var(--dim)}
+
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;gap:6px}
+  .hero-txt{padding-top:10px}
+  .picker{flex-direction:row;flex-wrap:wrap;gap:4px 18px;margin-top:16px}
+  .picker button{border-bottom:none}
+  .tb{grid-template-columns:1fr;grid-template-areas:"stage" "status" "bar" "slip"}
+  .mini .tb{grid-template-columns:1fr}
+  .tb-table{transform:rotateX(14deg)}
+  .tb-slip{margin:26px 6px 0;transform:rotate(.6deg)}
+  .toc ol{columns:1}
+}
+@media (prefers-reduced-motion:reduce){
+  .tb-pc,.tb-stamp,.tb-hp{transition:none}
+  .tb-cell.tb-to::after{animation:none}
+  .tb-table{transform:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="kasure"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="5"/><feComponentTransfer><feFuncA type="discrete" tableValues="0 1 1 1 1"/></feComponentTransfer></filter>
+</svg>
+<div class="room">
+  <nav class="topnav"><a href="../works.html">Views Engineer の作品一覧</a> ／ 作り方</nav>
+  <header class="hero">
+    <div class="hero-txt">
+      <h1 class="mincho">詰将棋を、<br>機械でつくる。<small>作り方と確かめ方の全部</small></h1>
+      <p class="lead">盤の駒は動かせます。王手をかけると、玉方は機械が全部の逃げ道を読んで、いちばん長く逃げます。</p>
+      <div class="picker" id="picker" role="group" aria-label="問題をえらぶ"></div>
+    </div>
+    <div class="tb" id="hero-board"></div>
+  </header>
+</div>
+
+<main class="doc">
+  <nav class="toc" aria-label="目次"><ol id="toc"></ol></nav>
+  <div class="wrap" id="chapters">
+
+<section class="ch" id="hajimeni">
+  <h2 class="mincho" data-short="はじめに"><span class="no">はじめに</span>機械が作り、ソフトを替えて確かめる</h2>
+  <p>2026年11月17日から、生成AI（Claude）と組んで、詰将棋を機械で作ってきました。狙ったのは、おもちゃ箱の「記録に挑戦！」の記録作と、持駒だけで詰める裸玉、それに駒の並びが字や形になる曲詰です。</p>
+  <p>探すプログラムを書き、いくつもの解図ソフトで確かめ、棋譜とメールの下書きまでを機械の側で作ります。読んで送るのは、わたしです。</p>
+  <p>ここには、その3週間で分かった作り方と確かめ方を、細かい数字ごと全部書きました。うまくいった手順だけでなく、送ってから傷が見つかった話も入れています。</p>
+  <p class="note">送った作のうち、まだ公開されていないものと審査中のものは、図も手順も載せていません。公開されたら、ここに足します。上の盤の問題は、このページのために新しく作りました。</p>
+  <details class="terms">
+    <summary>言葉の早見表（余詰・変同・無駄合・煙詰 など）</summary>
+    <table>
+      <tr><th>作意</th><td>作者が用意した正解の手順</td></tr>
+      <tr><th>攻方・玉方</th><td>王手をかける側・玉を逃がす側</td></tr>
+      <tr><th>余詰</th><td>作意と違う攻め方でも詰むこと。作意より長くても余詰。あれば不完全作</td></tr>
+      <tr><th>最終手余詰</th><td>最後の1手だけ別の手でも詰むこと。多くの場で許される傷</td></tr>
+      <tr><th>非限定</th><td>同じ駒を別の升に打っても、成っても成らなくても、同じように詰むこと</td></tr>
+      <tr><th>迂回・手順前後</th><td>別の手を指しても作意の局面に戻るだけのもの（余詰に数えない）／2つの手の順を入れ替えても詰むこと</td></tr>
+      <tr><th>変化・変同・変長</th><td>玉方が作意と違う応手をしたときの詰め方。その手数が作意と同じで駒も余らない＝変同（傷）、作意より長い＝変長（不完全）</td></tr>
+      <tr><th>駒余り</th><td>詰んだとき攻方の持駒が残ること</td></tr>
+      <tr><th>無駄合</th><td>取られて手数が延びるだけの合駒。手数に数えない</td></tr>
+      <tr><th>早詰</th><td>作意より短く詰む手順があること。不完全</td></tr>
+      <tr><th>煙詰・都詰</th><td>盤上にたくさんある駒が、詰上りで3枚（項目によって4・5枚）まで減る作／盤の真ん中5五で玉が詰む作</td></tr>
+      <tr><th>双玉・裸玉</th><td>攻方にも玉がある作／盤上に玉方の玉だけを置き、持駒だけで詰める作</td></tr>
+      <tr><th>曲詰・立体曲詰</th><td>駒の並びが字や形になる作。初形と詰上りの両方が字なら立体曲詰</td></tr>
+      <tr><th>飾り駒</th><td>一度も動かず、取り除いても同じ手順で詰む駒。無い方がよい</td></tr>
+      <tr><th>逆算</th><td>詰んだ形から手を巻き戻して、長い作を作る方法</td></tr>
+      <tr><th>改作</th><td>他の人の作を延ばしたり直したりしたもの。原作者との関係が生じる</td></tr>
+      <tr><th>全数検査</th><td>ある条件の局面を全部並べて解くこと。「これより長い作は無い」と言える</td></tr>
+      <tr><th>SFEN</th><td>局面を1行の文字で書く書式。大文字が攻方、小文字が玉方、<code>+</code> は成駒。例 <code>4k4/9/4P4/9/9/9/9/9/9 b G 1</code>（頭金の1手詰）</td></tr>
+    </table>
+  </details>
+</section>
+
+<section class="ch" id="nagare">
+  <h2 class="mincho" data-short="全体の流れ"><span class="no">第一章</span>全体の流れ</h2>
+  <ol class="flow">
+    <li>狙う項目を選ぶ</li><li>前例を調べる</li><li>作る<small>逆算・全数・焼きなまし</small></li><li>確かめる<small>解図ソフト2系統以上</small></li><li>同じ作品がないか探す</li><li>棋譜とメールの下書き</li><li>わたしが読んで送る</li>
+  </ol>
+  <p>決まりは3つだけです。</p>
+  <ul>
+    <li><b>送るのは人。</b>機械が作るのは、Gmail の下書きと添付の棋譜まで。</li>
+    <li><b>作る道具と確かめる道具を分ける。</b>作る道具は速さを優先してゆるく判定し、確かめる道具は遅くても確実にする。</li>
+    <li><b>安いふるいから先に。</b>候補が出たら、まず早詰と変同を調べる。いちばん安く落とせるところから。</li>
+  </ul>
+</section>
+
+<section class="ch" id="nerau">
+  <h2 class="mincho" data-short="どの記録を狙うか"><span class="no">第二章</span>どの記録を狙うか</h2>
+  <h3>どこで探すか</h3>
+  <p><a href="http://www.ne.jp/asahi/tetsu/toybox/" rel="noopener">おもちゃ箱</a>（TETSU さんのサイト）の「記録に挑戦！」には、最長手数・最短手数・駒数・回数などの部に約525の項目があります。おもちゃ箱は「創作で将棋ソフトを利用するのは全く問題ありません」と明記しています。</p>
+  <h3>前例を先に調べる</h3>
+  <p>「機械で初めて」と言いたくなる題材ほど、先に調べます。2026年11月17日の時点で、次の前例がありました。</p>
+  <ul>
+    <li>全駒煙（39枚→3枚）の完全自動生成は、広瀬稔さん・馬屋原剛さんが2026年3月に発表済み（情報処理学会 <a href="https://www.ipsj.or.jp/award/yamasita2026-detail.html" rel="noopener">山下記念研究賞</a>）。</li>
+    <li>人と自作の逆算機による煙詰の記録作もある（ジャイアンさん「ツインレイ」双玉煙75手、2025年。オオサキさん「双玉無防備都煙」103手、2026年、<a href="https://kakikake.hateblo.jp/entry/2026/09/15/201345" rel="noopener">tool-assisted と明記</a>）。</li>
+    <li>AI エージェントでコードを書いた協力詰の全駒煙「狼煙」（ogiekako さん、2026年）、LLM エージェントに詰将棋を作らせる研究（広瀬稔さん、<a href="http://www.ipsj.or.jp/sig-reports/GPW2026.html" rel="noopener">GPW2026</a>）。</li>
+  </ul>
+  <p>だから「AI が初めて作った煙詰」とは言えません。言うなら、どの記録の項目を、どの方法で、どのソフトで確かめたかを添えた、狭い形にします。</p>
+  <p>記録の表は数か月遅れることがあり、展示室には未公開の投稿が数十件あります（2026年11月の時点で出題待ち7・検討中22〜23）。同じ項目の作がその中に入っている可能性は消せません。「見つからなかった」は「存在しない」ではない、と書き分けます。</p>
+  <h3>穴の見つけ方</h3>
+  <p>項目を選ぶ軸です。上ほど効きました。</p>
+  <ol>
+    <li><b>閉じた系か。</b>攻方の駒が金・銀・桂・歩とその成駒だけなら、王手はすべて隣からか桂の王手になり、合駒ができません。こうなると、詰上りからの全幅の逆算も、全局面の詰み手数表も作れます。</li>
+    <li><b>記録の弱さ。</b>何年も動いていない、理論値に近い作がそのまま最長記録、発表作が1作だけ、同じ系統の記録が最近大きく伸びた。</li>
+    <li><b>全数検査の報告がない。</b></li>
+    <li><b>条件を機械で判定できる。</b>駒の集合と、詰上りの枚数・位置だけで決まる項目。</li>
+    <li><b>手持ちの道具を流用できる。</b>ある条件の逆算を作ったら、駒の集合を替えるだけで別の項目に使える。</li>
+    <li><b>競合。</b>いま作者が更新を続けている項目は避ける。</li>
+  </ol>
+  <p>同じ大駒煙でも、持駒なしの項目（記録45手、2018年から動いていない）より、持駒ありの項目の方が穴でした。最短の部は理論値と比べます。煙詰の理論最短は <code>（初形の枚数 − 詰上りの枚数）× 2 + 1</code> 手です。駒が盤から消えるのは玉方が取ったときだけだからです。</p>
+  <h3>基準を先に決める</h3>
+  <p>わたしが決めた基準は3つです。</p>
+  <ul>
+    <li><b>傷なし。</b>余詰（最終手余詰を含む）・非限定・変同（最終2手の変同を含む）・手順前後・駒余りがない。迂回は傷にしない。</li>
+    <li><b>オリジナルだけ。</b>記録作の改作・延長は出さない。</li>
+    <li><b>煙にこだわらない。</b>詰将棋として美しく傷のない作で、記録を更新する。</li>
+  </ul>
+  <p>基準が厳しいほど、届かない項目が増えます。記録作そのものに最終手余詰がある項目では、「記録作と同じ程度の傷を許す」なら届くのに、傷なしでは届かないことがありました。基準を変えて回し直すときは、どちらの基準の結果かを必ず書き分けます。</p>
+</section>
+
+<section class="ch" id="tsukuru">
+  <h2 class="mincho" data-short="作る"><span class="no">第三章</span>作る ― 逆算・全数・焼きなまし</h2>
+  <h3>乱数で並べても、記録には届かない</h3>
+  <p>盤に駒を乱数で並べて解く方法を、15.5万局面試しました。長い詰みは出ますが、詰上りが4〜8枚で煙にならず、余詰も多い。記録を狙うなら、条件に合う詰上りから逆算する方が速いです。</p>
+  <h3>逆算 ― 詰上りから巻き戻す</h3>
+  <p>詰んだ局面から「攻方の最後の手」と「その前の玉方の手」を巻き戻して、2手前の局面を作ります。これを繰り返して手数を伸ばします。自作の C++ には2つの逆算を入れました。初期の <code>retro</code> は、駒を取らない手と大駒の取り・打ちだけを戻します。<code>retro3</code> は、玉が駒を取る手・合駒・小駒の取りと打ちまで戻します。</p>
+  <pre><code>tsume retro3 --tt 10 --small 1 &lt; 局面.sfen     # 2手前の局面を1行ずつ出す
+  --small S   2手前に盤へ出てよい小駒の数の上限
+  --pieces GSN / --only GS / --defmode drop|funari   項目ごとの絞りこみ</code></pre>
+  <div class="mini" id="mini-make"></div>
+  <p class="mini-cap">↑ 上のハートの問題を、詰上りから一手ずつ戻します。逆算は、この向きで局面を作ります。</p>
+  <p><b>水増しの罠。</b><code>--small 3</code> で回したら、手数は47→49→51と伸びました。中身は捨駒を足すだけで、盤に小駒が増える一方でした。<code>--small 1</code> に絞り、攻方の小駒が盤上に増える巻き戻しは追わないようにしています。手数だけでなく、何が伸びたかを見ます。</p>
+  <p><b>逆算の道具は検算してから使う。</b>既知の作の作意を2手ずつ巻き戻したとき、前の局面が必ず候補に入ることを確かめます。項目ごとに、記録作の全手順を逆算が再現するかを最初に確かめ、条件を足すたびに、足す前と出力が一致することも確かめました。</p>
+  <h3>出発点（種）</h3>
+  <p>項目の詰上りの形を、機械で全部並べます（5五で詰む形、双玉の形、玉と2枚の煙の詰上り、どの駒も隣り合わない詰上り など）。記録作を種にすると、改作になります。そこで記録作の作意の全局面とその左右反転を「通ってはいけない局面」として書き出し、探索がそこを通らないようにしました。候補が出たら、作意が記録作の局面を通らないことをもう一度確かめます。</p>
+  <h3>最良優先の逆算を、版を重ねて直す</h3>
+  <p>手数の長い局面から順に2手前を作り、評価して残します。版ごとに、こう直しました。</p>
+  <table class="stack lab">
+    <tr><th>版</th><th>変えたこと</th><th>理由</th></tr>
+    <tr><td>bfs2</td><td data-h="変えたこと">KomoringHeights で詰む・詰まないを仕分け、目標以上だけ shtsume で手数と変化を見る</td><td data-h="理由">―</td></tr>
+    <tr><td>bfs3</td><td data-h="変えたこと">詰上りの位置の条件を先に見る。手数が目標＋8を超える局面を省く</td><td data-h="理由">時間の大半が、条件に合わない局面と時間切れだった</td></tr>
+    <tr><td>bfs7</td><td data-h="変えたこと">傷なしと確かめた後ろ半分を種にし、足した2手だけを調べる</td><td data-h="理由">後ろの局面は変わらないので、調べ直さなくてよい</td></tr>
+    <tr><td>bfs8</td><td data-h="変えたこと">攻方の別の王手は、手数に関係なく詰まないことを求める</td><td data-h="理由">「作意より長い別詰も余詰」が標準と分かった</td></tr>
+    <tr><td>bfs9</td><td data-h="変えたこと">余詰の検査を KomoringHeights に移し、手数の上限つきの総当たりを常駐させる</td><td data-h="理由">不詰も1秒前後で決まるようになった</td></tr>
+    <tr><td>bfs10</td><td data-h="変えたこと">合駒の検査が時間切れの局面を捨てずに解き直す。前の探索で捨てた局面も調べ直す</td><td data-h="理由">前の版が3.9万局面を捨てていて、管理人さんが例に示してくれた図の途中局面もその中にあった</td></tr>
+  </table>
+  <p>並列の効き目も見ます。24並列のつもりが、1回24局面ずつ待つ作りのせいで実働5コアでした。1回の束を300局面にして、22〜26並列に直しました。</p>
+  <p><b>取りこぼし。</b>ある局面を、最初に出てきた子の局面だけで判定し、二度と調べない作りになっていました。あとから長い子が見つかると、その局面を取りこぼします。手数の短い順に1段ずつ進め、子が長くなったときだけ調べ直す版で回し直したら、傷のない局面が2千個多く出ました。</p>
+  <h3>最短の部は「駒を速く消す」探索</h3>
+  <p>閉じた系では、盤上の駒と攻方の持駒の数は、逆算1回（2手）で多くて1枚しか増えません。そこで <code class="long">初形の枚数 − (盤上＋攻方の持駒) ≦ (上限の手数 − いまの手数) ÷ 2</code> を満たさない局面は捨てます。持駒の数にも同じ予算をかけ、駒の多い局面から先に調べます。ある12枚の煙の項目では、予算なしで「1秒32件・推定1,200万件（約4日）」だった段が、48万件に減って数分で終わりました。予算で記録作の作意が切られないことも検算しています。</p>
+  <h3>全数検査</h3>
+  <ul>
+    <li><b>置き方を全部並べる。</b>小さな枠に駒を数枚置く置き方を全部作り、KomoringHeights で解く。</li>
+    <li><b>持駒を枚数の少ない順に試す。</b>1枚減らしても詰む持駒は駒余りなので、解かずに飛ばす。</li>
+    <li><b>全局面の詰み手数表（後退解析）。</b>閉じた系の全局面を1バイトずつ。金4枚で21.6億局面、銀や桂は187億局面（9.3GB）になり、ディスクが満杯になりました。詰む局面だけを保存する形に替えたら、金の表が600MB→5MB。まず金で作り直して記録作と照合し、合ってから銀・桂に進みました。</li>
+  </ul>
+  <h3>焼きなまし ― 1局面を少しずつ変える</h3>
+  <p>「初形で指せる王手の数」のような1局面の記録には、局面を少しずつ変えて点を上げる焼きなましが向きます。王手の数を増やしながら「1手で詰む王手がちょうど1つ」を保ちました。駒余りを許すと85通り、詰んだあと持駒が残らない条件では最大72通りでした。</p>
+  <h3>曲詰の焼きなまし</h3>
+  <p>上の盤のハートは、この道具で作った候補を、あとで2か所置き直して仕上げました（下の「飾り駒の数え方と直し方」）。字（形）を「#」と「.」の行で書き、盤の置き場所を決め、そのマスだけに駒を置きます。1歩ごとに、駒の種類・先後・成り・攻方の持駒を少し変えます。王手のかかった初形・二歩・行き所のない駒は不可です。</p>
+  <p>評価は自作の解図器で、手数と傷の数を返します。点は次の式です。</p>
+  <pre><code>W_LEN×手数 + W_MOVED×(作意で動くか取られる字の駒の数)
+ − 傷（余詰5・長い余詰5・変長4・駒余り6・変同 W_HENDO・未決5）
+ − W_LAST×最終手余詰 − W_DECO×飾り駒の数</code></pre>
+  <ul>
+    <li><b>受け入れの線を先に決める。</b>飾り駒を数えるのは重い。飾り駒の減点は点を下げるだけなので、減点前の点が線に届かなければ、数えずに捨てます。</li>
+    <li><b>捌けの重みが効く。</b>動く字の駒の重みを0.4→1.5に上げたら、手数も捌けも伸びました（ある字で最長17手・捌け4〜7/15 → 21手・捌け8/15）。</li>
+    <li><b>目的が変わったら、点のつけ方を見直す。</b>「9手未満は記録しない」「長いほど点が高い」作りのままでは、短い作を全部捨てていました。</li>
+  </ul>
+  <p>初形も詰上りも字になる立体曲詰は、4つのやり方で探しました。</p>
+  <table class="stack">
+    <tr><th>やり方</th><th>結果</th></tr>
+    <tr><td>手持ちの結果を見直す（15.8万局面の詰上りを字の見本と比べる）</td><td data-h="結果">偶然字になるものは0件</td></tr>
+    <tr><td>前向き（初形を字に固定し、詰上りの字との違いを点に入れる）</td><td data-h="結果">いちばん近づいた</td></tr>
+    <tr><td>ビーム（字を埋めたまま1マスの置き換えを全部試す）</td><td data-h="結果">字まで3マス以上で止まった</td></tr>
+    <tr><td>逆算（詰上りの字で傷なしの1手詰を作り、2手ずつ戻す）</td><td data-h="結果">巻き戻すほど傷なしが減り、初形の字との差4マス以上で尽きた</td></tr>
+  </table>
+  <p>効いたのは、2つの字が重なるマスの多い置き場所を先に決めて、そこだけで測ること。字を盤の端や隅に寄せた形も試すこと（玉の逃げ道が減る）。惜しいものは、駒を1か所・2か所同時に置き換える総当たりで直すことでした。</p>
+  <h3>飾り駒の数え方と直し方</h3>
+  <ul>
+    <li><b>数え方。</b>一度も動かない駒を1枚ずつ抜いて解き直す。同じ手順で傷なく詰めば飾り駒。</li>
+    <li><b>甘く数えない。</b>抜いた局面が時間切れで決まらないときは、飾り駒とみなす。甘い判定で「飾り駒0」と出たものは誤りでした。</li>
+    <li><b>手順が変わらない置き換えでは治らない。</b>抜いた局面は、元の駒が何だったかに関係しないからです。</li>
+    <li><b>上位だけ見ずに全部数える。</b>点の上位12局面の総当たり（5時間）でも、上位30局面の磨きでも飾り駒0は出ませんでした。傷なしの約5,000局面すべての飾り駒を数えたら、ある手数の56局面すべてが飾り駒0でした。</li>
+    <li><b>全マスを1つずつ置き直す</b>と、飾り駒1が0になった例もあります。</li>
+    <li><b>1か所で消えなければ、置き場所と2か所の置き換え。</b>3〜7筋に置いたハートでは、ハートの先（5五）の駒が、どの駒に替えても飾りのままでした。玉から4段離れたマスです。右の端（1〜5筋）に寄せたハートでは、5二の歩1枚が同じように残りました。5二を飛・角・香のどれかに、同時にほかの1マスも替える2か所の置き換え（2,000局面）で、飾り駒0が8局面出ました。上の盤はそのうちの1つで、5二は玉方の飛、2一は玉方の香です。</li>
+  </ul>
+  <p>曲詰の良し悪しは人が見ます。2026年の年賀詰展示室の上位は曲詰で、投票の短評は「字形がきれい」「全部捌ける」「下段がスッキリ」でした。</p>
+  <h3>裸玉 ― 持駒だけで詰める</h3>
+  <ul>
+    <li>持駒を枚数の少ない順に試し、1枚減らして詰むものは飛ばす（駒余りになる）。ぎりぎり詰む持駒が候補。</li>
+    <li><b>盤の中央は重い。</b>既知の4五玉の完全作（25手）は、KomoringHeights も shtsume も初形から5分で解けず、脊尾詰でも30分で解けません。2手進めた局面（2図）なら脊尾詰で226秒、作意どおりでした。</li>
+    <li>そこで、持駒×初手ごとに、玉の応手（玉の移動と、遠くからの王手への合駒）をすべて2図にして解き、1つでも詰まなければ捨てます。全部詰んだ組だけを、別の初手・3手目の詰ませ方・余詰の順に関門にかけます。</li>
+    <li>道具は、既知の作を拾えるかで検算しました。5五玉の完全作は、2つの大きな探索（1つは1,900組・13.7時間）を完走して見つかりませんでした。</li>
+  </ul>
+</section>
+
+<section class="ch" id="tashikameru">
+  <h2 class="mincho" data-short="確かめる"><span class="no">第四章</span>確かめる ― 全部の王手を読む</h2>
+  <h3>完全作の基準</h3>
+  <p>余詰は、作意より長くても余詰です（詰パラ「詰将棋の解き方」、脊尾詰の説明書 など）。例外は最終手余詰・非限定・迂回。おもちゃ箱の「記録に挑戦！」では、余詰作は参考記録になり、許されるのは最終手余詰だけです。煙の項目では、詰上りが煙にならない変同は大きな傷になります。</p>
+  <h3>全部の王手を調べる</h3>
+  <p>作意の各局面で、攻方の作意以外の<b>すべての王手</b>について、玉方の応手のどれか1つでも詰まなければ、その王手は成り立ちません。全部の応手で詰めば余詰です。玉方の作意以外のすべての応手については、その後の手数を出します。</p>
+  <div class="mini" id="mini-check"></div>
+  <p class="mini-cap">↑ 初形の王手を全部読むと、詰むのは作意の1通りだけ。動かない駒を1枚ずつ抜いて、飾り駒が無いことも確かめられます。</p>
+  <p>不詰は2系統で取ります。1つは KomoringHeights。もう1つは自作の df-pn と、応手の表です。表は、攻方のすべての王手に玉方の応手を1つ選び、その先も同じように広げ、新しい局面が出なくなれば不詰の証明になります。表を書き出すので、別の実装で照合できます。</p>
+  <h3>変同・変長・早詰の確かめ方</h3>
+  <p>玉方の別の応手ごとの局面を、自作の総当たりで「残り−2手以内に詰むか」で引きます。値が出れば、その変化は作意より短いので問題ありません。「残り−2手では詰まない」と証明されたら変同か変長の疑いなので、手数と詰上りの持駒を出して分けます。同じ手数で駒が余らなければ変同、長ければ変長です。</p>
+  <p>早詰は、作意の各局面を同じく「残り−2手」で引きます。いちばん安く候補を落とせます。ある19手の候補は、3手目の局面から13手で詰む早詰でした（初手で取った飛車を持つと速く詰む）。</p>
+  <h3>解図ソフトの使い分けと癖</h3>
+  <table class="stack lab">
+    <tr><th>ソフト</th><th>使い道</th><th>気をつけること</th></tr>
+    <tr><td><a href="https://github.com/hkijin/shtsume" rel="noopener">shtsume</a> v1.2.7e</td><td data-h="使い道">作意・手数・変化（<code>-l 5</code>）。記録作5本の手数を公表どおり再現した</td><td data-h="気をつけること">時間内に解き切れないと最短でない詰みを返す（ある局面で20秒→17手、120秒→15手）。変化は駒の余らない応手を優先するので、本当の手数より短く出る。「詰みを発見できませんでした」は未決の意味（不詰は「不詰です」）。棋譜に「不成」を書かない</td></tr>
+    <tr><td><a href="https://github.com/komori-n/KomoringHeights" rel="noopener">KomoringHeights</a> v1.1.0</td><td data-h="使い道">詰む・詰まないの仕分け、別の王手の不詰の証明</td><td data-h="気をつけること"><b>SFEN に玉方の持駒を書かないと誤る。</b>無駄合を数えるので手数が＋2出ることがある。双玉では既定の設定だと、初形で攻方の玉に王手がかかっているとき玉方の番とみなす → <code>RootIsAndNodeIfChecked=false</code> で、詰みと分かっている3,317局面に全問正解</td></tr>
+    <tr><td><a href="http://panashogi.web.fc2.com/seotsume.html" rel="noopener">脊尾詰</a></td><td data-h="使い道">第三者の余詰検索、2図の解図</td><td data-h="気をつけること"><b>60秒の「余詰は見つかりませんでした」は時間切れでも出る。</b>余詰検索の秒数は65秒を超えると効かない（400→7秒、1800→31秒）。同じ局面でも解ける時間がぶれる</td></tr>
+    <tr><td>自作の総当たり</td><td data-h="使い道">手数を限った総当たり。変同・変長・早詰の判定</td><td data-h="気をつけること">「決まらなかった局面が0のときの不詰」だけを証明に使う。無駄合の入れ子が止まらず落ちた版、双玉で指せない手を数えていた版があり、そのたびに直して既知の作で検算し直した</td></tr>
+    <tr><td>自作 df-pn</td><td data-h="使い道">不詰の証明の2系統目</td><td data-h="気をつけること">「詰み」の答えは信用しない（詰むと答えた局面に、詰む王手が1つも無かった）。不詰の答えだけ使う</td></tr>
+    <tr><td>python-shogi</td><td data-h="使い道">合法手・王手・詰みの照合</td><td data-h="気をつけること">作意と玉方の合法手が、自作の着手生成と全手番で一致するか</td></tr>
+    <tr><td>柿木将棋</td><td data-h="使い道">作家の標準。管理人さんの検討もこれ</td><td data-h="気をつけること">手元に無い。こちらの検討欄には「柿木将棋では未確認」と書いた</td></tr>
+  </table>
+  <h3>ソフトを替えると、答えが割れる</h3>
+  <table class="stack">
+    <tr><th>食い違い</th><th>何が起きたか</th></tr>
+    <tr><td>同じ局面の手数</td><td data-h="何が起きたか">shtsume で直接解くと13手、初形からの解析では5手、KomoringHeights は9手、自作は5手</td></tr>
+    <tr><td>双玉の詰み・不詰</td><td data-h="何が起きたか">KomoringHeights（既定の設定）が、攻方の玉が詰まされる手順を詰みと返し、1手詰を不詰と返した</td></tr>
+    <tr><td>変化の手数</td><td data-h="何が起きたか">shtsume は短い変化と答え、管理人さんの柿木将棋は変同と答えた</td></tr>
+    <tr><td>駒余りの変化</td><td data-h="何が起きたか">ある曲詰の形で、shtsume と脊尾詰は7手、自作と KomoringHeights は5手。その形は使わなかった</td></tr>
+  </table>
+  <p>ここから決めたことは2つです。「詰み」は、手順を別の実装でたどれば確かめられる。「不詰」「余詰なし」は時間切れと見分けにくいので、2系統で証明し、時間切れは結論にしない。送る前には、解図ソフト2種以上と自作の全王手検査を通します。</p>
+  <p>探索で長い作が出なかったときは、時間切れで決まらなかった局面を必ず数えます。「条件を満たす最長はN手」と出た探索にも未決が数千残っていて、「N+2手以上は無い」とはその時点では言えませんでした。</p>
+</section>
+
+<section class="ch" id="onaji">
+  <h2 class="mincho" data-short="同じ作品がないか"><span class="no">第五章</span>同じ作品がないか</h2>
+  <ul>
+    <li>空気ラボの<a href="https://www.kukiminsho.com/tdb/searches/index" rel="noopener">詰将棋同一検索</a>（登録37.7万作。おもちゃ箱の掲示板の作は入っていない）。左右反転も調べてくれます。入力は柿木将棋の「局面のコピー」の形式なので、SFEN から変換する道具を書きました。</li>
+    <li>続けて検索すると「アクセス制限」になります。1件ごとに5分以上空けます。18〜21時はサーバの制限があります。</li>
+    <li>初形だけでなく、作意の後ろの数手から作った局面も検索します。「同一作はありませんでした」の画面は保存しておきます。</li>
+    <li>同じ図は意外に多く、TETSU さんの調べでは25.7万作のうち18.2%が同一図でした。</li>
+    <li>改作の線引きは前例で見ます。収束の重なりは記録に登録されている例があり（約20手が同じ、など）、「ある程度の類似はやむを得ない」とされています。名義の前例は「eureka＞石川英樹」の2手逆算が本記録、「摩利支天＞小林看空」の2手逆算は参考記録でした。</li>
+  </ul>
+</section>
+
+<section class="ch" id="okuru">
+  <h2 class="mincho" data-short="送るとき"><span class="no">第六章</span>送るとき</h2>
+  <table class="stack">
+    <tr><th>送り先</th><th>要点</th></tr>
+    <tr><td>おもちゃ箱「記録に挑戦！」・記録展示室</td><td data-h="要点">メールで。図面・手順は kif 形式が望ましい。展示室で出題 → 月末まで解答募集 → 翌月に結果発表 → 記録に登録</td></tr>
+    <tr><td>年賀詰展示室</td><td data-h="要点">12/28 募集開始〜1/15 締切、1/1 から展示、1/18〜2/28 投票。1人で何作でも可</td></tr>
+    <tr><td>詰将棋パラダイス</td><td data-h="要点">住所・氏名が必須（ペンネームなら本名も）。1コーナー3か月に1作、添付は kif のみ</td></tr>
+    <tr><td>看寿賞</td><td data-h="要点">前年1〜12月の全発表作（ネット発表も）が対象。コンピュータ作品についての明文の規定は見つからなかった</td></tr>
+  </table>
+  <h3>棋譜とメール</h3>
+  <ul>
+    <li>shtsume の出力から柿木形式の kif（cp932）を作り、逆に kif を手に戻して、確かめた手順と一字一句一致するか照合します。shtsume が書かない「不成」は書き足します。</li>
+    <li>件名に項目と手数。本文に、項目・条件・手数・棋譜ファイル名・現記録を書き、「作り方」と「検討」の欄を分けます。</li>
+    <li><b>検討の欄は正直に。</b>使ったソフトと設定、確かめていないこと（柿木将棋では未確認 など）をそのまま書きます。</li>
+    <li>傷と断り書き: 最終手が2通りなら書く。初形の成駒の数。最後の数手が記録作と同じ筋なら書く。</li>
+    <li>見どころを書くなら、その手が本当に限定かを確かめます。成ると王手にならないから不成、というだけの手は見どころではありません（一度書いてしまい、下書きを作り直しました）。</li>
+    <li>メールの自動署名に本名や所属が入っていないかを確かめます。送る前に、下書きの本文を原稿と行ごとに照合し、宛先・添付・署名を見ます。送るのは人です。</li>
+  </ul>
+  <h3>生成AIと作ったことの書き方</h3>
+  <p>「作り方」の欄に、詰上りを機械で数え上げて逆算したこと、既存の作品を出発点にしていないこと、記録作の局面を通らないことを確かめたこと、プログラムは生成AI（Claude）と共同で作ったこと、局面に人の手を入れていないことを書きました。前例では、TETSU さんのプログラムと人の協力作が「eureka」名義、人が直したときは「eureka＞石川英樹」のように書かれています。</p>
+  <p>2017年に詰パラ誌上で「自動創作を禁止すべし」という提言がありました。オオサキさんは、プログラマからは「機械が作ってないじゃん」、保守的な詰将棋ファンからは「自分で作ってないじゃん」と言われる、と書いています。どちらの見方もあると知った上で、やったことをそのまま書きます。</p>
+</section>
+
+<section class="ch" id="shikujiri">
+  <h2 class="mincho" data-short="しくじりから決めたこと"><span class="no">第七章</span>しくじりから決めたこと</h2>
+  <table class="stack">
+    <tr><th>起きたこと</th><th>決めたこと</th></tr>
+    <tr><td>送った双玉の作で、2手目の玉の逃げが作意と同じ手数の変同だった。shtsume の「短い変化」を信じていた。管理人さんの柿木将棋の検討で見つかり、取り下げた</td><td data-h="決めたこと">変化の手数は、玉方の別応手ごとに「残り−2手以内に詰むか」の証明で確かめる。1つのソフトの「以下N手」を手数にしない</td></tr>
+    <tr><td>「作意より長い別詰は余詰ではない」と思い込んでいた</td><td data-h="決めたこと">基準は一次資料で確かめてから道具を作る。攻方の別の王手は、すべて不詰を証明する</td></tr>
+    <tr><td>19手の候補が、3手目から13手で詰む早詰だった</td><td data-h="決めたこと">候補はまず作意の各局面を「残り−2手」で引く。いちばん安いふるいを先に</td></tr>
+    <tr><td>逆算の手数が47→49→51と伸びたが、捨駒を足すだけの水増しだった</td><td data-h="決めたこと">盤に増やしてよい駒を絞る。何が伸びたかを見る</td></tr>
+    <tr><td>shtsume の20秒で19〜21手に見えた候補が、600秒で解き直すと15手で別手だらけ。脊尾詰の60秒の「余詰なし」も時間切れで出ていた</td><td data-h="決めたこと">時間切れは結論にしない。送る前は600秒以上で解き直す</td></tr>
+    <tr><td>双玉で KomoringHeights が詰み・不詰を取り違えた</td><td data-h="決めたこと">原因は設定だった。ソフトの誤りに見えたら、まず既知の答えで設定を試す</td></tr>
+    <tr><td>自作の検査が双玉で指せない手を数えていて、同じ手数の駒余りの変化を見落とした。送る前に止めた</td><td data-h="決めたこと">自作の道具にも穴がある。直したら既知の作で検算し直す</td></tr>
+    <tr><td>探索が、合駒の検査が時間切れの局面を3.9万件捨てていた</td><td data-h="決めたこと">捨てた理由を数えて残す。捨てた局面を後で調べ直せる作りにする</td></tr>
+    <tr><td>飾り駒の甘い判定で「0」と出た</td><td data-h="決めたこと">判定は厳しい側に倒す</td></tr>
+    <tr><td>点の上位だけを磨いても飾り駒0は出なかったが、全部を数えたら出た</td><td data-h="決めたこと">上位だけ見ずに全部数える</td></tr>
+    <tr><td>このページの見本を作るとき、曲詰の道具で「傷なし・飾り駒0」と出た候補を、ページ用の読みと脊尾詰で調べ直したら、作意より長い別の詰みを抱えていた</td><td data-h="決めたこと">作る道具の「傷なし」は候補の印にとどめ、確かめる道具で取り直す</td></tr>
+    <tr><td>3〜7筋に置いたハートでは、ハートの先（5五）の駒が、1か所の置き換えではどれも飾りのまま。2か所の置き換えも、途中までは0が出なかった</td><td data-h="決めたこと">飾りの駒が玉から遠いときは、置き換えより先に字の置き場所を考え直す</td></tr>
+  </table>
+</section>
+
+<section class="ch" id="keisan">
+  <h2 class="mincho" data-short="計算の回し方"><span class="no">第八章</span>計算の回し方</h2>
+  <ul>
+    <li>手元の Windows には C++ のコンパイラがありません。KomoringHeights・shtsume・自作の解図器は、Docker のコンテナの中でソースからビルドしました（外部のソフトの導入は、わたしがこの形に限って許可）。脊尾詰は Windows 側で並列に動かします。</li>
+    <li>28スレッドの PC 1台です。ほかの計算も動いているので、<code class="long">--cpus 8 --cpu-shares 256</code> のように控えめに分け、探索ごとにコンテナに名前をつけます。止める・再開する・数えるのが楽になります。</li>
+    <li>自作の解図器は深い再帰を使うので <code>ulimit -s unlimited</code> で回します。KomoringHeights は逆に unlimited だと落ちるので、64MB にして起動します。</li>
+    <li>結果は jsonl に1行ずつ追記し、同じコマンドで続きから再開できる作りにします。区切りごとに当たりを数える見張りを回し、種を全部調べ終えたら、長い作の有無を必ず報告します。</li>
+  </ul>
+  <table class="stack">
+    <tr><th>起きたこと</th><th>直し方</th></tr>
+    <tr><td>ディスクが満杯になり、3つの計算が保存のエラーで落ちた</td><td data-h="直し方">終わった探索の大きなファイルを圧縮し、表を詰む局面だけの形に替えた</td></tr>
+    <tr><td>ページングファイル不足で落ちた（別作業の動画書き出しと重なった）</td><td data-h="直し方">並列を9→6に下げて同じ命令で再開</td></tr>
+    <tr><td>Docker が無応答になり、見張りが8時間止まった（コンテナは計算を続けていた）</td><td data-h="直し方">Docker Desktop を再起動（約20秒で復帰）</td></tr>
+    <tr><td>自作の解図器が、無駄合の入れ子で落ちる</td><td data-h="直し方">入れ子を1段までにした版を作った</td></tr>
+  </table>
+  <table class="stack">
+    <tr><th>仕事</th><th>かかった時間</th></tr>
+    <tr><td>17手の候補の別の王手の下限の証明</td><td data-h="かかった時間">旧版で6時間かけて 19/49 → 直した版で4分で 35/36</td></tr>
+    <tr><td>17手の候補の手数と傷の全部</td><td data-h="かかった時間">6154秒</td></tr>
+    <tr><td>不詰の証明（自作 df-pn）</td><td data-h="かかった時間">19.7億節点・3.8時間</td></tr>
+    <tr><td>裸玉の2図の脊尾詰</td><td data-h="かかった時間">詰むときの中央値18秒、95%が131秒以内</td></tr>
+    <tr><td>裸玉の探索1本（1,900組・14並列）</td><td data-h="かかった時間">13.7時間</td></tr>
+  </table>
+</section>
+
+<section class="ch" id="ban">
+  <h2 class="mincho" data-short="このページの盤のしくみ"><span class="no">終章</span>このページの盤のしくみ</h2>
+  <p>上の盤は、ブラウザの中だけで動きます。指し手の生成と詰みの読みは、このページのために書いた小さな JavaScript で、玉方は全部の応手を読み、いちばん長く逃げる手を指します。玉方が逃げ道を読んでいる間に引く線と、×（そこへ逃げても詰む）・○（逃げ切れる）の印は、その読みの結果そのものです。「機械の読みを見る」で出る数字は、その王手で詰むまでの手数、× はその王手では詰まないことを表します。</p>
+  <p>ただし、これは短い問題向けの簡易版です。無駄合は「間に打つ合駒は、取られて2手延びるだけなら数えない」という近似で扱っています。上の盤の2問（ハートの7手と、やさしい3手）は、このページの読みとは別に、shtsume・脊尾詰・KomoringHeights でも「作意の手数・余詰なし・変長なし」を確かめ、詰将棋同一検索で同じ作品がないことも見ました（2026年12月6日）。やさしい3手のほうは、3手で詰む乱数の局面から飾りの駒を取り除き、初手が捨て駒になるものを選びました。</p>
+  <p class="src">道具の一覧: 自作の C++（解図・総当たり・逆算・詰上りの数え上げ・王手の数の焼きなまし）、最良優先の逆算 bfs2〜bfs10 と項目ごとの版、全数検査、全局面の詰み手数表、別の王手の検査、不詰の証明表、変同・早詰のふるい、記録作の局面を通らないかの検査、kif の作成と照合、曲詰の焼きなまし・逆算・ビーム・飾り駒・置き換えの総当たり、裸玉の探索と関門。</p>
+</section>
+
+  </div>
+</main>
+
+<footer class="foot">
+  <p><a href="../works.html">作品一覧へ戻る</a> ／ <a href="../index.html">Views Engineer</a></p>
+</footer>
+
+<script src="engine.js"></script>
+<script src="problems.js"></script>
+<script src="board.js"></script>
+<script>
+(function () {
+  var probs = window.TSUME_PROBLEMS, picker = document.getElementById('picker');
+  var hero = new TsumeBoard(document.getElementById('hero-board'), { showShape: true });
+  function pick(i) {
+    hero.load(probs[i]);
+    [].forEach.call(picker.children, function (b, j) { b.setAttribute('aria-pressed', i === j ? 'true' : 'false'); });
+  }
+  probs.forEach(function (p, i) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = '<b>' + p.title + '</b><span>' + p.len + '手詰</span>';
+    b.addEventListener('click', function () { pick(i); });
+    picker.appendChild(b);
+  });
+  pick(0);
+  // 目次は見出しから作る
+  var toc = document.getElementById('toc');
+  [].forEach.call(document.querySelectorAll('.ch'), function (s) {
+    var h = s.querySelector('h2'); if (!h) return;
+    var li = document.createElement('li'), a = document.createElement('a');
+    a.href = '#' + s.id; a.textContent = h.getAttribute('data-short') || h.textContent; li.appendChild(a); toc.appendChild(li);
+  });
+  // 本文の小さな盤: 逆算（戻す）と、確かめる（全部の王手・飾り駒）
+  function mini(id, prob, acts, opts) {
+    var host = document.getElementById(id); if (!host) return;
+    var boardEl = document.createElement('div'); boardEl.className = 'tb';
+    var bar = document.createElement('div'); bar.className = 'mini-acts';
+    var out = document.createElement('div'); out.className = 'mini-out';
+    host.appendChild(bar); host.appendChild(boardEl); host.appendChild(out);
+    var b = new TsumeBoard(boardEl, opts); b.load(prob);
+    acts.forEach(function (a) {
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'go'; x.textContent = a[0];
+      x.addEventListener('click', function () { a[1](b, out, x); }); bar.appendChild(x);
+    });
+  }
+  var heart = probs.filter(function (p) { return p.id === 'heart'; })[0] || probs[0];
+  mini('mini-make', heart, [
+    ['詰上りから戻す', function (b) { b.playBackward(); }],
+    ['字の形を見る', function (b, o, x) { var on = b.boardEl.classList.toggle('show-shape'); x.textContent = on ? '字の形を消す' : '字の形を見る'; }]
+  ], { compact: true, noSlip: true, hint: '盤の駒は、ここでも動かせます。' });
+  mini('mini-check', heart, [
+    ['初形の王手を全部読む', function (b) { b.reset(); if (!b.eye) b.toggleEye(); }],
+    ['動かない駒を1枚ずつ抜く', function (b, o) { if (b.eye) b.toggleEye(); b.decoCheck(o); }]
+  ], { compact: true, hint: '盤の駒は、ここでも動かせます。抜いた駒の結果は右の紙に出ます。' });
+  window.__tsumeHero = hero;
+})();
+</script>
+</body>
+</html>
