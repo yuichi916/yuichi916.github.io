@@ -54,6 +54,9 @@ export function duckXY(az) {
 const bbox = (P) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; };
 // 垂れる量（ハートの高さが単位）。分かった直後に全部が止まって見えないよう、ゆっくり下がる
 export const duckSag = (t) => (2 * t * t) / 400;
+// 毎コマ置き直す星の粒の寿命（秒）。秒で決めると、速い画面では重なりすぎて明るく、遅い画面（30fps 以下）では描く前に消える。
+// 止まっている間はコマ数（3 コマ）で決め、どの速さの画面でも同じ明るさにする。回る速さ spin（度/秒）の分だけ尾を足す
+export const hdLife = (dt, spin = 0) => 3 * Math.min(0.05, Math.max(1 / 240, dt)) + Math.min(0.06, spin * 0.0004);
 const B0 = bbox(duckXY(0));
 // 収める枠: 回る途中（45〜60°）は 0°・90° より左右に 2 割ほど広がるので、0〜90° を 1° ごとに全部重ねる。下は垂れ始めるまでに下がる分も足す
 const UB = (() => { const U = { ...B0 }; for (let az = 1; az <= 90; az++) { const b = bbox(duckXY(az)); U.x0 = Math.min(U.x0, b.x0); U.y0 = Math.min(U.y0, b.y0); U.x1 = Math.max(U.x1, b.x1); U.y1 = Math.max(U.y1, b.y1); } U.y1 += duckSag(HD.open + HD.hold + HD.orb + HD.duck); return U; })();

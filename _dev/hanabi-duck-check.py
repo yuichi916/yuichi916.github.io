@@ -92,7 +92,8 @@ async def one(b, VW, VH):
         await pg.wait_for_function("() => !!HANABI.S.hd", timeout=8000); got = True
     except Exception:
         got = False
-    check(got, f"{tag} ハートを描くと演出が始まる")
+    why = "" if got else await pg.evaluate("() => ({ mode: HANABI.S.mode, td: HANABI.S.td && { heart: HANABI.S.td.heart, star: HANABI.S.td.star, n: HANABI.S.td.pts.length, len: Math.round(HANABI.S.td.len) }, tdGo: HANABI.S.tdGo, entryOn: HANABI.S.entryOn, titleHidden: document.getElementById('title').classList.contains('hidden'), title: document.getElementById('title').className })")
+    check(got, f"{tag} ハートを描くと演出が始まる {why}")
     if got:
         await pg.evaluate("() => { HANABI.__fxMax = 0; }")
         sh = await pg.evaluate(SHAPE_JS)
@@ -114,6 +115,9 @@ async def one(b, VW, VH):
         check(op_after > 0.95, f"{tag} 終わると題名が戻る（{op_after}）")
         st = await pg.evaluate("() => ({ tdGo: HANABI.S.tdGo, duck: HANABI.DB.meta.duck, ach: !!(HANABI.DB.meta.ach || {}).duck, fxMax: HANABI.__fxMax })")
         check(st["tdGo"] == 0 and st["duck"] == 1 and st["ach"], f"{tag} 終わると記録・実績・また線が引ける状態 {st}")
+        # 実績は保存まで（メモリの上だけだと、次に来た時にまた「実績」の知らせが出る）
+        saved = await pg.evaluate("() => { const j = JSON.parse(localStorage.getItem('hanabi2') || '{}'); return { duck: j.meta?.duck, ach: !!j.meta?.ach?.duck }; }")
+        check(saved["duck"] == 1 and saved["ach"], f"{tag} 記録と実績が保存されている（読み直しても知らせが重ならない） {saved}")
         check(st["fxMax"] < 8000, f"{tag} 演出中の火花の数の最大 {st['fxMax']} < 8000（ふだん {base}）")
         await asyncio.sleep(3.0)
         now = await pg.evaluate("() => HANABI.fx.count")

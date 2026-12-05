@@ -2,6 +2,7 @@
 import { heartScore, HEART_OK, starScore } from '../hanabi/raku.js';
 import { DUCK_P, DUCK_EYE, DUCK_HPX, DUCK_REF, DUCK_ORB_REF, orbitAz, duckXY, fitDuck, HD } from '../hanabi/duck.js';
 import * as DK from '../hanabi/duck.js';
+import { createFx, PALETTES } from '../hanabi/fx.js';
 let bad = 0; const ok = (c, m, i = '') => { if (!c) bad++; console.log((c ? 'OK  ' : 'NG  ') + m + (i !== '' ? '  ' + i : '')); };
 let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const smoothen = (p) => p.map((_, i) => { const a = p.slice(Math.max(0, i - 2), i + 3); return [a.reduce((x, q) => x + q[0], 0) / a.length, a.reduce((x, q) => x + q[1], 0) / a.length]; });
@@ -102,4 +103,14 @@ ok(DUCK_EYE.length >= 1 && DUCK_EYE.every((i) => Number.isInteger(i) && i >= 0 &
 }
 ok(Math.abs(HD.open + HD.hold + HD.orb + HD.duck + HD.drop - 3.95) < 1e-9 && HD.orb === 0.80, '場面の長さ（合計 3.95 秒・回るのは 0.8 秒）');
 
+{ // 星の明るさは、画面の更新の速さ（fps）で変わらない（全体の確認で、30fps で 0.3 倍・20fps 以下で見えないと分かった）
+  // main.js の hdFx と同じ: 星 1 つにつき毎コマ 1 粒を置き、fx.update → 描く。寿命は duck.js の hdLife（止まっている場面）
+  const C1 = PALETTES.meoto[0].map((v) => v * 2.6), C2 = PALETTES.meoto[1].map((v) => v * 0.9);
+  const life = (dt) => (typeof DK.hdLife === 'function' ? DK.hdLife(dt, 0) : 0.05);
+  const glow = (dt) => { const fx = createFx(4000), P = new Float32Array(4000 * 9), Q = new Float32Array(4000 * 9); let a = 0, n = 0;
+    for (let f = 0; f < 240; f++) { fx.add(100, 100, 0, 0, life(dt), 2.6, 0, 0, C1, C2, 1.2); fx.update(dt); fx.fill(P, 4000, Q, 4000); if (f >= 120) { for (let i = 0; i < fx.count; i++) a += P[i * 9 + 7]; n++; } }
+    return a / n; };
+  const g60 = glow(1 / 60), rows = [144, 120, 90, 30, 24, 20].map((fps) => [fps, glow(Math.min(0.05, 1 / fps)) / g60]);
+  ok(typeof DK.hdLife === 'function' && rows.every(([, r]) => r > 0.75 && r < 1.33), '星の明るさは 20〜144fps で 60fps の 0.75〜1.33 倍', rows.map(([f, r]) => `${f}fps ${r.toFixed(2)}`).join(' '));
+}
 console.log(bad ? `hanabi_duck_test: FAIL ${bad}` : 'hanabi_duck_test: ALL PASS'); process.exit(bad ? 1 : 0);

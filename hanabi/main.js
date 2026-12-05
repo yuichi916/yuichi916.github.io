@@ -15,7 +15,7 @@ import { track, share, canShare } from './track.js';
 import * as Mem from './memory.js';
 import { TALE, TALE_N, BATTLE, BANTER, RAKU_SAY, VOICED, voiceKey, nextPage, lockReason, pageWorld } from './tale.js';
 import { RAKU, RAKU_N, RAKU_COIN, PURSE_MAX, rakuStars, rakuTime, passes, total, degrees, edgeTo, starScore, STAR_OK, STAR_NEAR, heartScore, HEART_OK } from './raku.js';
-import { DUCK_EYE, HD, orbitAz, duckXY, fitDuck, duckSag } from './duck.js';
+import { DUCK_EYE, HD, orbitAz, duckXY, fitDuck, duckSag, hdLife } from './duck.js';
 import { cleanName } from '../assets/hitofude/names.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2991,19 +2991,20 @@ function tdHeart(k) {
   audio.boom(1.6, 0); R.flash = Math.max(R.flash, 0.25); fx.light(f.ox, f.oy, 1.4, f.u * 2, [1, 0.4, 0.7]);
 }
 function hdFx(dt) {
-  const h = S.hd; if (!h) return; const t0 = h.t, t = (h.t += dt), cross = (x) => t0 < x && t >= x;
-  if (t >= HD_T5) { S.hd = null; S.tdGo = 0; document.body.classList.remove('hdOn'); if (h.seen) achCheck({}); return; } // 題名の字・実績の知らせは、星が消えてから
+  const h = S.hd; if (!h || !(dt > 0)) return; // 止まっている間（広告など dt = 0）は粒を置かない（積もる）
+  const t0 = h.t, t = (h.t += dt), cross = (x) => t0 < x && t >= x;
+  if (t >= HD_T5) { S.hd = null; S.tdGo = 0; document.body.classList.remove('hdOn'); if (h.seen && achCheck({}).length) save(); return; } // 題名の字・実績の知らせは、星が消えてから
   const sag = duckSag(t) * h.u; // ゆっくり垂れていく（止まって見せない）
   if (t < HD_T4) {
     const az = t < HD_T2 ? 0 : orbitAz(t - HD_T2), P = az > 0 ? duckXY(az) : h.P0;
     const e = t < HD_T1 ? 1 - (1 - t / HD_T1) ** 3 : 1;                       // 開く: 中心から一気に広がって止まる
-    const life = 0.05 + Math.min(0.06, (Math.abs(az - h.az) / Math.max(dt, 1e-3)) * 0.0004); h.az = az; // 速く回るほど長い尾（長いと毛糸玉・卵に見えるので短く）
+    const life = hdLife(dt, Math.abs(az - h.az) / dt); h.az = az; // 速く回るほど長い尾（長いと毛糸玉・卵に見えるので短く）
     const eyeOn = t >= HD_T3; // アヒルの間は、目の星だけ青白く
     for (let i = 0; i < P.length; i++) { const [x, y] = P[i], c = eyeOn && HD_EYESET.has(i); fx.add(h.ox + x * h.u * e, h.oy + y * h.u * e + sag, 0, 0, life, h.ps, 0, 0, c ? HD_EYE : HD_C1, c ? HD_EYE : HD_C2, 1.2); }
     if (cross(HD_T2 + 0.367)) audio.whoosh(1.2);                                 // 25→70°の振り切り
     if (t >= HD_T3) { // アヒル: 目の星が青白く光る
       let ex = 0, ey = 0; for (const i of DUCK_EYE) { ex += P[i][0]; ey += P[i][1]; } ex = h.ox + (ex / DUCK_EYE.length) * h.u; ey = h.oy + (ey / DUCK_EYE.length) * h.u + sag;
-      const g = Math.min(1, (t - HD_T3) / 0.18); fx.light(ex, ey, 0.5 * g, h.u * 0.5, [0.6, 0.8, 1], 40); fx.add(ex, ey, 0, 0, 0.08, 2.3 * h.ps * g, 0, 0, HD_EYE, HD_EYE, 1.6);
+      const g = Math.min(1, (t - HD_T3) / 0.18); fx.light(ex, ey, 0.5 * g, h.u * 0.5, [0.6, 0.8, 1], 40); fx.add(ex, ey, 0, 0, hdLife(dt) * 1.6, 2.3 * h.ps * g, 0, 0, HD_EYE, HD_EYE, 1.6);
     }
   }
   if (cross(HD_T3)) { // 横から見えた: 記録・実績・計測
