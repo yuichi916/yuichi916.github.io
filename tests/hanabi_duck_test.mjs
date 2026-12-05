@@ -1,5 +1,6 @@
 // 題名の空のおまけ「横から見たハート」: ハートの判定（heartScore）
 import { heartScore, HEART_OK, starScore } from '../hanabi/raku.js';
+import { DUCK_P, DUCK_EYE, DUCK_HPX, DUCK_REF, DUCK_ORB_REF, orbitAz, duckXY, fitDuck, HD } from '../hanabi/duck.js';
 let bad = 0; const ok = (c, m, i = '') => { if (!c) bad++; console.log((c ? 'OK  ' : 'NG  ') + m + (i !== '' ? '  ' + i : '')); };
 let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const smoothen = (p) => p.map((_, i) => { const a = p.slice(Math.max(0, i - 2), i + 3); return [a.reduce((x, q) => x + q[0], 0) / a.length, a.reduce((x, q) => x + q[1], 0) / a.length]; });
@@ -54,5 +55,47 @@ const star = (s, dir, o = {}) => { const v = Array.from({ length: 5 }, (_, i) =>
   for (let t = 0; t < M; t++) { let x = 200, y = 200, a = rnd() * 6.28; const p = [[x, y]], k = 40 + Math.floor(rnd() * 160), w = 0.2 + rnd() * 1.1; for (let i = 0; i < k; i++) { a += (rnd() - 0.5) * w * 2; x += Math.cos(a) * 9; y += Math.sin(a) * 9; p.push([x, y]); } const v = heartScore(p); top = Math.max(top, v); if (v >= HEART_OK) fp++; }
   ok(fp === 0, `でたらめな落書き ${M} 本で開かない`, `最高 ${top.toFixed(3)}`);
 }
+
+// ================================================================ 星の並びと回し方（duck.js）
+ok(DUCK_P.length === 212 && DUCK_P.every((q) => q.length === 3 && q.every(Number.isFinite)), '星は 212 個の 3D 座標', DUCK_P.length);
+ok(DUCK_EYE.length >= 1 && DUCK_EYE.every((i) => Number.isInteger(i) && i >= 0 && i < 212), '目の星がある', DUCK_EYE.length);
+{ // 動画（cams.py の proj_np）と同じ投影か
+  let worst = 0; for (const r of DUCK_REF) { const q = duckXY(r.az)[r.i]; worst = Math.max(worst, Math.abs(q[0] * DUCK_HPX - r.x), Math.abs(q[1] * DUCK_HPX - r.y)); }
+  ok(DUCK_REF.length >= 12 && worst < 0.5, `投影が動画と一致（${DUCK_REF.length} 点）`, `ずれの最大 ${worst.toFixed(3)}px`);
+}
+{ // 向き: 正面はハート、真横はハートでない（左右・上下・正面と横の取り違えをここで落とす）
+  const box = (P) => { const xs = P.map((q) => q[0]), ys = P.map((q) => q[1]); return { cx: (Math.min(...xs) + Math.max(...xs)) / 2, cy: (Math.min(...ys) + Math.max(...ys)) / 2, h: Math.max(...ys) - Math.min(...ys) }; };
+  const norm = (P) => { const b = box(P); return P.map((q) => [(q[0] - b.cx) / b.h, (q[1] - b.cy) / b.h]); };
+  const curve = norm(Array.from({ length: 400 }, (_, i) => { const t = (i / 400) * 2 * Math.PI; return [HX(t), HY(t)]; }));
+  const near = (A, B) => A.reduce((a, p) => a + Math.min(...B.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1]))), 0) / A.length;
+  const cham = (P) => { const S = norm(P); return (near(S, curve) + near(curve, S)) / 2; };
+  const c0 = cham(duckXY(0)), c90 = cham(duckXY(90));
+  ok(c0 < 0.03, '正面（0°）はハート', c0.toFixed(4)); ok(c90 > 0.08, '真横（90°）はハートでない', c90.toFixed(4));
+  const b0 = box(duckXY(0)); ok(Math.abs(b0.h - 1) < 1e-6, '単位は正面のハートの高さ', b0.h.toFixed(6));
+}
+{ // 回し方: 動画 v4b と同じキー・単調
+  const keys = [[0, 0], [0.20, 6], [0.367, 25], [0.50, 70], [0.80, 90], [1.5, 90], [-0.3, 0]];
+  ok(keys.every(([t, a]) => Math.abs(orbitAz(t) - a) < 1e-6), '回し方のキー', keys.map(([t]) => orbitAz(t).toFixed(2)).join(' '));
+  let mono = true; for (let t = 0; t < 0.8; t += 0.01) if (orbitAz(t + 0.01) < orbitAz(t) - 1e-9) mono = false;
+  ok(mono, '回し方は 0〜0.8 秒で戻らない');
+  let worst = 0; for (const [t, a] of DUCK_ORB_REF) worst = Math.max(worst, Math.abs(orbitAz(t) - a));
+  ok(DUCK_ORB_REF.length >= 10 && worst < 0.01, `回し方が動画の tl.py と一致（${DUCK_ORB_REF.length} 点）`, `ずれの最大 ${worst.toFixed(4)}°`);
+}
+{ // 画面に収める: 正面のハートも、真横のアヒルも、4% の余白の内側
+  let fails = []; let center = null;
+  for (const [W, H] of [[390, 844], [1280, 720], [907, 510]]) {
+    const m = Math.min(W, H);
+    const boxes = { 中央: { x0: W / 2 - m * 0.25, y0: H / 2 - m * 0.25, x1: W / 2 + m * 0.25, y1: H / 2 + m * 0.25 }, 左上の隅: { x0: 2, y0: 2, x1: 2 + m * 0.3, y1: 2 + m * 0.3 }, 右下の隅: { x0: W - 2 - m * 0.3, y0: H - 2 - m * 0.3, x1: W - 2, y1: H - 2 }, 画面より大きい: { x0: -100, y0: -100, x1: W + 100, y1: H + 100 } };
+    for (const [name, b] of Object.entries(boxes)) {
+      const f = fitDuck(b, W, H);
+      for (const az of [0, 90]) { const P = duckXY(az).map(([x, y]) => [f.ox + x * f.u, f.oy + y * f.u]); const xs = P.map((q) => q[0]), ys = P.map((q) => q[1]);
+        if (Math.min(...xs) < 0.04 * W - 0.5 || Math.max(...xs) > 0.96 * W + 0.5 || Math.min(...ys) < 0.04 * H - 0.5 || Math.max(...ys) > 0.96 * H + 0.5) fails.push(`${W}x${H} ${name} ${az}°`); }
+      if (name === '中央' && W === 1280) { const P = duckXY(0).map(([x, y]) => [f.ox + x * f.u, f.oy + y * f.u]), ys = P.map((q) => q[1]), xs = P.map((q) => q[0]); center = { u: f.u, h: b.y1 - b.y0, dx: (Math.min(...xs) + Math.max(...xs)) / 2 - (b.x0 + b.x1) / 2, dy: (Math.min(...ys) + Math.max(...ys)) / 2 - (b.y0 + b.y1) / 2 }; }
+    }
+  }
+  ok(!fails.length, '縦長・横長・端・大きすぎでも画面に収まる', fails.join(', '));
+  ok(center && Math.abs(center.u - center.h) < 1 && Math.hypot(center.dx, center.dy) < 1, '中央の中くらいのハートは、描いた大きさと位置のまま', center && `u ${center.u.toFixed(1)} 描いた高さ ${center.h} 中心のずれ ${Math.hypot(center.dx, center.dy).toFixed(2)}`);
+}
+ok(Math.abs(HD.open + HD.hold + HD.orb + HD.duck + HD.drop - 3.95) < 1e-9 && HD.orb === 0.80, '場面の長さ（合計 3.95 秒・回るのは 0.8 秒）');
 
 console.log(bad ? `hanabi_duck_test: FAIL ${bad}` : 'hanabi_duck_test: ALL PASS'); process.exit(bad ? 1 : 0);
