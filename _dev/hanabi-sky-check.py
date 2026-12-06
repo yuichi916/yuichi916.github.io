@@ -2,7 +2,7 @@
 """題名の空の図鑑「横から見ると」を本物のブラウザで確かめる（マウスでなぞる）。hanabi-duck-check.py と同じ作り。
    1280x720 と 390x844 で: 採った組ごとに 演出が開く・題名の字が消える・空の外枠が屋根より上・見つけた記録・支度金 +4・sky_find 1 回、
    同じ形の 2 回目（開くが増えない）、ハートの初めて（title_heart 1 回）、前の版の保存（meta.duck だけ）、星は落書き帳、小さな形・でたらめな線 12 本は開かない、
-   途中で始める→戻る、知らせは星が消えてから。
+   途中で始める→戻る、知らせは星が消えてから、火が線を走る途中で帳面を開いても導火線の音が残らない。
    python _dev/hanabi-sky-check.py <配信フォルダ> <index までの道> <出力>"""
 import asyncio, json, math, os, subprocess, sys
 from playwright.async_api import async_playwright
@@ -281,6 +281,8 @@ async def one(b, VW, VH):
     await book_check(b, VW, VH, url)
     # 8) 祝いの場面（大一番の勝利・完走）に、見つけた形の花火
     await celebrate_check(b, VW, VH, url)
+    # 9) 火が線を走っている途中で帳面を開いても、導火線の音が残らない
+    await fuse_check(b, VW, VH, url)
 
 
 BOOK = """() => { const L = document.getElementById('bookList'), hs = [...L.querySelectorAll('.bookhead')].map((e) => e.textContent.trim());
@@ -412,6 +414,41 @@ async def celebrate_check(b, VW, VH, url):
     except Exception as e:
         check(False, f"{tag} 祝い（lowEnd）: {str(e)[:200]}")
     check(not errs, f"{tag} 祝い（lowEnd）: エラーなし {errs[:3]}")
+    await ctx.close()
+
+
+# audio.fuse の呼び出しを全部残す（最後の値が今の導火線の音の大きさ）
+FUSE_HOOK = """() => { HANABI.__fz = []; const f = HANABI.audio.fuse.bind(HANABI.audio); HANABI.audio.fuse = (l, h) => { HANABI.__fz.push(l); return f(l, h); }; }"""
+FUSE_LAST = "() => ({ mode: HANABI.S.mode, td: !!HANABI.S.td, book: !document.getElementById('book').classList.contains('hidden'), title: !document.getElementById('title').classList.contains('hidden'), last: HANABI.__fz.length ? HANABI.__fz[HANABI.__fz.length - 1] : null, n: HANABI.__fz.length })"
+
+
+async def fuse_check(b, VW, VH, url):
+    """題名の空にふつうの線（波線）を引いて離し、火が走っている途中で「妖怪図鑑・お守り帳」を開く。
+       帳面の間も、題名へ戻ったあとも、最後の audio.fuse の大きさが 0（前の版 0936b859 と同じ）"""
+    tag = f"{VW}x{VH}"
+    ctx, pg, errs = await book_page(b, VW, VH, url, {})
+    try:
+        await asyncio.sleep(1.5)
+        await pg.evaluate(FUSE_HOOK)
+        # 長い波線: 描き始めが空（ボタンでない）になる高さを選ぶ
+        for cy in (0.28, 0.2, 0.36, 0.14):
+            pts = [(VW * 0.08 + i * VW * 0.84 / 39, VH * cy + min(VW, VH) * 0.08 * math.sin(i / 2.4)) for i in range(40)]
+            if (await on_sky(pg, pts[:1]))[0] == "c":
+                break
+        await draw(pg, pts)
+        st = await pg.evaluate("() => { const k = HANABI.S.td; return k ? { flameOn: k.flameOn, run: k.flameS < k.len - 1, sky: k.sky || null, star: k.star } : null; }")
+        check(st and st["flameOn"] and st["run"] and not st["sky"] and not st["star"], f"{tag} 導火線: 波線を離すと、ふつうの線で火が走り出す {st}")
+        await pg.evaluate("() => { const e = [...document.querySelectorAll('#titleMenu button')].find((x) => /Book/.test(x.textContent)); if (e) e.click(); else HANABI.openBook(); }")
+        await asyncio.sleep(2.5)
+        r = await pg.evaluate(FUSE_LAST)
+        check(r["book"] and not r["td"] and r["last"] == 0, f"{tag} 導火線: 火が走る途中で帳面を開くと、帳面の間は導火線の音が 0 {r}")
+        await pg.evaluate("() => document.getElementById('bkBack').click()")
+        await asyncio.sleep(2.0)
+        r2 = await pg.evaluate(FUSE_LAST)
+        check(r2["title"] and r2["mode"] == "title" and r2["last"] == 0, f"{tag} 導火線: 題名へ戻ったあとも導火線の音は 0 {r2}")
+    except Exception as e:
+        check(False, f"{tag} 導火線: {str(e)[:200]}")
+    check(not errs, f"{tag} 導火線: エラーなし {errs[:3]}")
     await ctx.close()
 
 

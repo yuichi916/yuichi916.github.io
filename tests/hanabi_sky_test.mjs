@@ -93,6 +93,17 @@ const WARPS = (k) => [{}, { noise: 14 }, { sx: 1.3, noise: 8 }, { sy: 1.3, noise
     ok(wrong === 0, `${id}: 別の形と取り違えない`, wrong);
   }
 }
+{ // 手で描いた丸のゆっくりした波: 3〜4 山・半径の 3〜4%（正弦の振れ幅）。書き始め・向き・縦横 0.9〜1.1・傾き ±0.15・行き過ぎ −3〜5%・手ぶれ ±3px（半径 150）
+  // 上の 96 通りは細かい手ぶれだけで、ゆっくりした波が無かった（12/06 見直し: 境目 0.03 ではこういう丸の半分が開かなかった）。乱数は自前の種で回す（下の落書きの並びを変えない）
+  const bumpy = (sd, k, amp) => { let s = sd; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    const ph = r() * TAU, a0 = r() * TAU, d = r() < 0.5 ? 1 : -1, asp = 0.9 + r() * 0.2, rt = (r() - 0.5) * 0.3, ov = -0.03 + r() * 0.08, p = [];
+    for (let i = 0; i <= 160; i++) { const u = i / 160, t = a0 + d * u * TAU * (1 + ov), rr = 1 + amp * Math.sin(k * u * TAU + ph), x = Math.cos(t) * rr * asp, y = Math.sin(t) * rr;
+      p.push([400 + 150 * (x * Math.cos(rt) - y * Math.sin(rt)) + (r() - 0.5) * 6, 400 + 150 * (x * Math.sin(rt) + y * Math.cos(rt)) + (r() - 0.5) * 6]); }
+    return p; };
+  let n = 0, hit = 0; const miss = [];
+  for (const k of [3, 4]) for (const amp of [0.03, 0.035, 0.04]) for (let sd = 1; sd <= 6; sd++) { const m = skyMatch(bumpy(sd, k, amp), IDS); n++; if (m?.id === 'circle') hit++; else if (miss.length < 4) miss.push(`${k} 山 ${amp} 種 ${sd} → ${m ? m.id : 'なし'}`); }
+  ok(hit === n, `circle: ゆっくりした波（3〜4 山・半径の 3〜4%）のある手描きの丸 ${n} 通りを全部丸と見分ける`, `${hit}/${n}${miss.length ? ' ' + miss.join(', ') : ''}`);
+}
 { // ハートの判定は今までと同じ
   let same = true; for (let s = 0; s < 8; s++) for (const dir of [1, -1]) for (const o of WARPS(s)) { const p = hand('heart', s / 8, dir, o); if (frontScore(p, 'heart') !== heartScore(p)) same = false; }
   ok(same, "frontScore(pts, 'heart') は heartScore(pts) と同じ");

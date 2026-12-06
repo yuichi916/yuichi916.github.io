@@ -135,7 +135,8 @@ const SCREENS = ['title', 'newrun', 'inter', 'over', 'pause', 'book', 'senko', '
 function clearAch() { (S.achT || []).forEach(clearTimeout); S.achT = []; document.querySelectorAll('.achtoast').forEach((e) => e.remove()); }
 function show(name) { clearAch(); if (name !== 'none') hideCut(); for (const s of SCREENS) $(s).classList.toggle('hidden', s !== name); if (name !== 'none') { hideVeil(); /* 盤の上の題名は、ほかの画面を開いたら消す */ $('hand').classList.add('hidden'); S.guide = false; $('guide').classList.add('hidden'); $('guideRing').classList.add('hidden'); } if (name !== 'title') endTitleSky(); } // 手本の指は遊んでいる間だけ（屋台に残っていた）
 // 題名を離れたら、題名の空の線と「横から見ると」の演出を止める（遊びの画面に hdOn・S.hd を残さない）
-function endTitleSky() { if (!S.hd && !S.td && !S.tdGo) return; S.td = null; S.tdGo = 0; S.hd = null; document.body.classList.remove('tdOn', 'hdOn'); }
+// 火が線を走る途中で止めると tdFx の終わりの audio.fuse(0, 0) に届かないので、導火線の音もここで消す
+function endTitleSky() { if (!S.hd && !S.td && !S.tdGo) return; audio.fuse(0, 0); S.td = null; S.tdGo = 0; S.hd = null; document.body.classList.remove('tdOn', 'hdOn'); }
 
 // 体験版: 世界2へ進もうとしたら、続きは Playgama へ
 function trialStop() {
