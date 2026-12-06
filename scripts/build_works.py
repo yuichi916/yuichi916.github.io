@@ -358,6 +358,236 @@ def selftest() -> None:
     assert (c["play"], c["research"], c["works"], c["notes"], c["all"]) == (1, 2, 2, 1, 3), c
 
 
+# ── 英語版（en/index.html・en/works.html）────────────────
+# 並び・分類・絵・top は日本語の台帳のまま。文と行き先だけ data/works-en.json から差しかえる。
+# en/ の中に置くので、サイト内のリンクと絵には ../ を付ける。
+DATA_EN = ROOT / "data" / "works-en.json"
+TEMPLATE_EN = ROOT / "scripts" / "works-template-en.html"
+EN_DIR = ROOT / "en"
+_JA_IDS: set = set()
+
+
+def en_href(h: str) -> str:
+    return h if is_ext(h) else "../" + h
+
+
+def en_merge(d: dict, en: dict) -> dict:
+    """日本語の台帳に英語の文を重ねた台帳を作る。extra（英語版だけの作品）は after の後ろに入れる。"""
+    tr = en["items"]
+    out = []
+    for it in d["items"]:
+        e = tr[it["id"]]
+        m = {"id": it["id"], "cat": it["cat"], "title": e["t"], "desc": e["d"], "lang": e["lang"],
+             "href": e.get("href", it["href"]), "img": it.get("img"), "sub": e.get("sub", [])}
+        for k in ("note", "added", "top", "daily", "emoji"):
+            if it.get(k):
+                m[k] = it[k]
+        if "k" in e:
+            m["kicker"] = e["k"]
+        for k in ("code", "where"):
+            if k in e:
+                m[k] = e[k]
+        out.append(m)
+    for x in en.get("extra", []):
+        m = {"id": x["id"], "cat": x["cat"], "title": x["t"], "kicker": x["k"], "desc": x["d"], "lang": x["lang"],
+             "href": x["href"], "img": x["img"], "sub": x.get("sub", [])}
+        if x.get("added"):
+            m["added"] = x["added"]
+        pos = next(k for k, i in enumerate(out) if i["id"] == x["after"]) + 1
+        out.insert(pos, m)
+    now = {x: k + 1 for k, x in enumerate(en["now"])}
+    for m in out:
+        if m["id"] in now:
+            m["now"] = now[m["id"]]
+    return {"cats": d["cats"], "items": out}
+
+
+def validate_en(d: dict, en: dict) -> None:
+    ids = {i["id"] for i in d["items"]}
+    missing = ids - set(en["items"])
+    assert not missing, f"works-en.json に訳がありません: {sorted(missing)}"
+    stray = set(en["items"]) - ids
+    assert not stray, f"works-en.json に台帳にない id があります: {sorted(stray)}"
+    assert set(en["cats"]) == {c["id"] for c in d["cats"]}, "works-en.json の cats が台帳の分類と合いません"
+    for c in en["cats"].values():
+        assert all(c.get(k) for k in ("name", "h", "lead", "unit")), f"分類の訳が欠けています: {c}"
+        assert " — " in c["h"], f"分類の見出しは「名前 — 説明」にします: {c['h']}"
+    jp = re.compile(r"[぀-ヿ一-鿿]")
+    byid = {i["id"]: i for i in d["items"]}
+    for k, e in list(en["items"].items()) + [(x["id"], x) for x in en.get("extra", [])]:
+        assert e.get("t") and e.get("d"), f"英語の題か説明が空です: {k}"
+        assert e.get("lang") in ("en", "ja"), f"lang は en か ja にします: {k}"
+        if k in byid and not byid[k].get("note"):
+            assert e.get("k"), f"英語の kicker がありません: {k}"
+        for f in ("t", "k", "d", "where", "code"):
+            if e.get(f):
+                assert not jp.search(e[f]), f"英語版に日本語の字が残っています: {k}.{f} = {e[f]}"
+        for s in e.get("sub", []):
+            assert s.get("label") and not jp.search(s["label"]), f"添えリンクの名前: {k} {s}"
+        for h in ([e["href"]] if e.get("href") else []) + [s["href"] for s in e.get("sub", [])]:
+            if not is_ext(h):
+                assert local_target(h).exists(), f"英語版のリンク先がありません: {k} → {h}"
+    for x in en.get("extra", []):
+        assert x["id"] not in ids, f"extra の id が台帳と重なっています: {x['id']}"
+        assert x["cat"] in en["cats"] and x["after"] in ids and x.get("img") and x.get("k"), f"extra が不完全です: {x['id']}"
+    assert len(en["now"]) == NOW_COUNT, f"英語版の now は{NOW_COUNT}件にします"
+    allids = ids | {x["id"] for x in en.get("extra", [])}
+    assert all(x in allids for x in en["now"]), "英語版の now に無い id があります"
+
+
+def en_attrs(it: dict, prefix: str) -> str:
+    h = en_href(it["href"])
+    a = f' href="{esc(h)}" data-start="en-{prefix}-{esc(it["id"])}"'
+    if is_ext(h):
+        a += ' target="_blank" rel="noopener"'
+    return a
+
+
+def en_badge(it: dict) -> str:
+    b = '<i class="new">NEW</i>' if it.get("added") else ""
+    if it.get("daily"):
+        b += "<i>Daily</i>"
+    if it["lang"] == "ja":
+        b += '<i class="ja">In Japanese</i>'
+    return f'<span class="badge">{b}</span>' if b else ""
+
+
+def en_img(it: dict) -> str:
+    if not it.get("img"):
+        return f'<span class="wk-img emo" aria-hidden="true">{it.get("emoji", "📄")}</span>'
+    alt = esc(f'{it["title"]} ({it["kicker"]})') if it.get("kicker") else esc(it["title"])
+    return (f'<span class="wk-img"><img src="../assets/thumbs/{it["id"]}.webp" width="{TW}" height="{TH}" alt="{alt}" '
+            f'loading="lazy" decoding="async"></span>')
+
+
+def en_card(it: dict) -> str:
+    body = (f'{en_img(it)}<span class="wk-b"><span class="wk-k">{en_badge(it)}{esc(it.get("kicker", ""))}</span>'
+            f'<span class="wk-t">{esc(it["title"])}</span><span class="wk-d">{esc(it["desc"])}</span></span>')
+    if it.get("sub"):
+        subs = "".join(f'<a href="{esc(en_href(s["href"]))}"'
+                       + (' target="_blank" rel="noopener"' if is_ext(s["href"]) else "")
+                       + f'>{esc(s["label"])}</a>' for s in it["sub"])
+        return (f'<article class="wk" id="{esc(it["id"])}"{added_attr(it)}>'
+                f'<a class="wk-main"{en_attrs(it, "ls")}>{body}</a><p class="wk-sub">{subs}</p></article>')
+    return f'<a class="wk" id="{esc(it["id"])}"{en_attrs(it, "ls")}{added_attr(it)}>{body}</a>'
+
+
+def en_note_row(it: dict) -> str:
+    tail = ""
+    if it.get("where"):
+        tail = f'<small>{esc(it["where"])}{" ↗" if is_ext(it["href"]) else ""}</small>'
+    return (f'<a class="nt"{en_attrs(it, "ls")}><span class="nt-c">{esc(it.get("code", ""))}</span>'
+            f'<span class="nt-t">{esc(it["title"])}{tail}</span></a>')
+
+
+def en_now_card(it: dict) -> str:
+    return (f'<a class="now-card"{en_attrs(it, "now")}{added_attr(it)}>'
+            f'<img src="../assets/thumbs/{it["id"]}.webp" width="{TW}" height="{TH}" alt="{esc(it["title"])} ({esc(it["kicker"])})">'
+            f'<span class="nc-b"><span class="nc-chip"><b>NEW</b>{esc(it["kicker"])}</span>'
+            f'<span class="nc-t">{esc(it["title"])}</span></span></a>')
+
+
+def render_en_index_parts(de: dict, en: dict) -> dict:
+    items, n = de["items"], counts(de)
+    byid = {i["id"]: i for i in items}
+    ja_only = {"cats": de["cats"], "items": [i for i in items if i["id"] in _JA_IDS]}   # タイルの絵は日本語版と同じ4枚
+    now = sorted((i for i in items if i.get("now")), key=lambda i: i["now"])
+    tiles = []
+    for c in de["cats"]:
+        ce = en["cats"][c["id"]]
+        names = " · ".join(byid[i["id"]]["title"] for i in mosaic_items(ja_only, c))
+        tiles.append(f'<a class="cat" href="works.html#{c["id"]}" data-start="en-cat-{c["id"]}">'
+                     f'<img src="../assets/thumbs/cat-{c["id"]}.webp" width="{TW}" height="{TH}" alt="{esc(names)}" loading="lazy" decoding="async">'
+                     f'<span class="cat-b"><b>{esc(ce["name"])}</b><small>{esc(ce["h"].split(" — ", 1)[1])}</small>'
+                     f'<i>{n[c["id"]]}{esc(ce["unit"])} →</i></span></a>')
+    return {"now": '<div class="now-row">\n  ' + "\n  ".join(en_now_card(i) for i in now) + "\n</div>",
+            "cats": '<div class="cat-grid">\n  ' + "\n  ".join(tiles) + "\n</div>"}
+
+
+def render_en_works_parts(de: dict, en: dict) -> dict:
+    items, n = de["items"], counts(de)
+    nav = "".join(f'<a href="#{c["id"]}">{esc(en["cats"][c["id"]]["name"])}<small>{n[c["id"]]}</small></a>' for c in de["cats"])
+    secs = []
+    for c in de["cats"]:
+        ce = en["cats"][c["id"]]
+        mine = [i for i in items if i["cat"] == c["id"]]
+        cards = [i for i in mine if not i.get("note")]
+        notes = [i for i in mine if i.get("note")]
+        s = [f'<section class="row" id="{c["id"]}">',
+             f'  <div class="row-h"><h2>{esc(ce["h"])}</h2></div>',
+             f'  <p class="row-lead">{esc(ce["lead"])}</p>']
+        if cards:
+            s.append('  <div class="wk-grid">\n    ' + "\n    ".join(en_card(i) for i in cards) + "\n  </div>")
+        if notes:
+            gap = ' style="margin-top:18px"' if cards else ""
+            s.append(f'  <div class="nt-list"{gap}>\n    ' + "\n    ".join(en_note_row(i) for i in notes) + "\n  </div>")
+        s.append("</section>")
+        secs.append("\n".join(s))
+    base = SITE + "en/"
+
+    def url(h):
+        return h if is_ext(h) else SITE + h
+    els = [{"@type": "ListItem", "position": k + 1, "name": i["title"], "url": url(i["href"])}
+           for k, i in enumerate(x for x in items if not is_ext(x["href"]))]
+    g = {"@context": "https://schema.org", "@graph": [
+        {"@type": "CollectionPage", "@id": base + "works.html#page", "url": base + "works.html",
+         "name": "All works — free browser games, sound novels, tools and research notes",
+         "isPartOf": {"@id": SITE + "#website"}, "author": {"@id": SITE + "#person"}, "inLanguage": "en",
+         "mainEntity": {"@id": base + "works.html#list"}},
+        {"@type": "ItemList", "@id": base + "works.html#list", "name": "Works by Views Engineer",
+         "numberOfItems": len(els), "itemListElement": els},
+        {"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Views Engineer", "item": base},
+            {"@type": "ListItem", "position": 2, "name": "All works", "item": base + "works.html"}]},
+    ]}
+    jl = json.dumps(g, ensure_ascii=False, indent=1).replace("</", "<\\/")
+    return {"catnav": f'<nav class="cat-nav" data-spy aria-label="Categories">{nav}</nav>', "sections": "\n".join(secs),
+            "jsonld": f'<script type="application/ld+json">{jl}</script>'}
+
+
+def check_en_output(index_html: str, works_html: str, de: dict) -> None:
+    jp = re.compile(r"[぀-ヿ一-鿿]")
+    for name, text in (("en/index.html", index_html), ("en/works.html", works_html)):
+        assert "<html lang=\"en\"" in text, f"{name}: lang が en ではありません"
+        nc = NestCheck()
+        nc.feed(text)
+        assert not nc.errors, f"{name}: {nc.errors[:3]}"
+        body = text.split("<body", 1)[1]
+        body = re.sub(r"<!--.*?-->|<script.*?</script>", "", body, flags=re.S)
+        body = re.sub(r'<a [^>]*\blang="ja"[^>]*>日本語</a>', "", body)   # 日本語版への切り替えだけは日本語で書く
+        left = "".join(m.group(0) for m in jp.finditer(re.sub(r"<[^>]+>", " ", body)))
+        assert not left, f"{name} の本文に日本語の字が残っています: {left[:40]}"
+    for i in de["items"]:
+        k = works_html.count(f'data-start="en-ls-{i["id"]}"')
+        assert k == 1, f"en/works.html に {i['id']} が {k} 回"
+        want = 1 if i.get("now") else 0
+        got = index_html.count(f'data-start="en-now-{i["id"]}"')
+        assert got == want, f"en/index.html に {i['id']} が {got} 回（{want} のはず）"
+    for c in de["cats"]:
+        assert index_html.count(f'data-start="en-cat-{c["id"]}"') == 1, f"en/index.html に分類 {c['id']} のタイルが1枚ではありません"
+    assert "BUILD:" not in re.sub(r"<!-- /?BUILD:[a-z]+ -->", "", works_html + index_html), "目印が壊れています"
+
+
+def build_en(d: dict, check: bool) -> str:
+    en = json.loads(DATA_EN.read_text(encoding="utf-8"))
+    validate_en(d, en)
+    _JA_IDS.clear()
+    _JA_IDS.update(i["id"] for i in d["items"])
+    de = en_merge(d, en)
+    if not check:
+        for x in en.get("extra", []):
+            make_thumb(x)
+    n = counts(de)
+    idx_path, works_path = EN_DIR / "index.html", EN_DIR / "works.html"
+    index_html = patch(idx_path.read_text(encoding="utf-8"), render_en_index_parts(de, en), n, "en/index.html")
+    works_html = patch(TEMPLATE_EN.read_text(encoding="utf-8"), render_en_works_parts(de, en), n, "en/works.html")
+    check_en_output(index_html, works_html, de)
+    if not check:
+        idx_path.write_text(index_html, encoding="utf-8", newline="\n")
+        works_path.write_text(works_html, encoding="utf-8", newline="\n")
+    return "英語版 " + " / ".join(f"{k} {v}" for k, v in n.items())
+
+
 def main() -> int:
     check = "--check" in sys.argv
     selftest()
@@ -378,6 +608,7 @@ def main() -> int:
         idx_path.write_text(index_html, encoding="utf-8", newline="\n")
         works_path.write_text(works_html, encoding="utf-8", newline="\n")
     print(("検査のみ: " if check else "作りました: ") + " / ".join(f"{k} {v}" for k, v in n.items()))
+    print(("検査のみ: " if check else "作りました: ") + build_en(d, check))
     return 0
 
 
