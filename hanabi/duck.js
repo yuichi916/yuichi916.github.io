@@ -39,17 +39,18 @@ export function orbitAz(t) {
 }
 
 // 写し方: cams.py の pose / proj_np と同じ。方位 az（度）のカメラが花火の開く点 B のまわりを水平に回る（az 0 は正面＝ハート、90 は真横＝アヒル）
-// 返すのは B の写る点を原点に、正面のハートの高さを 1 とした [x 右, y 下]
-export function duckXY(az) {
+// 返すのは B の写る点を原点に、正面の形の高さを 1 とした [x 右, y 下]。P は B からの相対 [x, y, z]、hpx は正面（az 0）の高さの px（組ごと。空の図鑑 sky.js）
+export function projXY(P, hpx, az) {
   const a = (az * Math.PI) / 180, sa = Math.sin(a), ca = Math.cos(a), cp = Math.cos(CAM.PITCH), sp = Math.sin(CAM.PITCH);
   const px = CAM.RC * sa, py = -CAM.RC * ca, pz = CAM.HC;                 // カメラの位置（B は x=y=0）
   const f = [-sa * cp, ca * cp, sp];                                      // 前
   let r = [f[1], -f[0], 0]; const rl = Math.hypot(r[0], r[1]); r = [r[0] / rl, r[1] / rl, 0]; // 右 = 前 × 上
   const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]]; // 上 = 右 × 前
   const pr = (x, y, z) => { const qx = x - px, qy = y - py, qz = z - pz, d = qx * f[0] + qy * f[1] + qz * f[2]; return [CAM.FY * (qx * r[0] + qy * r[1] + qz * r[2]) / d, -CAM.FY * (qx * u[0] + qy * u[1] + qz * u[2]) / d]; };
-  const o = pr(0, 0, CAM.BZ), k = 1 / DUCK_HPX;
-  return DUCK_P.map(([x, y, z]) => { const q = pr(x, y, z + CAM.BZ); return [(q[0] - o[0]) * k, (q[1] - o[1]) * k]; });
+  const o = pr(0, 0, CAM.BZ), k = 1 / hpx;
+  return P.map(([x, y, z]) => { const q = pr(x, y, z + CAM.BZ); return [(q[0] - o[0]) * k, (q[1] - o[1]) * k]; });
 }
+export const duckXY = (az) => projXY(DUCK_P, DUCK_HPX, az);
 
 const bbox = (P) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; };
 // 垂れる量（ハートの高さが単位）。分かった直後に全部が止まって見えないよう、ゆっくり下がる
@@ -57,15 +58,21 @@ export const duckSag = (t) => (2 * t * t) / 400;
 // 毎コマ置き直す星の粒の寿命（秒）。秒で決めると、速い画面では重なりすぎて明るく、遅い画面（30fps 以下）では描く前に消える。
 // 止まっている間はコマ数（3 コマ）で決め、どの速さの画面でも同じ明るさにする。回る速さ spin（度/秒）の分だけ尾を足す
 export const hdLife = (dt, spin = 0) => 3 * Math.min(0.05, Math.max(1 / 240, dt)) + Math.min(0.06, spin * 0.0004);
-const B0 = bbox(duckXY(0));
-// 収める枠: 回る途中（45〜60°）は 0°・90° より左右に 2 割ほど広がるので、0〜90° を 1° ごとに全部重ねる。下は垂れ始めるまでに下がる分も足す
-const UB = (() => { const U = { ...B0 }; for (let az = 1; az <= 90; az++) { const b = bbox(duckXY(az)); U.x0 = Math.min(U.x0, b.x0); U.y0 = Math.min(U.y0, b.y0); U.x1 = Math.max(U.x1, b.x1); U.y1 = Math.max(U.y1, b.y1); } U.y1 += duckSag(HD.open + HD.hold + HD.orb + HD.duck); return U; })();
+// 収める枠（組ごとに 1 回だけ計算して持つ）: 回る途中（45〜60°）は 0°・90° より左右に 2 割ほど広がるので、0〜90° を 1° ごとに全部重ねる。下は垂れ始めるまでに下がる分も足す
+const FIT = new WeakMap();
+function fitBox(pair) {
+  let b = FIT.get(pair.P); if (b) return b;
+  const B0 = bbox(projXY(pair.P, pair.hpx, 0)), UB = { ...B0 };
+  for (let az = 1; az <= 90; az++) { const q = bbox(projXY(pair.P, pair.hpx, az)); UB.x0 = Math.min(UB.x0, q.x0); UB.y0 = Math.min(UB.y0, q.y0); UB.x1 = Math.max(UB.x1, q.x1); UB.y1 = Math.max(UB.y1, q.y1); }
+  UB.y1 += duckSag(HD.open + HD.hold + HD.orb + HD.duck);
+  b = { B0, UB }; FIT.set(pair.P, b); return b;
+}
 
 // 描いたハートの外枠 box（ワールドの px）から、原点 (ox, oy) と倍率 u（px / ハートの高さ）を決める。
 // ハートは描いた大きさ（短辺の 35〜70% に収める）・描いた位置のまま。回る途中も垂れる分も、画面の 4% の余白の内側に入れる
 // H に町の屋根の高さを渡すと、その上の空に収める（main.js の tdHeart）
-export function fitDuck(box, W, H) {
-  const m = Math.min(W, H), cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+export function fitPair(pair, box, W, H) {
+  const { B0, UB } = fitBox(pair), m = Math.min(W, H), cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
   let u = Math.max(0.35 * m, Math.min(0.70 * m, box.y1 - box.y0));
   u = Math.min(u, (0.92 * W) / (UB.x1 - UB.x0), (0.92 * H) / (UB.y1 - UB.y0));
   let ox = cx - ((B0.x0 + B0.x1) / 2) * u, oy = cy - ((B0.y0 + B0.y1) / 2) * u;
@@ -73,3 +80,4 @@ export function fitDuck(box, W, H) {
   oy = Math.min(Math.max(oy, 0.04 * H - UB.y0 * u), 0.96 * H - UB.y1 * u);
   return { ox, oy, u };
 }
+export const fitDuck = (box, W, H) => fitPair({ P: DUCK_P, hpx: DUCK_HPX }, box, W, H);
