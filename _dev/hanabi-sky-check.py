@@ -180,6 +180,20 @@ async def one(b, VW, VH):
             th = await pg.evaluate(EVN, "title_heart")
             check(len(th) == 1 and r2["duck"] == r["duck"] + 1, f"{tag} ハートの 2 回目: title_heart は増えず・meta.duck は増える {len(th)} duck {r['duck']}→{r2['duck']}")
 
+    # 1b) 全部そろった: 記録・線の見た目・実績。設定の「線」は 金 → 星空 → 金（落書き帳がまだなので虹は出ない）
+    st = await pg.evaluate("() => ({ all: HANABI.skyRec().all, skin: HANABI.DB.meta.skin, ach: !!(HANABI.DB.meta.ach || {}).skyall })")
+    check(st == {"all": 1, "skin": "sora", "ach": True}, f"{tag} 全部の組を見つけると、そろった記録・星空の線・実績 skyall {st}")
+    await idle(pg)
+    await pg.evaluate("() => HANABI.openSettings('title')")
+    LAB = "() => { const e = document.getElementById('pzSkin'); return e.classList.contains('hidden') ? null : e.textContent; }"
+    labs = [await pg.evaluate(LAB)]
+    for _ in range(3):
+        await pg.evaluate("() => document.getElementById('pzSkin').click()"); labs.append(await pg.evaluate(LAB))
+    check(labs == ["Line: Starry", "Line: Gold", "Line: Starry", "Line: Gold"], f"{tag} 設定の線は 星空 → 金 → 星空 → 金（虹は出ない） {labs}")
+    await pg.evaluate("() => document.getElementById('pzSkin').click()")   # 星空に戻す（あとで星空の線を撮る）
+    await pg.evaluate("() => document.getElementById('pzResume').click()")
+    await ready(pg)
+
     # 2) 知らせは星が消えたあと
     ts = await pg.evaluate("() => HANABI.__toast")
     during = [x for x in ts if x["hd"] is not None]
@@ -215,6 +229,19 @@ async def one(b, VW, VH):
         await pg.evaluate("() => document.getElementById('playBtn').click()")
         await pg.wait_for_function("() => HANABI.S.mode !== 'title'", timeout=8000)
         mid = await pg.evaluate("() => ({ hd: HANABI.S.hd, hdOn: document.body.classList.contains('hdOn') })")
+        # 星空の線で、夜を少し遊んで撮る（引いている途中＝これから燃える線）
+        await pg.wait_for_function("() => HANABI.S.mode === 'play'", timeout=10000)
+        await asyncio.sleep(1.4)
+        sh = await pg.evaluate("() => { const s = HANABI.S.st, X = innerWidth / HANABI.W, Y = innerHeight / HANABI.H; return s.shells.filter((x) => x.rise <= 0).map((x) => ({ x: x.x * X, y: x.y * Y })); }")
+        sh.sort(key=lambda a: a["x"])
+        skin = await pg.evaluate("() => HANABI.DB.meta.skin")
+        await pg.mouse.move(sh[0]["x"], sh[0]["y"]); await pg.mouse.down()
+        for a, c in zip(sh, sh[1:6]):
+            for k in range(1, 11):
+                await pg.mouse.move(a["x"] + (c["x"] - a["x"]) * k / 10, a["y"] + (c["y"] - a["y"]) * k / 10); await asyncio.sleep(0.012)
+        await pg.screenshot(path=f"{OUT}/line_sora{'' if VW > VH else '_' + str(VW)}.png")
+        await pg.mouse.up()
+        check(skin == "sora", f"{tag} 星空の線で遊んで撮った（line_sora{'' if VW > VH else '_' + str(VW)}.png・線 {skin}）")
         await asyncio.sleep(0.8)
         await pg.evaluate("() => document.getElementById('pzQuit').click()")
         await pg.wait_for_function("() => HANABI.S.mode === 'title'", timeout=8000)
@@ -248,6 +275,90 @@ async def one(b, VW, VH):
         await pg.reload(wait_until="load"); await ready(pg)
         got.append(await pg.evaluate("() => ({ heart: HANABI.skyRec().found.heart, purse: HANABI.rakuRec().purse || 0, n: Object.keys(HANABI.skyRec().found).length })"))
     check(all(g["heart"] == 1 and g["purse"] == 4 and g["n"] == 1 for g in got), f"{tag} 前の版の保存: ハートは見つけた扱い・支度金 +4 は読み直しても 1 回だけ {got}")
+    await ctx.close()
+
+    # 7) 帳面の「空の図鑑」
+    await book_check(b, VW, VH, url)
+
+
+BOOK = """() => { const L = document.getElementById('bookList'), hs = [...L.querySelectorAll('.bookhead')].map((e) => e.textContent.trim());
+  const it = [...L.querySelectorAll('.bookitem.sky')].map((e) => ({ text: e.textContent, btn: e.tagName === 'BUTTON' && /Watch again/.test(e.textContent), q: e.textContent.includes('？') }));
+  const over = [...L.querySelectorAll('.bookitem, .bookhead')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).map((e) => e.textContent.slice(0, 20));
+  return { head: hs.find((h) => h.startsWith('Sky Book')) || null, it, over, ev: HANABI.__ev.filter((e) => e[0] === 'sky_book').length }; }"""
+
+
+WATCH = "() => { const e = [...document.querySelectorAll('#bookList .bookitem.sky')].find((x) => /Watch again/.test(x.textContent)); if (e) e.click(); return !!e; }"
+
+
+async def book_page(b, VW, VH, url, meta):
+    ctx = await b.new_context(viewport={"width": VW, "height": VH}, locale="en-US")
+    await ctx.route("**/sdk.crazygames.com/**", lambda r: r.abort())
+    pg = await ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append("pageerror " + str(e)[:300]))
+    await pg.goto(url, wait_until="load"); await ready(pg)
+    base = {"xp": 0, "wins": 0, "best": 0, "runs": 0, "taught": {"td": 1}, "seen": {}}
+    await pg.evaluate("(m) => localStorage.setItem('hanabi2', JSON.stringify({ meta: m }))", {**base, **meta})
+    await pg.reload(wait_until="load"); await ready(pg)
+    await pg.evaluate(HOOK)
+    return ctx, pg, errs
+
+
+async def book_check(b, VW, VH, url):
+    tag = f"{VW}x{VH}"
+    n_all = None
+    # 何も見つけていない・夜を越えていない → 節が無い
+    ctx, pg, errs = await book_page(b, VW, VH, url, {})
+    n_all = await pg.evaluate("() => HANABI.SKY.length")
+    await pg.evaluate("() => HANABI.openBook()"); await asyncio.sleep(0.3)
+    bk = await pg.evaluate(BOOK)
+    check(bk["head"] is None and not bk["it"] and bk["ev"] == 0, f"{tag} 図鑑: 何も見つけていない・夜を越えていない保存では「空の図鑑」が無い {bk['head']} 項 {len(bk['it'])} sky_book {bk['ev']}")
+    await ctx.close()
+    # 夜を 1 つ越えた → 出る・全部「？」・sky_book は開くたびに 1 回
+    ctx, pg, errs = await book_page(b, VW, VH, url, {"best": 1})
+    await pg.evaluate("() => HANABI.openBook()"); await asyncio.sleep(0.3)
+    bk = await pg.evaluate(BOOK)
+    check(bk["head"] == f"Sky Book 0 / {n_all}" and len(bk["it"]) == n_all and all(x["q"] and not x["btn"] for x in bk["it"]), f"{tag} 図鑑: best 1 で出て、枠は全部「？」 {bk['head']} {[x['text'] for x in bk['it']]}")
+    check(bk["ev"] == 1, f"{tag} 図鑑: sky_book が 1 回 {bk['ev']}")
+    await pg.evaluate("() => document.getElementById('bkBack').click()"); await asyncio.sleep(0.2)
+    await pg.evaluate("() => HANABI.openBook()"); await asyncio.sleep(0.2)
+    check((await pg.evaluate(BOOK))["ev"] == 2, f"{tag} 図鑑: 開き直すと sky_book がもう 1 回")
+    check(not errs, f"{tag} 図鑑（best 1）: エラーなし {errs[:3]}")
+    await ctx.close()
+    # 1 組見つけた → 1 / N・絵と「もう一度見る」。押す → 題名で演出（記録・支度金・計測は増えない）
+    ctx, pg, errs = await book_page(b, VW, VH, url, {"best": 1, "sky": {"found": {"circle": 1}}})
+    await pg.evaluate("() => HANABI.openBook()"); await asyncio.sleep(0.3)
+    await pg.evaluate("() => { const h = [...document.querySelectorAll('#bookList .bookhead')].find((e) => e.textContent.trim().startsWith('Sky Book')); if (h) h.scrollIntoView({ block: 'start' }); }")
+    await asyncio.sleep(0.3)
+    await pg.screenshot(path=f"{OUT}/book_{VW}.png")
+    bk = await pg.evaluate(BOOK)
+    btn = [x for x in bk["it"] if x["btn"]]
+    check(bk["head"] == f"Sky Book 1 / {n_all}" and len(btn) == 1 and "Cat" in btn[0]["text"] and sum(x["q"] for x in bk["it"]) == n_all - 1, f"{tag} 図鑑: 1 組見つけた保存で 1 / {n_all}・その枠に名前と Watch again {bk['head']} {[x['text'] for x in bk['it']]}")
+    check(not bk["over"], f"{tag} 図鑑: 枠が画面の横にはみ出さない（book_{VW}.png） {bk['over'][:3]}")
+    p0 = await pg.evaluate(PURSE)
+    await pg.evaluate(WATCH)
+    st = await opened(pg)
+    vis = await pg.evaluate("() => ({ title: !document.getElementById('title').classList.contains('hidden'), book: !document.getElementById('book').classList.contains('hidden'), mode: HANABI.S.mode })")
+    check(st["hd"] == "circle" and vis == {"title": True, "book": False, "mode": "title"}, f"{tag} 図鑑: Watch again で題名へ戻り、その組の演出が始まる {st} {vis}")
+    if st["hd"] == "circle":
+        sh, _ = await play_through(pg); await asyncio.sleep(0.3)
+        r = await pg.evaluate(f"() => ({{ purse: ({PURSE})(), n: Object.keys(HANABI.skyRec().found).length }})")
+        ev = await pg.evaluate(EVN, "sky_find")
+        check(sky_ok(sh), f"{tag} 図鑑: 見直しの演出も屋根より上の空に収まる {sh}")
+        check(r["purse"] == p0 and r["n"] == 1 and not ev, f"{tag} 図鑑: 見直しでは支度金も記録も sky_find も増えない {r} sky_find {len(ev)}")
+    # もう一度 → 途中で「あそぶ」 → 演出が止まる
+    await idle(pg)
+    await pg.evaluate("() => HANABI.openBook()"); await asyncio.sleep(0.2)
+    await pg.evaluate(WATCH)
+    try:
+        await pg.wait_for_function("() => HANABI.S.hd && HANABI.S.hd.t >= 1.0", timeout=8000)
+        await pg.evaluate("() => document.getElementById('playBtn').click()")
+        await pg.wait_for_function("() => HANABI.S.mode !== 'title'", timeout=8000)
+        mid = await pg.evaluate("() => ({ hd: HANABI.S.hd, hdOn: document.body.classList.contains('hdOn') })")
+        check(mid["hd"] is None and not mid["hdOn"], f"{tag} 図鑑: 見直しの途中で始めると演出が止まる {mid}")
+    except Exception as e:
+        check(False, f"{tag} 図鑑: 見直しの途中で始める: {str(e)[:160]}")
+    check(not errs, f"{tag} 図鑑（1 組）: エラーなし {errs[:3]}")
     await ctx.close()
 
 

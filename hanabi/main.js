@@ -14,9 +14,9 @@ import { drawCast, CAST } from '../assets/hitofude/cast.js';
 import { track, share, canShare } from './track.js';
 import * as Mem from './memory.js';
 import { TALE, TALE_N, BATTLE, BANTER, RAKU_SAY, VOICED, voiceKey, nextPage, lockReason, pageWorld } from './tale.js';
-import { RAKU, RAKU_N, RAKU_COIN, PURSE_MAX, rakuStars, rakuTime, passes, total, degrees, edgeTo, starScore, STAR_OK, STAR_NEAR, skyMatch } from './raku.js';
+import { RAKU, RAKU_N, RAKU_COIN, PURSE_MAX, rakuStars, rakuTime, passes, total, degrees, edgeTo, starScore, STAR_OK, STAR_NEAR, skyMatch, frontTpl } from './raku.js';
 import { HD, orbitAz, projXY, fitPair, duckSag, hdLife } from './duck.js';
-import { SKY, skyById } from './sky.js';
+import { SKY, SKY_N, skyById, nextSkin } from './sky.js';
 import { cleanName } from '../assets/hitofude/names.js';
 
 const $ = (id) => document.getElementById(id);
@@ -298,6 +298,14 @@ function openBook() {
     if (rakuRec().found || (DB.meta.wins || 0) > 0) { const f0 = rakuRec().found, h = document.createElement('div'); h.className = 'bookhead'; h.textContent = tr(`コンの落書き帳 ${f0 ? `${rakuN()} / ${RAKU_N}` : ''}`, `Kon's Scribble Book ${f0 ? `${rakuN()} / ${RAKU_N}` : ''}`); const e = document.createElement(f0 ? 'button' : 'div'); e.className = f0 ? 'bookitem tl' : 'bookitem locked';
       e.innerHTML = f0 ? `<span class="seal">★</span><div><b>${tr('難しい一筆書きに挑戦', 'Hard one-stroke puzzles')}</b><small>${tr(`▶︎ ひらく（支度金 ${rakuRec().purse || 0}）`, `▶︎ Open (gift ${rakuRec().purse || 0})`)}</small></div>` : `<span class="seal">・</span><div><b>？？？</b>${tr('題名の空に、星をひと筆で描く', 'Draw a star in one stroke on the title sky')}</div>`;
       if (f0) e.onclick = () => { audio.ui('tap'); openRaku('book'); }; nodes.push(h, e); }
+    // 空の図鑑「横から見ると」（見つけたあと・夜を越えたあと）: まだの組は描く形の細い線と「？」、見つけた組は横の絵と「もう一度見る」
+    if (skyN() > 0 || (DB.meta.best || 0) >= 1) { const sn = skyN(), fd = skyRec().found, h = document.createElement('div'); h.className = 'bookhead'; h.textContent = tr(`空の図鑑 ${sn} / ${SKY_N}`, `Sky Book ${sn} / ${SKY_N}`); nodes.push(h);
+      for (const p of SKY) { const f = !!fd[p.id], e = document.createElement(f ? 'button' : 'div'); e.className = 'bookitem sky' + (f ? '' : ' locked');
+        const cv = document.createElement('canvas'); cv.width = 84; cv.height = 104; skyThumb(cv, p, f);
+        const t = document.createElement('div'); t.innerHTML = f ? `<b>${JA() ? p.ja : p.en}</b><small>${tr('▶︎ もう一度見る', '▶︎ Watch again')}</small>` : '<b>？</b>';
+        if (f) e.onclick = () => { audio.ui('tap'); skyReplay(p.id); };
+        e.append(cv, t); nodes.push(e); }
+      PF.ev('sky_book', { n: sn }); }
     list.prepend(...nodes); }
   // 技帳: 妖怪ごとの技と、取った回数 / 挑んだ回数
   const sp = DB.meta.spells || {};
@@ -1712,7 +1720,8 @@ function openSettings(from) {
     $('pzTouch').textContent = tr(`指の操作：${['ふつう', '先を上に', '先をもっと上に'][touchMode()]}`, `Touch: ${['normal', 'tip above finger', 'tip far above'][touchMode()]}`);
     $('pzTalk').textContent = tr(`会話 ${talkOn() ? 'ON' : 'OFF'}`, `Story talk ${talkOn() ? 'ON' : 'OFF'}`);
     $('pzCut').textContent = tr(`カットイン ${cutOn() ? 'ON' : 'OFF'}`, `Cut-ins ${cutOn() ? 'ON' : 'OFF'}`);
-    $('pzSkin').textContent = tr(`線 ${DB.meta.skin === 'niji' ? '虹' : '金'}`, `Line: ${DB.meta.skin === 'niji' ? 'rainbow' : 'gold'}`); $('pzSkin').classList.toggle('hidden', !DB.meta.raku?.all);
+    { const sk = { niji: ['虹', 'Rainbow'], sora: ['星空', 'Starry'] }[DB.meta.skin] || ['金', 'Gold']; // 線の見た目: 落書き帳で虹、空の図鑑で星空が開く
+      $('pzSkin').textContent = tr(`線 ${sk[0]}`, `Line: ${sk[1]}`); $('pzSkin').classList.toggle('hidden', !DB.meta.raku?.all && !skyRec().all); }
     $('pzHaptic').textContent = tr(`振動 ${DB.haptic === false ? 'OFF' : 'ON'}`, `Vibration ${DB.haptic === false ? 'OFF' : 'ON'}`); $('pzHaptic').classList.toggle('hidden', !navigator.vibrate);
   };
   lab();
@@ -1721,7 +1730,7 @@ function openSettings(from) {
   $('pzTouch').onclick = () => { DB.touchMode = (touchMode() + 1) % 3; save(); lab(); };
   $('pzTalk').onclick = () => { DB.talk = !talkOn(); save(); lab(); PF.ev('set_talk', { on: talkOn() ? 1 : 0 }); };
   $('pzCut').onclick = () => { DB.cut = !cutOn(); save(); lab(); PF.ev('set_cut', { on: cutOn() ? 1 : 0 }); };
-  $('pzSkin').onclick = () => { DB.meta.skin = DB.meta.skin === 'niji' ? '' : 'niji'; save(); lab(); };
+  $('pzSkin').onclick = () => { DB.meta.skin = nextSkin(DB.meta.skin || '', !!DB.meta.raku?.all, !!skyRec().all); save(); lab(); };
   $('pzHaptic').onclick = () => { DB.haptic = DB.haptic === false; save(); lab(); buzz(20); };
   $('pzLang').onclick = () => { lang = JA() ? 'en' : 'ja'; DB.lang = lang; langCls(); save(); openSettings(from); };
   $('pzLang').classList.toggle('hidden', from === 'inter'); // 屋台の途中で言葉を変えると、画面の半分が前の言葉のまま残る
@@ -2620,7 +2629,7 @@ function ribbon(gl, P, vaoF, fuseBuf, cam, VW, VH, k, t, mirror) {
   gl.useProgram(P.fuse.p); gl.bindVertexArray(vaoF);
   gl.bindBuffer(gl.ARRAY_BUFFER, fuseBuf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   const U = P.fuse.u;
-  gl.uniform2f(U.uView, VW, VH); gl.uniform3f(U.cam, cam.x, cam.y, cam.z); gl.uniform1f(U.flameS, k.flameS); gl.uniform1f(U.len, k.len); gl.uniform1f(U.time, t); gl.uniform1f(U.heat, k.heatLv); gl.uniform1f(U.on, k.flameOn ? 1 : 0); gl.uniform1f(U.skin, DB.meta.skin === 'niji' ? 1 : 0);
+  gl.uniform2f(U.uView, VW, VH); gl.uniform3f(U.cam, cam.x, cam.y, cam.z); gl.uniform1f(U.flameS, k.flameS); gl.uniform1f(U.len, k.len); gl.uniform1f(U.time, t); gl.uniform1f(U.heat, k.heatLv); gl.uniform1f(U.on, k.flameOn ? 1 : 0); gl.uniform1f(U.skin, { '': 0, niji: 1, sora: 2 }[DB.meta.skin] ?? 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, n * 2);
 }
 function drawWorld({ gl, cam, P, vaoSpr, vaoF, sprBuf, sprData, fuseBuf, tex, W: VW, H: VH, MAX_SPR }) {
@@ -3002,9 +3011,21 @@ function skyPlay(id, box, replay) {
     P0: projXY(pair.P, pair.hpx, 0), mark: new Set(pair.mark), lit: mk.map((v) => v / mm), fade: c0.map((v) => v * 0.35) };
   audio.boom(1.6, 0); R.flash = Math.max(R.flash, 0.25); fx.light(f.ox, f.oy, 1.4, f.u * 2, c0);
 }
+// 図鑑の枠の絵（夜空の小窓）。見つけた組は横（90°）から見た星を組の色で、まだの組は正面の形を細い線で
+function skyThumb(cv, p, found) {
+  const g = cv.getContext('2d'), w = cv.width, hh = cv.height, pts = found ? projXY(p.P, p.hpx, 90) : frontTpl(p.id);
+  g.fillStyle = '#151a30'; g.fillRect(0, 0, w, hh); if (!pts) return;
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const k = Math.min((w - 14) / (x1 - x0), (hh - 14) / (y1 - y0)), ox = w / 2 - ((x0 + x1) / 2) * k, oy = hh / 2 - ((y0 + y1) / 2) * k;
+  if (!found) { g.strokeStyle = 'rgba(255,238,205,.45)'; g.lineWidth = 1; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(ox + x * k, oy + y * k) : g.moveTo(ox + x * k, oy + y * k))); g.closePath(); g.stroke(); return; }
+  const css = (c) => { const m = Math.max(...c); return `rgb(${c.map((v) => Math.round((v / m) * 255)).join(',')})`; }, mk = new Set(p.mark);
+  const dot = (i, r) => { g.beginPath(); g.arc(ox + pts[i][0] * k, oy + pts[i][1] * k, r, 0, 6.283); g.fill(); };
+  g.fillStyle = css(p.colors[0]); pts.forEach((_, i) => { if (!mk.has(i)) dot(i, 1.5); });
+  g.fillStyle = css(p.markColor); mk.forEach((i) => dot(i, 1.9)); // 印（目）の星
+}
 // 題名へ戻り、空の真ん中（横は中央、縦は屋根までの 40%、高さは短辺の 0.3 倍の箱）で見直す（図鑑から）
 function skyReplay(id) {
-  if (S.mode !== 'title') toTitle();
+  if (S.mode !== 'title' || $('title').classList.contains('hidden')) toTitle(); // 図鑑は S.mode が 'title' のまま開く（題名の画面だけ隠れている）
   const s = Math.min(W, H) * 0.3, cx = W / 2, cy = roofH() * 0.4;
   skyPlay(id, { x0: cx - s / 2, y0: cy - s / 2, x1: cx + s / 2, y1: cy + s / 2 }, true);
 }
@@ -3015,6 +3036,7 @@ function skyFound(h) {
   if (!rec.found[id]) {
     rec.found[id] = 1; const r = rakuRec(); r.purse = (r.purse || 0) + SKY_GIFT; h.gift = SKY_GIFT;
     PF.ev('sky_find', { id, n: skyN() });
+    if (skyN() === SKY_N && !rec.all) { rec.all = 1; DB.meta.skin = 'sora'; } // 全部そろった: 星空の線（設定の「線」で金・虹へ戻せる）。実績は星が消えてから
     if (id === 'heart') { PF.ev('title_heart', { n: DB.meta.duck }); track('title/heart'); }
   }
   save();

@@ -55,6 +55,7 @@ export const ACHIEVEMENTS = [
   A('raku1', '空の落書き', 'Sky Scribble', '題名の空で、何かを見つける', 'Find something in the title sky', (c) => c.meta?.raku?.found),
   A('raku10', '落書き帳', 'Scribble Book', 'コンの落書き帳を全部書く', "Finish Kon's Scribble Book", (c) => c.meta?.raku?.all),
   A('duck', '横から見た', 'Seen From the Side', '題名の空で、何かを横から見る', 'See something from the side in the title sky', (c) => c.meta?.duck > 0),
+  A('skyall', '空の図鑑', 'Sky Book', '空の図鑑をそろえる', 'Complete the Sky Book', (c) => c.meta?.sky?.all > 0),
 ];
 export function checkAchievements(meta, ctx) {
   meta.ach = meta.ach || {};

@@ -109,7 +109,11 @@ void main(){ float s=l.x, e=abs(l.y); float edge=smoothstep(1.,.45,e);
   if (s>flameS || on<.5) { // これから燃える線: 金の筆
     float tip = smoothstep(len-160.,len,s);
     c = mix(vec3(1.05,.68,.22),vec3(1.5,1.1,.5),tip)*rope*(1.1+.25*sin(time*7.-s*.03));
-    if (skin>.5) c = (.5+.5*cos(6.2832*(s*.0032-time*.22+vec3(0.,.33,.67))))*rope*(1.35+.5*tip); // 虹の線（落書き帳を全部書いたごほうび）
+    if (skin>1.5) { // 星空の線（空の図鑑をそろえたごほうび）: 青い夜の筆に、またたく白い星の粒
+      float cell=floor(s/16.), hs=fract(sin(cell*12.9898)*43758.5453), u=fract(s/16.);
+      float spark=smoothstep(.3,0.,abs(u-.5))*step(.4,hs)*(.35+.65*(.5+.5*sin(time*(2.5+hs*5.)+hs*40.)));
+      c = mix(vec3(.25,.4,1.3),vec3(.6,.45,1.4),.5+.5*sin(s*.012-time*.6))*rope*(1.05+.5*tip) + vec3(2.3,2.4,2.9)*spark*smoothstep(1.,.2,e);
+    } else if (skin>.5) c = (.5+.5*cos(6.2832*(s*.0032-time*.22+vec3(0.,.33,.67))))*rope*(1.35+.5*tip); // 虹の線（落書き帳を全部書いたごほうび）
     a*=.95;
   } else { // 燃えたあと: 赤い燠が冷えて消える
     float age=(flameS-s);
