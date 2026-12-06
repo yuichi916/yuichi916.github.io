@@ -165,16 +165,16 @@ async def one(b, VW, VH):
         check(False, f"{tag} 途中で始めて戻る: {str(e)[:160]}")
     await asyncio.sleep(3.0)
 
-    # 4) 小さなハート・丸では開かない
+    # 4) 小さなハート・丸ではアヒルが開かない（空の図鑑で、丸はネコの組が開く。ここではハートの組でないことだけを見る: hanabi-sky-check.py）
     for name, pts in (("小さなハート", heart_pts(VW * 0.3, VH * 0.2, m * 0.12)), ("丸", circle_pts(VW / 2, VH * 0.75, m * 0.2))):
         await pg.wait_for_function("() => !HANABI.S.td && !HANABI.S.tdGo", timeout=8000)
         await draw(pg, pts)
         seen = False
         for _ in range(30):
-            if await pg.evaluate("() => !!HANABI.S.hd"):
+            if await pg.evaluate("() => !!HANABI.S.hd && (!HANABI.S.hd.pair || HANABI.S.hd.pair.id === 'heart')"):
                 seen = True; break
             await asyncio.sleep(0.1)
-        check(not seen, f"{tag} {name}では開かない")
+        check(not seen, f"{tag} {name}ではアヒルが開かない")
         await asyncio.sleep(1.5)
 
     # 5) 端にハート（縦長のみ）: アヒルが画面に収まるか、撮影を目で見る
