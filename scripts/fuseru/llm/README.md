@@ -49,13 +49,17 @@ node eval_rewrite.mjs --model qwen3-1.7b --list-masked          # 書かせる�
 
 ```bash
 cd scripts/fuseru/llm
-python -c "import secrets; print(secrets.token_urlsafe(24))" > llm.key    # .gitignore 済み
-llama-server -m gpt-oss-20b-MXFP4.gguf --host 127.0.0.1 --port 8083 \
+python -c "import secrets; open('llm.key', 'w').write(secrets.token_urlsafe(24))"   # 鍵を作る。.gitignore 済み
+llama-server -hf lmstudio-community/gpt-oss-20b-GGUF -hff gpt-oss-20b-MXFP4.gguf --host 127.0.0.1 --port 8083 \
   --api-key-file llm.key -c 8192 --fit on -fa on --jinja -t 16
-node eval_hybrid.mjs --set h2 --model my-gpt-oss --port 8083 --merge v1 --key-file llm.key
+node eval_hybrid.mjs --set h2 --model my-gpt-oss --port 8083 --merge v1 --key-file llm.key   # 別の端末で
 ```
 
 `--model` に新しい名前を付けると、答えを `cache/my-gpt-oss_h2.json` に残します。2回目からはそこを読みます。
+
+- 鍵は `python -c` で作ってください。Windows PowerShell 5.1 の `>` は UTF-16 で書くので、llama-server が鍵を読めません。
+- 行の終わりの `\` は bash の書き方です。PowerShell では `` ` `` に替えるか、1行にまとめます。
+- `-hf` は Hugging Face からモデルを取ってきます。手元に .gguf があれば `-m <ファイル>` でも同じです。Qwen3-1.7B は `-hf unsloth/Qwen3-1.7B-GGUF:Q4_K_M` です。
 
 使ったモデルは次の3つです。
 
@@ -67,7 +71,7 @@ node eval_hybrid.mjs --set h2 --model my-gpt-oss --port 8083 --merge v1 --key-fi
 
 ```bash
 cd scripts/fuseru/llm
-llama-server -m Qwen3-1.7B-Q4_K_M.gguf --host 127.0.0.1 --port 8083 \
+llama-server -hf unsloth/Qwen3-1.7B-GGUF:Q4_K_M --host 127.0.0.1 --port 8083 \
   --cors-origins http://127.0.0.1:8790 --api-key-file llm.key \
   -c 8192 --fit on -fa on --jinja -t 16
 python -m http.server 8790 --bind 127.0.0.1 --directory ../../..    # 別の端末で。リポジトリの一番上を配信する
@@ -75,6 +79,9 @@ python -m http.server 8790 --bind 127.0.0.1 --directory ../../..    # 別の端�
 
 http://127.0.0.1:8790/_dev/fuseru-llm/ を開き、`llm.key` の中身を「LLMの鍵」に入れて、「手元のLLMで人名を探す」を押します。
 鍵はページのメモリに置くだけで、保存しません。
+
+`localhost:8790` で開くとつながりません。ブラウザが送る Origin が `--cors-origins` に書いた `http://127.0.0.1:8790` と違うからです。
+`shoot_demo.py` の定例メモの文では、Qwen3-1.7B が足すのは KAITO MIYAZAWA の1件です。斎藤・森・林まで足されるのは gpt-oss-20b のときです。
 
 `--cors-origins` と `--api-key-file` は外さないでください。何も指定しないと、ブラウザで開いたほかのページからも手元のLLMを呼べます。
 
