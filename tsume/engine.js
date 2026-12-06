@@ -397,12 +397,34 @@
     return null;
   };
 
-  // 表記: ▲７六歩 のような日本語（同・打・成・不成つき）
+  // 同じ升へ行ける同じ駒がほかにもあるときの「上・引・寄・左・右・直」（日本将棋連盟の棋譜の書き方）。
+  // まず動き（上・引・寄）で分け、それで分からなければ指す側から見た左右。金・銀・成駒がまっすぐ上がるときは「直」
+  function relSuffix(p, m, side, a) {
+    var seen = {}, list = [];
+    filterLegal(p, side, pseudo(p, side)).forEach(function (x) {
+      if (x.f >= 0 && x.t === m.t && Math.abs(x.pc) === a && !seen[x.f]) { seen[x.f] = 1; list.push(x.f); }
+    });
+    if (list.length < 2) return '';
+    var tr = (m.t / 9) | 0;
+    var dir = function (f) { var v = ((f / 9) | 0) - tr; if (side === 1) v = -v; return v > 0 ? '上' : v < 0 ? '引' : '寄'; };
+    var my = dir(m.f), same = list.filter(function (f) { return dir(f) === my; });
+    if (same.length === 1) return my;
+    if ((a === S || a === G || (a >= 9 && a <= 12)) && my === '上' && m.f % 9 === m.t % 9) return '直';
+    var col = function (f) { var c = f % 9; return side === 0 ? c : 8 - c; }; // 小さいほど、指す側から見て左
+    var mc = col(m.f);
+    var isL = same.every(function (f) { return f === m.f || col(f) > mc; });
+    var isR = same.every(function (f) { return f === m.f || col(f) < mc; });
+    if (!isL && !isR) return my;
+    var alone = list.every(function (f) { return f === m.f || (isL ? col(f) > mc : col(f) < mc); });
+    return (isL ? '左' : '右') + (alone ? '' : my);
+  }
+  // 表記: ▲７六歩 のような日本語（同・打・成・不成と、上・引・寄・左・右・直つき）
   function moveName(p, m, prevTo) {
     var side = m.pc > 0 ? 0 : 1, a = Math.abs(m.pc);
     var head = side === 0 ? '▲' : '△';
     var place = m.t === prevTo ? '同' : ZEN[9 - (m.t % 9)] + KAN[((m.t / 9) | 0) + 1];
     var s = head + place + NAME[a];
+    if (!m.d) s += relSuffix(p, m, side, a);
     if (m.d) {
       // 盤上の同じ種類の駒も同じ升に行けるときだけ「打」をつける
       var same = pseudo(p, side).some(function (x) { return x.f >= 0 && x.t === m.t && Math.abs(x.pc) === a; });
