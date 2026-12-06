@@ -104,6 +104,23 @@ const WARPS = (k) => [{}, { noise: 14 }, { sx: 1.3, noise: 8 }, { sy: 1.3, noise
   for (const k of [3, 4]) for (const amp of [0.03, 0.035, 0.04]) for (let sd = 1; sd <= 6; sd++) { const m = skyMatch(bumpy(sd, k, amp), IDS); n++; if (m?.id === 'circle') hit++; else if (miss.length < 4) miss.push(`${k} 山 ${amp} 種 ${sd} → ${m ? m.id : 'なし'}`); }
   ok(hit === n, `circle: ゆっくりした波（3〜4 山・半径の 3〜4%）のある手描きの丸 ${n} 通りを全部丸と見分ける`, `${hit}/${n}${miss.length ? ' ' + miss.join(', ') : ''}`);
 }
+{ // 書き終わりが書き始めを通り過ぎた丸（行き過ぎ 10〜20%）。丸を閉じるとき少し回り過ぎる人は多い（12/06 依頼主「はい」= 丸だけ線の終わりを切る）
+  // 書き始め・向き・縦横 0.9〜1.1・傾き ±0.15・手ぶれ ±3px（半径 150）。乱数は自前の種
+  const over = (sd, ov) => { let s = sd * 7919; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    const a0 = r() * TAU, d = r() < 0.5 ? 1 : -1, asp = 0.9 + r() * 0.2, rt = (r() - 0.5) * 0.3, p = [];
+    for (let i = 0; i <= 170; i++) { const t = a0 + d * (i / 170) * TAU * (1 + ov), x = Math.cos(t) * asp, y = Math.sin(t);
+      p.push([400 + 150 * (x * Math.cos(rt) - y * Math.sin(rt)) + (r() - 0.5) * 6, 400 + 150 * (x * Math.sin(rt) + y * Math.cos(rt)) + (r() - 0.5) * 6]); }
+    return p; };
+  let n = 0, hit = 0; const miss = [];
+  for (const ov of [0.1, 0.12, 0.15, 0.2]) for (let sd = 1; sd <= 8; sd++) { const m = skyMatch(over(sd, ov), IDS); n++; if (m?.id === 'circle') hit++; else if (miss.length < 4) miss.push(`行き過ぎ ${ov} 種 ${sd} → ${m ? m.id : 'なし'}`); }
+  ok(hit === n, `circle: 書き終わりが 10〜20% 行き過ぎた丸 ${n} 通りを全部丸と見分ける`, `${hit}/${n}${miss.length ? ' ' + miss.join(', ') : ''}`);
+  // 切っても渦は丸にならない: 1.25〜1.5 周で半径が半分まで縮む（または広がる）渦
+  const Cs = (x, y) => [400 + 150 * x, 400 + 150 * y], wh = [];
+  for (const turns of [1.25, 1.35, 1.5]) for (const out of [false, true]) {
+    const p = Array.from({ length: 200 }, (_, i) => { const u = i / 199, rr = out ? 0.5 + 0.5 * u : 1 - 0.5 * u, t = u * turns * TAU; return Cs(rr * Math.cos(t), rr * Math.sin(t)); });
+    const m = skyMatch(p, IDS); if (m) wh.push(`${turns} 周${out ? '（外へ）' : ''}→${m.id} ${m.score.toFixed(3)}`); }
+  ok(!wh.length, 'circle: 半径が半分まで変わる 1.25〜1.5 周の渦は、線の終わりを切っても開かない', wh.join(', '));
+}
 { // ハートの判定は今までと同じ
   let same = true; for (let s = 0; s < 8; s++) for (const dir of [1, -1]) for (const o of WARPS(s)) { const p = hand('heart', s / 8, dir, o); if (frontScore(p, 'heart') !== heartScore(p)) same = false; }
   ok(same, "frontScore(pts, 'heart') は heartScore(pts) と同じ");

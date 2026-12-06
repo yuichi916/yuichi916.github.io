@@ -156,6 +156,17 @@ function oneRing(pts) {
   let turn = 0; for (let i = 0; i < M; i++) { const a = ring0[i], c = ring0[(i + 1) % M]; let d = Math.atan2(c[1] - gy, c[0] - gx) - Math.atan2(a[1] - gy, a[0] - gx); while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; turn += d; }
   turn = (Math.abs(turn) * 180) / Math.PI; return turn < 300 || turn > 420 ? null : ring0;
 }
+// 書き終わりの行き過ぎを切る: 線の長さの 8 割より後で、書き始めにいちばん近い点まで。丸を閉じるとき 10〜20% 回り過ぎる人に（切らないと 12% で 6% しか開かない）。
+// 丸だけに使う: しずくにも使うと、でたらめな落書き 4 万本でしずくが 3 本開いた（丸だけなら丸 0・しずく 0）
+function trimTail(pts) {
+  if (!pts || pts.length < 12) return pts;
+  let L = 0; const c = [0]; for (let i = 1; i < pts.length; i++) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); c.push(L); }
+  let k = pts.length - 1, best = Infinity;
+  for (let i = 0; i < pts.length; i++) if (c[i] >= 0.8 * L) { const d = Math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]); if (d < best) { best = d; k = i; } }
+  // 切るのは書き始めのそばへ戻ってきた線だけ（形の大きさの 15% 以内）。渦は書き始めのそばへ戻らないので切らない（1.5 周の渦を切ると丸に 0.909 で開いた）
+  const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  return best <= size * 0.15 ? pts.slice(0, k + 1) : pts;
+}
 // 型との近さ: 回転 −0.35〜0.35・輪のずらし × 向き 2 のいちばん近いもの（heartScore と同じ）。at は型の 0 番に当たる輪の番号
 function nearTpl(b, T) {
   const M = b.length; let best = 9, at = 0, dir = 1;
@@ -170,7 +181,7 @@ function nearTpl(b, T) {
 }
 export function frontScore(pts, id) {
   if (id === 'heart') return heartScore(pts);
-  const T = frontTpl(id), ring0 = T && oneRing(pts); if (!ring0) return 0;
+  const T = frontTpl(id), ring0 = T && oneRing(id === 'circle' ? trimTail(pts) : pts); if (!ring0) return 0;
   const b = fitBox(ring0); if (!b) return 0;
   const { best } = nearTpl(b, T);
   // 型だけでは丸としずくが近い（丸を描くとしずくに 0.93）。上と下の幅で分ける（幅は外枠の幅が 1、上・下から高さの何割の所か）
