@@ -1,5 +1,5 @@
 // 題名の空の図鑑「横から見ると」: 組のデータ・投影・収め方・線の見た目の順番（sky.js・duck.js）
-import { SKY, SKY_N, SKY_REF, skyById, nextSkin } from '../hanabi/sky.js';
+import { SKY, SKY_N, SKY_REF, skyById, nextSkin, celebratePlan } from '../hanabi/sky.js';
 import { DUCK_P, DUCK_HPX, DUCK_REF, duckXY, fitDuck, projXY, fitPair, duckSag, HD } from '../hanabi/duck.js';
 import { frontTpl, frontScore, skyMatch, FRONT_OK, SKY_MARGIN, heartScore, starScore, STAR_OK } from '../hanabi/raku.js';
 let bad = 0; const ok = (c, m, i = '') => { if (!c) bad++; console.log((c ? 'OK  ' : 'NG  ') + m + (i !== '' ? '  ' + i : '')); };
@@ -122,6 +122,20 @@ const WARPS = (k) => [{}, { noise: 14 }, { sx: 1.3, noise: 8 }, { sy: 1.3, noise
   let fp = 0; const fps = [];
   for (let t = 0; t < 3000; t++) { let x = 200, y = 200, a = rnd() * 6.28; const p = [[x, y]], k = 40 + Math.floor(rnd() * 160), w = 0.2 + rnd() * 1.1; for (let i = 0; i < k; i++) { a += (rnd() - 0.5) * w * 2; x += Math.cos(a) * 9; y += Math.sin(a) * 9; p.push([x, y]); } const m = skyMatch(p, IDS); if (m) { fp++; if (fps.length < 4) fps.push(`${m.id} ${m.score.toFixed(3)}`); } }
   ok(fp === 0, 'でたらめな落書き 3000 本で、どの組も開かない', fps.join(', '));
+}
+
+// ---------------------------------------------------------------- 祝いの花火に混ぜる形（大一番の 40 発のうち何発目か）
+{
+  ok(Array.isArray(celebratePlan([], 40, false)) && celebratePlan([], 40, false).length === 0, '見つけた組が無ければ空の列');
+  const ids = ['heart', 'circle', 'drop'];
+  for (const low of [false, true]) {
+    const p = celebratePlan(ids, 40, low), at = p.map((e) => e.at);
+    ok(p.length === 3 && new Set(at).size === 3 && at.every((a) => Number.isInteger(a) && a >= 0 && a <= 39), `3 組 → 3 発・番は重ならず 0〜39（lowEnd ${low}）`, JSON.stringify(p));
+    ok(JSON.stringify(p.map((e) => e.id).sort()) === JSON.stringify([...ids].sort()), `見つけた組が 1 つずつ（lowEnd ${low}）`);
+    if (!low) ok(at.some((a) => a < 20) && at.some((a) => a >= 20), '前半と後半に散らす', at.join(','));
+  }
+  const one = celebratePlan(['circle'], 40, false);
+  ok(one.length === 1 && one[0].id === 'circle' && one[0].at >= 0 && one[0].at <= 39, '1 組なら 1 発', JSON.stringify(one));
 }
 
 console.log(bad ? `hanabi_sky_test: FAIL ${bad}` : 'hanabi_sky_test: ALL PASS'); process.exit(bad ? 1 : 0);

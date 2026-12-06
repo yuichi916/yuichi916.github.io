@@ -16,7 +16,7 @@ import * as Mem from './memory.js';
 import { TALE, TALE_N, BATTLE, BANTER, RAKU_SAY, VOICED, voiceKey, nextPage, lockReason, pageWorld } from './tale.js';
 import { RAKU, RAKU_N, RAKU_COIN, PURSE_MAX, rakuStars, rakuTime, passes, total, degrees, edgeTo, starScore, STAR_OK, STAR_NEAR, skyMatch, frontTpl } from './raku.js';
 import { HD, orbitAz, projXY, fitPair, duckSag, hdLife } from './duck.js';
-import { SKY, SKY_N, skyById, nextSkin } from './sky.js';
+import { SKY, SKY_N, skyById, nextSkin, celebratePlan } from './sky.js';
 import { cleanName } from '../assets/hitofude/names.js';
 
 const $ = (id) => document.getElementById(id);
@@ -858,8 +858,10 @@ function bossWin(def) {
   banner(tr('勝 利', 'VICTORY') + (line ? `<small>「${line}」</small>` : ''), 120, line ? 3200 : 1700);
   audio.duck(0.3, 0.4); audio.boom(2, 0); audio.ui('win'); audio.scene('finale', 0.2);
   S.stopT = 0.2; R.flash = 0.7; R.shake = 18; S.timeScale = 0.35; S.slowT = 1.4;
+  const shape = new Map(celebratePlan(skyIds(), 40, lowEnd).map((e) => [e.at, e.id])), su = Math.min(W, H) * 0.24; // 見つけた組の形の花火を、40 発のうちに混ぜる（増やさない）
   for (let i = 0; i < 40; i++) {
     const t = 0.15 + i * 0.035 + Math.random() * 0.05, x = W * (0.06 + Math.random() * 0.88), y = H * (0.08 + Math.random() * 0.5);
+    if (shape.has(i)) { const id = shape.get(i), sx = Math.max(su * 0.7, Math.min(W - su * 0.7, x)), sy = Math.max(su * 0.65, y); S.seq.push({ at: t, sky: id, f: () => skyShell(skyById(id), sx, sy, su) }); continue; }
     const type = SHELL_ORDER[Math.floor(Math.random() * 6)], kind = fx.kinds[Math.floor(Math.random() * 6)];
     S.seq.push({ at: t, f: () => { fx.burst(kind, x, y, 110 + Math.random() * 110, type, 1); if (i % 3 === 0) audio.boom(1, panOf(x)); } });
   }
@@ -1690,7 +1692,18 @@ Draw the fuse. The flame is right behind you. #HitofudeHanabi`;
   const endLog = S.log; rankSubmit(run, endLog);
   DB.run = null; S.run = null; save(); S.log = null; if (!window.HANABI_PG) try { localStorage.removeItem(LOGKEY); } catch { /* なくても遊べる */ }
   audio.ui(won ? 'win' : 'lose'); audio.scene(won ? 'finale' : 'calm');
-  if (won) grandFinale();
+  if (won) { grandFinale(); skyCelebrate(); }
+}
+// 完走の祝い: 0.8 秒から 0.7 秒おきに、見つけた組の形の花火（満開・ふつうの夜の終わりには足さない）
+// 結果の札の外の空に開く（札の裏では見えない）: 左右の余白が広ければ左右に交互、狭ければ札の上に横一列
+function skyCelebrate() {
+  const ids = skyIds(); if (!ids.length) return;
+  const pr = document.querySelector('#over .panel')?.getBoundingClientRect(), kx = W / innerWidth, ky = H / innerHeight;
+  const side = pr ? Math.min(pr.left, innerWidth - pr.right) * kx : 0, top = pr ? pr.top * ky : H * 0.3;
+  const at = side >= Math.min(W, H) * 0.2
+    ? (k) => ({ x: k % 2 ? W - side / 2 : side / 2, y: H * (0.22 + 0.16 * (Math.floor(k / 2) % 2)), u: Math.min(side * 0.8, H * 0.26) })
+    : (k) => ({ x: (W * (k + 1)) / (ids.length + 1), y: top * 0.5, u: Math.min(top * 0.75, (W / (ids.length + 1)) * 0.8) });
+  ids.forEach((id, k) => { const p = at(k); S.seq.push({ at: 0.8 + k * 0.7, sky: id, f: () => skyShell(skyById(id), p.x, p.y, p.u) }); });
 }
 $('ovTitleBtn').onclick = () => { audio.ui('tap'); toTitle(); };
 // 割れる題: 点線の上を指でなぞる（左右に 60% 以上）と、字が燃えて書きかわる。見た目と一言だけ
@@ -2997,6 +3010,16 @@ const SKY_GIFT = 4; // 組を初めて見つけた時の支度金（落書き帳
 // 見つけた記録。前の版（ハート→アヒルだけ）で見た人（meta.duck > 0）は、ハートを見つけた扱いにして支度金を 1 回だけ渡す
 const skyRec = () => { const m = DB.meta; m.sky ||= { found: {} }; m.sky.found ||= {}; if ((m.duck || 0) > 0 && !m.sky.found.heart) { m.sky.found.heart = 1; const r = rakuRec(); r.purse = (r.purse || 0) + SKY_GIFT; save(); } return m.sky; };
 const skyN = () => SKY.filter((p) => skyRec().found[p.id]).length;
+const skyIds = () => SKY.filter((p) => skyRec().found[p.id]).map((p) => p.id); // 見つけた組（図鑑の順）
+// 祝いの形の花火: 見つけた組の正面の形（projXY(P, hpx, 0)。回さない）に開いて、ゆっくり垂れて消える。u は形の高さ（px）。返すのは足した火花の数
+// 星 1 つに火花 1 個（lowEnd は 1 つおき）。1 発 130 個まで（星の多い組は等しく間引く）
+function skyShell(pair, x, y, u) {
+  const P = projXY(pair.P, pair.hpx, 0), step = Math.max(lowEnd ? 2 : 1, P.length / 130), [C1, C2] = pair.colors, D = 3.2; let n = 0;
+  for (let f = 0; f < P.length && n < 130; f += step) { const [px, py] = P[Math.floor(f)]; // 抵抗 D で止まる所が、ちょうど形の点（速さ = 距離 × D）
+    if (fx.add(x, y, px * u * D, py * u * D, 1.7 + Math.random() * 0.4, 2.8, D, 26, C1, C2, 1.3) >= 0) n++; }
+  fx.light(x, y, 1.1, u * 2, C1.map((v) => Math.min(1, v / 2.6))); audio.boom(1.2, panOf(x));
+  return n;
+}
 const roofH = () => { const b = R.band; return b ? Math.min(H, (b.rect[1] + 0.3 * b.rect[3]) * H) : H; }; // 町の屋根（帯の上から 3 割）。その上の空に収める（町の明かりに沈ませない）
 function tdSky(k) {
   const xs = k.pts.map((p) => p.x), ys = k.pts.map((p) => p.y);
@@ -3330,5 +3353,5 @@ function ihenFrame(dt) {
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-window.HANABI = { PF, nightEnded: () => nightEnded(), rankSubmit, offerRevive, runOver, ckSave, contRun, openRank, openPgRank, RANK_API: () => RANK_API, S, G, Run, R, fx, audio, DB, replayScore, startNight, beginRun, grandFinale, openSenko, skyLine, skyShape, get W() { return W; }, get H() { return H; }, toWorld, nightEnded, runOver, peekNext, battleCut: (k) => battleCut(k), showCut: (l, k) => showCut(l, k), BATTLE, banner, floatText, toast, openBook, openSettings, openGift, openTale, openIp, fitTitles, openRaku, rakuPage, rakuRec, get RAKU() { return RAKU; }, starScore, skyRec, skyPlay, skyReplay, SKY };
+window.HANABI = { PF, nightEnded: () => nightEnded(), rankSubmit, offerRevive, runOver, ckSave, contRun, openRank, openPgRank, RANK_API: () => RANK_API, S, G, Run, R, fx, audio, DB, replayScore, startNight, beginRun, grandFinale, openSenko, skyLine, skyShape, get W() { return W; }, get H() { return H; }, toWorld, nightEnded, runOver, peekNext, battleCut: (k) => battleCut(k), showCut: (l, k) => showCut(l, k), BATTLE, banner, floatText, toast, openBook, openSettings, openGift, openTale, openIp, fitTitles, openRaku, rakuPage, rakuRec, get RAKU() { return RAKU; }, starScore, skyRec, skyPlay, skyReplay, skyShell, bossWin, SKY };
 boot();

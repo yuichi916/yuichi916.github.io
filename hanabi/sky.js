@@ -31,3 +31,11 @@ export function nextSkin(cur, rakuAll, skyAll) {
   for (let k = 1; k <= SKINS.length; k++) { const s = SKINS[(i + k) % SKINS.length]; if (open[s]) return s; }
   return '';
 }
+
+// 祝いの花火（大一番の勝利の shells 発）に、見つけた組の形を 1 つずつ混ぜる番。等間隔で前半と後半に散らす。
+// lowEnd では前の 4 割に寄せる（火花の枠 7,000 は大一番の 40 発の半ばで埋まり、後ろの発は形が出ない）
+export function celebratePlan(found, shells, lowEnd) {
+  const ids = found.filter((id) => skyById(id)).slice(0, shells), n = ids.length; if (!n) return [];
+  const span = lowEnd ? Math.max(n, Math.floor(shells * 0.4)) : shells;
+  return ids.map((id, k) => ({ at: Math.min(shells - 1, Math.floor(((k + 0.5) * span) / n)), id }));
+}

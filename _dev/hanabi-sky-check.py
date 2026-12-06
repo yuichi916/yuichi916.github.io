@@ -279,6 +279,8 @@ async def one(b, VW, VH):
 
     # 7) 帳面の「空の図鑑」
     await book_check(b, VW, VH, url)
+    # 8) 祝いの場面（大一番の勝利・完走）に、見つけた形の花火
+    await celebrate_check(b, VW, VH, url)
 
 
 BOOK = """() => { const L = document.getElementById('bookList'), hs = [...L.querySelectorAll('.bookhead')].map((e) => e.textContent.trim());
@@ -290,8 +292,8 @@ BOOK = """() => { const L = document.getElementById('bookList'), hs = [...L.quer
 WATCH = "() => { const e = [...document.querySelectorAll('#bookList .bookitem.sky')].find((x) => /Watch again/.test(x.textContent)); if (e) e.click(); return !!e; }"
 
 
-async def book_page(b, VW, VH, url, meta):
-    ctx = await b.new_context(viewport={"width": VW, "height": VH}, locale="en-US")
+async def book_page(b, VW, VH, url, meta, ua=None):
+    ctx = await b.new_context(viewport={"width": VW, "height": VH}, locale="en-US", **({"user_agent": ua} if ua else {}))
     await ctx.route("**/sdk.crazygames.com/**", lambda r: r.abort())
     pg = await ctx.new_page()
     errs = []
@@ -359,6 +361,57 @@ async def book_check(b, VW, VH, url):
     except Exception as e:
         check(False, f"{tag} 図鑑: 見直しの途中で始める: {str(e)[:160]}")
     check(not errs, f"{tag} 図鑑（1 組）: エラーなし {errs[:3]}")
+    await ctx.close()
+
+
+# 祝いの S.seq のうち、形の花火（sky の札つき）を包んで、撃った組と足した火花の数を残す
+WRAP = """() => { HANABI.__shots ||= []; const q = HANABI.S.seq.filter((e) => e.sky); q.forEach((e) => { const f0 = e.f; e.f = () => { const n = f0(); HANABI.__shots.push({ id: e.sky, n }); return n; }; }); return q.map((e) => e.sky); }"""
+MAXCNT = """() => { HANABI.__max = 0; HANABI.__mon = 1; const lp = () => { HANABI.__max = Math.max(HANABI.__max, HANABI.fx.count); if (HANABI.__mon) requestAnimationFrame(lp); }; lp(); }"""
+ANDROID = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+ALL3 = {"best": 1, "sky": {"found": {"heart": 1, "circle": 1, "drop": 1}}}
+
+
+async def celebrate_check(b, VW, VH, url):
+    tag = f"{VW}x{VH}"
+    # ふつうの端末: 1 回 130 個まで・完走で見つけた組の数だけ・負けでは 0
+    ctx, pg, errs = await book_page(b, VW, VH, url, ALL3)
+    try:
+        r = await pg.evaluate("() => HANABI.SKY.map((p) => ({ id: p.id, n: HANABI.skyShell(p, HANABI.W / 2, HANABI.H / 3, 160), stars: p.P.length }))")
+        check(all(0 < x["n"] <= 130 for x in r), f"{tag} 祝い: skyShell は 1 回 130 個まで {[(x['id'], x['n']) for x in r]}")
+        await asyncio.sleep(2.5)
+        q0 = await pg.evaluate("() => { HANABI.beginRun({ seed: 5 }); HANABI.runOver(false); return HANABI.S.seq.filter((e) => e.sky).length; }")
+        check(q0 == 0, f"{tag} 祝い: runOver(false) では形の花火 0 発 {q0}")
+        await pg.evaluate("() => document.getElementById('ovTitleBtn').click()"); await ready(pg); await asyncio.sleep(0.5)
+        await pg.evaluate("() => { HANABI.beginRun({ seed: 5 }); HANABI.S.run.nightsCleared = 24; HANABI.S.run.won = true; HANABI.runOver(true); }")
+        ids = await pg.evaluate(WRAP)
+        name = "won_shapes.png" if VW > VH else f"won_shapes_{VW}.png"
+        await asyncio.sleep(1.9); await pg.screenshot(path=f"{OUT}/{name.replace('.png', '_early.png')}")   # 1・2 発目が開いている所も
+        await asyncio.sleep(1.1); await pg.screenshot(path=f"{OUT}/{name}")
+        shots = await pg.evaluate("() => HANABI.__shots")
+        check(sorted(ids) == sorted(ALL3["sky"]["found"]) and len(shots) == len(ids) and all(s["n"] > 0 for s in shots), f"{tag} 祝い: runOver(true) で見つけた組の数だけ形の花火（{name}） 積んだ {ids} 撃った {shots}")
+    except Exception as e:
+        check(False, f"{tag} 祝い（ふつう）: {str(e)[:200]}")
+    check(not errs, f"{tag} 祝い（ふつう）: エラーなし {errs[:3]}")
+    await ctx.close()
+    # 低い端末（Android の UA → lowEnd・火花の枠 7,000）: 1 つおき・大一番の 40 発に重ねても 7,000 以下、形の発にも火花が入る
+    ctx, pg, errs = await book_page(b, VW, VH, url, ALL3, ua=ANDROID)
+    try:
+        r = await pg.evaluate("() => HANABI.SKY.map((p) => ({ id: p.id, n: HANABI.skyShell(p, HANABI.W / 2, HANABI.H / 3, 160), stars: p.P.length }))")
+        check(all(0 < x["n"] <= min(130, (x["stars"] + 1) // 2) for x in r), f"{tag} 祝い（lowEnd）: 星 1 つおき・130 個まで {[(x['id'], x['n'], x['stars']) for x in r]}")
+        await asyncio.sleep(2.5)
+        await pg.evaluate(MAXCNT)
+        n40 = await pg.evaluate("() => { const n0 = HANABI.S.seq.length; HANABI.bossWin({ world: 1, night: 4 }); return HANABI.S.seq.length - n0; }")
+        ids = await pg.evaluate(WRAP)
+        await asyncio.sleep(3.5)
+        await pg.evaluate("() => { HANABI.__mon = 0; }")
+        mx, shots = await pg.evaluate("() => [HANABI.__max, HANABI.__shots]")
+        check(n40 == 40 and sorted(ids) == sorted(ALL3["sky"]["found"]), f"{tag} 祝い: 大一番の 40 発のうち見つけた組の数だけが形の花火（増やさない） 発 {n40} 形 {ids}")
+        exp = {x["id"]: x["n"] for x in r}
+        check(len(shots) == len(ids) and all(s["n"] >= 0.9 * exp[s["id"]] for s in shots), f"{tag} 祝い（lowEnd）: 大一番の形の発にも火花が 9 割以上入る（枠が埋まって形が欠けない） {shots} 空の時 {exp}")
+        check(0 < mx <= 7000, f"{tag} 祝い（lowEnd）: 大一番の 40 発に重ねても火花は最大 {mx}（7,000 以下）")
+    except Exception as e:
+        check(False, f"{tag} 祝い（lowEnd）: {str(e)[:200]}")
+    check(not errs, f"{tag} 祝い（lowEnd）: エラーなし {errs[:3]}")
     await ctx.close()
 
 
