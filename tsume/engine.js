@@ -331,12 +331,14 @@
     this.tt = new Map();
     this.nodes = 0;
     this.limit = (opts && opts.limit) || 3000000;
+    this.deadline = (opts && opts.deadline) || 0; // Date.now() の値。0 は時間の上限なし
     this.aborted = false;
   }
   // 攻方の番: d 手以内（d は奇数）に詰むか
   Solver.prototype.or = function (p, d) {
     if (this.aborted) return false;
     if (++this.nodes > this.limit) { this.aborted = true; return false; }
+    if (this.deadline && (this.nodes & 1023) === 0 && Date.now() > this.deadline) { this.aborted = true; return false; }
     var key = p.key(), e = this.tt.get(key);
     if (e) { if (e[0] <= d) return true; if (e[1] >= d) return false; }
     else { e = [999, -1]; this.tt.set(key, e); }
@@ -420,10 +422,34 @@
     return null;
   }
 
+  // 並べた局面が詰将棋の初形として成り立つか。だめなら理由の文を返す（よければ null）
+  function problemError(p) {
+    var nk1 = 0, nk0 = 0, used = [0, 0, 0, 0, 0, 0, 0, 0], s, t;
+    for (s = 0; s < 81; s++) {
+      var pc = p.b[s]; if (!pc) continue;
+      var a = Math.abs(pc), side = pc > 0 ? 0 : 1, r = (s / 9) | 0;
+      if (a === K) { if (side) nk1++; else nk0++; continue; }
+      used[a > 8 ? a - 8 : a]++;
+      if (a <= 7 && mustPromote(side, a, r)) return ZEN[9 - (s % 9)] + KAN[r + 1] + 'の' + NAME[a] + 'は、それ以上進めない升にいます（行き所のない駒）。';
+    }
+    for (t = 1; t < 8; t++) used[t] += p.hand[0][t];
+    if (nk1 === 0) return '玉方の玉を1枚置いてください。';
+    if (nk1 > 1) return '玉方の玉が' + nk1 + '枚あります。1枚にしてください。';
+    if (nk0) return '攻方の玉（双玉）は、この盤ではまだ読めません。攻方の玉を外してください。';
+    for (t = 1; t < 8; t++) if (used[t] > TOTAL[t]) return NAME[t] + 'が' + used[t] + '枚あります。将棋の駒は' + TOTAL[t] + '枚までです（成駒と持駒も数えます）。';
+    for (var sd = 0; sd < 2; sd++) for (var c = 0; c < 9; c++) {
+      var n = 0; for (var r2 = 0; r2 < 9; r2++) if (p.b[r2 * 9 + c] === (sd ? -P : P)) n++;
+      if (n > 1) return ZEN[9 - c] + '筋に' + (sd ? '玉方' : '攻方') + 'の歩が' + n + '枚あります（二歩）。';
+    }
+    if (attacked(p.b, kingSq(p.b, 1), 0)) return 'はじめから玉に王手がかかっています。王手のかかっていない形にしてください。';
+    return null;
+  }
+
   var api = {
     Pos: Pos, fromSfen: fromSfen, toSfen: toSfen, legal: legal, checks: checks, make: make, unmake: unmake,
     inCheck: inCheck, kingSq: kingSq, Solver: Solver, moveName: moveName, usi: usi, findUsi: findUsi,
-    isDropInterpose: isDropInterpose, KANJI: KANJI, NAME: NAME, ZEN: ZEN, KAN: KAN
+    isDropInterpose: isDropInterpose, problemError: problemError, fillDefenderHand: fillDefenderHand,
+    KANJI: KANJI, NAME: NAME, ZEN: ZEN, KAN: KAN, TOTAL: TOTAL
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TsumeEngine = api;
