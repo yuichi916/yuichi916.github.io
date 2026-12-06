@@ -35,7 +35,8 @@ node eval_hybrid.mjs --set h2 --model qwen3-coder-30b --merge v1  # 8
 node eval_hybrid.mjs --set h2 --model gpt-oss-20b --merge v1    # 2
 node eval_hybrid.mjs --set h2 --model gpt-oss-20b --merge v3    # 0（外れを見て直した版）
 node eval_hybrid.mjs --set h2 --model qwen3-1.7b --concat 15    # 15件ずつまとめて渡す：23
-node eval_rewrite.mjs --model gpt-oss-20b                       # 伏せ字の文を書かせる：10
+node eval_rewrite.mjs --model gpt-oss-20b --list-masked         # 書かせる：10、挙げさせる（伏せたあとの文から）：12
+node eval_rewrite.mjs --model qwen3-1.7b --list-masked          # 書かせる：31、挙げさせる（伏せたあとの文から）：14
 ```
 
 - `--set h2` は `../cases_heldout2.json` の75件です。
