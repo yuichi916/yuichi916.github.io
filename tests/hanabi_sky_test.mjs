@@ -1,6 +1,7 @@
 // 題名の空の図鑑「横から見ると」: 組のデータ・投影・収め方・線の見た目の順番（sky.js・duck.js）
 import { SKY, SKY_N, SKY_REF, skyById, nextSkin } from '../hanabi/sky.js';
 import { DUCK_P, DUCK_HPX, DUCK_REF, duckXY, fitDuck, projXY, fitPair, duckSag, HD } from '../hanabi/duck.js';
+import { frontTpl, frontScore, skyMatch, FRONT_OK, SKY_MARGIN, heartScore, starScore, STAR_OK } from '../hanabi/raku.js';
 let bad = 0; const ok = (c, m, i = '') => { if (!c) bad++; console.log((c ? 'OK  ' : 'NG  ') + m + (i !== '' ? '  ' + i : '')); };
 
 // ---------------------------------------------------------------- 正面の形の型（_dev/sky/shapes.py の front_unit と同じ式。y 上）
@@ -71,6 +72,56 @@ for (const p of SKY) {
   const cases = [[['', false, false], ''], [['', true, false], 'niji'], [['niji', true, true], 'sora'], [['sora', true, true], ''], [['', false, true], 'sora'], [['niji', false, true], 'sora'], [['niji', true, false], ''], [['sora', true, false], '']];
   const got = cases.map(([a]) => nextSkin(...a));
   ok(cases.every(([, want], i) => got[i] === want), 'nextSkin の順番', got.map((g) => g || '金').join(' '));
+}
+
+// ================================================================ 正面の形の判定（raku.js の frontTpl・frontScore・skyMatch）
+let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const IDS = SKY.map((p) => p.id), C = (x, y) => [200 + 300 * x, 200 + 300 * y];
+// 手書きの形: 正面の形（高さ 1・y 下）を、書き始め s（0〜1）から向き dir に、ゆがみ o で描く
+function hand(id, s, dir, o = {}) {
+  const L = norm(frontUnit(id), true), M = L.length, end = Math.round(120 * (o.part || 1) * (1 + (o.over || 0))), c = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0), p = [];
+  for (let i = 0; i <= end; i++) { const q = L[((Math.round(s * M) + dir * Math.round((i * M) / 120)) % M + M) % M], x = q[0] * (o.sx || 1), y = q[1] * (o.sy || 1);
+    p.push([200 + 300 * (x * c - y * sn) + (rnd() - 0.5) * (o.noise || 0), 200 + 300 * (x * sn + y * c) + (rnd() - 0.5) * (o.noise || 0)]); }
+  return p;
+}
+const WARPS = (k) => [{}, { noise: 14 }, { sx: 1.3, noise: 8 }, { sy: 1.3, noise: 8 }, { rot: k % 2 ? -0.25 : 0.25, noise: 8 }, { over: 0.08, noise: 10 }];   // 行き過ぎは今のハートの検査と同じ 8%（15% は今のハートの判定でも開かない。ハートの判定は変えない）
+{ // 受かる側と取り違え: 採った形ごとに 8 × 2 × 6 = 96 通り
+  for (const id of IDS) {
+    let n = 0, hit = 0, wrong = 0, mn = 1, worst = '';
+    for (let s = 0; s < 8; s++) for (const dir of [1, -1]) WARPS(s).forEach((o, w) => { const m = skyMatch(hand(id, s / 8, dir, o), IDS); n++; if (m && m.id === id) { hit++; mn = Math.min(mn, m.score); } else { if (m) wrong++; if (!worst) worst = `書き始め ${s}/8 向き ${dir} ゆがみ ${w} → ${m ? m.id : 'なし'}`; } });
+    ok(hit === n, `${id}: 手書き ${n} 通りを全部その形と見分ける`, `${hit}/${n} 最低 ${mn.toFixed(3)}（境目 ${FRONT_OK[id]}）${worst ? ' ' + worst : ''}`);
+    ok(wrong === 0, `${id}: 別の形と取り違えない`, wrong);
+  }
+}
+{ // ハートの判定は今までと同じ
+  let same = true; for (let s = 0; s < 8; s++) for (const dir of [1, -1]) for (const o of WARPS(s)) { const p = hand('heart', s / 8, dir, o); if (frontScore(p, 'heart') !== heartScore(p)) same = false; }
+  ok(same, "frontScore(pts, 'heart') は heartScore(pts) と同じ");
+  ok(IDS.every((id) => { const t = frontTpl(id), xs = t.map((q) => q[0]), ys = t.map((q) => q[1]); return t.length >= 32 && Math.abs(Math.max(...ys) - Math.min(...ys) - 1) < 0.02 && Math.abs((Math.max(...xs) + Math.min(...xs)) / 2) < 0.02 && Math.abs((Math.max(...ys) + Math.min(...ys)) / 2) < 0.02; }), 'frontTpl: 中心 0・高さ 1 の閉じた線');
+  ok(IDS.every((id) => FRONT_OK[id] > 0 && FRONT_OK[id] < 1) && SKY_MARGIN > 0 && FRONT_OK.heart === 0.84, 'FRONT_OK（ハートは HEART_OK のまま）と SKY_MARGIN');
+}
+{ // 開かない側
+  const path = (f, m = 120) => Array.from({ length: m + 1 }, (_, i) => f(i / m)), Cp = (x, y) => [200 + 150 * x, 200 + 150 * y];
+  const poly = (v, cl = 1) => { const p = []; const k = v.length - (cl ? 0 : 1); for (let i = 0; i < k; i++) { const a = v[i], b = v[(i + 1) % v.length]; for (let u = 0; u < 1; u += 0.05) p.push(Cp(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)); } if (cl) p.push(Cp(...v[0])); return p; };
+  const rg = (n0, r = 1) => Array.from({ length: n0 }, (_, i) => [Math.cos(-1.57 + (i * 6.2832) / n0) * r, Math.sin(-1.57 + (i * 6.2832) / n0) * r]);
+  const raku14 = { 丸: path((u) => Cp(Math.cos(u * 6.283), Math.sin(u * 6.283))), 二重丸: path((u) => Cp(Math.cos(u * 12.566), Math.sin(u * 12.566))), 渦: path((u) => Cp(u * Math.cos(u * 18), u * Math.sin(u * 18))), 八の字: path((u) => Cp(Math.sin(u * 6.283), Math.sin(u * 12.566) / 2)), 三角: poly(rg(3)), 四角: poly(rg(4)), 五角: poly(rg(5)), 六角: poly(rg(6)), 家の輪郭: poly([[0, 1], [0, 0], [0.5, -0.6], [1, 0], [1, 1]]), ハート: path((u) => { const t = u * 6.283; return Cp((16 * Math.sin(t) ** 3) / 17, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17); }), 三つ輪: path((u) => Cp(Math.cos(u * 6.283) * (0.6 + 0.4 * Math.cos(u * 18.85)), Math.sin(u * 6.283) * (0.6 + 0.4 * Math.cos(u * 18.85)))), とげとげ星の輪郭: poly(rg(5).flatMap((p, i) => [p, [Math.cos(-1.57 + 0.628 + i * 1.2566) * 0.4, Math.sin(-1.57 + 0.628 + i * 1.2566) * 0.4]])), ぎざぎざ: poly([[-1, 0], [-0.6, -1], [-0.2, 1], [0.2, -1], [0.6, 1], [1, 0]], 0), 七芒星: poly([0, 3, 6, 2, 5, 1, 4].map((i) => rg(7)[i])) };
+  const ADOPT = { heart: 'ハート', circle: '丸' };   // 採った形と同じもの（14 形のうち）は除く
+  const no = Object.fromEntries(Object.entries(raku14).filter(([k]) => !Object.entries(ADOPT).some(([id, name]) => name === k && IDS.includes(id))));
+  for (const id of ['heart', 'circle', 'drop', 'square', 'tri', 'moon'].filter((x) => !IDS.includes(x))) no[`採らなかった候補: ${id}`] = hand(id, 0, 1);
+  for (const id of IDS) { no[`${id} を半分でやめた`] = hand(id, 0, 1, { part: 0.5 }); no[`${id} を半分でやめた（逆向き）`] = hand(id, 0.5, -1, { part: 0.5 }); }
+  no['丸を 2 周'] = path((u) => Cp(Math.cos(u * 12.566), Math.sin(u * 12.566)), 240); no['渦（外から）'] = path((u) => Cp((1 - u) * Math.cos(u * 18), (1 - u) * Math.sin(u * 18)));
+  no['ジグザグ'] = poly([[-1, 0.5], [-0.5, -0.5], [0, 0.5], [0.5, -0.5], [1, 0.5]], 0); no['まっすぐな線'] = path((u) => Cp(-1 + 2 * u, 0.1 * u));
+  const opened = Object.entries(no).map(([k, p]) => [k, skyMatch(p, IDS)]).filter(([, m]) => m);
+  ok(!opened.length, `開かない形 ${Object.keys(no).length} 個で、どの組も開かない`, opened.map(([k, m]) => `${k}→${m.id} ${m.score.toFixed(3)}`).join(', '));
+  // 星の 90 通り（hanabi_raku_test.mjs と同じ作り）: どの組も開かず、落書き帳は今までどおり開く
+  const star = (s, dir, o = {}) => { const v = Array.from({ length: 5 }, (_, i) => [Math.cos(-Math.PI / 2 + i * 1.2566 + (o.rot || 0)) * (o.sx || 1), Math.sin(-Math.PI / 2 + i * 1.2566 + (o.rot || 0)) * (o.sy || 1)]), p = []; for (let i = 0; i < 5; i++) { const a = v[(s + i * dir) % 5], b = v[(s + (i + 1) * dir) % 5]; for (let u = 0; u < 1; u += 0.06) p.push([200 + 150 * (a[0] + (b[0] - a[0]) * u) + (rnd() - 0.5) * (o.noise || 0), 200 + 150 * (a[1] + (b[1] - a[1]) * u) + (rnd() - 0.5) * (o.noise || 0)]); } p.push([200 + 150 * v[s][0] + (o.gap || 0), 200 + 150 * v[s][1] + (o.gap || 0)]);
+    return o.smooth ? p.map((_, i) => { const a = p.slice(Math.max(0, i - 2), i + 3); return [a.reduce((x, q) => x + q[0], 0) / a.length, a.reduce((x, q) => x + q[1], 0) / a.length]; }) : p; };
+  let n = 0, clean = 0, starOk = 0;
+  for (let s = 0; s < 5; s++) for (const d of [2, 3]) for (const o of [{}, { noise: 14 }, { noise: 22, smooth: 1 }, { rot: 0.25, noise: 12 }, { rot: -0.3, noise: 12, smooth: 1 }, { sx: 1.3, noise: 12 }, { sy: 1.35, noise: 12, smooth: 1 }, { gap: 45, noise: 14 }, { gap: -40, noise: 10, smooth: 1 }]) { const p = star(s, d, o); n++; if (!skyMatch(p, IDS)) clean++; if (starScore(p) >= STAR_OK) starOk++; }
+  ok(clean === n && starOk === n, `星 ${n} 通りはどの組も開かず、落書き帳は今までどおり開く`, `${clean}/${n}・${starOk}/${n}`);
+  // でたらめな落書き
+  let fp = 0; const fps = [];
+  for (let t = 0; t < 3000; t++) { let x = 200, y = 200, a = rnd() * 6.28; const p = [[x, y]], k = 40 + Math.floor(rnd() * 160), w = 0.2 + rnd() * 1.1; for (let i = 0; i < k; i++) { a += (rnd() - 0.5) * w * 2; x += Math.cos(a) * 9; y += Math.sin(a) * 9; p.push([x, y]); } const m = skyMatch(p, IDS); if (m) { fp++; if (fps.length < 4) fps.push(`${m.id} ${m.score.toFixed(3)}`); } }
+  ok(fp === 0, 'でたらめな落書き 3000 本で、どの組も開かない', fps.join(', '));
 }
 
 console.log(bad ? `hanabi_sky_test: FAIL ${bad}` : 'hanabi_sky_test: ALL PASS'); process.exit(bad ? 1 : 0);

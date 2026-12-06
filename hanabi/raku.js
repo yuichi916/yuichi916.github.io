@@ -126,3 +126,96 @@ export function heartScore(pts) {
   return Math.max(0, 1 - best / 0.7071);
 }
 export const HEART_OK = 0.84; // 検査: 崩したハート 208 通りの最低 0.865・でたらめな閉じた落書きの最高 0.820 の間
+
+// ---------------------------------------------------------------- 正面の形の判定の表（題名の空の図鑑「横から見ると」。組は sky.js）
+// 型は _dev/sky/shapes.py の front_unit と同じ式を、画面の向き（y 下）・中心 0・高さ 1 にしたもの。図鑑の影にも使う
+const TAU = 2 * Math.PI, deg = (a) => [Math.cos((a * Math.PI) / 180), -Math.sin((a * Math.PI) / 180)];
+const FRONT_F = {
+  heart: () => Array.from({ length: 241 }, (_, i) => { const t = (i / 240) * TAU; return [16 * Math.sin(t) ** 3, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]; }),
+  circle: () => Array.from({ length: 241 }, (_, i) => { const t = (i / 240) * TAU; return [Math.cos(t), Math.sin(t)]; }),
+  drop: () => Array.from({ length: 241 }, (_, i) => { const t = (i / 240) * TAU; return [Math.sin(t) * Math.sin(t / 2), -Math.cos(t)]; }),   // 上がとがる。t=0 がとがり
+  square: () => [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]],
+  tri: () => [deg(90), deg(210), deg(330), deg(90)],
+  moon: () => { const a0 = (50 * Math.PI) / 180, ex = Math.cos(a0), ey = Math.sin(a0), cx = ex - Math.sqrt(0.85 ** 2 - ey ** 2), b = Math.atan2(ey, ex - cx);
+    const o = []; for (let i = 0; i <= 60; i++) { const a = a0 + ((TAU - 2 * a0) * i) / 60; o.push([Math.cos(a), -Math.sin(a)]); }
+    for (let i = 1; i < 60; i++) { const a = TAU - b + ((2 * b - TAU) * i) / 60; o.push([cx + 0.85 * Math.cos(a), -0.85 * Math.sin(a)]); } o.push(o[0]); return o; },
+};
+const TPL = {};
+export function frontTpl(id) {
+  if (TPL[id]) return TPL[id]; const f = FRONT_F[id]; if (!f) return null;
+  const r = resample(f()).slice(0, N - 1), xs = r.map((q) => q[0]), ys = r.map((q) => q[1]), h = Math.max(...ys) - Math.min(...ys), cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  return (TPL[id] = r.map(([x, y]) => [(x - cx) / h, (y - cy) / h]));
+}
+// 閉じた一周の線か（heartScore と同じ物差し）。一周なら書き始めの点を除いた輪を返す
+function oneRing(pts) {
+  if (!pts || pts.length < 12) return null;
+  const p = resample(pts); if (!p) return null;
+  const size = Math.max(Math.max(...p.map((q) => q[0])) - Math.min(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1])) - Math.min(...p.map((q) => q[1])));
+  if (Math.hypot(p[0][0] - p[N - 1][0], p[0][1] - p[N - 1][1]) > size * 0.42) return null;
+  const ring0 = p.slice(0, N - 1), M = ring0.length, gx = ring0.reduce((a, q) => a + q[0], 0) / M, gy = ring0.reduce((a, q) => a + q[1], 0) / M;
+  let turn = 0; for (let i = 0; i < M; i++) { const a = ring0[i], c = ring0[(i + 1) % M]; let d = Math.atan2(c[1] - gy, c[0] - gx) - Math.atan2(a[1] - gy, a[0] - gx); while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; turn += d; }
+  turn = (Math.abs(turn) * 180) / Math.PI; return turn < 300 || turn > 420 ? null : ring0;
+}
+// 型との近さ: 回転 −0.35〜0.35・輪のずらし × 向き 2 のいちばん近いもの（heartScore と同じ）。at は型の 0 番に当たる輪の番号
+function nearTpl(b, T) {
+  const M = b.length; let best = 9, at = 0, dir = 1;
+  for (let a = -0.35; a <= 0.351; a += 0.07) {
+    const q = fitBox(rot(T, a)); if (!q) continue;
+    for (const dr of [1, -1]) for (let sh = 0; sh < M; sh++) {
+      let s = 0; for (let i = 0; i < M && s < best * M; i++) { const j = (sh + dr * i + M * 2) % M; s += Math.hypot(b[j][0] - q[i][0], b[j][1] - q[i][1]); }
+      if (s / M < best) { best = s / M; at = sh; dir = dr; }
+    }
+  }
+  return { best, at, dir };
+}
+export function frontScore(pts, id) {
+  if (id === 'heart') return heartScore(pts);
+  const T = frontTpl(id), ring0 = T && oneRing(pts); if (!ring0) return 0;
+  const b = fitBox(ring0); if (!b) return 0;
+  const { best } = nearTpl(b, T);
+  // 型だけでは丸としずくが近い（丸を描くとしずくに 0.93）。上と下の幅で分ける（幅は外枠の幅が 1、上・下から高さの何割の所か）
+  const top = widthAt(b, 0.15), bot = widthAt(b, 0.95);
+  if (id === 'circle' && (Math.abs(top - widthAt(b, 0.85)) > 0.18 || top < 0.55)) return 0;   // 丸: 上下が同じ形・上がとがらない（型の幅 0.71）
+  if (id === 'drop' && (top > 0.52 || bot > 0.8)) return 0;                                  // しずく: 上がとがる（0.36）・下は丸い（下から 5% で 0.55。三角・四角は 0.9 以上）
+  // 型との平均のずれだけでは、六角が丸に（0.949）、五角がしずくに（0.934）、でたらめな落書きがどちらかに 0.9 以上で近い。
+  // 線の細かい手ぶれに左右されないよう、形全体で平均する物差しで分ける（角の数を線の曲がりで数えると、手ぶれで丸にも角が出る）
+  const w = ripple(b);
+  if (id === 'circle' && Math.hypot(...w.slice(2)) > CIRCLE_RIPPLE) return 0;   // 丸: 角や平らな辺の波（3〜8 倍）が無い
+  if (id === 'drop') { const T = DROP_W || (DROP_W = ripple(fitBox(frontTpl('drop'))));
+    if (Math.hypot(...w.map((x, i) => x - T[i])) > DROP_RIPPLE || solidity(b) < DROP_SOLID) return 0; }   // しずく: 波の並びが型と同じ・へこみが無い
+  return Math.max(0, 1 - best / 0.7071);
+}
+// 外枠の中心から見た距離 r(θ) の揺れ（平均を 1 として 1 を引いたもの）の、1〜8 倍の波の大きさ。形を回しても変わらない
+function ripple(b) {
+  const xs = b.map((q) => q[0]), ys = b.map((q) => q[1]), cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const r = b.map((q) => Math.hypot(q[0] - cx, q[1] - cy)), th = b.map((q) => Math.atan2(q[1] - cy, q[0] - cx)), m = r.reduce((a, x) => a + x, 0) / r.length, out = [];
+  for (let n = 1; n <= 8; n++) { let re = 0, im = 0; for (let i = 0; i < r.length; i++) { const v = r[i] / m - 1; re += v * Math.cos(n * th[i]); im -= v * Math.sin(n * th[i]); } out.push((2 * Math.hypot(re, im)) / r.length); }
+  return out;
+}
+// 輪の面積 ÷ 凸包（輪ゴムをかけた形）の面積。へこみが無ければ 1
+function solidity(b) {
+  const ar = (p) => { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], c = p[(i + 1) % p.length]; s += a[0] * c[1] - c[0] * a[1]; } return Math.abs(s) / 2; };
+  const q = [...b].sort((a, c) => a[0] - c[0] || a[1] - c[1]), cr = (o, a, c) => (a[0] - o[0]) * (c[1] - o[1]) - (a[1] - o[1]) * (c[0] - o[0]), lo = [], up = [];
+  for (const x of q) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], x) <= 0) lo.pop(); lo.push(x); }
+  for (const x of q.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], x) <= 0) up.pop(); up.push(x); }
+  const h = ar(lo.slice(0, -1).concat(up.slice(0, -1))); return h > 0 ? ar(b) / h : 0;
+}
+let DROP_W = null;
+// 値は検査（tests/hanabi_sky_test.mjs の手書き 96 通り・開かない形・でたらめな落書き 4 万本）で決めた。受かる側と落ちる側の間に置く
+const CIRCLE_RIPPLE = 0.03;   // 丸の手書き 96 通りの最高 0.015 ／ 六角 0.062・七角 0.045・八角 0.033・今まで丸が開いた落書きの最低 0.058
+const DROP_RIPPLE = 0.095;    // しずくの手書き 96 通りの最高 0.083 ／ 五角 0.138・四角 0.226・しずくに 0.86 以上で近い落書き 72 本の最低 0.104（0.086 の 1 本は下の凸で落ちる）
+const DROP_SOLID = 0.945;     // しずくの手書き 96 通りの最低 0.950 ／ 上の 0.086 の落書き 0.941
+// 輪 b（fitBox の座標）を、上から高さの f の所で横に切った幅
+function widthAt(b, f) {
+  const ys = b.map((q) => q[1]), y = Math.min(...ys) + f * (Math.max(...ys) - Math.min(...ys)); let x0 = Infinity, x1 = -Infinity;
+  for (let i = 0; i < b.length; i++) { const a = b[i], c = b[(i + 1) % b.length]; if ((a[1] - y) * (c[1] - y) > 0 || a[1] === c[1]) continue; const x = a[0] + ((c[0] - a[0]) * (y - a[1])) / (c[1] - a[1]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+  return x1 > x0 ? x1 - x0 : 0;
+}
+// 開く境目: 丸は手書き 96 通りの最低 0.917・しずくは 0.880（終わりが 8% 行き過ぎた線）より下。丸・しずくに開く落書きは、上の波と凸の検査で 4 万本中 0 本（ハートは今の判定のまま: 23 本）
+export const FRONT_OK = { heart: HEART_OK, circle: 0.9, drop: 0.87 };
+export const SKY_MARGIN = 0.03;   // 2 番目の形との差。丸としずくは上の検査で同時には 0 より大きくならないので、ハートとの取り違えに効く
+export function skyMatch(pts, ids) {
+  const sc = ids.map((id) => ({ id, score: frontScore(pts, id) })).sort((a, b) => b.score - a.score);
+  const [a, b] = sc; if (!a || !(a.score >= (FRONT_OK[a.id] ?? 1))) return null;
+  return !b || a.score - b.score >= SKY_MARGIN ? a : null;
+}
