@@ -8,9 +8,10 @@ LLMに頼むのは「この文に出てくる人名を挙げて」だけで、�
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/yuichi916/yuichi916.github.io
 cd yuichi916.github.io
-git sparse-checkout set --no-cone /fuseru.html /favicon.svg '/assets/fuseru*' \
-  /data/fuseru/ /scripts/fuseru/ /_dev/fuseru/ /_dev/fuseru-llm/
+git sparse-checkout set --no-cone 'assets/fuseru*' data/fuseru/ scripts/fuseru/ _dev/fuseru/ _dev/fuseru-llm/
 ```
+
+`build_demo.py` で試作ページを作り直すときは、公開版の `fuseru.html` も要ります（`git sparse-checkout add fuseru.html`）。
 
 | ファイル | すること |
 |---|---|

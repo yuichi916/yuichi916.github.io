@@ -29,7 +29,8 @@ rules = [
     (r'<link rel="canonical"[^>]*>\n', '', 'canonical', True),
     (r'(?:<meta (?:property="og:|name="twitter:)[^>]*>\n)+', '', 'og・twitter', True),
     (r'<script type="application/ld\+json">.*?</script>\n', '', 'ld+json', True),
-    ('href="favicon.svg"', 'href="../../favicon.svg"', 'favicon', False),
+    # アイコンは読まない（必要な所だけ取ってきたとき、ルート直下の favicon.svg が無くても 404 を出さない）
+    ('href="favicon.svg"', 'href="data:,"', 'favicon', False),
     ('<link rel="stylesheet" href="assets/fuseru.css">',
      '<link rel="stylesheet" href="../../assets/fuseru.css">\n<link rel="stylesheet" href="fuseru-llm.css">', 'CSS', False),
     ('<a class="zero" href="#how">通信ゼロ</a>', '<a class="zero" href="#how">試作版</a>', '右上の札', False),
