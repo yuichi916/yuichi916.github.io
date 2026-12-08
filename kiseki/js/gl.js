@@ -101,6 +101,10 @@
     'float L=dot(col,vec3(.3,.59,.11));if(sat<1.)col=mix(vec3(L)*vec3(1.,.985,.95),col,sat);col*=mix(vec3(1.),uLampC,lm.y*uLampF.z);col+=lm.z*uLampN.yzw*(1.-col*.6);' +
     // 紙の目と周りの影
     'float h0=nz(p/150.).b,hx=nz((p+vec2(1.2,0.))/150.).b,hy=nz((p+vec2(0.,1.2))/150.).b;float li=((h0-hx)+(h0-hy))*.55;col*=1.+li*.2;col*=.99+.02*fib;' +
+    'vec2 pq=vec2(p.x+uCam,p.y);float th=nz(pq/170.+.17).a*.55+nz(pq/170.+.53).b*.45,tx=nz((pq+vec2(1.,0.))/170.+.17).a*.55+nz((pq+vec2(1.,0.))/170.+.53).b*.45,ty=nz((pq+vec2(0.,1.))/170.+.17).a*.55+nz((pq+vec2(0.,1.))/170.+.53).b*.45;' +
+    'float sh=((th-tx)+(th-ty))*.7;col*=1.+clamp(sh,-.022,.022);' +
+    'float pk=clamp(dot(abs(uPaper-col),vec3(1.))*1.4,0.,1.);col*=1.-pk*clamp(.5-th,0.,.5)*.12;' +
+    'float fz=nz(p/88.+.71).r,fm=smoothstep(.6,.72,nz(p/330.+.9).g);float fb=smoothstep(.016,.0,abs(fz-.5))*fm;col*=1.-fb*.045*(1.-pk*.5);' +
     'vec2 c=(p-vec2(480.,270.))/vec2(560.,330.);float vg=smoothstep(.62,1.5,dot(c,c));col*=1.-vg*uVig;' +
     'if(uDark>0.)col=mix(col,uDarkC,uDark);if(uFlash>0.)col=mix(col,uFlashC,uFlash);' +
     // はじまり: 点からにじむ

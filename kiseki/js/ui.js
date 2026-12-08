@@ -57,7 +57,7 @@
     sp.appendChild(ui.btn(K.t('stages'), o.onStages));
     wrap.appendChild(sp);
     var ic = h('div', 'icons'); ic.appendChild(ui.muteBtn()); ic.appendChild(ui.gearBtn(o.onSettings)); wrap.appendChild(ic);
-    if (K.TRIAL) { var tr9 = h('div', 'title-trial', K.T('体験版（二章まで）', 'Free trial (Chapters 1–2)')); tr9.style.cssText = 'margin:14px 0 0 18px;font-size:15px;color:#b8341f;letter-spacing:.08em;transform:rotate(-2deg);white-space:nowrap'; sp.appendChild(tr9); } /* 題名のボタンの列の下（右下の操作の説明と重ならない） */
+    if (K.TRIAL && !K.CH3) { var tr9 = h('div', 'title-trial', K.T('体験版（二章まで）', 'Free trial (Chapters 1–2)')); tr9.style.cssText = 'margin:14px 0 0 18px;font-size:15px;color:#b8341f;letter-spacing:.08em;transform:rotate(-2deg);white-space:nowrap'; sp.appendChild(tr9); } /* 題名のボタンの列の下（右下の操作の説明と重ならない） */
     var ft = h('div', 'title-foot'); if (ui.touch()) ft.appendChild(h('div', null, K.T('上下：画面を上下になぞる', 'Drag up or down to steer the dot'))); else { ft.appendChild(h('div', null, K.t('ctrl'))); ft.appendChild(h('div', null, K.T('P・スペース：一時停止　R：やり直す', 'P / Space: pause   R: retry'))); } wrap.appendChild(ft); ui.show(wrap);
   };
   // --- 画帖（面えらび） ---
@@ -73,15 +73,15 @@
   ui.select = function (o) {
     var wrap = h('div', 'sel'), CH = o.ch || 1, has2 = o.unlocked > (K.CH1N || 12);
     if (!has2) wrap.appendChild(h('div', 'sel-title', K.t('chapter')));
-    else { var tabs = h('div', 'sel-title sel-tabs'); [[1, K.T('一章　線', 'Chapter 1: Line')], [2, K.T('二章　紙', 'Chapter 2: Paper')]].forEach(function (q) { var tb = h('button', 'nb chtab' + (q[0] === CH ? ' on' : ''), q[1], q[0] === CH ? null : function () { if (o.onCh) o.onCh(q[0]); }); tabs.appendChild(tb); }); wrap.appendChild(tabs); }
+    else { var tabs = h('div', 'sel-title sel-tabs'); [[1, K.T('一章　線', 'Chapter 1: Line')], [2, K.T('二章　紙', 'Chapter 2: Paper')]].concat(K.CH3 && o.unlocked > (K.CH12N || 19) ? [[3, K.T('三章　空', 'Chapter 3: Sky')]] : []).forEach(function (q) { var tb = h('button', 'nb chtab' + (q[0] === CH ? ' on' : ''), q[1], q[0] === CH ? null : function () { if (o.onCh) o.onCh(q[0]); }); tabs.appendChild(tb); }); wrap.appendChild(tabs); }
     K.STAGES.forEach(function (st, i) {
-      if ((st.ch || 1) !== CH) return; var li = CH === 2 ? i - (K.CH1N || 12) : i, nc = 4;
+      if ((st.ch || 1) !== CH) return; var li = CH === 3 ? i - (K.CH12N || 19) : CH === 2 ? i - (K.CH1N || 12) : i, nc = 4;
       var open = i < o.unlocked, best = K.save.best[st.id], col = li % nc, row = Math.floor(li / nc), j = function (k) { return K.hash(i, k, 19) - 0.5; };
-      var cw = Math.round(168 + 24 * (j(1) + 0.5)), ch = Math.round(cw * (0.54 + 0.06 * j(2))), x = Math.round((CH === 2 && row === 1 ? 167 : 56) + col * 222 + (196 - cw) / 2 + 14 * j(3)), y = Math.round((CH === 2 ? 130 : 86) + row * (CH === 2 ? 168 : 148) + (140 - ch - 30) / 2 + 8 * j(4));
+      var cw = Math.round(168 + 24 * (j(1) + 0.5)), ch = Math.round(cw * (0.54 + 0.06 * j(2))), x = Math.round((CH >= 2 && row === 1 ? 167 : 56) + col * 222 + (196 - cw) / 2 + 14 * j(3)), y = Math.round((CH >= 2 ? 130 : 86) + row * (CH >= 2 ? 168 : 148) + (140 - ch - 30) / 2 + 8 * j(4));
       var b = h('button', 'pic ' + STICK[li % STICK.length] + (open ? '' : ' lock') + (best ? ' done' : ''), null, open ? function () { o.onPick(i); } : null); b.disabled = !open; b.style.left = x + 'px'; b.style.top = y + 'px'; b.style.width = (cw + 8) + 'px'; b.style.height = (ch + 32) + 'px'; b.style.setProperty('--r', (j(5) * 7).toFixed(2) + 'deg');
       var cv = canvas('', cw, ch, 2), cx = cv.getContext('2d'), W2 = cw * 2, H2 = ch * 2; K.album.blank(cx, W2, H2); b.appendChild(cv); b.appendChild(h('i', 'stick'));
       b.appendChild(h('span', 'no', K.lang === 'en' ? String(li + 1) : K.NUM[li]));
-      b.appendChild(h('span', 'nm', open ? (K.lang === 'en' ? st.name.en : st.name.ja) : '？')); var stw = h('span', 'st'); if (open) for (var q = 0; q < 3; q++) { var im = h('img', best && q < best.r ? 'on' : ''); im.src = best && q < best.r ? K.Scene.hanaURL(2) : emptyHana(q); im.alt = ''; stw.appendChild(im); } b.appendChild(stw);
+      b.appendChild(h('span', 'nm', open ? (K.lang === 'en' ? st.name.en : st.name.ja) : '？')); var stw = h('span', 'st'); if (open) for (var q = 0; q < 3; q++) { var im = h('img', best && q < best.r ? 'on' : ''); im.src = best && q < best.r ? K.Scene.hanaURL(2) : emptyHana(q); im.alt = ''; stw.appendChild(im); } if (open && best && best.gold) { var gi9 = h('img', 'on gold'); gi9.src = K.Scene.hanaURL(3); gi9.alt = ''; gi9.title = K.T('ママの 金の はなまる', 'Mom\'s golden flower'); stw.appendChild(gi9); } b.appendChild(stw);
       wrap.appendChild(b);
       var pic = best && K.album.load(st.id); if (pic) { var im2 = new Image(); im2.onload = function () { cx.drawImage(im2, 0, 0, W2, H2); }; im2.src = pic; return; }
       K.album.thumb(st.theme, function (art) {
@@ -98,7 +98,7 @@
   // --- 一時停止・設定 ---
   ui.pause = function (o) {
     var gear = ui.gearBtn(o.onSettings), ic = ui.row(gear, ui.muteBtn()); ic.classList.add('icrow');
-    ui.show(ui.card({ big: K.t('pause'), cls: 'pausec', rows: [ui.col(ui.btn(K.t('resume'), o.onResume, 'big'), o.onFlag ? ui.btn(K.t('retryFlag'), o.onFlag) : null, ui.btn(K.t('fromStart'), o.onRetry), ui.btn(K.t('stages'), o.onStages)), ic] }));
+    ui.show(ui.card({ big: K.t('pause'), cls: 'pausec', rows: [ui.col(ui.btn(K.t('resume'), o.onResume, 'big'), o.onFlag ? ui.btn(K.t('retryFlag'), o.onFlag) : null, ui.btn(K.t('fromStart'), o.onRetry), o.onSkip ? ui.btn(K.T('このページは、あとまわし', 'Skip this page for now'), o.onSkip) : null, ui.btn(K.t('stages'), o.onStages)), ic] }));
   };
   // 手描きのつまみ: 鉛筆の線の上を、赤いインクの丸が動く（中身はふつうの range なので、キーでも動かせる）
   function slider(label, val, on) {
@@ -163,6 +163,16 @@
     else { var hana = h('div', 'r-hana'); for (i = 0; i < 3; i++) { var im = h('img', i < o.rating ? 'on' : ''); im.src = K.Scene.hanaURL(i < o.rating ? 2 : 0); hana.appendChild(im); } sheet.appendChild(hana); }
     // その夜の線の話は一行だけ（長い説明は書かない）
     sheet.appendChild(h('div', 'r-fact', K.T(st.fact.ja, st.fact.en)));
+    // ママの 金の はなまる（光を ぜんぶ・まきもどし なし・ぶつからずに）。もらった時は いわう。まだなら、足りない所だけを 一行で
+    if (o.starN != null) { var gl9 = h('div', 'r-fact'); gl9.style.color = '#9a6a08'; var gim = h('img'); gim.src = K.Scene.hanaURL(o.goldNow || o.goldHad ? 3 : 0); gim.alt = ''; gim.style.cssText = 'height:22px;vertical-align:middle;margin-right:6px'; gl9.appendChild(gim);
+      var need = []; if (o.gotN < o.starN) need.push(st.ch === 2 ? K.T('シャボン玉 あと ' + (o.starN - o.gotN), (o.starN - o.gotN) + ' more bubbles') : K.T('光 あと ' + (o.starN - o.gotN), (o.starN - o.gotN) + ' more lights')); if (o.rwN) need.push(K.T('まきもどし なしで', 'no rewinds')); if (o.hitN) need.push(K.T('ぶつからずに', 'no bumps'));
+      gl9.appendChild(document.createTextNode(o.goldNow && !o.goldHad ? K.T('ママの 金の はなまる！', 'Mom\'s golden flower!') : o.goldHad || o.goldNow ? K.T('金の はなまる、もらったページ', 'Golden flower: earned') : K.T('金の はなまるまで: ', 'Golden flower: ') + need.join(K.T(' ・ ', ', ')))); sheet.appendChild(gl9); }
+    // スタートとゴールの記録（ロケットスタート・ゴールの決め方と はやさと 位。ベストを こえたら赤で）
+    if (o.run && (o.run.goal || o.run.rocket)) { var g9 = o.run.goal, pb = o.runBest, RK = { 3: ['金', 'Gold'], 2: ['銀', 'Silver'], 1: ['銅', 'Bronze'] }, KD = { dive: ['とびこみ', 'diving'], dash: ['かけぬけ', 'dash'], run: ['かけこみ', 'running'], walk: ['ふつう', 'walking'] }, nb = g9 && (!pb || g9.rank > (pb.rank || 0) || (g9.rank === pb.rank && g9.v > (+pb.v || 0) + 0.004)), ps = [], rr9 = h('div', 'r-run');
+      if (o.run.rocket) ps.push(K.T('ロケットスタート', 'Rocket start'));
+      if (g9) ps.push(K.T('ゴール ' + KD[g9.kind][0] + ' ×' + g9.v.toFixed(2) + '（' + RK[g9.rank][0] + '）', 'Finish: ' + KD[g9.kind][1] + ' ×' + g9.v.toFixed(2) + ' (' + RK[g9.rank][1] + ')'));
+      rr9.textContent = ps.join(K.T('　／　', ' / ')); if (nb) { var nb9 = h('b', null, K.T('　ベスト更新！', '  New best!')); nb9.style.color = '#d8402c'; rr9.appendChild(nb9); }
+      rr9.style.cssText = 'font-size:14px;color:#8a4a12;margin:2px 0 0;text-align:center;'; sheet.appendChild(rr9); }
     // なぞった線: 文は書かず、線の形の小さな絵と名前を一列に。なぞれた線は青えんぴつ（よくできたら赤い花まる）、なぞれなかった線は点線。豆知識は、指やマウスを置くと出る
     var trs = (o.traces || []).filter(function (q) { return K.TRACES[q.id]; });
     if (trs.length) { var tl = h('div', 'r-trs'); tl.appendChild(h('span', 'lab', K.T('なぞった線', 'Lines traced'))); trs.forEach(function (q) { var tq = K.TRACES[q.id], ok = q.st === 2, ch = h('span', ok ? 'chip' : 'chip miss'), g = canvas('', q.st === 2 && q.grade >= 2 ? 46 : 38, 20, 2); trGlyph(g.getContext('2d'), tq.f, ok, q.grade); ch.appendChild(g); ch.appendChild(h('span', null, K.T(tq.name.ja, tq.name.en))); if (tq.fact) ch.title = K.T(tq.fact.ja, tq.fact.en); tl.appendChild(ch); }); tl.className = 'r-trs onpic'; pic.appendChild(tl); }
@@ -186,7 +196,7 @@
     var nextB = ui.btn(c2 ? K.T('つぎのページへ', 'Next page') : K.T('つぎの夜へ', 'Next night'), go(o.onNext), 'big next'), bar = h('i', 'fill'); nextB.appendChild(bar); var tz = o.next ? h('div', 'teaser', K.T((c2 ? 'つぎのページ　' : 'つぎの夜　') + o.next.name.ja + '　― ' + o.next.hook.ja, 'Next: ' + o.next.name.en + ' — ' + o.next.hook.en)) : null;
     var row = ui.row(ui.btn(K.t('again'), go(o.onAgain)), ui.btn(K.t('stages'), go(o.onStages)), nextB); row.className = 'row crow'; var foot = h('div', 'r-foot'); if (tz) foot.appendChild(tz); foot.appendChild(row); sheet.appendChild(foot); ui.show(wrap); fitCard(wrap, sheet, tl || null, row);
     // ぱらぱら漫画: その夜の跡を 1秒12コマでめくって、この絵日記のページで止まる（押せば飛ばせる）。終わったら、絵日記の色が仕上がるところから続ける
-    var fb = K.paperFx && K.paperFx.flipbook ? K.paperFx.flipbook(sheet, cv, { stage: st, theme: o.theme, trail: o.trail, lights: o.lights, first: first }) : null; if (fb) fb.onEnd = function () { t0 = performance.now() - 1600; };
+    var fb = K.paperFx && K.paperFx.flipbook ? K.paperFx.flipbook(sheet, cv, { stage: st, theme: o.theme, trail: o.trail, lights: o.lights, golds: o.golds, worlds: o.worlds, first: first }) : null; if (fb) fb.onEnd = function () { t0 = performance.now() - 1600; };
     var art = o.art, text = K.T(st.diary.ja, st.diary.en), T1 = 2.3, T2 = first ? 3.1 : 2.4, T3 = T2 + (first ? (c2 ? 0.6 : 0.34 * (si + 1) + 1.1) : 0.3), T4 = T3 + (first ? text.length / 26 + 0.5 : 0.3), shown = 0, stage = 0, auto0 = 0, cancel = false, skip = 0;
     wrap.addEventListener('click', function () { if (fb && !fb.done) { fb.skip(); return; } skip = 99; }); wrap.addEventListener('pointermove', function (e) { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 14) cancel = true; });
     if (!first) { msg(si + 1, -1, 9); shown = text.length; typed(shown); } else { msg(si, -1, 9); typed(0); }
@@ -198,7 +208,7 @@
       if (stage < 1 && t > T2) { stage = 1; if (first && !c2 && K.audio.motif) K.audio.motif(si + 1, { last: true }); }
       if (stage >= 1 && first) { var mt = t - T2 - 0.34 * si; msg(mt > 0 ? si + 1 : si, si, Math.max(0, mt)); }
       if (t > T3 && shown < text.length) { var k = Math.floor((t - T3) * 26); if (skip) k = 9999; if (k > shown) { shown = Math.min(text.length, k); typed(shown); } }
-      if (stage < 2 && t > T4) { stage = 2; cnt.classList.add('on'); var rest = c2 ? (K.CH2 ? K.CH2.length : 6) - (st.page || 1) : 11 - si; cnt.textContent = ''; cnt.appendChild(h('span', 'n', c2 ? K.T('あと' + KN[rest] + 'ページ', rest + (rest === 1 ? ' page left' : ' pages left')) : K.T('あと' + KN[rest] + '夜', rest + (rest === 1 ? ' night left' : ' nights left')))); wrap.classList.add('ready'); if (rp) rp.classList.add('on'); fitCard(wrap, sheet, tl || null, row); auto0 = performance.now(); }
+      if (stage < 2 && t > T4) { stage = 2; cnt.classList.add('on'); var cP9 = (st.ch || 1) >= 2, rest = cP9 ? (((K.chList && K.chList(st.ch)) || K.CH2 || []).length || 6) - (st.page || 1) : 11 - si; cnt.textContent = ''; cnt.appendChild(h('span', 'n', cP9 ? K.T('あと' + KN[rest] + 'ページ', rest + (rest === 1 ? ' page left' : ' pages left')) : K.T('あと' + KN[rest] + '夜', rest + (rest === 1 ? ' night left' : ' nights left')))); wrap.classList.add('ready'); if (rp) rp.classList.add('on'); fitCard(wrap, sheet, tl || null, row); auto0 = performance.now(); }
       if (stage === 2 && !cancel && o.next) { var f = (performance.now() - auto0) / 9000; bar.style.width = Math.min(100, f * 100) + '%'; if (f >= 1) { nextB.click(); return; } } else if (cancel) bar.style.width = '0%';
       requestAnimationFrame(tick);
     }

@@ -72,6 +72,7 @@
     },
     {
       id: '16', ch: 2, page: 4, tune: L('きらきら星　フランスの古い歌', 'Twinkle, Twinkle (old French song)'), theme: 'score', lag: 2.2, name: L('音楽室', 'Music Room'), when: L('四時間目　音楽', '4th period, music'), hook: L('線が、そのまま歌になる', 'The line becomes the song'),
+      loops: [[16.9, 311]], loopTeach: true,
       fact: L('音の高さは、1秒に ふるえる回数。高い音ほど、たくさん ふるえる。', 'Pitch is how many times a second it shakes. Higher notes shake more.'),
       diary: L('光を 音の高さに ならべたら、「きらきら星」になった。休符の上は、ドクンで 跳んだ。', 'Lights set at the height of each note made "Twinkle, Twinkle". I jumped the rests with a thump.'),
       goal: 38, drain: 12, gain: 0.28, slope: 1.3, relax: 0.35, check: [20], obsHurt: 0.1, bells: true, rhythm: true,
@@ -97,6 +98,7 @@
     },
     {
       id: '18', ch: 2, page: 6, tune: NOTE_TUNE, theme: 'tracing', lag: 2.0, name: L('下書き', 'Drafts'), when: L('五時間目', '5th period'), hook: L('落とした わたしが、押してくれる', 'The me you dropped gives a push'),
+      loops: [[6.5, 420], [17.0, 280]],
       fact: L('鉛筆の線は、消しても、下の紙に あとが残る。', 'Erase a pencil line, and the page below still keeps its mark.'),
       diary: L('ページの下に、鉛筆の わたしが いた。一章で 巻き戻した 数だけ。だれも 怒っていなかった。うしろから、押してくれた。', 'Under the page were pencil versions of me, one for every rewind in chapter one. None of them were angry. They pushed me from behind.'),
       goal: 40, drain: 13, gain: 0.3, slope: 1.4, relax: 0.35, check: [21.4], drafts: true, draftsShow: [0.6, 9], obsHurt: 0.1, gaps: [[27.6, 28.6]],

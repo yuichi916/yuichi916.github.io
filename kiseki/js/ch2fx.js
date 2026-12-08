@@ -295,7 +295,7 @@
       F.bubble(ctx, x, y, isN ? r * 1.08 : r, t + i);
     }
     // 次の玉への道しるべ: ハートから、玉の下（線を通すと旅人が玉にとどく高さ）へ、うすい青の点線
-    if (guide && guide.X - pen < 240 && !sim.teachHold) { var gx = SX(guide.X), gy = guide.y + C.BODY, hx = SX(pen), hy = sim.dotY;
+    if (guide && guide.X - pen < 240 && !sim.teachHold) { var gx = SX(guide.X), gy = guide.y + C.GRAB, hx = SX(pen), hy = sim.dotY;
       if (Math.abs(hy - gy) > 16) { var al = 0.45 + 0.25 * Math.sin(t * 6); ctx.save(); ctx.globalAlpha = al; ctx.strokeStyle = '#2f6fd0'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.setLineDash([2, 7]);
         ctx.beginPath(); ctx.moveTo(hx + 12, hy); ctx.quadraticCurveTo((hx + gx) / 2, hy, gx - 10, gy); ctx.stroke(); ctx.setLineDash([]);
         ctx.beginPath(); ctx.arc(gx, gy, 7, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(gx - 18, gy); ctx.lineTo(gx + 18, gy); ctx.stroke(); ctx.restore(); } }

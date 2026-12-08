@@ -143,7 +143,13 @@
     // 前髪
     ctx.fillStyle = HAIR; ctx.beginPath(); ctx.moveTo(-R - 1, 0.5); ctx.quadraticCurveTo(-R - 0.5, -R - 1, 0.5, -R - 1.2); ctx.quadraticCurveTo(R + 0.4, -R - 0.4, R + 0.6, -1.2);
     var bx = [[9.2, -2.6], [6.9, -5.6], [5, -2.4], [2.2, -5.4], [0.2, -2.0], [-2.8, -5], [-4.8, -1.2], [-6.6, -2.2], [-7.2, 3.6], [-9.4, 5.4]]; bx.forEach(function (q) { ctx.lineTo(q[0] + K.lerp(0, -0.6, look), q[1]); }); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = HAIR2; ctx.globalAlpha = 0.75; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(0, -1, R - 2, Math.PI * 1.2, Math.PI * 1.62); ctx.stroke(); ctx.globalAlpha = 1;
+    // 髪の質感: つむじから前髪の先へ流れる細い毛すじ（明るい色と暗い色を交互に）・天使の輪（つやの帯を三つに切って、白い光を一つ）
+    ctx.save(); ctx.lineCap = 'round'; var crX = -2.2, crY = -R - 0.6;
+    [[9.2, -2.6], [5, -2.4], [0.2, -2.0], [-4.8, -1.2], [-7.6, 2.4]].forEach(function (q, k9) { ctx.strokeStyle = k9 % 2 ? 'rgba(30,22,40,0.55)' : HAIR2; ctx.globalAlpha = k9 % 2 ? 0.7 : 0.5; ctx.lineWidth = 0.65; ctx.beginPath(); ctx.moveTo(crX + J(70 + k9) * 0.6, crY); ctx.quadraticCurveTo((crX + q[0]) * 0.5 + 1.5, (crY + q[1]) * 0.5 - 2.6, q[0] + K.lerp(0, -0.6, look) - 0.6, q[1] - 1.2); ctx.stroke(); });
+    [[-R + 0.4, 6.6], [-R + 2.6, 4.2]].forEach(function (q) { ctx.strokeStyle = HAIR2; ctx.globalAlpha = 0.45; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(crX - 1, crY + 0.5); ctx.quadraticCurveTo(-R - 0.6, -R * 0.4, q[0], q[1]); ctx.stroke(); });
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = 'rgba(150,130,186,0.9)'; ctx.lineWidth = 1.9; [[1.2, 1.3], [1.33, 1.43], [1.47, 1.6]].forEach(function (q) { ctx.beginPath(); ctx.arc(0, -1, R - 2.4, Math.PI * q[0], Math.PI * q[1]); ctx.stroke(); });
+    ctx.globalAlpha = 0.9; ctx.fillStyle = 'rgba(255,250,240,0.85)'; ctx.beginPath(); ctx.ellipse(Math.cos(Math.PI * 1.38) * (R - 2.4), -1 + Math.sin(Math.PI * 1.38) * (R - 2.4), 1.1, 0.7, Math.PI * 0.38, 0, 7); ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = HAIR; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-1, -R - 1.5); ctx.quadraticCurveTo(-3.5 - run * 2, -R - 5.5, -6.5 - run * 3 - Math.sin(t * 6) * 0.8, -R - 4.2); ctx.stroke();
     if (o.gear) gearHead(ctx, o.gear, R, t, run, look);
     // 汗（急な上りが続く時）: 後ろ頭に一つ、ときどき一つ飛ぶ

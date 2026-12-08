@@ -40,6 +40,7 @@
     },
     {
       id: '2', tune: L('グリーンスリーブス', 'Greensleeves'), theme: 'slope', lag: 2.8, name: L('斜面', 'The Slope'), when: L('1604年ごろ　パドヴァ', 'c. 1604, Padua'), hook: L('坂で、走りだす', 'A slope, and they run'),
+      loops: [[9.0, 284]], loopTeach: true,
       fact: L('同じ時間で 1、3、5、7。坂の玉は 速くなる。', 'Equal times: 1, 3, 5, 7. A rolling ball speeds up.'),
       diary: L('さかで、はやく はしれた。てんの へんじは、いつも すこし おそい。', 'I ran fast down the hill. Ten always answers a little late.'),
       notes: [[7.2, 330, '1', 26, 0], [8.6, 366, '3', 26, 0], [10, 440, '5', 26, 0], [12.6, 200, '1 : 3 : 5 : 7', 24, -0.05], [21.4, 220, L('玉はどこまで行くか', 'how far will it roll?'), 20, 0.03], [31.6, 420, L('投げれば、弓なり', 'thrown: an arch'), 21, -0.04]],
@@ -52,6 +53,7 @@
     },
     {
       id: '3', tune: L('ちょうちょう', 'Hänschen klein'), theme: 'forest', lag: 2.6, name: L('パンくず', 'Breadcrumbs'), when: L('1812年　グリムの森', '1812, the Grimms\' forest'), hook: L('黒い鳥が、道を食べる', 'Black birds eat the road'),
+      loops: [[8.25, 250], [30.5, 270]],
       fact: L('帰り道のしるしは、鳥に食べられた。', 'The birds ate the trail home.'),
       diary: L('てんに、かおを かいて あげた。とっても にあってた。', 'I drew a face on Ten. It looks really good.'),
       notes: [[4, 440, L('目じるしに、パンくず', 'crumbs, to find the way'), 21, -0.03], [16.6, 440, L('夜までに', 'before dark'), 22, 0.05], [37, 140, L('家が見える', 'a house!'), 22, 0.03]],
@@ -93,6 +95,7 @@
     },
     {
       id: '6', tune: L('月の光に', 'Au clair de la lune'), theme: 'soot', lag: 2.1, name: L('声の線', 'A Voice Drawn'), when: L('1860年　パリ', '1860, Paris'), hook: L('声が、線になる', 'A voice becomes a line'),
+      loops: [[8.0, 270], [24.0, 310]],
       fact: L('煤に刻まれた歌。148年たって、はじめて聞かれた。', 'A song scratched in soot, first heard 148 years later.'),
       diary: L('あかい えりまきを ひろった。あったかい。ママの うたを、てんが うたって くれた。', 'I found a red scarf. It is warm. Ten sang Mommy\'s song for me.'),
       notes: [[3, 200, L('声のふるえを、煤の紙に', 'a trembling voice, on soot'), 20, -0.03], [13.6, 190, L('月の光に', 'Au clair de la lune'), 23, 0.03], [20.6, 190, L('聞こえない音', 'a sound no one hears'), 21, -0.03], [23.6, 180, '2008', 28, 0.04]],
@@ -116,10 +119,11 @@
       fx: [[9.0, 'omelet'], [10.4, 'flip'], [11.8, 'flip'], [13.2, 'flip'], [17.4, 'tailFall'], [17.9, 'tail'], [20.4, 'tailUp']],
       asks: [{ t: 28.0, kind: 'wave', amp: 46, wait: 1.0, len: 4.4, q: L('むこうの 人に、手を ふって', 'Wave to the person over there.'), yes: L('ふりかえした！', 'They waved back!'), none: L('いっちゃうよ', 'They are going away.') }],
       memos: [[4, L('むこうから、だれか くる', 'Someone is coming from the other side.'), 3.6], [9.4, L('つなの 上で、オムレツを やいたんだって。ほんとの はなし', 'A man cooked an omelet on the rope. It\'s true!'), 5, 'joy'], [12.4, L('たべたい', 'I want some.'), 2.4], [18.0, L('しっぽ！？', 'A TAIL?!'), 2.6], [34.6, L('あの 人にも、たびびとが いるの？', 'Does that person have a traveler, too?'), 4]],
-      lines: [[5.2, 7.6, L('輪で、向こう側へ。', 'Take the ring to the other side.')], [8.4, 13, L('一本の線の上では、だれともすれ違えない。', 'On a single line, no one can pass.')]]
+      lines: [[3.4, 7.4, L('ハートを 輪に通すと、もう一つの輪へ ワープ。', 'Pass the heart through a ring to warp to the other one.')], [8.4, 13, L('一本の線の上では、だれともすれ違えない。', 'On a single line, no one can pass.')]]
     },
     {
       id: '8', tune: L('きらきら星', 'Twinkle, Twinkle'), theme: 'star', lag: 1.8, name: L('星の輪', 'Star Trails'), when: L('北の空　一晩', 'The northern sky, one night'), hook: L('未来の星は、動いている', 'Future stars still move'),
+      loops: [[36.25, 260]],
       fact: L('ひと晩じゅう写すと、星は 輪をえがく。', 'Photograph all night, and the stars draw rings.'),
       diary: L('ほしが いっぱい。てんは、どの ほしでも いいよ。', 'So many stars. You can be any one of them, Ten.'),
       notes: [[4, 450, L('一時間に 15度', '15 degrees an hour'), 22, -0.03], [15.4, 130, L('動いているのは、どっち', 'which one is moving?'), 21, 0.03], [37, 430, L('夜明けまで', 'until dawn'), 22, 0.03]],
@@ -157,7 +161,7 @@
       haz: [[5.9, 6.57, 398, 398, 96, null, RW]].concat(wall(6.62, 7.4, 60, 345, RW), [[14.0, 14.5, 150, 150, 30], [16.0, 16.5, 278, 278, 26], [17.8, 18.3, 410, 410, 30], [19.8, 20.3, 200, 200, 30], [21.7, 22.2, 278, 278, 26], [27.25, 27.57, 380, 380, 112, null, RW], [27.62, 28.4, 165, 165, 105, null, RW]], [[34.3, 34.97, 390, 390, 104, null, RW]], wall(35.02, 35.8, 60, 325, RW)),
       asks: [{ t: 23.6, kind: 'yn', wait: 1.0, len: 3.6, q: L('てんは、ふたり いるの？　はい↑　いいえ↓', 'Are there two of you? Yes: up. No: down.'), up: L('どっちも、てんだね', 'Both of them are you.'), down: L('じゃあ、どっちが ほんもの？', 'Then which one is the real you?'), none: L('……', '…') }],
       memos: [[4.0, L('パパの マグカップ！', 'Daddy\'s mug!'), 2.8, 'joy'], [12.7, L('ふたつの みちを、いちどに とおれるんだって', 'They say it can go on two roads at once.'), 4.2], [34.8, L('わたしも、ふたりに なれたら いいのに', 'I wish there were two of me, too.'), 4]],
-      lines: [[0.8, 5, L('輪から輪へ、跳ぶ。', 'Leap from ring to ring.')], [5.2, 8.6, L('跳んだ跡は、崖になる。', 'The leap leaves a cliff.')]]
+      lines: [[0.8, 5, L('ハートを 輪に通すと、もう一つの輪へ 跳ぶ。', 'Pass the heart through a ring: it leaps to the other one.')], [5.2, 8.6, L('跳んだ跡は、崖になる。', 'The leap leaves a cliff.')]]
     },
     {
       id: '11', tune: L('家路　ドヴォルザーク', 'Largo, Dvořák'), theme: 'road', lag: 1.1, name: L('道程', 'The Road'), when: L('1914年　高村光太郎', '1914, Kotaro Takamura'), hook: L('言葉が、道になる', 'Words become the road'),
