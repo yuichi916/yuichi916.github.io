@@ -31,10 +31,22 @@ const FUZZY_SPACE = MERGE === 'v3';
 const KEY = arg('key-file') ? readFileSync(arg('key-file'), 'utf8').trim() : '';
 // --think：Qwen3 の考えるモードを入れる（上限は4096トークン）。キャッシュを分けるため --model も別の名前にする
 const THINK = process.argv.includes('--think');
-const FILES = { dev: 'cases_dev.json', h1: 'cases_heldout.json', h2: 'cases_heldout2.json' };
-let cases = JSON.parse(readFileSync(path.join(SITE, 'scripts/fuseru', FILES[SET]), 'utf8'));
+// h3：モデルを Gemma 4 12B に決めたあとで、別のAIに新しく書いてもらった75件（人名だけに印）
+const FILES = { dev: 'cases_dev.json', h1: 'cases_heldout.json', h2: 'cases_heldout2.json', h3: 'cases_heldout3.json' };
+const casesPath = [path.join(SITE, 'scripts/fuseru', FILES[SET]), path.join(HERE, FILES[SET])].find(p => existsSync(p));
+let cases = JSON.parse(readFileSync(casesPath, 'utf8'));
 if (LIMIT) cases = cases.slice(0, LIMIT);
 const CONCAT = Number(arg('concat', '0'));
+// --chunk N：1件の文を、文の切れ目（改行か「。」）で N 字以内のかたまりに分けて別々に聞き、返ってきた名前を合わせる。
+//            1文が N 字を超えるときは、その文だけで1つにする（文の途中では切らない）
+const CHUNK = Number(arg('chunk', '0'));
+function splitText(text, n) {
+  const sents = text.match(/[^\n。]*(?:。|\n|$)/g).filter(s => s.length);
+  const out = []; let cur = '';
+  for (const s of sents) { if (cur && cur.length + s.length > n) { out.push(cur); cur = ''; } cur += s; }
+  if (cur.trim()) out.push(cur);
+  return out;
+}
 function goldOf(c) {
   const g = [];
   for (const e of c.expect) for (const [k, o] of occurrences(c.text, e.value).entries()) if (!e.at || e.at.includes(k)) g.push({ type: e.type, span: o, value: e.value });
@@ -200,7 +212,18 @@ function leaks(c, pred, acc, list) {
 }
 const leakBase = {}, leakHyb = {}, leakListBase = [], leakListHyb = [];
 
-const TAG = CONCAT ? `_c${CONCAT}` : '';
+const TAG = (CONCAT ? `_c${CONCAT}` : '') + (CHUNK ? `_k${CHUNK}` : '');
+// 切って聞くときは、かたまりごとの答えを合わせて1件分の答えにする（時間は合計、読めなかったかたまりは空として数える）
+async function askChunked(text) {
+  const parts = splitText(text, CHUNK), rs = [];
+  for (const p of parts) rs.push(await askLLM(p));
+  const names = [...new Set(rs.flatMap(r => r.names || []))];
+  const failed = rs.filter(r => r.names === null).length;
+  const sum = k => rs.reduce((a, r) => a + (r.usage?.[k] || 0), 0);
+  return { names: failed === rs.length ? null : names, parts: parts.length, failed, ms: rs.reduce((a, r) => a + r.ms, 0),
+    usage: { prompt_tokens: sum('prompt_tokens'), completion_tokens: sum('completion_tokens') }, timings: rs[0]?.timings ?? null,
+    raw: rs.map(r => r.raw) };
+}
 const cacheFile = path.join(HERE, 'cache', `${MODEL}_${SET}${TAG}.json`);
 const cache = existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, 'utf8')) : {};
 const perBase = {}, perHyb = {}, logBase = [], logHyb = [], stats = [];
@@ -210,7 +233,7 @@ for (const c of cases) {
   leaks(c, base, leakBase, leakListBase);
   if (NO_LLM) continue;
   let r = cache[c.id];
-  if (!r) { r = await askLLM(c.text); cache[c.id] = r; writeFileSync(cacheFile, JSON.stringify(cache, null, 1)); }
+  if (!r) { r = CHUNK ? await askChunked(c.text) : await askLLM(c.text); cache[c.id] = r; writeFileSync(cacheFile, JSON.stringify(cache, null, 1)); }
   stats.push(r);
   let pred;
   if (MERGE === 'v2' || MERGE === 'v3') { const m = llmSpansV2(c.text, r.names, base); pred = m.keep.concat(m.added); }

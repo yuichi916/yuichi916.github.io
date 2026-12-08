@@ -15,7 +15,7 @@ git sparse-checkout set --no-cone 'assets/fuseru*' data/fuseru/ scripts/fuseru/ 
 
 | ファイル | すること |
 |---|---|
-| `eval_hybrid.mjs` | ルール＋LLMの一覧で、75件のテスト文の漏れ・適合率・再現率を数える |
+| `eval_hybrid.mjs` | ルール＋LLMの一覧で、テスト文の漏れ・適合率・再現率を数える |
 | `eval_rewrite.mjs` | LLMに伏せ字の文ごと書かせるやり方と比べる |
 | `check_thinking.mjs` | Qwen3 の考えるモードと `max_tokens` で、答えの欄が空になるかを見る |
 | `verify_cors.py` | llama-server の起動のしかたごとに、別の Origin のページから何ができるかを Chrome で確かめる |
@@ -37,12 +37,24 @@ node eval_hybrid.mjs --set h2 --model gpt-oss-20b --merge v3    # 0（外れを�
 node eval_hybrid.mjs --set h2 --model qwen3-1.7b --concat 15    # 15件ずつまとめて渡す：23
 node eval_rewrite.mjs --model gpt-oss-20b --list-masked         # 書かせる：10、挙げさせる（伏せたあとの文から）：12
 node eval_rewrite.mjs --model qwen3-1.7b --list-masked          # 書かせる：31、挙げさせる（伏せたあとの文から）：14
+
+# 12月8日に足した分（10月の日本語モデルの表から選び直した Gemma 4 12B など）
+node eval_hybrid.mjs --set h2 --model gemma4-12b --merge v1                        # 0
+node eval_hybrid.mjs --set h2 --model rep2-gemma4-12b --merge v1                   # 2回目も0（rep3- は3回目）
+node eval_hybrid.mjs --set h2 --model gemma4-12b --merge v1 --concat 15            # 長い文書5本をそのまま：2
+node eval_hybrid.mjs --set h2 --model gemma4-12b --merge v1 --concat 15 --chunk 180  # 180字ずつに切って：1
+node eval_hybrid.mjs --set h3 --no-llm                                             # 新しい75件、ルールだけ：153か所中66
+node eval_hybrid.mjs --set h3 --model gemma4-12b --merge v1                        # 4
+node eval_hybrid.mjs --set h3 --model gemma4-12b --merge v3                        # 直した版でも4（残る名前が入れ替わる）
+node eval_hybrid.mjs --set h3 --model gpt-oss-20b --merge v1                       # 5
 ```
 
 - `--set h2` は `../cases_heldout2.json` の75件です。
+- `--set h3` は `../cases_heldout3.json` の75件です。モデルを Gemma 4 12B に決めたあとで、別のAI（Claude）のセッションに新しく書いてもらいました。印は人名だけです（153か所）。
 - `--merge v1` は初めて通したときの足し方、`v3` は外れを見たあとに直した足し方（空白を無視して探す、括弧を分ける、漢字の前後、ルールとの重なり）です。
-- `--model` は `cache/` のファイル名の頭です（`qwen3-1.7b`、`qwen3-coder-30b`、`gpt-oss-20b`、`qwen3-1.7b-think`）。
-- `--concat` で答えがあるのは、`qwen3-1.7b` の 3・5・8・15、`gpt-oss-20b` の 3・15、`qwen3-coder-30b` の 15 です。
+- `--model` は `cache/` のファイル名の頭です。h2 は `qwen3-1.7b`、`qwen3-coder-30b`、`gpt-oss-20b`、`qwen3-1.7b-think`、`gemma4-12b`、`gemma4-e4b`、`llama31-swallow-8b`、`qwen3-swallow-8b`、`qwen35-9b`、`llmjp41-8b`、`sarashina22-3b`（最後の2つは答えが取れず、すべて空）。同じ75件を流し直した答えは `rep2-` と `rep3-` を頭に付けた名前です（`gemma4-12b`、`gpt-oss-20b`、`qwen3-1.7b`）。h3 は `gemma4-12b`、`gemma4-e4b`、`llama31-swallow-8b`、`qwen3-swallow-8b`、`qwen35-9b`、`gpt-oss-20b`。
+- `--concat` で答えがあるのは、`qwen3-1.7b` の 3・5・8・15、`gpt-oss-20b` の 3・15、`qwen3-coder-30b` の 15、`gemma4-12b` の 15 です。
+- `--chunk 180` は、まとめた文書を、改行か「。」の切れ目で180字以内に切って別々に聞き、返ってきた名前を合わせます。答えがあるのは `--concat 15` の `gemma4-12b`、`gpt-oss-20b`、`qwen3-1.7b` です。
 - `cache/` にない組み合わせを指定すると、llama-server に聞きにいきます。
 
 ## LLMを動かして測り直す
@@ -61,8 +73,9 @@ node eval_hybrid.mjs --set h2 --model my-gpt-oss --port 8083 --merge v1 --key-fi
 - 行の終わりの `\` は bash の書き方です。PowerShell では `` ` `` に替えるか、1行にまとめます。
 - `-hf` は Hugging Face からモデルを取ってきます。手元に .gguf があれば `-m <ファイル>` でも同じです。Qwen3-1.7B は `-hf unsloth/Qwen3-1.7B-GGUF:Q4_K_M` です。
 
-使ったモデルは次の3つです。
+主に使ったモデルは次のとおりです。ほかの日本語モデルのファイルは [RTX 4070（12GB）で動く日本語ローカルLLM 実測表](https://yuichi916.github.io/local-llm-ja.html) に載せています。
 
+- Gemma 4 12B Q4_K_M（[unsloth/gemma-4-12b-it-GGUF](https://huggingface.co/unsloth/gemma-4-12b-it-GGUF)、`-hf unsloth/gemma-4-12b-it-GGUF:Q4_K_M`）
 - Qwen3-1.7B Q4_K_M（[unsloth/Qwen3-1.7B-GGUF](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF)）
 - gpt-oss-20b MXFP4（[lmstudio-community/gpt-oss-20b-GGUF](https://huggingface.co/lmstudio-community/gpt-oss-20b-GGUF)）
 - Qwen3-Coder-30B-A3B-Instruct UD-Q4_K_XL（[unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF](https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF)）
@@ -71,7 +84,7 @@ node eval_hybrid.mjs --set h2 --model my-gpt-oss --port 8083 --merge v1 --key-fi
 
 ```bash
 cd scripts/fuseru/llm
-llama-server -hf unsloth/Qwen3-1.7B-GGUF:Q4_K_M --host 127.0.0.1 --port 8083 \
+llama-server -hf unsloth/gemma-4-12b-it-GGUF:Q4_K_M --host 127.0.0.1 --port 8083 \
   --cors-origins http://127.0.0.1:8790 --api-key-file llm.key \
   -c 8192 --fit on -fa on --jinja -t 16
 python -m http.server 8790 --bind 127.0.0.1 --directory ../../..    # 別の端末で。リポジトリの一番上を配信する
@@ -81,7 +94,7 @@ http://127.0.0.1:8790/_dev/fuseru-llm/ を開き、`llm.key` の中身を「LLM�
 鍵はページのメモリに置くだけで、保存しません。
 
 `localhost:8790` で開くとつながりません。ブラウザが送る Origin が `--cors-origins` に書いた `http://127.0.0.1:8790` と違うからです。
-`shoot_demo.py` の定例メモの文では、Qwen3-1.7B が足すのは KAITO MIYAZAWA の1件です。斎藤・森・林まで足されるのは gpt-oss-20b のときです。
+`shoot_demo.py` の定例メモの文では、Gemma 4 12B が KAITO MIYAZAWA・斎藤・小松・森・林を足します（「小松ひなた」のひなたは残ります）。Qwen3-1.7B が足すのは KAITO MIYAZAWA の1件です。
 
 `--cors-origins` と `--api-key-file` は外さないでください。何も指定しないと、ブラウザで開いたほかのページからも手元のLLMを呼べます。
 
@@ -90,6 +103,7 @@ http://127.0.0.1:8790/_dev/fuseru-llm/ を開き、`llm.key` の中身を「LLM�
 ## テスト文と数え方
 
 - テスト文は架空の75件です（`../cases_heldout2.json`）。検出器のコードを見せずに、別のAI（Claude）のセッションに書いてもらいました。
+- `../cases_heldout3.json` は、モデルを選んだあとに同じやり方で書いてもらった75件です。前のテスト文と、どのモデルを試すかも見せていません。
 - ルールは、このテストに初めて通した時点の版（`../../../_dev/fuseru/fuseru-core.frozen.js`）で固定しています。
 - 漏れは、伏せるべき所の文字が1文字でも伏せられずに残ったら1か所と数えます。
 - 適合率・再現率は、種類が同じで範囲が半分以上重なれば当たり（IoU 0.5以上）です。
