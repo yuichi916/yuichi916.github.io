@@ -17,6 +17,7 @@ git sparse-checkout set --no-cone 'assets/fuseru*' data/fuseru/ scripts/fuseru/ 
 |---|---|
 | `eval_hybrid.mjs` | ルール＋LLMの一覧で、テスト文の漏れ・適合率・再現率を数える |
 | `eval_rewrite.mjs` | LLMに伏せ字の文ごと書かせるやり方と比べる |
+| `cloud_roundtrip.mjs` | 伏せた文を Claude に渡し、返事の `[人名1]` が元の名前に戻るかを数える |
 | `check_thinking.mjs` | Qwen3 の考えるモードと `max_tokens` で、答えの欄が空になるかを見る |
 | `verify_cors.py` | llama-server の起動のしかたごとに、別の Origin のページから何ができるかを Chrome で確かめる |
 | `build_demo.py` | 公開版の `fuseru.html` から、手元のLLMを呼べる試作ページ（`_dev/fuseru-llm/`）を作る |
@@ -51,6 +52,7 @@ node eval_hybrid.mjs --set h3 --model gpt-oss-20b --merge v1                    
 
 - `--set h2` は `../cases_heldout2.json` の75件です。
 - `--set h3` は `../cases_heldout3.json` の75件です。モデルを Gemma 4 12B に決めたあとで、別のAI（Claude）のセッションに新しく書いてもらいました。印は人名だけです（153か所）。
+- 新しい75件の印は、2026-12-09 に記事の筆者が `review/gold_review_h3.html` で1件ずつ見直しました。直す所はありませんでした（`review/h3_review_2026-12-09.txt`）。選考用の75件の印は見直していません。見直しのページは `python review/make_review.py h3` で作り直せます。
 - `--merge v1` は初めて通したときの足し方、`v3` は外れを見たあとに直した足し方（空白を無視して探す、括弧を分ける、漢字の前後、ルールとの重なり）です。
 - `--model` は `cache/` のファイル名の頭です。h2 は `qwen3-1.7b`、`qwen3-coder-30b`、`gpt-oss-20b`、`qwen3-1.7b-think`、`gemma4-12b`、`gemma4-e4b`、`llama31-swallow-8b`、`qwen3-swallow-8b`、`qwen35-9b`、`llmjp41-8b`、`sarashina22-3b`（最後の2つは答えが取れず、すべて空）。同じ75件を流し直した答えは `rep2-` と `rep3-` を頭に付けた名前です（`gemma4-12b`、`gpt-oss-20b`、`qwen3-1.7b`）。h3 は `gemma4-12b`、`gemma4-e4b`、`llama31-swallow-8b`、`qwen3-swallow-8b`、`qwen35-9b`、`gpt-oss-20b`。
 - `--concat` で答えがあるのは、`qwen3-1.7b` の 3・5・8・15、`gpt-oss-20b` の 3・15、`qwen3-coder-30b` の 15、`gemma4-12b` の 15 です。
@@ -79,6 +81,22 @@ node eval_hybrid.mjs --set h2 --model my-gpt-oss --port 8083 --merge v1 --key-fi
 - Qwen3-1.7B Q4_K_M（[unsloth/Qwen3-1.7B-GGUF](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF)）
 - gpt-oss-20b MXFP4（[lmstudio-community/gpt-oss-20b-GGUF](https://huggingface.co/lmstudio-community/gpt-oss-20b-GGUF)）
 - Qwen3-Coder-30B-A3B-Instruct UD-Q4_K_XL（[unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF](https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF)）
+
+## 伏せた文を Claude に渡す（12月10日）
+
+伏せた文だけを Claude に渡し、返事の `[人名1]` などが元の名前に戻るかを数えます。返事は `cache/cloud-*.json` に残してあるので、送らずに同じ数字を出せます。
+
+```bash
+node cloud_roundtrip.mjs --set h3 --task summary        --name sonnet-5.5      # 3行で要約：戻せない記号が残った件 1（2回目 sonnet-5.5-r2 は 0）
+node cloud_roundtrip.mjs --set h3 --task translate      --name sonnet-5.5      # 英訳：46（sonnet-5.5-r2 も 46、opus-5.5 は 44）
+node cloud_roundtrip.mjs --set h3 --task translate-keep --name sonnet-5.5      # 英訳＋「記号はそのまま残して」：1（opus-5.5 は 0）
+node cloud_roundtrip.mjs --set h2 --concat 15 --task translate-keep --name sonnet-5.5   # 長い文書4本：1
+```
+
+- 伏せ方は記事の表と同じ（凍結版のルール＋Gemma 4 12B の答え、足し方 v1）。人名の記号が1つも無い文は送っていません。
+- 「伏せた名前が返事に出てきた件」は、伏せすぎた所（`[人名1]稿`、`[人名1]因不明`）から名前を言い当てられた文です。7回の測定を合わせると m002・m029・m049 の3件でした。
+- 自分で送るときは `--via claude --model claude-sonnet-5-5` を足します（ログイン済みの Claude Code を、設定・記憶・道具を切って呼びます。作業フォルダなどの環境情報は約1,000トークン自動で付きます）。`--url` で OpenAI 互換の API にも送れますが、こちらは偽のサーバーでしか試していません。
+- テスト文を書いたのも Claude です。ほかのクラウドのAIでは測っていません。
 
 ## 試作ページ
 
