@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>盤｜逃げる玉が教える詰将棋</title>
+<link rel="preload" href="fonts/mincho.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/mincho-x.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<script data-goatcounter="https://viewsengineer.goatcounter.com/count" async src="//gc.zgo.at/count.js" integrity="sha384-2UjvVpptg4JlEVgJI2PdscrjOjPcil/4F1ZvIMJ81CShQnEDSlPI+l4PfogvTLYi" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="furoku.css">
+</head>
+<body>
+<!-- 鉛筆と赤ペンの線のかすれ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="pencil" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5" result="t"/>
+    <feDisplacementMap in="SourceGraphic" in2="t" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feColorMatrix in="t" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 .6" result="g"/>
+    <feComposite in="d" in2="g" operator="in"/>
+  </filter>
+  <filter id="akapen" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency=".6" numOctaves="2" seed="8" result="t"/>
+    <feDisplacementMap in="SourceGraphic" in2="t" scale="1.3" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feColorMatrix in="t" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .9 .45" result="g"/>
+    <feComposite in="d" in2="g" operator="in"/>
+  </filter>
+</svg>
+
+<div id="gate" class="gate" hidden>
+  <h1 class="gate-t"><span>逃げる玉が教える</span><span>詰将棋</span><small>盤</small></h1>
+  <div class="gate-f">
+    <p>合言葉は、本の巻末にある。一度入れれば、この端末では次から入れなくてよい。おためしの五問は、Amazon の紹介文か<a href="../hon/">紹介ページ</a>の合言葉で開く。</p>
+    <form id="gform"><input id="pw" autocomplete="off" aria-label="合言葉" placeholder="合言葉"><button type="submit">開く</button></form>
+    <p class="err" id="gerr" aria-live="polite"></p>
+    <p class="gate-back" id="gback" hidden><button type="button">おためしの問題にもどる</button></p>
+  </div>
+</div>
+
+<div id="app" class="fu" hidden>
+  <div class="fu-body">
+    <nav class="mokuji" aria-label="問題">
+      <h2>逃げる玉が教える<br>詰将棋<small>盤</small></h2>
+      <div id="qlist" class="qlist"></div>
+      <p class="prog">解いた問題　<b id="nsolved">0</b>／<span id="nall">100</span></p>
+      <p class="note">解けた問題には、赤で丸がつく。</p>
+      <div class="trial" id="trial" hidden>
+        <p><span id="trial-t">おためしの五問。</span>六十問すべては、本の巻末の<wbr>合言葉で開く。<a href="../hon/">本の紹介</a></p>
+        <button type="button" id="repass">本の合言葉を入れる</button>
+      </div>
+    </nav>
+    <main class="fu-main">
+      <div class="q-head">
+        <button type="button" class="q-mv" id="qprev" aria-label="前の問題">‹</button>
+        <h1 id="qtitle" tabindex="0" aria-haspopup="true"></h1>
+        <p id="qsub"></p>
+        <button type="button" class="q-mv" id="qnext" aria-label="次の問題">›</button>
+      </div>
+      <div id="board" class="tb"></div>
+    </main>
+    <aside class="fu-side" id="side">
+      <section class="oboe" id="oboe" hidden>
+        <h3>覚えておきたい手筋</h3>
+        <p id="oboe-t"></p>
+        <p class="next"><button type="button" class="go" id="next"></button></p>
+      </section>
+      <p class="guide" id="guide">まちがえた王手を指すと、玉はいちばん粘る手で応じ、詰まない理由が出る。そこから王手を続けてもよい。玉は、まちがえてから十手まで逃げる。</p>
+    </aside>
+  </div>
+</div>
+<script src="engine.js"></script>
+<script src="ban.js"></script>
+<script>
+(function () {
+  var KEY = 'tsumebook-pass';
+  // 端末の保存が使えないとき（シークレット表示など）も止まらないように
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del: function (k) { try { localStorage.removeItem(k); } catch (e) {} } };
+  var kan = TsumeBoard.kan;
+  // 合言葉の書き方のゆれ（空白・カタカナ・全角半角）をそろえる
+  function canon(s) { return s.normalize('NFKC').replace(/\s+/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); }
+  function b64(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  // 合言葉は二つ。本の巻末の合言葉で六十問（data.enc.json）、紹介ページの合言葉でおためしの五問（sample.enc.json）が開く。
+  // 入れた文字で、六十問 → おためし の順に開けてみる
+  var SETS = [{ file: 'data.enc.json', set: 'all' }, { file: 'sample.enc.json', set: 'sample' }];
+  async function open(pass) {
+    for (var i = 0; i < SETS.length; i++) {
+      try { var d = await openFile(SETS[i].file, pass); d.set = SETS[i].set; return d; } catch (e) {}
+    }
+    throw new Error('pass');
+  }
+  async function openFile(file, pass) {
+    var enc = await (await fetch(file, { cache: 'no-cache' })).json();
+    var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(canon(pass)), 'PBKDF2', false, ['deriveKey']);
+    var key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(enc.salt), iterations: enc.iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    var plain = null;
+    if (enc.keys) {
+      // 合言葉の書き方ごとの包みを、順に開けてみる（開いた包みの中が本体の鍵）
+      for (var i = 0; i < enc.keys.length && !plain; i++) {
+        try {
+          var raw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.keys[i].iv) }, key, b64(enc.keys[i].ct));
+          var dek = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+          plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv) }, dek, b64(enc.ct));
+        } catch (e) {}
+      }
+      if (!plain) throw new Error('pass');
+    } else plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(enc.iv) }, key, b64(enc.ct));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  // 最初にそれた攻方の手の説明（本の解説と同じ文）
+  function explain(b) {
+    var h = b.hist.map(function (x) { return x.usi; }), pv = b.prob.pv, notes = b.prob.notes || {};
+    for (var i = 0; i < h.length; i += 2) if (h[i] !== pv[i]) return notes[h.slice(0, i + 1).join(' ')] || '';
+    return '';
+  }
+  // 解けた問題の番号を、赤ペンで丸くかこむ
+  function maru(host, seed) {
+    if (host.querySelector('svg.maru')) return null;
+    var w = host.offsetWidth + 18, h = host.offsetHeight + 12;
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('class', 'maru'); s.setAttribute('viewBox', '0 0 ' + w + ' ' + h); s.setAttribute('preserveAspectRatio', 'none'); s.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', TsumeBoard.circleD(w / 2, h / 2, w / 2 - 3, h / 2 - 3, seed));
+    s.appendChild(p); host.appendChild(s);
+    return p;
+  }
+  var opened = null;   // いま開いている組（'all' か 'sample'）
+  function start(data) {
+    opened = data.set;
+    document.getElementById('gate').hidden = true;
+    document.getElementById('app').hidden = false;
+    var list = document.getElementById('qlist'), probs = data.problems;
+    // 見出しの番号は本の番号（おためしでは第一問・第四十一問…と飛ぶ）
+    function no(i) { return probs[i].no || i + 1; }
+    var trial = data.set === 'sample';
+    document.getElementById('app').classList.toggle('is-trial', trial);
+    document.getElementById('trial').hidden = !trial;
+    document.getElementById('trial-t').textContent = 'おためしの' + kan(probs.length) + '問。';
+    document.getElementById('repass').addEventListener('click', function () { showGate(true); });
+    var solved = {}; try { solved = JSON.parse(store.get(KEY + '-solved') || '{}'); } catch (e) {}
+    var oboe = document.getElementById('oboe'), guide = document.getElementById('guide'), side = document.getElementById('side'), cur = 0;
+    var title = document.getElementById('qtitle'), next = document.getElementById('next'), app = document.getElementById('app');
+    // スマホでは見出しを押すと問題の一覧が開く
+    function toggleList() { if (window.matchMedia('(max-width:720px)').matches) app.classList.toggle('list-open'); }
+    title.addEventListener('click', toggleList);
+    title.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleList(); } });
+    var board = new TsumeBoard(document.getElementById('board'), {
+      explain: explain,
+      onState: function (b) { guide.hidden = b.hist.length > 0 || b.done; document.getElementById('app').classList.toggle('is-solved', !!b.done); },
+      onBack: function () { oboe.hidden = true; },
+      onSolved: function (p, exact) {
+        if (!exact) return;
+        document.getElementById('oboe-t').textContent = p.lesson;
+        next.parentNode.hidden = cur >= probs.length - 1;
+        if (cur < probs.length - 1) next.textContent = '第' + kan(no(cur + 1)) + '問へ';
+        oboe.hidden = false;
+        var first = !solved[p.id];
+        solved[p.id] = 1; store.set(KEY + '-solved', JSON.stringify(solved));
+        var a = maru(btns[cur].querySelector('.n'), cur * 17 + 5), b = maru(title, cur * 17 + 9);
+        document.getElementById('nsolved').textContent = probs.filter(function (q) { return solved[q.id]; }).length;
+        if (first) { if (a) TsumeBoard.drawIn(a, 520, 0); if (b) TsumeBoard.drawIn(b, 520, 0); }
+      }
+    });
+    window.furokuBoard = board;   // 試験の道具から盤を動かすため
+    // 盤の下の文・ボタン・棋譜は、右の欄へ（スマホでは盤のすぐ下に並ぶ）
+    var root = document.getElementById('board');
+    side.insertBefore(root.querySelector('.tb-status'), oboe);
+    side.insertBefore(root.querySelector('.tb-after'), oboe);
+    side.insertBefore(root.querySelector('.tb-bar'), guide);
+    side.appendChild(root.querySelector('.tb-slip'));
+    function paint() {
+      var n = 0;
+      btns.forEach(function (b, j) {
+        b.setAttribute('aria-current', j === cur ? 'true' : 'false');
+        if (solved[probs[j].id]) { n++; maru(b.querySelector('.n'), j * 17 + 5); }
+      });
+      document.getElementById('nsolved').textContent = n;
+      var old = title.querySelector('svg.maru'); if (old) old.remove();
+      if (solved[probs[cur].id]) maru(title, cur * 17 + 9);
+      document.getElementById('qprev').disabled = cur === 0;
+      document.getElementById('qnext').disabled = cur >= probs.length - 1;
+    }
+    function pick(i) {
+      cur = i; oboe.hidden = true;
+      var p = probs[i];
+      title.textContent = '第' + kan(no(i)) + '問';
+      document.getElementById('qsub').textContent = kan(p.len) + '手詰';
+      document.title = '第' + kan(no(i)) + '問｜逃げる玉が教える詰将棋';
+      board.load(p); paint();
+      history.replaceState(null, '', '#' + p.id);
+    }
+    // 一覧: 手数ごとに番号を五つずつ並べる（問題集の巻末の記録表のように）
+    var btns = [], secs = {};
+    probs.forEach(function (p, i) {
+      var sec = secs[p.len];
+      if (!sec) {
+        var box = document.createElement('section'); box.className = 'qsec';
+        box.innerHTML = '<h3>' + kan(p.len) + '手詰</h3><ol></ol>';
+        list.appendChild(box); sec = secs[p.len] = box.querySelector('ol');
+      }
+      var li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('aria-label', '第' + kan(no(i)) + '問');
+      b.innerHTML = '<span class="n">' + no(i) + '</span>';
+      b.addEventListener('click', function () { app.classList.remove('list-open'); pick(i); });
+      li.appendChild(b); sec.appendChild(li); btns.push(b);
+    });
+    document.getElementById('nall').textContent = probs.length;
+    function go(i) { if (i >= 0 && i < probs.length && i !== cur) { pick(i); window.scrollTo({ top: 0, behavior: 'smooth' }); } }
+    next.addEventListener('click', function () { go(cur + 1); });
+    document.getElementById('qprev').addEventListener('click', function () { go(cur - 1); });
+    document.getElementById('qnext').addEventListener('click', function () { go(cur + 1); });
+    function fromHash() { var want = location.hash.slice(1), at = 0; probs.forEach(function (p, i) { if (p.id === want) at = i; }); return at; }
+    window.addEventListener('hashchange', function () { var i = fromHash(); if (i !== cur) pick(i); });
+    pick(fromHash());
+  }
+  // 扉（合言葉の欄）を出す。おためしで開いたあと「本の合言葉を入れる」から来たときは、もどる道もつける
+  function showGate(fromTrial) {
+    var app = document.getElementById('app');
+    app.classList.remove('list-open'); app.hidden = true;
+    document.getElementById('gate').hidden = false;
+    document.getElementById('gback').hidden = !fromTrial;
+    document.getElementById('gerr').textContent = '';
+    var pw = document.getElementById('pw'); pw.value = '';
+    window.scrollTo(0, 0);
+    if (fromTrial) pw.focus();
+  }
+  async function boot() {
+    document.getElementById('gform').addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var pw = document.getElementById('pw').value, err = document.getElementById('gerr');
+      err.textContent = '';
+      try { var d = await open(pw); }
+      catch (e) { err.textContent = '合言葉がちがう。書いてあるとおりに、もう一度入れてほしい。'; return; }
+      store.set(KEY, pw);
+      if (!opened) start(d);
+      else if (d.set === opened) { document.getElementById('gate').hidden = true; document.getElementById('app').hidden = false; }
+      else location.reload();   // おためし → 六十問。開き直して、一覧と盤を作り直す
+    });
+    document.querySelector('#gback button').addEventListener('click', function () {
+      document.getElementById('gate').hidden = true; document.getElementById('app').hidden = false;
+    });
+    var saved = store.get(KEY);
+    if (saved) { try { start(await open(saved)); return; } catch (e) { store.del(KEY); } }
+    showGate(false);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
