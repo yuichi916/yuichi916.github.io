@@ -171,7 +171,8 @@ def main():
            "チェックなしは「いいえ」、呼び名は空で送る")
         ctx.close()
 
-        # 5) 機械よけ: 見えない欄が埋まっている／開いてすぐ → 届いたふりをして送らない
+        # 5) 機械よけ: 見えない欄が埋まっている → 届いたふりをして送らない。
+        #    開いてすぐ → 送らないが、人が押したときのために「届きました」とは出さず、もう一度押してもらう
         net = Net()
         ctx, page, errors = open_page(b, net)
         fill(page)
@@ -185,9 +186,16 @@ def main():
         page = ctx.new_page()
         page.clock.install()
         page.goto(URL)
+        page.locator("#f-send").click()
+        ok(page.locator("#e-body").inner_text() != "" and not page.locator("#iraiDone").is_visible(), "開いてすぐ空のまま押しても「届きました」と出さない")
         fill(page)
         page.locator("#f-send").click()
-        ok(page.locator("#iraiDone").is_visible() and not net.posts, "開いて3秒以内の送信は送らない")
+        ok(not net.posts and not page.locator("#iraiDone").is_visible(), "開いて3秒以内の送信は送らず「届きました」とも出さない")
+        ok("もう一度" in page.locator("#f-out").inner_text(), "もう一度押すように伝える")
+        page.clock.fast_forward(5000)
+        page.locator("#f-send").click()
+        page.locator("#iraiDone").wait_for(state="visible", timeout=5000)
+        ok(len(net.posts) == 1, "3秒たってから押せば、書いた中身のまま送れる")
         ok(not page.locator("#f-site").is_visible(), "見えない欄は人には見えない")
         ctx.close()
 

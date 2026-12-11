@@ -4,7 +4,7 @@
   var FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSd0WUokcR0niZOxNHjgecKuNDGaL8Kq4KslaOXOQZLczzbx8w/formResponse';
   var ENTRY = { kind: 'entry.692179555', body: 'entry.1718590606', reply: 'entry.137694437', name: 'entry.2142079161', topic: 'entry.1150882893' };
   var MIN_BODY = 5;      // これより短い内容は送らない
-  var MIN_MS = 3000;     // 開いてすぐの送信は機械とみなす
+  var MIN_MS = 3000;     // 開いてすぐの送信は、もう一度押してもらう（機械よけ）
 
   var d = document;
   var form = d.getElementById('iraiForm');
@@ -81,8 +81,13 @@
     var v = read();
     out.classList.remove('bad');
     out.textContent = '';
-    if (v.site || Date.now() - openedAt < MIN_MS) { finish(); return; } // 機械には届いたふりをする
+    if (v.site) { finish(); return; } // 見えない欄を埋めるのは機械だけ。届いたふりをする
     if (!check(v)) return;
+    if (Date.now() - openedAt < MIN_MS) { // 人のこともあるので、届いたふりはしない
+      out.textContent = 'まだ送っていません。もう一度「送る」を押してください。';
+      out.classList.add('bad');
+      return;
+    }
 
     var body = new URLSearchParams();
     body.append(ENTRY.kind, v.kind);
