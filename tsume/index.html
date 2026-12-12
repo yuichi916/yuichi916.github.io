@@ -284,6 +284,16 @@ a{color:#f0c27a}
 .hero-memo svg{display:block;width:120px;height:40px;margin:2px 0 0 9em;fill:none;stroke:#ff8a66;stroke-width:2.4;stroke-linecap:round}
 .hero-jump{display:inline-block;margin-top:14px;font-size:1.05rem;text-decoration:none;border-bottom:1px solid rgba(255,138,102,.5);transform:rotate(1.2deg)}
 .hero-jump:hover{color:#fff}
+.hero-hon{display:flex;align-items:center;gap:20px;margin:30px 0 8px;max-width:360px;color:var(--ink);text-decoration:none}
+.hero-hon img{flex:none;display:block;width:96px;height:auto;transform:rotate(-3deg);box-shadow:0 14px 24px rgba(0,0,0,.6),0 2px 5px rgba(0,0,0,.45);transition:transform .25s}
+.hero-hon:hover img{transform:rotate(-1deg) translateY(-3px)}
+.hero-hon .hon-pre{display:block;font-size:.9rem;line-height:1.5;color:var(--dim)}
+.hero-hon .hon-t{display:block;margin-top:6px;font-size:1.2rem;line-height:1.35;color:var(--ink)}
+.hero-hon .hon-sub{display:block;margin-top:5px;font-size:.8rem;letter-spacing:.04em;color:var(--faint)}
+.hero-hon .hon-go{display:inline-block;margin-top:9px;font-size:1.02rem;border-bottom:1px solid rgba(255,138,102,.5)}
+.hero-hon:hover .hon-go{color:#fff}
+.nw{white-space:nowrap}
+@media (max-width:380px){.hero-hon{gap:14px}.hero-hon img{width:78px}}
 
 /* ── 見どころ: 机に出した4枚 ───────────────── */
 .desk{max-width:1180px;margin:0 auto;padding:30px 18px 70px}
@@ -325,6 +335,7 @@ a{color:#f0c27a}
 .ledger li{display:flex;gap:14px;align-items:baseline;line-height:2}
 .ledger b{flex:0 0 7.2em;font-weight:400;font-size:1.12rem;color:#c2321b;font-family:"Akapen",serif}
 .ledger span{font-size:.9rem;line-height:1.5}
+.ledger a{color:inherit;text-decoration-color:rgba(194,50,27,.55);text-underline-offset:3px}
 
 /* ── 自分の詰将棋を並べる盤 ─────────────── */
 .jibun{max-width:1180px;margin:0 auto;padding:30px 18px 70px;border-top:1px solid var(--line)}
@@ -408,6 +419,7 @@ a{color:#f0c27a}
   .ed-right{margin-top:-6px}
   .hero-memo{margin-top:16px}
   .hero-memo svg{display:none}
+  .hero-hon{margin:22px 0 4px}
   .heart-sk{float:none;width:130px;height:130px;margin:0 auto 4px}
   .memo-big{font-size:1.9rem;white-space:nowrap}
   .ledger li{display:block;line-height:1.5;padding:4px 0}
@@ -442,6 +454,15 @@ a{color:#f0c27a}
     <div class="hero-txt">
       <h1 class="mincho">詰将棋を、<br>機械でつくる。<small>作り方と確かめ方の全部</small></h1>
       <p class="lead">盤の駒は動かせます。王手をかけると、玉方は機械が全部の逃げ道を読んで、いちばん長く逃げます。</p>
+      <a class="hero-hon" href="hon/">
+        <img src="img/hon_cover_s.jpg" width="220" height="352" alt="本の表紙『逃げる玉が教える詰将棋』">
+        <span>
+          <span class="pen hon-pre"><span class="nw">このページの作り方で</span><span class="nw">作った六十問が、</span><span class="nw">本になりました</span></span>
+          <span class="mincho hon-t"><span class="nw">逃げる玉が</span><span class="nw">教える詰将棋</span></span>
+          <span class="hon-sub"><span class="nw">五手・七手・九手詰</span>　<span class="nw">Kindle で発売中</span></span>
+          <span class="aka hon-go"><span class="nw">本の紹介と、</span><span class="nw">おためしの五問 →</span></span>
+        </span>
+      </a>
       <div class="picker" id="picker" role="group" aria-label="問題をえらぶ"></div>
       <p class="aka hero-memo">わざと間違えた王手も指してみてください。玉が逃げ道を読んで、本気で逃げます<svg viewBox="0 0 120 40" aria-hidden="true"><path d="M4 30 C 40 34, 78 28, 112 10 M112 10 l-14 1 M112 10 l-5 12"/></svg></p>
       <a class="aka hero-jump" href="#jibun">自分の詰将棋も、この盤で調べられます ↓</a>
@@ -482,6 +503,7 @@ a{color:#f0c27a}
           <li><b>21.6億局面</b><span>金4枚の全局面の詰み手数表</span></li>
           <li><b>19.7億節点</b><span>自作の読みで、詰まないことを証明した（3.8時間）</span></li>
           <li><b>37.7万作</b><span>同じ作品がないか照合した先（詰将棋同一検索）</span></li>
+          <li><b>60問</b><span>解図ソフト3つと同一検索を通して、<span class="nw"><a href="hon/">本</a>に載せた</span></span></li>
         </ul>
         <p class="pen">表と証明の計算は、どれも家のパソコン1台（28スレッド）で回しました。</p>
       </div>
