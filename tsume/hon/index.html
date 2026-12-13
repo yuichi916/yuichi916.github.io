@@ -53,6 +53,13 @@ a:focus-visible{outline:1px solid var(--ink);outline-offset:4px}
 /* 表紙 */
 .sk-cv{margin-top:36px}
 .sk-cv img{display:block;width:min(100%,340px);height:auto;border:1px solid var(--line)}
+/* 紹介の動画。公開の時刻（12/14 12:00）になるまで出さない */
+.sk-vid{margin-top:56px;padding-top:16px;border-top:1px solid var(--ink)}
+.sk-vid[hidden]{display:none}
+.sk-vid h2{font-size:1.02rem;font-weight:700;letter-spacing:.04em}
+.sk-vid h2 span{margin-left:.8em;font-size:.9rem;font-weight:400;color:var(--faint)}
+.sk-vid-f{margin-top:14px;aspect-ratio:16/9;border:1px solid var(--line);background:#ece7dc}
+.sk-vid-f iframe{display:block;width:100%;height:100%;border:0}
 /* おためし */
 .sk-low{margin-top:56px}
 .sk-try{padding-top:16px;border-top:1px solid var(--ink)}
@@ -88,6 +95,8 @@ a:focus-visible{outline:1px solid var(--ink);outline-offset:4px}
   .sk-lead{font-size:1.02rem;line-height:2.05}
   .sk-cv{margin:0;flex:none}
   .sk-cv img{width:375px}
+  .sk-vid{margin-top:72px}
+  .sk-vid-f{max-width:760px}
   .sk-low{margin-top:72px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 56px;align-items:start}
   .sk-buy{margin-top:0;padding-top:16px;border-top:1px solid var(--ink)}
 }
@@ -114,6 +123,16 @@ a:focus-visible{outline:1px solid var(--ink);outline-offset:4px}
     </header>
     <figure class="sk-cv"><img src="cover.jpg" width="800" height="1280" alt="表紙。逃げる玉が教える詰将棋　五手・七手・九手詰　六十問　まちがえた王手を指せる盤つき"></figure>
   </div>
+  <section class="sk-vid" id="sk-vid" aria-labelledby="vid-h" data-from="2026-12-14T03:00:00Z" data-v="2Kr6zKBoBU4" hidden>
+    <h2 id="vid-h">動画で見る<span>2分26秒</span></h2>
+    <div class="sk-vid-f"></div>
+  </section>
+  <script>
+  (function(){var e=document.getElementById("sk-vid");if(!e||Date.now()<Date.parse(e.dataset.from))return;
+  var f=document.createElement("iframe");f.src="https://www.youtube-nocookie.com/embed/"+e.dataset.v;f.title="逃げる玉が教える詰将棋　紹介の動画";f.loading="lazy";
+  f.allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share";f.referrerPolicy="strict-origin-when-cross-origin";f.allowFullscreen=true;
+  e.querySelector(".sk-vid-f").appendChild(f);e.hidden=false})();
+  </script>
   <div class="sk-low">
     <section class="sk-try" aria-labelledby="try-h">
       <h2 id="try-h">おためしの五問</h2>
