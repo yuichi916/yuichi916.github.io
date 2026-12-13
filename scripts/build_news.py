@@ -16,15 +16,21 @@
     先頭の1件を絵と大きな数字で、続く3件を1行ずつ出す。先頭に立つ知らせには lead（絵）が要る。
   - {views:ID} は再生回数、{since:ID} は「公開N日で」（公開時刻と数字を取った時刻から出す。暗算しない）、
     {x} は X のフォロワーを百の位で切り下げた数（増えても嘘にならない）。
+  - 絵は img（URL かサイト内のパス）・imgShape（tall 3:4／cover 5:8／wide 16:9／photo 4:3）・imgCrop（切り取る範囲を
+    左上右下の割合で）を書けば、assets/news/auto/<元と切り方から決まる名前>.webp を作る（もうあれば作らない。
+    使われなくなった絵は auto/ の中だけ消す）。実績の X は icon: "x" でロゴを出す。
 <!-- BUILD:名前 --> から <!-- /BUILD:名前 --> の間だけを書きかえ、ほかは触らない。
 """
 from __future__ import annotations
 
+import hashlib
 import html
+import io
 import json
 import math
 import re
 import sys
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -33,6 +39,10 @@ NEWS = ROOT / "data" / "news.json"
 STATS = ROOT / "data" / "news-stats.json"
 INDEX = ROOT / "index.html"
 PAGE = ROOT / "shirase.html"
+THUMBS = ROOT / "assets" / "news" / "auto"   # ここだけ自動で作り、自動で消す（assets/news/ の手置きの絵には触らない）
+SHAPES = {"tall": (240, 320), "cover": (160, 256), "wide": (320, 180), "photo": (256, 192)}   # 書き出す大きさ（表示の2倍以上）
+CHECK = "--check" in sys.argv
+USED: set[str] = set()
 ROWS = 3                 # 先頭のあとに1行ずつ出す数
 TILT = ["-7deg", "5deg", "-4deg"]   # 判子の傾き（順番に）
 JST = timezone(timedelta(hours=9))
@@ -45,8 +55,47 @@ PEN = ('<svg class="kgr-pen" viewBox="0 0 200 14" preserveAspectRatio="none" ari
        '<path d="M3 9 C 38 4, 86 12, 128 7 S 182 4, 197 8"/></svg>')
 
 
+X_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17'
+          'l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>')
+
+
 def esc(s: str) -> str:
     return html.escape(s, quote=True)
+
+
+def thumb(spec: dict) -> tuple[str, str, int, int]:
+    """絵の元を切り取って形に合わせて縮め、assets/news/ に webp で置く。返り値は (パス, 形, 幅, 高さ)。"""
+    src, shape, crop = spec["img"], spec.get("imgShape", "wide"), spec.get("imgCrop")
+    w, h = SHAPES[shape]
+    key = hashlib.sha1(json.dumps([src, crop, shape, w, h]).encode()).hexdigest()[:10]
+    out = THUMBS / f"{key}.webp"
+    USED.add(out.name)
+    if not out.exists():
+        assert not CHECK, f"絵がまだない（build_news.py を回す）: {src}"
+        from PIL import Image, ImageOps
+        if src.startswith("https://"):
+            req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0"})
+            data = urllib.request.urlopen(req, timeout=30).read()
+        else:
+            data = (ROOT / src).read_bytes()
+        im = Image.open(io.BytesIO(data)).convert("RGB")
+        if crop:
+            W, H = im.size
+            im = im.crop((round(crop[0] * W), round(crop[1] * H), round(crop[2] * W), round(crop[3] * H)))
+        im = ImageOps.fit(im, (w, h), Image.LANCZOS)
+        THUMBS.mkdir(parents=True, exist_ok=True)
+        im.save(out, "WEBP", quality=82, method=6)
+        print("  絵を作った:", out.name, "←", src)
+    return f"assets/news/auto/{out.name}", shape, w, h
+
+
+def pic(spec: dict) -> str:
+    if spec.get("icon") == "x":
+        return f'<span class="kgr-pi icon">{X_ICON}</span>'
+    if not spec.get("img"):
+        return ""
+    path, shape, w, h = thumb(spec)
+    return f'<span class="kgr-pi {shape}"><img src="{path}" alt="" width="{w // 4}" height="{h // 4}" decoding="async"></span>'
 
 
 def load():
@@ -115,7 +164,7 @@ def pinned_html(pinned: list[dict], fill: Filler, asof: str) -> str:
             big = fill(x["big"])
             val = f'<b data-n="{num(big)}">{esc(big)}</b><small>{esc(x["unit"])}</small>'
         cells.append(f'        <li><a {href(x["link"])} data-start="pin-{i + 1}">'
-                     f'<span class="kgr-pk">{esc(x["kicker"])}</span>'
+                     f'<span class="kgr-pk">{esc(x["kicker"])}</span>{pic(x)}'
                      f'<span class="kgr-pv">{val}</span>'
                      f'<span class="kgr-pc">{esc(fill(x["cap"]))}</span>'
                      f'<span class="kgr-pg">{esc(x["go"])} →</span></a></li>')
@@ -145,9 +194,9 @@ def band_html(data: dict, fill: Filler, asof: str) -> str:
         head = (f'<span class="kgr-ti">{esc(L["title"])}</span>'
                 f'<span class="kgr-big"><b data-n="{num(big)}">{esc(big)}</b><small>{esc(L["unit"])}</small>{PEN}</span>')
     else:
-        head = f'<span class="kgr-ti solo">{esc(fill(lead["text"]))}</span>'
+        head = f'<span class="kgr-ti solo">{esc(fill(L.get("title") or lead["text"]))}</span>'
     sub = f'\n          <span class="kgr-sub">{esc(fill(L["sub"]))}</span>' if L.get("sub") else ""
-    pos = f' style="object-position:{esc(L["imgPos"])}"' if L.get("imgPos") else ""
+    img, shape, w, h = thumb(L)
     row_html = "\n".join(
         f'        <li><a {href(r["link"])} data-d="{r["date"]}" data-start="news-{i}">'
         f'<time datetime="{r["date"]}">{md(r["date"])}</time>'
@@ -165,7 +214,7 @@ def band_html(data: dict, fill: Filler, asof: str) -> str:
     </div>
     <div class="kgr-body">
       <a class="kgr-lead" {href(lead["link"])} data-d="{lead["date"]}" data-start="news-1">
-        <span class="kgr-ph {esc(L.get("imgShape", "wide"))}"><img src="{esc(L["img"])}" alt=""{pos} decoding="async"></span>
+        <span class="kgr-ph {shape}"><img src="{img}" alt="" width="{w // 2}" height="{h // 2}" decoding="async"></span>
         <span class="kgr-lt">
           <span class="kgr-d"><time datetime="{lead["date"]}">{md(lead["date"])}</time><i class="kgr-k">{esc(lead["kind"])}</i></span>
           {head}{sub}
@@ -215,8 +264,20 @@ def put(path: Path, name: str, block: str, check: bool) -> bool:
     return True
 
 
+def prune(check: bool) -> None:
+    """台帳から消えた絵を assets/news/ から消す。"""
+    if not THUMBS.exists():
+        return
+    stale = [f for f in THUMBS.glob("*.webp") if f.name not in USED]
+    if check:
+        assert not stale, f"使われていない絵がある（build_news.py を回す）: {[f.name for f in stale]}"
+    for f in stale:
+        f.unlink()
+        print("  使われなくなった絵を消した:", f.name)
+
+
 def main() -> None:
-    check = "--check" in sys.argv
+    check = CHECK
     data, stats = load()
     fill = Filler(stats)
     dates = [n["date"] for n in data["news"]]
@@ -226,6 +287,7 @@ def main() -> None:
     asof = datetime.fromisoformat(stats["fetched"]).astimezone(JST).date().isoformat()
     changed = [put(INDEX, "news", band_html(data, fill, asof), check),
                put(PAGE, "shirase", page_html(data, fill, asof), check)]
+    prune(check)
     if check:
         if any(changed):
             sys.exit("index.html / shirase.html が台帳とずれている。build_news.py を回す")
