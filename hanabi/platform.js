@@ -6,6 +6,17 @@
 // 止める・音を消すを出す。広告を閉じる操作はまさに枠の外なので、ゲームに触れるまで音が戻らなかった。
 // bridge は理由ごとに持っているので、ページが本当に見えていない時だけ「見えていない」に従う（広告・場の消音・評価の窓はそのまま従う）
 const REASONS = ['interstitial', 'rewarded', 'platform', 'rate'];
+// 版の名前（ここ 1 か所だけ。書き出しの道具がここから読み、Bridge の gameVersion にも入れる）
+export const BUILD = '2026-12-18a';
+// どこで遊ばれているか（Playgama は提携先へ埋め込みで配るが、開発者画面には出ない）。外側のページの名前だけを送る。アドレスの残りは送らない。
+// 一番外の枠は location.ancestorOrigins の最後（Firefox には無い → 'na'）。枠の外なら 'self'
+export function topHost() {
+  try {
+    const a = location.ancestorOrigins, o = a && a.length ? a[a.length - 1] : '';
+    if (!o) return window.top === window ? 'self' : 'na';
+    return new URL(o).hostname.toLowerCase().replace(/^www\./, '').slice(0, 60) || 'na';
+  } catch { return 'na'; }
+}
 function realState(pg, which) {
   try { const a = pg?.platform?._platformBridge?.[which]; if (!a?.getState) return null;
     return REASONS.some((k) => a.getState(k)) || (a.getState('visibility') && document.visibilityState === 'hidden'); } catch { return null; }
@@ -32,6 +43,9 @@ export function createPlatform() {
           B.platform.on?.(E.AUDIO_STATE_CHANGED, () => { const m = realMuted(); if (m !== P.muted) { P.muted = m; P.onMute && P.onMute(P.muted); } });
           B.platform.on?.(E.PAUSE_STATE_CHANGED, () => { P.onPause && P.onPause(realPaused()); });
           B.advertisement?.on?.(E.INTERSTITIAL_STATE_CHANGED, (st) => { P.onAd && P.onAd(st === 'opened' || st === 'loading'); });
+          // 1 回だけ: どの場（platform.id は決まった 25 種）の、どのサイトの中か
+          let pf = 'na'; try { pf = String(B.platform.id || 'na').slice(0, 30); } catch { /* */ }
+          P.ev('where', { pf, host: topHost() });
         } catch (e) { console.warn('bridge', e); }
         return;
       }
@@ -66,7 +80,7 @@ export function createPlatform() {
     audioOk() { try { return pg ? (P.realMuted ? !P.realMuted() : pg.platform?.isAudioEnabled !== false) : !P.muted; } catch { return true; } },
     ad() { try { if (pg?.advertisement?.isInterstitialSupported) { P.flush(); pg.advertisement.showInterstitial(); return true; } } catch { /* */ } return false; },
     // 独自のイベント（どこで離れたかを見る）。名前は固定、変わる値は data に。版の名前を必ず付ける
-    ev(name, data = {}) { const t = Math.round(performance.now() / 1000); P.later(() => { try { pg?.analytics?.send?.(name, { ...data, t, build: '2026-11-25e' }); } catch { /* 送れなくても遊べる */ } }); },
+    ev(name, data = {}) { const t = Math.round(performance.now() / 1000); P.later(() => { try { pg?.analytics?.send?.(name, { ...data, t, build: BUILD }); } catch { /* 送れなくても遊べる */ } }); },
     // ランキング（Bridge）。Playgama は Bridge SaaS で in_game（自分で表を描く）、YouTube は native（点を送るだけ）
     lbType() { try { return pg?.leaderboards?.type || 'not_available'; } catch { return 'not_available'; } },
     async lbSet(score) { if (P.lbType() === 'not_available') return; try { await pg.leaderboards.setScore('best_score', Math.max(0, Math.floor(score))); } catch { /* 送れなくても遊べる */ } },

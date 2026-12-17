@@ -208,7 +208,11 @@ def main() -> int:
         if kind == "portal":
             html = html.replace("</head>", SDK + "</head>", 1)
         if kind == "playgama":
-            html = re.sub(r"(<meta charset=[^>]*>)", r"\1\n" + BRIDGE, html, count=1)
+            # 版の名前を Bridge へ。読み込んだ直後・initialize の前（Playgama の手引き: エラーの報告に版が付く）
+            ver = re.search(r"export const BUILD = '([^']+)'", (SRC / "platform.js").read_text(encoding="utf-8"))
+            assert ver, "platform.js の BUILD"
+            tag = BRIDGE + f"\n<script>try{{bridge.gameVersion={json.dumps(ver.group(1))}}}catch(e){{}}</script>"
+            html = re.sub(r"(<meta charset=[^>]*>)", lambda m: m.group(1) + "\n" + tag, html, count=1)
             html = playgama_boot(html)
         (stage / n).write_text(html, encoding="utf-8")  # どの書き出し先でも、ページを 1 枚ずつ書く（2026-11-29: itch 用で HTML が出ていなかった）
     if kind == "playgama":
