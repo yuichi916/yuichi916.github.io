@@ -82,6 +82,7 @@ button { font-family: inherit; }
 @keyframes breathe { 50% { opacity: .75; } }
 
 .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#pause { z-index: 25; } /* 12/19 Playgama QA（3 つの画面の大きさで必須の「重なり」）: 重ね順が無く、教えの帯・始めの玉の輪と札・案内・ふきだし（z 3〜10）がひと休みのボタンの上に出ていた。会話（20）より上、カットイン（40）より下 */
 #title { background: radial-gradient(ellipse at center, #0000 40%, #0007 100%); gap: 2.4vh; padding-bottom: 14vh; pointer-events: none; }
 #title > * { pointer-events: auto; }
 .logo { text-align: center; pointer-events: none !important; animation: rise 1s cubic-bezier(.2, .9, .3, 1); }
@@ -423,6 +424,7 @@ button { font-family: inherit; }
 .rksel { display: flex; gap: 8px; justify-content: center; }
 .rksel select { font: inherit; padding: 4px 8px; border-radius: 6px; }
 .rklist { overflow-y: auto; min-height: 180px; flex: 1; text-align: left; }
+@media (max-height: 460px) { .rklist { min-height: 72px; } } /* 12/19 QA: 844×390 で空の一覧が 180px を取り、「もどる」が枠の下へ押し出されてスクロールしないと見えなかった */
 .rkrow { display: grid; grid-template-columns: 2.4em 1fr auto 6.5em; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid #8a6a3f33; }
 .rkrow b { text-align: right; color: #8a4a06; }
 .rkrow .sc { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }

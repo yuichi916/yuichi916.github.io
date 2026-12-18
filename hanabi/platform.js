@@ -7,7 +7,7 @@
 // bridge は理由ごとに持っているので、ページが本当に見えていない時だけ「見えていない」に従う（広告・場の消音・評価の窓はそのまま従う）
 const REASONS = ['interstitial', 'rewarded', 'platform', 'rate'];
 // 版の名前（ここ 1 か所だけ。書き出しの道具がここから読み、Bridge の gameVersion にも入れる）
-export const BUILD = '2026-12-18a';
+export const BUILD = '2026-12-18b';
 // どこで遊ばれているか（Playgama は提携先へ埋め込みで配るが、開発者画面には出ない）。外側のページの名前だけを送る。アドレスの残りは送らない。
 // 一番外の枠は location.ancestorOrigins の最後（Firefox には無い → 'na'）。枠の外なら 'self'
 export function topHost() {
