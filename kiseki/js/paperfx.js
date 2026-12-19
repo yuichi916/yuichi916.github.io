@@ -497,10 +497,21 @@
       if (seg.length > 1) segs.push(seg);
       var hp = x.createPattern(hatch(k % 3, pc), 'repeat'), dep = gl ? 46 : 30;
       segs.forEach(function (s) { x.save(); x.beginPath(); x.moveTo(s[0][0], s[0][1]); s.forEach(function (q) { x.lineTo(q[0], q[1]); }); for (var j = s.length - 1; j >= 0; j--) x.lineTo(s[j][0], s[j][1] + dep); x.closePath(); x.clip(); x.globalAlpha = 0.7; x.fillStyle = hp; x.fillRect(s[0][0] - 2, 0, s[s.length - 1][0] - s[0][0] + 4, 600); x.restore(); });
+      // ほかの世界線（このページで 落ちた回の線）: うすい鉛筆の点線で いっしょに のびて、落ちた所で 灰色のミチが ころん
+      (o.worlds || []).forEach(function (w, wi) {
+        var wt = w.tr, wn = wt.length, fe = Math.min(p, w.f), sg = [], sgs = [], f2; if (wn < 2) return;
+        for (f2 = 0; f2 <= fe + 1e-6; f2 += step) { var q2 = f2 * 149, i2 = Math.min(wn - 2, Math.floor(q2)), a2 = wt[i2], b2 = wt[i2 + 1]; if (a2 == null || a2 < 0 || b2 == null || b2 < 0) { if (sg.length > 1) sgs.push(sg); sg = []; continue; } var v2 = a2 + (b2 - a2) * Math.min(1, q2 - i2); sg.push([FX(f2) + (K.hash(wi, Math.round(f2 * 110), 5) - 0.5) * 1.6, FY(v2) + (K.hash(wi, Math.round(f2 * 110), 6) - 0.5) * 1.2]); }
+        if (sg.length > 1) sgs.push(sg);
+        x.save(); x.globalAlpha = 0.45; x.strokeStyle = pc; x.lineWidth = gl ? 2.4 : 1.6; x.lineCap = 'round'; x.setLineDash(gl ? [7, 6] : [5, 4]); sgs.forEach(function (s) { x.beginPath(); s.forEach(function (q, j) { if (j) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.stroke(); }); x.setLineDash([]); x.restore();
+        if (p >= w.f && sgs.length && K.actor) { var ls = sgs[sgs.length - 1], lq = ls[ls.length - 1], dk = Math.min(1, (p - w.f) * 5); x.save(); x.globalAlpha = 0.55; try { x.filter = 'grayscale(1) contrast(0.85) brightness(1.12)'; } catch (e9) { } K.actor.michi(x, lq[0], lq[1] + 4 + 12 * dk, { t: tsec, still: true, fear: true, scale: (gl ? 1.2 : 0.8) * 0.72, rot: 0.55 * dk * (wi % 2 ? 1 : -1), rotFree: true, scarf: +stg.id >= 6, boil: k + wi }); x.restore(); }
+      });
+      if (end && o.worlds && o.worlds.length) { x.save(); x.globalAlpha = 0.75; x.fillStyle = pc; x.font = (gl ? 22 : 15) + 'px ' + K.FONT.hand; x.textAlign = 'left'; x.fillText(K.T('ほかの 世界線 ×' + o.worlds.length, 'other worldlines ×' + o.worlds.length), gl ? 34 : 14, gl ? 420 : PH - 12); x.restore(); }
       x.lineJoin = 'round'; x.lineCap = 'round'; x.strokeStyle = ink; x.lineWidth = gl ? 5.4 : 3.6; segs.forEach(function (s) { x.beginPath(); s.forEach(function (q, j) { if (j) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.stroke(); });
       // 通した光
       var c2f = stg && stg.ch === 2 && K.Ch2fx && K.Ch2fx.bubble;
       (o.lights || []).forEach(function (q, qi) { if (q[0] > p) return; var sz = gl ? 22 : 15, bz = sz * 1.5; if (c2f) { K.Ch2fx.bubble(x, FX(q[0]), FY(q[1]), sz * 0.45); return; } if (K.Scene.bloom) { x.save(); x.globalAlpha = 0.5; x.drawImage(K.Scene.bloom('#ffce5a', qi), FX(q[0]) - bz / 2, FY(q[1]) - bz / 2, bz, bz); x.restore(); } x.drawImage(K.Scene.star('on'), FX(q[0]) - sz / 2, FY(q[1]) - sz / 2, sz, sz); });
+      // ぴったりの金のしるし（遊んでいた時と同じ形: 線の上の金のクレヨンと、小さな四つの光）
+      (o.golds || []).forEach(function (g, gi) { if (g > p) return; var gv = at(g); if (gv == null) return; var gx = FX(g), gy = FY(gv), r = gl ? 7 : 4.6, sy = gy - (gl ? 22 : 14); x.save(); x.lineCap = 'round'; x.strokeStyle = 'rgba(232,176,48,0.9)'; x.lineWidth = gl ? 6 : 4; x.beginPath(); x.moveTo(gx - (gl ? 14 : 9), FY(at(Math.max(0, g - 0.006)) || gv)); x.lineTo(gx + (gl ? 14 : 9), FY(at(Math.min(1, g + 0.006)) || gv)); x.stroke(); x.fillStyle = '#f2bf3c'; x.strokeStyle = 'rgba(140,90,10,0.8)'; x.lineWidth = 1; x.beginPath(); x.moveTo(gx, sy - r); x.quadraticCurveTo(gx + 1, sy - 1, gx + r, sy); x.quadraticCurveTo(gx + 1, sy + 1, gx, sy + r); x.quadraticCurveTo(gx - 1, sy + 1, gx - r, sy); x.quadraticCurveTo(gx - 1, sy - 1, gx, sy - r); x.fill(); x.stroke(); x.restore(); });
       // 旅人（線の先から少しおくれて歩く）
       var ft = end ? 0.926 : Math.max(0.01, p - lagF), my = at(ft), sc = gl ? 1.2 : 0.8;
       if (my != null && K.actor) { var w9 = end && tsec > 0.12; if (c2f) { x.save(); K.Ch2fx.pencil(x); } K.actor.michi(x, FX(ft), FY(my), { t: tsec, phase: w9 ? 0 : k * 1.35, u: w9 ? 100 : 140, still: w9, wave: w9, smile: w9, scale: sc, scarf: +stg.id >= 6, dir: w9 ? -1 : 1 }); if (c2f) x.restore(); }

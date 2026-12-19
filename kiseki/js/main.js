@@ -3,7 +3,7 @@
   'use strict';
   var K = root.K, C = K.C, ui = K.ui, I = K.input, Sc = K.Scene, A = K.actor, wc = K.wc;
   var wrap, cv, px = 1, clock = 0, last = 0, acc = 0, INK = '#22305c', RED = '#d8402c';
-  var S = { screen: 'boot', si: 0, stage: null, sim: null, overlay: false, paused: false, bootT: 0, endT: 0, attract: null, lastY: 0, moved: false, ready: false, newbie: true, q: 0, ft: [], fails: {}, hold: 0, moveSum: 0, ghosts: {}, rew: null };
+  var S = { screen: 'boot', si: 0, stage: null, sim: null, overlay: false, paused: false, bootT: 0, endT: 0, attract: null, lastY: 0, moved: false, ready: false, newbie: true, q: 0, ft: [], fails: {}, hold: 0, moveSum: 0, ghosts: {}, worlds: {}, rew: null };
   K.state = S;
 
   function resize() {
@@ -53,7 +53,7 @@
   function watchSpeed(dt) { if (S.q >= 3 || S.screen !== 'play' || S.paused || S.overlay || S.noWatch) return; S.ft.push(dt); if (S.ft.length >= 90) { var a = S.ft.slice().sort(function (x, y) { return x - y; }), m = a[45]; S.ft = []; if (m > 0.0235) { S.q++; resize(); } } }
   // マウスはとらえない（前の版の呼び出しが残っていても何もしない）
   K.tryLock = function () { };
-  function body(menu) { document.body.className = menu ? 'menu' : ''; I.playing = !menu && (S.screen === 'play' || S.screen === 'finale' || S.screen === 'aed') && !S.paused && !S.overlay; I.unlock(); }
+  function body(menu) { document.body.className = menu ? 'menu' : ''; I.playing = !menu && (S.screen === 'play' || S.screen === 'finale' || S.screen === 'aed' || S.screen === 'ch3end') && !S.paused && !S.overlay; I.unlock(); }
   function themesOf(st) { return st.themes ? st.themes.map(function (a) { return a[1]; }) : [st.theme]; }
 
   // ---------- 題名 ----------
@@ -76,7 +76,7 @@
   function sceneA(n) { if (n === 'title' && musicTitle()) { if (K.audio.scene) K.audio.scene(null); return; } if (n !== 'title') musicOff(); if (K.audio.scene) K.audio.scene(n); }
   // OP（約51秒、押せば飛ばせる）。はじめての人は一夜のあとに見る。then: 終わったら（なければ一夜へ）
   function startOp(fromBoot, then) { K.audio.init(); S.screen = 'op'; S.overlay = false; body(true); ui.clear(); K.audio.quiet(); sceneA(null); K.save.op = true; K.store(); K.OP.start(function () { colorVeil('#f6efdd', 0.9); if (then) then(); else play(0); }, { fromBoot: fromBoot === true }); }
-  function select() { S.screen = 'select'; body(true); K.audio.quiet(); startAttract(); if (S.selCh == null) S.selCh = K.save.unlocked > (K.CH1N || 12) ? 2 : 1; ui.select({ unlocked: K.save.unlocked, ch: S.selCh, onCh: function (c) { S.selCh = c; select(); }, onPick: function (i) { go(function () { play(i); }); }, onBack: title, onOp: K.save.op || K.save.unlocked > 1 ? function () { go(function () { startOp(false, title); }); } : null }); }
+  function select() { S.screen = 'select'; body(true); K.audio.quiet(); startAttract(); if (S.selCh == null) S.selCh = K.CH3 && K.save.unlocked > (K.CH12N || 19) ? 3 : K.save.unlocked > (K.CH1N || 12) ? 2 : 1; ui.select({ unlocked: K.save.unlocked, ch: S.selCh, onCh: function (c) { S.selCh = c; select(); }, onPick: function (i) { go(function () { play(i); }); }, onBack: title, onOp: K.save.op || K.save.unlocked > 1 ? function () { go(function () { startOp(false, title); }); } : null }); }
   function settings(back) { body(true); ui.settings({ onBack: back, onReset: function () { title(); } }); S.screen = 'settings'; }
 
   // ---------- 遊び ----------
@@ -85,7 +85,9 @@
     K.needTheme(th[0]); th.slice(1, 3).forEach(K.prepTheme); var nx = K.STAGES[i + 1]; K.trimThemes(th.concat(nx ? [themesOf(nx)[0]] : [])); if (th.length < 2 && nx) setTimeout(function () { K.prepTheme(themesOf(nx)[0]); }, 4000);
     var f = S.fails[i] || { e: 0, d: 0 }, as = { aE: f.e, aD: st.boss ? f.d : Math.max(0, f.d - 1) };
     // 赤い襟巻きは六夜の道でひろう（一夜〜五夜は巻いていない。七夜からは巻いている）。十二夜は、もらったシールを道に貼る
-    S.sim = o.snap ? K.Sim.restore(st, o.snap, as) : new K.Sim(st, { scarf: i >= 6, recordFirst: !!st.first && !K.save.first, aE: as.aE, aD: as.aD, lang: K.lang, stk: st.boss ? K.stkList() : 0, drafts: st.drafts ? (K.save.stats.rewinds || 0) : null });
+    S.sim = o.snap ? K.Sim.restore(st, o.snap, as) : new K.Sim(st, { scarf: i >= 6, recordFirst: !!st.first && !K.save.first, aE: as.aE, aD: as.aD, lang: K.lang, start: true, stk: st.boss ? K.stkList() : 0, drafts: st.drafts ? (K.save.stats.rewinds || 0) : null });
+    // 点の行き先は いまのマウスの高さ（巻き戻した時は、しおりの時のマウスの高さが残っていて、マウスを動かすまで点が そこへ向かっていた。三章は、はじめからでも）
+    S.holdY = null; if (o.snap || st.ch === 3) { S.sim.target = I.lastType === 'mouse' && I.absY != null ? I.absY : S.sim.dotY; if (o.snap) S.holdY = S.sim.target; }
     S.hold = o.snap ? 0.4 : 0; S.moveSum = 0; S.mOff = 0; S.rew = null; if (!o.back) { S.rwN = 0; S.rwWhy = {}; } if (K.live) K.live.rw = S.rwN || 0; K.audio.boss = !!st.boss; sceneA('stage'); S.friends = null; var bt = K.save.best[st.id]; Sc.ghostTr = bt && bt.tr ? bt.tr : null;
     Sc.reset(); Sc.ghostRun = S.ghosts[st.id] || null; Sc.reveal = o.back ? 1 : 0; Sc.revC = [C.NOW_X, S.sim.dotY]; if (o.back) Sc.titleT = 9; if (o.snap) { Sc.titleT = 9; S.sim.cps.forEach(function (c) { if (c.done) Sc.flags.push({ X: c.X, t: 1 }); }); } Sc.showNow = i < 2; S.lastY = S.sim.dotY; I.acc = 0; K.save.stats.plays++; K.store();
     ui.hud({ onPause: pause }); body(false); K.tryLock(); S.playStart = clock; K.audio.setTheme(Sc.themeAt(st, S.sim.penX())); K.audio.mood = st.boss ? 1 : 0.2; K.audio.starN = 0;
@@ -114,12 +116,15 @@
   K.onMute = function () { K.save.once = K.save.once || {}; if (!K.save.once.mute) { K.save.once.mutePend = 1; K.store(); } };
   function stepOnce(dt) { if (S.screen !== 'play' || S.rew || S.overlay) return; if (K.save.once && K.save.once.mutePend && !K.save.once.mute) { delete K.save.once.mutePend; onceSay('mute', 0.9); } var q = S.onceQ; if (!q || !q.length) return; q[0].t -= dt; if (q[0].t <= 0) { var m = q.shift(); Sc.say(m.s, 3.4, '', '', true); if (K.audio.ev) K.audio.ev({ type: 'memo', X: 0, y: 0, a: { text: m.s, dur: 3.4 } }, S.sim); } }
   // byPf: 配信先が止めた（広告・タブ・縦向き）。その時は「とまった？」を言わない
-  function pause(byPf) { if (S.screen !== 'play' || S.overlay) return; if (byPf === true) S.pfAway = true; if (!S.paused) K.PF.level('paused', S.si + 1); S.paused = true; body(true); K.audio.quiet(); if (!document.hidden && !S.away && !S.pfAway) onceSay('pause', 1.1); ui.pause({ onResume: resume, onFlag: S.sim.snap ? function () { again(S.sim.snap); } : null, onRetry: function () { again(null); }, onStages: function () { S.paused = false; go(select); }, onSettings: function () { settings(function () { S.screen = 'play'; pause(); }); } }); }
-  function resume() { if (K.PF.frozen()) return; S.paused = false; S.pfAway = false; K.PF.level('resumed', S.si + 1); ui.hud({ onPause: pause }); body(false); K.tryLock(); last = performance.now(); }
+  function pause(byPf) { if (S.screen !== 'play' || S.overlay) return; if (byPf === true) S.pfAway = true; if (!S.paused) K.PF.level('paused', S.si + 1); S.paused = true; body(true); K.audio.quiet(); if (!document.hidden && !S.away && !S.pfAway) onceSay('pause', 1.1); ui.pause({ onResume: resume, onFlag: S.sim.snap ? function () { again(S.sim.snap); } : null, onRetry: function () { again(null); }, onSkip: skipOk() ? skipPage : null, onStages: function () { S.paused = false; go(select); }, onSettings: function () { settings(function () { S.screen = 'play'; pause(); }); } }); }
+  // 同じページで 5 回つまずいたら、一時停止の画面から「あとまわし」にできる（つぎのページへ。物語の山のページ＝十二夜・AED・26 は とばせない）
+  function skipOk() { var st = S.stage, fl = S.fails[S.si], n = fl ? (fl.e || 0) + (fl.d || 0) : 0; return n >= 5 && !st.boss && !st.aed && !st.mom && S.si + 1 < K.STAGES.length && !(K.TRIAL && !K.CH3 && S.si + 1 >= (K.CH12N || 19)); }
+  function skipPage() { var i = S.si; S.paused = false; K.save.skipped = K.save.skipped || {}; K.save.skipped[S.stage.id] = 1; if (K.save.unlocked < i + 2) K.save.unlocked = Math.min(K.STAGES.length, i + 2); K.store(); go(function () { play(i + 1); }); }
+  function resume() { if (K.PF.frozen()) return; if (S.sim && S.sim.sp && S.sim.calm && S.screen === 'play') { var pX = S.sim.penX(); S.sim.calm.push([pX - 4, pX + 0.7 * K.C.SCROLL]); } S.paused = false; S.pfAway = false; K.PF.level('resumed', S.si + 1); ui.hud({ onPause: pause }); body(false); K.tryLock(); last = performance.now(); }
   function again(snap, back) { S.paused = false; K.save.stats.retries++; K.store(); if (back) play(S.si, { snap: snap, back: back }); else go(function () { play(S.si, { snap: snap, back: back }); }); }
 
   // 二章: ドクンを受け付けるか（遊んでいる最中だけ）
-  function beatable() { var s = S.sim; return !!(s && s.beatOn && !S.paused && !S.overlay && !S.rew && !s.ending && !s.over); }
+  function beatable() { var s = S.sim; return !!(s && (s.beatOn || s.v3 || s.momBeatOn) && !S.paused && !S.overlay && !S.rew && !s.ending && !s.over); }
   function finishStage() {
     var sim = S.sim, st = S.stage, ov = sim.over, i = S.si; S.overlay = true; K.audio.quiet();
     if (st.first && sim.first && !K.save.first) K.save.first = sim.first;
@@ -127,22 +132,28 @@
     if (ov.type === 'clear') {
       S.fails[i] = null; var n = st.stars.length, rating = 1 + (sim.got >= Math.ceil(n * 0.75) ? 1 : 0) + (sim.traced >= sim.traces.length ? 1 : 0), b = K.save.best[st.id], tr = K.album.sample(sim, 150), li = sim.stars.filter(function (s) { return s.taken; }).map(function (s) { return [+(s.X / sim.goalX).toFixed(3), Math.round(s.y)]; });
       K.save.raw = K.save.raw || {}; if (!K.save.raw[st.id]) K.save.raw[st.id] = rawLine(sim);
-      var gd = K.grade ? K.grade(sim, st, S.rwN || 0, S.rwWhy) : null; K.save.best[st.id] = { r: Math.max(rating, b ? b.r : 0), tr: tr, li: li, got: Math.max(sim.got, b ? b.got || 0 : 0), n: n, pt: Math.max(gd ? gd.total : 0, b ? b.pt || 0 : 0) }; K.save.stats.yes = (K.save.stats.yes || 0) + sim.yes; S.ghosts[st.id] = null; if (K.save.unlocked < i + 2) K.save.unlocked = Math.min(K.STAGES.length, i + 2); K.store();
+      var gd = K.grade ? K.grade(sim, st, S.rwN || 0, S.rwWhy) : null; var gm = (sim.golds || []).map(function (X) { return +(X / sim.goalX).toFixed(3); }), gold = sim.got >= n && !(S.rwN || 0) && !(sim.hits || 0) && !(sim.obsHits || 0), wl = S.worlds[st.id] || []; S.worlds[st.id] = [];
+      K.save.best[st.id] = { r: Math.max(rating, b ? b.r : 0), tr: tr, li: li, gm: gm, gold: !!(gold || (b && b.gold)), got: Math.max(sim.got, b ? b.got || 0 : 0), n: n, pt: Math.max(gd ? gd.total : 0, b ? b.pt || 0 : 0), go: goBest(b && b.go, sim.run) }; K.save.stats.yes = (K.save.stats.yes || 0) + sim.yes; S.ghosts[st.id] = null; if (K.save.unlocked < i + 2) K.save.unlocked = Math.min(K.STAGES.length, i + 2); K.store();
       K.PF.level('completed', i + 1);
       if (st.boss) { return finale(); }
       if (st.aed) { K.save.best[st.id].seen = 1; K.store(); return aedScene(); }
-      var art = K.themeArt(st.theme), first = !(b && b.seen); K.save.best[st.id].seen = 1; K.store(); sceneA('clear'); body(true); ui.clearCard({ stage: st, si: i, first: first, next: K.STAGES[i + 1], theme: st.theme, art: art ? art.layers : null, trail: tr, lights: li, rating: rating, grade: gd, best: b ? b.pt || 0 : 0, traced: sim.traced, traces: sim.traces,
+      if (ov.reason === 'overtake') { K.save.best[st.id].seen = 1; K.store(); return ch3Scene(sim); }
+      var art = K.themeArt(st.theme), first = !(b && b.seen); K.save.best[st.id].seen = 1; K.store(); sceneA('clear'); body(true); ui.clearCard({ stage: st, si: i, first: first, run: sim.run, runBest: b && b.go ? b.go : null, next: K.STAGES[i + 1], theme: st.theme, art: art ? art.layers : null, trail: tr, lights: li, golds: gm, worlds: wl, goldNow: gold, goldHad: !!(b && b.gold), rwN: S.rwN || 0, gotN: sim.got, starN: n, hitN: (sim.hits || 0) + (sim.obsHits || 0), rating: rating, grade: gd, best: b ? b.pt || 0 : 0, traced: sim.traced, traces: sim.traces,
         onAgain: function () { breakAd('retry', function () { play(i); }); }, onStages: function () { breakAd('menu', select); },
         // はじめての人は、一夜のあとに OP を見てから二夜へ（OP の前には広告を頼まない）
         onNext: function () { if (!K.save.op) go(function () { startOp(false, function () { play(i + 1); }); }); else breakAd('next_night', function () { play(i + 1); }); } });
     } else {
       var fl = S.fails[i] || { e: 0, d: 0 }; if (ov.reason === 'erased') fl.e++; else fl.d++; S.fails[i] = fl; K.save.stats.falls++;
-      K.save.fp = K.save.fp || {}; var fpa = K.save.fp[st.id] || (K.save.fp[st.id] = []); if (fpa.length < 30) fpa.push([Math.round(sim.T.X / K.C.SCROLL * 10), ov.reason]); K.store(); S.ghosts[st.id] = ghostOf(sim); K.PF.level('failed', i + 1); rewind(ov.reason);
+      K.save.fp = K.save.fp || {}; var fpa = K.save.fp[st.id] || (K.save.fp[st.id] = []); if (fpa.length < 30) fpa.push([Math.round(sim.T.X / K.C.SCROLL * 10), ov.reason]); K.store(); S.ghosts[st.id] = ghostOf(sim); var wa = S.worlds[st.id] || (S.worlds[st.id] = []); if (wa.length < 16) wa.push(worldOf(sim, ov.reason)); K.PF.level('failed', i + 1); rewind(ov.reason);
     }
   }
+  // スタートとゴールの記録（ゴールの位 3 金・2 銀・1 銅・はやさ・ロケットスタートをしたことがあるか）。いちばん良いものを残す
+  function goBest(old, run) { var g = run && run.goal, o = old || { rank: 0, v: 0, rocket: false }, n = { rank: o.rank || 0, v: +o.v || 0, rocket: !!o.rocket, kind: o.kind || null }; if (g && (g.rank > n.rank || (g.rank === n.rank && g.v > n.v))) { n.rank = g.rank; n.v = g.v; n.kind = g.kind; } if (run && run.rocket) n.rocket = true; return n.rank || n.rocket ? n : old || null; }
   // 区切り: 全画面広告を頼むだけ（出るか、いつ出るかは配信先が決める）。広告の間は止まり、終わったら（出なくても）つないで次へ
   function breakAd(name, fn) { K.PF.interstitial(name).then(function () { go(fn); }); }
   // 失敗したら、紙を巻き戻す。やめどきを作らず、そのまま続ける
+  // 落ちた回の線（ほかの世界線）: クリアした時の ぱらぱら漫画に、いっしょに流す（Super Meat Boy の「失敗した全部の自分」を、軌跡の世界線として）。150 点（K.album.sample と同じ並び）で、落ちた所まで
+  function worldOf(sim, why) { var tr = [], i, x1 = sim.penX(); for (i = 0; i < 150; i++) { var X = sim.goalX * i / 149; if (X > x1) break; tr.push(sim.isHole(X) ? -1 : Math.round(sim.trailAt(X) || C.START_Y)); } return { tr: tr, f: Math.min(1, x1 / sim.goalX), why: why }; }
   function ghostOf(sim) { var tr = [], X, x1 = sim.penX(); for (X = 0; X <= x1; X += 8) { var v = sim.trailAt(X); tr.push(v == null || sim.isHole(X) ? null : Math.round(v)); } return { tr: tr, rec: sim.rec.slice(), X1: x1 }; }
   // 失敗のわけの札は、読める間だけ止めて見せてから巻き戻す（はじめて見るわけは字の数に合わせて 2.2〜3.6 秒、二回目からは 1.3 秒）。
   // 巻き戻した回数は、その夜の「まきもどし」の点になる（はじめから遊びなおすまで数える）
@@ -180,7 +191,17 @@
   }
   function ch2End() {
     K.save.ch2 = true; K.store(); S.screen = 'ch2end'; body(true); K.audio.quiet();
-    ui.show(ui.card({ big: K.T('二章　おわり', 'End of Chapter 2'), sub: K.TRIAL ? K.T('体験版は ここまで。\nつづき（三章から）は、完成版で。\n遊んでくれて、ありがとう。', 'This free trial ends here.\nChapter 3 onward comes in the full version.\nThank you for playing.') : null, cls: 'ch2end', rows: [ui.col(ui.btn(K.T('つづく', 'To be continued'), function () { breakAd('chapter_end', title); }, 'big'), ui.btn(K.t('stages'), function () { go(select); }))] }));
+    ui.show(ui.card({ big: K.T('二章　おわり', 'End of Chapter 2'), sub: K.TRIAL && !K.CH3 ? K.T('体験版は ここまで。\nつづき（三章から）は、完成版で。\n遊んでくれて、ありがとう。', 'This free trial ends here.\nChapter 3 onward comes in the full version.\nThank you for playing.') : null, cls: 'ch2end', rows: [ui.col(ui.btn(K.T('つづく', 'To be continued'), function () { breakAd('chapter_end', K.CH3 ? function () { play(K.CH12N); } : title); }, 'big'), ui.btn(K.t('stages'), function () { go(select); }))] }));
+  }
+  // 3章の終わり（js/ch3end.js）: ママの線を追いこす → 正面から見ると、らせんは円、円は点（てん）→ 章の終わりの紙
+  function ch3Scene(sim) {
+    S.screen = 'ch3end'; S.overlay = false; body(false); I.playing = true; ui.clear(); K.audio.quiet(); K.audio.boss = false; I.take();
+    if (!K.CH3END || !K.CH3END.start) { ch3End(); return; }
+    K.CH3END.start({ lang: K.lang, sim: sim, onEnd: function () { ch3End(); } });
+  }
+  function ch3End() {
+    K.save.ch3 = true; K.store(); S.screen = 'ch3end2'; body(true); K.audio.quiet();
+    ui.show(ui.card({ big: K.T('三章　おわり', 'End of Chapter 3'), sub: K.T('ミチは、ママの年を こえた。\nつづきは、四章で。', 'Michi is now older than Mom ever got to be.\nTo be continued in Chapter 4.'), cls: 'ch2end', rows: [ui.col(ui.btn(K.T('つづく', 'To be continued'), function () { breakAd('chapter_end', title); }, 'big'), ui.btn(K.t('stages'), function () { go(select); }))] }));
   }
   // 1章の終わり（js/finale.js）。消しゴムが去った紙を、旅人と点と消しゴムをのけて一枚写しておく
   function finale() {
@@ -239,7 +260,16 @@
   // ---------- 更新 ----------
   function stepPlay(dt) {
     if (S.paused || S.overlay) return; if (S.rew) { I.take(); return stepRewind(dt); }
-    var sim = S.sim, i, e, add = I.take(), my = I.mouse(); if (my != null) { if (S.lastMy != null) S.moveSum += Math.abs(my - S.lastMy); S.lastMy = my; if (S.mOff > 0) S.mOff = Math.min(S.mOff, Math.max(0, my)); else if (S.mOff < 0) S.mOff = Math.max(S.mOff, -Math.max(0, K.C.H - my)); my += S.mOff || 0; add = 0; } if (S.hold > 0) { S.hold -= dt; Sc.hold = Math.max(0, S.hold); if (my != null) sim.target = my; else sim.target += add; sim.target = K.clamp(sim.target, sim.dotY - 60, sim.dotY + 60); return; } Sc.hold = 0; if (my != null) { sim.target = my; } else if (add) { sim.target += add; S.moveSum += Math.abs(add); } if (I.dir) S.moveSum += dt * 160; if (S.moveSum > 130) S.moved = true;
+    var sim = S.sim, i, e, add = I.take(), my = I.mouse(); if (my != null) { var my09 = S.lastMy, dm9 = my09 != null ? Math.abs(my - my09) : 0; S.moveSum += dm9; S.lastMy = my;
+      // 輪で跳んだあとの、マウスとハートのずれ: マウスを動かした距離の 4 割ずつ小さくする（ハートは いつもマウスと同じ向きに動く。
+      //   近づく向きは 0.6 倍・離れる向きは 1.4 倍の速さ）。ハートが上下の端で止まっている間に はみ出す分は、すぐ消す（動かない所を作らない）。
+      //   マウスが画面の端まで行けば、ハートも その側の端まで行ける
+      //（前は、画面のいちばん上か下までマウスを持っていくまで ずれが消えず、端の近くでハートが動かない所ができて「操作が変」になった）
+      if (S.mOff) { var red9 = Math.min(Math.abs(S.mOff), 0.4 * dm9); S.mOff -= S.mOff > 0 ? red9 : -red9;
+        // 画面の端へ向かう時は、端に着くまでに ずれが 0 になる割合で小さくする（一度に縮めると、ハートが逆に跳んだ）
+        if (my09 != null) { if (S.mOff > 0 && my < my09 && my09 > 1) S.mOff *= Math.max(0, my) / my09; else if (S.mOff < 0 && my > my09 && K.C.H - my09 > 1) S.mOff *= Math.max(0, K.C.H - my) / (K.C.H - my09); }
+        var bb9 = sim.bounds(sim.penX()), tt9 = my + S.mOff; if (S.mOff > 0 && tt9 > bb9[1]) S.mOff = Math.max(0, S.mOff - (tt9 - bb9[1])); else if (S.mOff < 0 && tt9 < bb9[0]) S.mOff = Math.min(0, S.mOff + (bb9[0] - tt9)); if (Math.abs(S.mOff) < 1.5) S.mOff = 0; }
+      my += S.mOff || 0; add = 0; } if (S.hold > 0) { S.hold -= dt; Sc.hold = Math.max(0, S.hold); if (my != null) S.holdY = my; else if (add) S.holdY = (S.holdY != null ? S.holdY : sim.target) + add; sim.target = K.clamp(S.holdY != null ? S.holdY : sim.target, sim.dotY - 60, sim.dotY + 60); return; } Sc.hold = 0; if (S.holdY != null) { sim.target = S.holdY; S.holdY = null; } if (my != null) { sim.target = my; } else if (add) { sim.target += add; S.moveSum += Math.abs(add); } if (I.dir) S.moveSum += dt * 160; if (S.moveSum > 130) S.moved = true;
     acc += dt; var n = 0;
     while (acc >= C.DT && n < 12) {
       var inp9 = S.autoBot ? S.autoBot(sim) : { dir: I.dir }; if (S.beatReq) { inp9.beat = true; S.beatReq = false; } sim.step(inp9); acc -= C.DT; n++;
@@ -256,7 +286,7 @@
     if (K.audio.thId !== ti) K.audio.setTheme(ti);
     if (S.friendAt && sim.stageT() >= S.friendAt) { S.friendAt = 0; var fr = pickFriend(); if (fr && !sim.ending) sim.friend(fr); for (i = 0; i < sim.ev.length; i++) if (sim.ev[i].type === 'friend') { K.audio.ev(sim.ev[i], sim); Sc.onEvent(sim.ev[i], sim); } }
     var tron = 0; sim.traces.forEach(function (q) { if (q.st === 1 && q.on) tron = 1; });
-    K.audio.frame({ chain: sim.chain, dark: sim.dark ? 1 : 0, prog: K.clamp(sim.penX() / sim.goalX, 0, 1), trace: tron, st: sim.stageT(), sup: sim.y2() != null ? 1 : 0, vel: Math.abs(sim._vel), y: sim.dotY, eraser: sim.ending ? 0 : el, flow: sim.gale, rate: zen ? sim.f : 1, light: sim.ending ? 1 : sim.light, soot: S.stage.song ? sim.stageT() : 0 });
+    K.audio.frame({ chain: sim.chain, dark: sim.dark ? 1 : 0, prog: K.clamp(sim.penX() / sim.goalX, 0, 1), trace: tron, st: sim.stageT(), sup: sim.y2() != null ? 1 : 0, vel: Math.abs(sim._vel), y: sim.dotY, eraser: sim.ending ? 0 : el, flow: sim.gale, rate: zen ? sim.f : (sim.sp || sim.teachHold || sim.pre || sim.ending ? 1 : sim.f), hold: !!sim.pre, light: sim.ending ? 1 : sim.light, soot: S.stage.song ? sim.stageT() : 0 });
     if (S.stage.themes) { var t = sim.stageT(); S.stage.themes.forEach(function (a) { if (a[0] > t && a[0] < t + 14) K.prepTheme(a[1]); }); }
     K.save.stats.sec += dt;
     if (sim.over) finishStage();
@@ -323,12 +353,13 @@
     } else if (S.screen === 'op') { K.OP.step(dt); if (S.screen === 'op') K.OP.draw(clock); }
     else if (S.screen === 'finale') { K.Finale.step(dt, I.take(), I.dir); if (S.screen === 'finale') K.Finale.draw(clock); }
     else if (S.screen === 'aed' && K.AED) { K.AED.step(dt, I.take(), I.dir); if (S.screen === 'aed') K.AED.draw(clock); }
+    else if (S.screen === 'ch3end' && K.CH3END) { K.CH3END.step(dt); if (S.screen === 'ch3end') K.CH3END.draw(clock); }
     // 画面を変える頼みがあれば、いま描いた絵を写してから変える
     if (S.pend) { var fn = S.pend; S.pend = null; snapVeil(0.8); ui.leave(); fn(); }
     readyCheck(sc0); S.errRun = 0;
     } catch (ex) { oops(ex); }
     // 遊んでいる間だけ gameplay（CrazyGames）。最初は「遊べる」の知らせ（loadingStop）のあと
-    if (K.PF.told || K.PF.kind !== 'crazygames') K.PF.gameplay((S.screen === 'play' && !S.paused && !S.overlay) || S.screen === 'finale' || S.screen === 'aed');
+    if (K.PF.told || K.PF.kind !== 'crazygames') K.PF.gameplay((S.screen === 'play' && !S.paused && !S.overlay) || S.screen === 'finale' || S.screen === 'aed' || S.screen === 'ch3end');
     stepVeil(dt);
     requestAnimationFrame(frame);
   }
@@ -348,6 +379,7 @@
   }
   function start(sv) {
     // 言葉: 自分で選んだ言葉 → 配信先の言葉（配信先では配信先だけ） → file:// の時だけブラウザの言葉。既定と予備は英語
+    if (K.CH3 && root.location && /ch3/.test(root.location.hash || '')) sv.unlocked = Math.max(sv.unlocked || 1, (K.CH12N || 19) + 1);
     var pl = K.PF.language(); K.lang = sv.set.lang || pl || ((navigator.language || 'en').slice(0, 2) === 'ja' ? 'ja' : 'en'); if (K.lang !== 'ja') K.lang = 'en'; document.documentElement.lang = K.lang;
     K.audio.vol.bgm = sv.set.bgm; K.audio.vol.sfx = sv.set.sfx; S.newbie = !sv.stats.plays; K.PF.hookAudio(K.audio); K.PF.quiet('user', !!sv.set.mute);
     K.gl.init(cv); S.flatCv = document.createElement('canvas'); S.flatCv.id = 'cv2'; wrap.insertBefore(S.flatCv, ui.el); Sc.flatCtx = S.flatCv.getContext('2d');
@@ -357,7 +389,7 @@
     document.addEventListener('contextmenu', function (ev) { ev.preventDefault(); }); document.addEventListener('selectstart', function (ev) { ev.preventDefault(); });
     // 音はブラウザが押されるまで止めているので、最初に押された・キーを打った時に起こす
     var wake = function () { S.gest = true; K.audio.init(); }; ['pointerdown', 'keydown', 'touchend'].forEach(function (n) { root.addEventListener(n, wake, true); });
-    I.tapCb = function () { if (S.screen === 'boot') { K.audio.init(); bootTap(); } else if (S.screen === 'op') K.OP.skip(); else if (S.screen === 'finale') K.Finale.tap(); else if (S.screen === 'aed' && K.AED) K.AED.tap(); else if (S.screen === 'play') { if (!skipFail() && beatable() && (!I.lastType || I.lastType === 'mouse' || I.lastType === 'pen')) S.beatReq = true; } };
+    I.tapCb = function () { if (S.screen === 'boot') { K.audio.init(); bootTap(); } else if (S.screen === 'op') K.OP.skip(); else if (S.screen === 'finale') K.Finale.tap(); else if (S.screen === 'aed' && K.AED) K.AED.tap(); else if (S.screen === 'ch3end' && K.CH3END) K.CH3END.tap(); else if (S.screen === 'play') { if (!skipFail() && beatable() && (!I.lastType || I.lastType === 'mouse' || I.lastType === 'pen')) S.beatReq = true; } };
     I.tapUpCb = function () { if (S.screen === 'play' && beatable() && I.lastType !== 'mouse') S.beatReq = true; };
     // Esc は使わない（ブラウザが全画面をやめるのに使う）。一時停止は P・Space と画面のボタン、OP を飛ばすのは押す・Space・Enter
     I.keyCb = function (k) {
@@ -365,6 +397,7 @@
       if (S.screen === 'op' && (k === 'Space' || k === 'Enter')) { K.OP.skip(); return true; }
       if (S.screen === 'finale' && (k === 'Space' || k === 'Enter')) { K.Finale.tap(); return true; }
       if (S.screen === 'aed' && K.AED && (k === 'Space' || k === 'Enter')) { K.AED.tap(); return true; }
+      if (S.screen === 'ch3end' && K.CH3END && (k === 'Space' || k === 'Enter')) { K.CH3END.tap(); return true; }
       if (S.screen === 'play' && !S.overlay && (k === 'Space' || k === 'Enter') && skipFail()) return true;
       if (S.screen === 'play' && beatable() && (k === 'Space' || k === 'Enter' || k === 'KeyZ' || k === 'KeyX')) { S.beatReq = true; return true; }
       if (S.screen === 'play' && !S.overlay) { if (k === 'KeyP' || k === 'Space') { S.paused ? resume() : pause(); return true; } if (k === 'KeyR') { again(S.sim.snap); return true; } }
@@ -381,5 +414,5 @@
     if (document.fonts && document.fonts.load) Promise.all([document.fonts.load("20px 'KisekiHand'"), document.fonts.load("20px 'KisekiKlee'")]).then(function () { S.ld.font = true; }, function () { S.ld.font = true; }); else S.ld.font = true;
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
-  root.__ks = { finale: finale, aedScene: aedScene, ch2End: ch2End, startOp: startOp, rewind: rewind, S: S, play: play, title: title, select: select, pause: pause, resume: resume, end: end, finishStage: finishStage, again: again, settings: settings, oops: oops, K: K };
+  root.__ks = { finale: finale, aedScene: aedScene, ch2End: ch2End, ch3Scene: ch3Scene, ch3End: ch3End, startOp: startOp, rewind: rewind, S: S, play: play, title: title, select: select, pause: pause, resume: resume, end: end, finishStage: finishStage, again: again, settings: settings, oops: oops, K: K };
 })(window);

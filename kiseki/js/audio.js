@@ -548,7 +548,7 @@
   }
   // 面の曲の並び: [{id, from, until, map}]。十二夜は、終わりの 8 秒前からあとの最初の小節の頭で、オルゴールの「蛍の光」へ
   function Plan(stage) {
-    var goal = stage.goal || 40, id = stage.boss ? 'boss' : SONGS[stage.theme] && !SONGS[stage.theme].scene ? stage.theme : 'ash', s = SONGS[id], m, ts = starTimes(stage), t0, sw;
+    var goal = stage.goal || 40, sg9 = stage.song || stage.theme, id = stage.boss ? 'boss' : SONGS[sg9] && !SONGS[sg9].scene ? sg9 : 'ash', s = SONGS[id], m, ts = starTimes(stage), t0, sw;
     m = new TMap(s, goal, 0);
     if (s.locked) m.setT0(s.locked.t0);
     else { t0 = bestPhase(m, stage.boss ? ts.filter(function (t) { return t < goal - 8.5; }) : ts, 0.2 + (s.intro || 0) * s.meter * m.spb0, m.spb0); void t0; }
@@ -602,7 +602,7 @@
   D.layers = function (hard) {
     var A = this.A, s = this.s, t = A.ctx.currentTime, dens = A.dens; this.parts.forEach(function (p) {
       // 旋律（名前が「旋律」）はいつも小さく鳴る。光を拾うと大きくなり、重ねの声部（旋律の笛など）が加わる
-      var o = p.d.o, v = 1, main = p.d.n === '旋律'; if (!s.scene) { if (o.gate === 'mel') v = main ? A.gateV.mel : A.gateV.mel2; else if (o.gate === 'vox') v = A.gateV.vox; else if (o.gate === 'sup') v = SUP.on; else v = dens >= p.d.L ? 1 : 0; if (o.heard && !A.heard) v = 0; if (s.locked && p.d.o.old && A.heard) v *= 0.45; if (A.darkK && !o.lo && !(main && o.gate === 'mel')) v = 0; }
+      var o = p.d.o, v = 1, main = p.d.n === '旋律'; if (!s.scene) { if (o.gate === 'mel') v = main ? A.gateV.mel : A.gateV.mel2; else if (o.gate === 'vox') v = A.gateV.vox; else if (o.gate === 'sup') v = SUP.on; else if (o.gate === 'mom') v = A.momOn || 0; else v = dens >= p.d.L ? 1 : 0; if (o.heard && !A.heard) v = 0; if (s.locked && p.d.o.old && A.heard) v *= 0.45; if (A.darkK && !o.lo && !(main && o.gate === 'mel')) v = 0; }
       if (v !== p.tv || hard) { var up = v > p.tv; p.lay.gain.cancelScheduledValues(t); p.lay.gain.setTargetAtTime(v, t, o.gate ? (up ? 0.025 : 0.22) : up ? 0.22 : 0.5); p.tv = v; }
     });
     // 点の音: いつも開いている。暗い間は、ほかの声部と同じく消す
@@ -631,7 +631,7 @@
     this.ht = A.ctOf(M.time(this.hb));
   };
   // 一拍の秒（音の長さに使う）。時間が遅い所でも、伸ばしすぎない
-  D.spAt = function (b) { var r = this.A.sclk ? this.A.sclk.r : 1; return this.map.spb(b) / clamp(r, 0.4, 1.2); };
+  D.spAt = function (b) { var r = this.A.sclk ? this.A.sclk.r : 1; return this.map.spb(b) / clamp(r, 0.4, 2.0); };
   // ---- 拍の上の時刻（光の音を拍に合わせる） ----
   D.unit = function () { return this.map ? this.map.unit : (30 / this.bpm() <= 0.42 ? 0.5 : 0.25); };
   D.beatNow = function (t) { if (this.map && this.A.sclk && this.sync) return this.map.beat(this.A.stAt(t)); return this.hb - (this.ht - t) * this.bpm() / 60; };
@@ -644,9 +644,11 @@
   // 拍 b0〜b1 に鳴る旋律の音（四分の一拍ごとに見る）
   D.melSpan = function (b0, b1) { var out = [], b, m; for (b = b0; b < b1 - 1e-6; b += 0.25) { m = this.noteAt(b); if (m != null && out.indexOf(m) < 0) out.push(m); } return out; };
   D.fire = function (e, t, sp) {
-    var A = this.A, p = e.p, i, ms, d, o; if (e.ch) { this.chQ.push([t, e.ch]); if (this.chQ.length > 12) this.chQ.shift(); return; } if (e.o && e.o.fn) { e.o.fn(this, t); return; } d = p.d; o = d.o; if (!o.gate && p.tv < 0.02) return; if (o.gate === 'sup' && !SUP.on) return; if (o.gate && p.tv < 0.02 && p.lay.gain.value < 0.02) return;
+    var A = this.A, p = e.p, i, ms, d, o; if (e.ch) { this.chQ.push([t, e.ch]); if (this.chQ.length > 12) this.chQ.shift(); return; } if (e.o && e.o.fn) { e.o.fn(this, t); return; } d = p.d; o = d.o; if (!o.gate && p.tv < 0.02) return; if (o.gate === 'sup' && !SUP.on) return; if (o.gate === 'mom' && !A.momOn) return; if (o.gate && p.tv < 0.02 && p.lay.gain.value < 0.02) return;
     var ins = e.o && e.o.i || d.i, I = INS[ins]; if (!I) return; ms = e.m.length ? e.m : [e.m]; var h = K.hash(Math.round(e.b * 24), d.n.charCodeAt(0), ms[0]), j = (h - 0.5) * 0.014, v = e.v * (0.92 + 0.16 * K.hash(Math.round(e.b * 24), 7, ms.length)), st = o.strum || (I.loop || I.perc ? 0 : 0.008), dur = Math.max(0.03, e.d * sp); if (I.perc) j *= 0.5; t = Math.max(A.ctx.currentTime + 0.002, t + j);
     for (i = 0; i < ms.length; i++) A.nt(ins, ms[i], t + i * st, dur, v * (ms.length > 2 ? 0.8 : 1), p.inn, { a: o.a, r: o.r, pri: o.gate || o.lo });
+    // 軌跡の高さで、旋律に八度上・下の音を重ねる（和音は変わらないので、ぶつからない）
+    if (!this.s.scene && d.n === '旋律' && A.sc === 'stage') { if (A.hiK > 0.04) A.nt('celesta', ms[0] + 12, t + 0.004, Math.min(dur, 1.2), v * 0.55 * A.hiK, p.inn, { pri: 0 }); if (A.loK > 0.04) A.nt('pizz', ms[0] - 12, t + 0.004, Math.min(dur, 0.9), v * 0.5 * A.loK, p.inn, { pri: 0 }); }
     if (o.gate === 'vox') { A.voxQ.push([t, dur]); if (A.voxQ.length > 24) A.voxQ.shift(); } if (o.gate === 'mel' && d.n === '旋律') { A.melQ.push([t, t + dur, ms[0]]); if (A.melQ.length > 24) A.melQ.shift(); }
   };
   D.chord = function (t) { var i, c = null; for (i = 0; i < this.chQ.length; i++) if (this.chQ[i][0] <= t + 0.05) c = this.chQ[i][1]; return c || chAt(this.s.chs[0], 0); };
@@ -794,7 +796,7 @@
   };
   // 公開の play: kind（楽器の名前）, hz, 大きさ, 時刻, 行き先
   A.play = function (kind, hz, v, t, bus) { if (!this.ctx) return; if (kind === 'pluck') kind = 'harp'; if (!INS[kind]) kind = 'piano'; var m = 69 + 12 * Math.log(hz / 440) / Math.LN2; if (bus === this.bgm) { hz *= this.rate; m = 69 + 12 * Math.log(hz / 440) / Math.LN2; } return this.nt(kind, m, t || this.ctx.currentTime, 2.2, v * 1.5, bus || this.sfx, { pri: 1 }); };
-  A.p = function (ins, m, at, v, d, o) { return this.nt(ins, m, this.ctx.currentTime + (at || 0), d || 1.6, v, o && o.bus || this.sfx, o); };
+  A.p = function (ins, m, at, v, d, o) { if (!(o && (o.pri != null || o.bus))) o = Object.assign({ pri: 1 }, o || {}); return this.nt(ins, m, this.ctx.currentTime + (at || 0), d || 1.6, v, o.bus || this.sfx, o); }; // 効果音（光を拾った鈴など）は 曲が混んでも 落とさない（上限 48 の側）
   A.hit = function (ins, at, v, rate, bus) { return this.nt(ins, 60, this.ctx.currentTime + (at || 0), 1, v, bus || this.sfx, { rate: rate }); };
   A.applyVol = function () { if (!this.ctx) return; this.bgm.gain.value = this.vol.bgm * 0.8; this.bgmW.gain.value = this.vol.bgm * 0.8; this.sfx.gain.value = this.vol.sfx * 0.7; this.voice.gain.value = this.vol.sfx * 0.6; };
   A.setVol = function (k, v) { this.vol[k] = v; this.applyVol(); };
@@ -875,19 +877,21 @@
   A.melNow = function () { var t = this.ctx.currentTime, i, m = null; for (i = 0; i < this.melQ.length; i++) if (this.melQ[i][0] <= t + 0.06 && this.melQ[i][1] > t) m = this.melQ[i][2]; return m; };
   A.chNow = function () { if (this.deck && this.deck.chQ.length) return this.deck.chord(this.ctx.currentTime); var k = this.clearKey() % 12; return { root: k, bass: k, pcs: [k, (k + 4) % 12, (k + 7) % 12] }; };
   // いまの和音の、lo より上の k 番目の音
+  // 時刻 t のあと、曲の格子（g 拍きざみ）の いちばん近い点までの待ち時間。格子の間の mx 割より先なら 0（すぐ鳴らす）
+  A.gridAt = function (t, g, mx) { var d = this.deck; if (!d || d.dead || !d.map || !d.sync || !this.sclk || d.s.scene) return 0; var b = d.beatNow(t); if (!isFinite(b)) return 0; var bq = Math.ceil(b / g - 1e-6) * g, tq = d.timeOf(bq), gl = tq - d.timeOf(bq - g); return tq - t >= 0 && tq - t <= gl * mx && tq - t < 0.085 ? tq - t : 0; };
   A.tone_ = function (k, lo) { return ladder(this.chNow(), lo || 72)[k]; };
 
   // ==================== 線の音（点の音・旅人の輪唱） ====================
   // 点の高さ → 音の高さ（半音の連続値）。下の端が LINE_LO、上の端が LINE_LO + 24。上ほど高く、単調。
   // 点の音も旅人の声もこの同じ写し方で、その時の和音の音に丸める。だから同じ和音の間は、旅人は点と同じ音を歌う
-  var LINE_LO = 57, LINE_SPAN = 24, PEN_V = 0.2, VOX_V = 0.42, PEN_MOVE = 30;
+  var LINE_LO = 57, LINE_SPAN = 24, PEN_V = 0.27, VOX_V = 0.42, PEN_MOVE = 30;
   function pcm(m) { return ((m % 12) + 12) % 12; }
   function nearest(a, p) { var b = a[0], i; for (i = 1; i < a.length; i++) if (Math.abs(a[i] - p) < Math.abs(b - p)) b = a[i]; return b; }
   // 和音 c の音（lo〜hi）のうち、avoid のどの音とも半音（短二度・長七度・短九度）にならないもの。なければ和音の音すべて
   function lineCands(c, avoid, lo, hi) { var a = [], m; for (m = lo; m <= hi; m++) if (c.pcs.indexOf(pcm(m)) >= 0 && !avoid.some(function (q) { return semi(q, m); })) a.push(m); if (!a.length) for (m = lo; m <= hi; m++) if (c.pcs.indexOf(pcm(m)) >= 0) a.push(m); return a; }
   A.lineP = function (y) { return LINE_LO + LINE_SPAN * clamp((C.BOT - y) / (C.BOT - C.TOP), 0, 1); };
   // 光の高さ → 音の高さ。光は旅人の体の高さ（足もと＋BODY）で拾うので、その足もとの高さで点と同じ写し方をして、一つ上の八度に
-  A.lightP = function (y) { return this.lineP(y + C.BODY) + 12; };
+  A.lightP = function (y) { return this.lineP(y + C.GRAB) + 12; };
   // 光の音: その拍の旋律の音と和音の音を lo〜hi に並べ、高さ p にいちばん近いもの
   A.lightNote = function (b, p, lo, hi) {
     var d = this.deck, c, mn = null, a = [], m; if (d && !d.s.scene && b != null) { c = d.chordAt(b); mn = d.noteAt(b); } else c = this.chNow();
@@ -1171,14 +1175,15 @@
       // 足音: その夜の地面の録音（草・土・木・雪・やわらかい所）。高さは少しずつ変える
       // 旅人のしぐさ（js/moves.js）: すべり出す時は、小石のこすれと短い風の音（どちらも録音）
       case 'tmove': if (e.a === 'slide') { this.sx('whooshS', { v: 0.11, rate: 0.85 }); for (n = 0; n < 6; n++) this.sx('pebble', { at: n * 0.07, v: 0.07 + 0.03 * Math.random(), rate: 0.65 + 0.3 * Math.random(), d: 0.12, r: 0.05 }); } break;
-      case 'step': var fs = this.th.st; this.stepN++; this.sx('st_' + (this.th.stp || 'soft'), { v: fs[2] * 3.2 * (0.75 + 0.35 * Math.random()), rate: (this.stepN % 2 ? 1 : 0.92) * (0.95 + 0.1 * Math.random()), f: ['lowpass', Math.min(9000, fs[0] * 5), 0.7] }); if (this.thId === 'greek' || this.thId === 'atom') this.hit('tick', 0, 0.05, this.stepN % 2 ? 0.9 : 0.8); break;
+      // 足音は、曲の 16 分の格子に そろえる（次の格子まで 6 割以内なら待つ。絵とのずれは 0.08 秒まで）。旅人の足どりが曲にのる
+      case 'step': var fs = this.th.st, atS = this.gridAt(t, 0.25, 0.6); this.stepN++; this.sx('st_' + (this.th.stp || 'soft'), { at: atS, v: fs[2] * 3.2 * (0.75 + 0.35 * Math.random()), rate: (this.stepN % 2 ? 1 : 0.92) * (0.95 + 0.1 * Math.random()), f: ['lowpass', Math.min(9000, fs[0] * 5), 0.7] }); if (this.thId === 'greek' || this.thId === 'atom') this.hit('tick', 0, 0.05, this.stepN % 2 ? 0.9 : 0.8); break;
       case 'mark':
         this.chainN++;
         // 光の音は拍の上で、その拍の旋律の音を鳴らす（六夜は光そのものが旋律）
         var qb = this.onBeat(this.idealOf(e), 0.12), at = qb.t - t;
-        if (e.a && e.a.note != null) { var f = 261.63 * Math.pow(2, e.a.note / 12), ln = e.a.len || 0.55, hd = st.heard == null || e.X / C.SCROLL >= st.heard - 0.01, o = { v: hd ? 0.24 : 0.3, old: !hd, jump: true, who: 'mother', mute: true, at: at }; this.sing(f, ln * 0.96, o); if (K.Scene) K.Scene.singT = ln * 0.96; this.p('mbox', 72 + e.a.note, at, hd ? 0.14 : 0.1, 1.4); if (hd) { ch = this.deck && qb.b != null ? this.deck.chordAt(qb.b) : this.chNow(); m = 60 + e.a.note - 3; n = 0; while (ch.pcs.indexOf(((m % 12) + 12) % 12) < 0 && n++ < 6) m--; this.nt('choir', m, qb.t, ln, 0.3, this.voice, { a: 0.06, r: 0.3, pri: 1 }); this.nt('choir', 60 + e.a.note + 12, qb.t, ln, 0.16, this.voice, { a: 0.08, r: 0.3, pri: 1 }); this.p('piano', 60 + e.a.note, at, 0.26, ln); } }
+        if (e.a && e.a.note != null) { var f = 261.63 * Math.pow(2, e.a.note / 12), ln = e.a.len || 0.55, hd = st.heard == null || e.X / C.SCROLL >= st.heard - 0.01, o = { v: hd ? 0.24 : 0.3, old: !hd, jump: true, who: 'mother', mute: true, at: at }; this.sing(f, ln * 0.96, o); if (K.Scene) K.Scene.singT = ln * 0.96; this.p('mbox', 72 + e.a.note, at, hd ? 0.14 : 0.1, 1.4); this.mk = { t: qb.t, m: 72 + e.a.note }; if (hd) { ch = this.deck && qb.b != null ? this.deck.chordAt(qb.b) : this.chNow(); m = 60 + e.a.note - 3; n = 0; while (ch.pcs.indexOf(((m % 12) + 12) % 12) < 0 && n++ < 6) m--; this.nt('choir', m, qb.t, ln, 0.3, this.voice, { a: 0.06, r: 0.3, pri: 1 }); this.nt('choir', 60 + e.a.note + 12, qb.t, ln, 0.16, this.voice, { a: 0.08, r: 0.3, pri: 1 }); this.p('piano', 60 + e.a.note, at, 0.26, ln); } }
         // 高い光ほど高い音: その拍の旋律の音と和音の音のうち、光の高さにいちばん近いもの（旅人が拾う時に歌うので、とっておく）
-        else { this.openGate('mel', 4); m = this.lightMel(qb.b, this.lightP(e.y), 67, 91); if (this.starM) this.starM[e.X] = m; this.p('mbox', m, at, 0.22, 1.6); this.p('glock', m + 12, at + 0.006, 0.08, 1.2); }
+        else { this.openGate('mel', 4); m = this.lightMel(qb.b, this.lightP(e.y), 67, 91); if (this.starM) this.starM[e.X] = m; this.mk = { t: qb.t, m: m }; this.p('mbox', m, at, 0.22, 1.6); this.p('glock', m + 12, at + 0.006, 0.08, 1.2); }
         // 画面の光の輪を、音の鳴る時刻にそろえる（Scene が読む。音が先の拍なら、そのぶん遅らせて描く）
         e.sd = Math.max(0, qb.t - t); break;
       case 'miss': this.chainN = 0; if (e.a && e.a.note != null) { var qm = this.onBeat(this.idealOf(e), 0.12); this.p('mbox', 72 + e.a.note, qm.t - t, 0.2, 1.4); } else { this.closeGate('mel'); this.closeGate('vox'); this.hit('woodL', 0, 0.07, 0.7); } break;
@@ -1264,37 +1269,40 @@
     if (!this.ctx) return; var t = this.ctx.currentTime, sp = clamp((o.vel || 0) / 300, 0, 1), self = this, rate = o.rate == null ? 1 : o.rate, light = o.light == null ? 1 : o.light, tr = o.trace ? 1 : 0, ds = !!o.dark || o.dark == null && light <= 0, goal, f0, cut, d;
     if (this.paused) this.unduck(); if (!this.sceneUsed && this.sc !== 'stage') this.auto(); this.frameT = t; this.er = clamp(o.eraser || 0, 0, 1); this.light = light; SUP.on = o.sup ? 1 : 0;
     // 面の時刻
-    if (o.st != null) {
+    if (o.st != null && o.hold) { this.sclk = { st: o.st, ct: t + 0.6, r: 1 }; this.stOff = t + 0.6 - o.st; this.vclk = null; this.mref = null; this.st = o.st; this.lastFT = t; } /* スタートの「よーい」の間: 面の時計を 0.6 秒先に止めておく（曲は「ドン」で頭から） */
+    else if (o.st != null) {
       if (this.sc === 'stage' && this.st != null && o.st < this.st - 1.2 && this.deck) { this.st = o.st; this.ended = false; this.beginStage(); }
       // 面の時計。ふつうは面の時刻と ctx の差をなめらかにし、時間の遅い所（五夜）は今の速さで写す
       // 実際の面の進みの速さ（約 1 秒ごとに測る）。コマ落ちで面が遅れつづける時は、曲もその速さについていく
       // 一度だけのつまずき（音の時計やコマの一回の遅れ）では切りかえない。同じ向きに 2 回つづけて 5% 以上ずれた時だけ
       if (!this.mref || o.st < this.mref.st - 0.01 || t - this.mref.t > 1.6) this.mref = { t: t, st: o.st, r: 1, n: 0 }; else if (t - this.mref.t >= 0.8) { var mr = (o.st - this.mref.st) / (t - this.mref.t), dv = Math.abs(mr - 1) > 0.05 ? (mr > 1 ? 1 : -1) : 0; this.mref = { t: t, st: o.st, r: dv && this.mref.dv === dv ? (mr + this.mref.m) / 2 : 1, m: mr, dv: dv }; }
-      var rr = Math.abs(rate - 1) > 0.001 ? clamp(rate, 0.02, 1.2) : Math.abs(this.mref.r - 1) > 0.05 ? clamp(this.mref.r, 0.3, 1.1) : 1, off = t - o.st;
+      var rr = Math.abs(rate - 1) > 0.001 ? clamp(rate, 0.02, 2.0) : Math.abs(this.mref.r - 1) > 0.05 ? clamp(this.mref.r, 0.3, 1.1) : 1, off = t - o.st;
       // ずれの直しは、1 秒あたり 2.5% までにする（画面のコマのゆれで、曲の速さがゆれないように）。0.25 秒より大きくずれたら合わせなおす
       var dtf = clamp(t - (this.lastFT || t), 0, 0.1);
       if (rr === 1) { var mx = 0.025 * dtf + 0.0004; if (this.vclk) { this.stOff = t - this.vclk.st; this.vclk = null; } if (this.st == null || !this.sclk || Math.abs(off - this.stOff) > 0.25) this.stOff = off; else this.stOff += clamp((off - this.stOff) * 0.08, -mx, mx); this.sclk = { st: o.st, ct: o.st + this.stOff, r: 1 }; }
       else {
         // 時間の速さが変わる所: 曲の時計（vclk）は、その速さへ 0.3 秒ほどでなめらかに寄り、面の時刻とのずれも少しずつ直す（拍が毎コマ揺れないように）
         var v = this.vclk || (this.vclk = { st: this.sclk ? this.stAt(t) : o.st, r: this.sclk ? this.sclk.r : 1 }), er; v.st += v.r * dtf; er = o.st - v.st; if (Math.abs(er) > 1.2) { v.st = o.st; er = 0; }
-        v.r += (rr + clamp(er * 1.5, -0.4, 0.4) - v.r) * clamp(dtf * 3.3, 0, 1); v.r = clamp(v.r, 0.03, 1.3); this.stOff = t - v.st; this.sclk = { st: v.st, ct: t, r: v.r };
+        v.r += (rr + clamp(er * 1.5, -0.4, 0.4) - v.r) * clamp(dtf * 3.3, 0, 1); v.r = clamp(v.r, 0.03, 2.1); this.stOff = t - v.st; this.sclk = { st: v.st, ct: t, r: v.r };
       }
       this.st = o.st; this.lastFT = t; var hs_ = this.stg && this.stg.heard || K.state && K.state.stage && K.state.stage.heard; this.heard = !!(hs_ && o.st >= hs_ - 0.06);
       // 面の曲の切りかえ（十二夜の終わり: 小節の頭で、オルゴールの「蛍の光」へ）
       var sgd = this.sc === 'stage' && this.deck && this.deck.seg, nsg = sgd && sgd.plan.at(o.st + 0.3 * rr); if (nsg && nsg !== sgd) { this.ended = nsg.id === 'bossEnd'; this.setDeck(nsg.id, 0, 1.0, 0.05, nsg); }
       else if (!sgd && this.sc === 'stage' && this.isBoss() && !this.ended) { goal = K.state && K.state.stage && K.state.stage.goal || this.stg && this.stg.goal; if (goal ? o.st >= goal - 8 : (o.prog || 0) > 0.833) { this.ended = true; this.setDeck('bossEnd', 0, 1.0, 0.4); } }
     }
-    if (o.prog != null) this.prog = clamp(o.prog, 0, 1); var ch = o.chain != null ? o.chain : this.chainN; this.dens = ch + (this.prog > 0.85 ? 4 : 0); this.darkK = ds ? 1 : 0; this.gates();
+    if (o.prog != null) this.prog = clamp(o.prog, 0, 1); var ch = o.chain != null ? o.chain : this.chainN; this.dens = ch + (this.prog > 0.85 ? 4 : 0) + (rate > 1.3 ? 3 : rate > 1.12 ? 1 : 0); /* 速い時は、パートが増える */
+    // 軌跡の高さ: 点（ハート）が高いほど曲が明るく、旋律に 一つ上の八度（チェレスタ）が重なる。低いほど こもって、一つ下の八度（ピチカート）が重なる
+    if (o.y != null && this.sc === 'stage') { var hk0 = clamp((C.BOT - o.y) / (C.BOT - C.TOP), 0, 1), dtH = clamp(t - (this.hkT || t), 0, 0.2); this.hkT = t; this.hk = this.hk == null ? hk0 : this.hk + (hk0 - this.hk) * (1 - Math.exp(-dtH / 0.35)); this.hiK = clamp((this.hk - 0.6) / 0.25, 0, 1); this.loK = clamp((0.34 - this.hk) / 0.24, 0, 1); } else { this.hk = null; this.hiK = this.loK = 0; } this.darkK = ds ? 1 : 0; this.gates();
     // 点の音と旅人の輪唱（面の曲の格子の上で）
-    this.lineFrame(o, t); var ln = this.lineOn && this.penM != null;
+    if (o.hold) this.lineOn = false; else this.lineFrame(o, t); var ln = this.lineOn && this.penM != null;
     // 筆。なぞりが合うと、澄んだ音程になる。面では、うなりの高さも点の音（その時の和音の音）にそろえ、なぞっていない時のうなりは点の音にまかせる
     f0 = ln ? mtof(this.penM) : this.hz(o.y == null ? 300 : o.y); this.scratch.g.gain.setTargetAtTime(sp * (tr ? 0.02 : 0.06), t, 0.03); this.humTo(f0, t, tr ? 0.025 : 0.05); this.humG.gain.setTargetAtTime(tr ? 0.07 + 0.03 * sp : ln ? 0 : sp * 0.022, t, 0.06); this.hum2G.gain.setTargetAtTime(tr ? 0.03 : ln ? 0 : sp * 0.004, t, 0.06);
     var rk = t < (this.rushT || 0) ? this.rushK || 0 : 0; this.eraserN.g.gain.setTargetAtTime((o.eraser || 0) * 0.14 * (1 + 0.6 * rk), t, 0.12); if (this.eraserN.s) this.eraserN.s.playbackRate.setTargetAtTime(1 + 0.45 * rk, t, 0.15); this.flowN.g.gain.setTargetAtTime(Math.abs(o.flow || 0) / 130 * 0.11, t, 0.2);
     var am = this.th.am; if (am) { var sw = 0.6 + 0.4 * Math.sin(t * P2 / am[3]); this.amb.g.gain.setTargetAtTime(am[2] * sw * this.vol.bgm * 0.8, t, 0.2); this.amb2.g.gain.setTargetAtTime(am[2] * 0.12 * (0.5 + 0.5 * Math.sin(t * P2 / (am[3] * 1.7) + 1)) * this.vol.bgm, t, 0.3); }
     // 時間の遅れ（五夜）: 曲は面の時計について遅くなる（上の sclk）。音の高さは変えず、こもらせるだけ
-    this.rate = clamp(rate, 0.25, 1.1); this.tempo = 1; void d;
+    this.rate = clamp(rate, 0.25, 1); this.tempo = 1; void d; /* 速い時は テンポだけ上げて、音の高さは上げない */
     // 灯: 弱いと高い音が痩せ、消えると低い音と心音だけ
-    cut = 18000; if (rate < 0.6) cut = 900 + 12000 * rate; if (light < 0.36) cut = Math.min(cut, 1500 + (light / 0.36) * 4200); if (ds) cut = 380; this.lpTo(Math.round(cut / 50) * 50, ds ? 0.12 : 0.18); if (this.er > 0.6 && this.isBoss()) this.bLP.Q.value = 0.5;
+    cut = 18000; if (rate < 0.6) cut = 900 + 12000 * rate; if (light < 0.36) cut = Math.min(cut, 1500 + (light / 0.36) * 4200); if (ds) cut = 380; if (this.hk != null && !ds && !o.hold) cut = Math.min(cut, 4000 + 14000 * this.hk); this.lpTo(Math.round(cut / 50) * 50, ds ? 0.12 : 0.18); if (this.er > 0.6 && this.isBoss()) this.bLP.Q.value = 0.5;
     var crk = o.soot != null && o.soot > 0 && !this.heard ? 0.16 : 0; if (crk !== this.crkV) { this.crkV = crk; this.crk.g.gain.setTargetAtTime(crk, t, 0.3); }
     if ((ds || light < 0.25 && t - (this.lowBeatT || -9) > 2.5) && t > (this.beatT || 0)) { this.beatT = t + (ds ? 0.62 : 0.6 + light); this.hit('heart', 0, ds ? 0.55 : 0.4); this.hit('heart', 0.18, ds ? 0.36 : 0.26); }
     while (this.voxQ.length && this.voxQ[0][0] <= t) { var q = this.voxQ.shift(); if (this.gateV.vox > 0.5 && K.Scene && t - q[0] < 0.15) K.Scene.singT = Math.min(q[1], 1.6); } void self;

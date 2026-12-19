@@ -29,7 +29,7 @@
   };
   function hearts(v) { return v == null ? null : Math.round(cl(v) * 5); }
   function pop(key, up, X, y, txt) {
-    if ((st.cd[key] || 0) > 0) return; st.cd[key] = 0.8;
+    if ((st.cd[key] || 0) > 0) return; st.cd[key] = 0.8; var sm = K.state && K.state.sim; if (sm && sm.stage && sm.stage.quiet) return;
     var c = CATS.filter(function (q) { return q[0] === key; })[0], en = K.lang === 'en';
     st.pops.push({ X: X, y: y, s: (up ? '＋' : '−') + (txt || L.catName(c[0], K.state && K.state.sim)), up: up, t: 0, rot: (Math.random() - 0.5) * 0.25 });
   }

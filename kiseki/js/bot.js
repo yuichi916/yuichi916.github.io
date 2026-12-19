@@ -66,7 +66,49 @@
     }
     function predict(sim, s) { if (!s.A) return s.y; var t = sim.tReal + (s.X - sim.penX()) / C.SCROLL; return s.y0 + s.A * Math.sin(6.2831853 * (t / s.P + s.ph)); }
     var lastDot = null;
+    // 三章（宇宙）: 先読みで決める。いまの面を写して、手の高さの組み合わせ（はじめ 0.35 秒 → そのあと 2.9 秒）を試し、
+    //   取った光・灯・ぶつかり・旅人と次の光の近さで点をつけ、いちばん良い組み合わせにする（0.25 秒ごとに考え直す）
+    //   先読みは、旅人が いま描いた所に着くまで（遅れ 1.7 秒）より長くないと、何も分からない
+    function cloneSim(sim) { var s2 = Object.create(K.Sim.prototype), c = sim.snapshot(), k; for (k in c) s2[k] = c[k]; s2.stage = sim.stage; s2.ev = []; s2.snap = null; return s2; }
+    var spT = -9, spPlan = null;
+    function spScore(s2, got0, hits0, pts0) {
+      if (s2.over && s2.over.type === 'fail') return -1e5;
+      if (s2.ending && s2.ending.type === 'fail') return -1e5;
+      var sc = (s2.got - got0) * 300 + s2.light * 80 - (s2.hits - hits0) * 220 + ((s2.botPts || 0) - (pts0 || 0)), T = s2.T, i, st, bc = s2.bodyC(); // botPts: 三章の続き（機体を灯す・ママの線をなぞる。js/space3.js）
+      for (i = 0; i < s2.stars.length; i++) { st = s2.stars[i]; if (st.taken || st.X < T.X - 10) continue; var dx = st.X - bc[0], dy = st.y - bc[1], dz = s2.v3 ? st.z - T.z : 0; sc -= Math.min(260, Math.sqrt(dx * dx + dy * dy + dz * dz)) * 0.35; break; }
+      var lag = s2.penX() - T.X; sc -= Math.max(0, s2.L0 * 0.35 - lag) * 2 + Math.max(0, lag - s2.L0 * 1.9) * 2;
+      return sc;
+    }
+    // 見る向きを変える面（js/turn.js）: つぎの板が今と ちがう向きを要るなら、まにあう所で回す（はじめの待ちでも回す）
+    function turnWant(sim) {
+      var v = sim.v3; if (!v || sim.ending) return false; if (sim.teachHold) return true; if (v.t < 1) return false;
+      var pen = sim.penX(), lead = v.dur * C.SCROLL + (opts.turnLead || 30), nd = sim.turnNeeds(lead + 300), i, q;
+      for (i = 0; i < nd.length; i++) { q = nd[i]; if (q.X1 < pen) continue; if (q.need === v.view) return false; return q.X0 - pen <= lead; }
+      return false;
+    }
+    function spaceBot(sim) {
+      var t = sim.tReal, press = turnWant(sim) || (sim.botBeat && sim.botBeat());
+      if (!spPlan || t - spT >= 0.25) {
+        spT = t; var b = sim.bounds(sim.penX()), ys = [], y, i, j, best = -1e9, bp = null, got0 = sim.got, hits0 = sim.hits, pts0 = sim.botPts || 0;
+        for (y = b[0] + 8; y <= b[1] - 8; y += 68) ys.push(y);
+        ys.push(K.clamp(sim.dotY, b[0], b[1]));
+        for (i = 0; i < ys.length; i++) for (j = 0; j < ys.length; j++) {
+          var s2 = cloneSim(sim), n;
+          for (n = 0; n < 390 && !s2.over; n++) s2.step({ y: n < 42 ? ys[i] : ys[j] });
+          var sc = spScore(s2, got0, hits0, pts0) - Math.abs(ys[i] - sim.dotY) * 0.04 - Math.abs(ys[j] - ys[i]) * 0.02;
+          if (sc > best) { best = sc; bp = [ys[i], ys[j]]; }
+        }
+        // ママの線: なぞる（手の高さを、いつも ママの線に合わせる）組み合わせも試す
+        if (sim.mom && sim.mom.ph === 'walk') { var s3 = cloneSim(sim), n3; for (n3 = 0; n3 < 390 && !s3.over; n3++) s3.step({ y: s3.momY(s3.penX() + 6) }); var sc3 = spScore(s3, got0, hits0, pts0); if (sc3 > best) { best = sc3; bp = 'mom'; } }
+        spPlan = bp || [sim.dotY, sim.dotY];
+      }
+      if (press) spT = -9; // 回ったら、つぎの刻みで考え直す
+      var yy = spPlan === 'mom' ? sim.momY(sim.penX() + 6) : spPlan[0];
+      if (opts.hand) { if (hy == null) hy = sim.dotY; hy += K.clamp((yy - hy) * (1 - Math.exp(-C.DT / opts.hand)), -(opts.handV || 1500) * C.DT, (opts.handV || 1500) * C.DT); yy = hy; }
+      return press ? { y: yy, beat: true } : { y: yy };
+    }
     var F = function (sim) {
+      if (sim.sp) return spaceBot(sim);
       var zen = sim.inZeno(sim.penX());
       ctr++;
       if (lastDot != null && Math.abs(sim.dotY - lastDot) > 40) { hy = sim.dotY; cache = sim.dotY; ctr = 0; }
@@ -74,6 +116,7 @@
       if (ctr % hold !== 1 && hold > 1 && cache != null) return out(sim, zen, cache);
       var X0 = sim.penX(), dotY = sim.dotY, best = dotY, bc = 1e18, i, s, tg = [], t0 = sim.stageT();
       for (i = 0; i < sim.stars.length; i++) { s = sim.stars[i]; if (!s.marked && s.X > X0 && s.X < X0 + C.SCROLL * look) tg.push({ X: s.X, y: predict(sim, s) + C.BODY, w: 3.2 }); }
+      if (!opts.noLoop && sim.loops) for (i = 0; i < sim.loops.length; i++) { s = sim.loops[i]; if (s.st === 0 && s.X > X0 && s.X < X0 + C.SCROLL * look) tg.push({ X: s.X, y: s.y, w: 5 }); }
       if (opts.cat && sim.cats) for (i = 0; i < sim.cats.length; i++) { s = sim.cats[i]; if (!s.marked && s.X > X0 && s.X < X0 + C.SCROLL * look) tg.push({ X: s.X, y: s.y, w: opts.cat }); }
       if (!opts.noBirds) for (i = 0; i < sim.birds.length; i++) { s = sim.birds[i]; if (s.state === 0 && s.X > X0 && s.X < X0 + C.SCROLL * look) tg.push({ X: s.X, y: s.y, w: 3.2 }); }
       if (!opts.noTrace) for (i = 0; i < sim.traces.length; i++) { s = sim.traces[i]; if (X0 > s.X1 || s.X0 > X0 + C.SCROLL * look) continue; for (var tq = 0; tq <= 40; tq++) { var tX = s.X0 + (s.X1 - s.X0) * tq / 40; if (tX > X0 + 16 && tX < X0 + C.SCROLL * 1.3) tg.push({ X: tX, y: K.traceY(s, tq / 40), w: 4, tr: 1 }); } }
@@ -81,7 +124,9 @@
       tg.sort(function (a, b) { return a.X - b.X; }); var tgt = tg[0] || null;
       // 旅人が近すぎたら上へ（上り坂で遅く）、遠すぎたら下へ（下り坂で速く）。人と同じく、見えている距離と速さで決める
       var Tv = sim.T, lw = 0, lagF;
-      if (!opts.noLag && Tv.active && !Tv.arrived && !(sim.flat && sim.flat.length && sim.inFlat(sim.penX()))) {
+      // 輪へ すいよせられる間・輪の上・出たあと 2.5 秒は、旅人が いっとき速いだけ（紙が すぐ追いつく）。遅れを あわてて 上り坂で もどさない
+      var railNow = Tv.pull != null || !!Tv.rail || (sim.loopOutT != null && sim.tReal - sim.loopOutT < 2.5);
+      if (!opts.noLag && !railNow && Tv.active && !Tv.arrived && !(sim.flat && sim.flat.length && sim.inFlat(sim.penX()))) {
         var lag0 = sim.penX() - Tv.X; lagF = lag0 - (Tv.u - C.SCROLL * sim.f) * (opts.lagLook || K.clamp(lag0 / C.SCROLL, 0.9, 2.2));
         if (lagF < 0.62 * sim.L0) lw = -K.clamp((0.62 * sim.L0 - lagF) / (0.3 * sim.L0), 0, 1) * (lagF < 0.3 * sim.L0 ? 1.6 : 1);
         else if (lagF > 1.28 * sim.L0) lw = K.clamp((lagF - 1.28 * sim.L0) / (0.3 * sim.L0), 0, 1);
@@ -102,7 +147,7 @@
         var c = 0, yy = dotY, X = X0, chY = [], ci, yt = y, run = run0;
         for (ci = 0; ci < sim.chasers.length; ci++) chY.push(sim.chasers[ci].on ? sim.chasers[ci].y : null);
         for (var k = 1; k <= steps; k++) {
-          var dt = 0.05, f = sim.zoneF(X); X += C.SCROLL * dt * f; yy += sim.flowAt(X) * dt;
+          var dt = 0.05, f = sim.zoneF(X) * (sim.flowNow || 1); X += C.SCROLL * dt * f; yy += sim.flowAt(X) * dt;
           var b = sim.bounds(X), yb = yy; yy += K.clamp(K.clamp(yt, b[0], b[1]) - yy, -C.VMAX * dt, C.VMAX * dt); yy = K.clamp(yy, b[0], b[1]);
           // 消しゴムが近い時は、急な上りを作らない（登るのが遅く、追いつかれる）
           if (!opts.noCliff) { var erNear = sim.eraser && sim.eraser.on && Tv.X - sim.eraser.X < 120, lim = erNear ? 90 : 290; if (yb - yy > (erNear ? 1.2 : CL) * C.SCROLL * dt * f) { run += yb - yy; if (run > lim) c += (run - lim) * (lw < 0 && !erNear ? 8 : 40) / k; } else run = 0; }

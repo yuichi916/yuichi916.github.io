@@ -14,7 +14,7 @@
     o = o || {}; for (var i = 0; i < n; i++) { var a = Math.random() * 6.283, v = (30 + Math.random() * 130) * (o.sp || 1); S.parts.push({ X: X, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (o.up || 0), life: (0.4 + Math.random() * 0.7) * (o.life || 1), L: (o.life || 1), col: o.col || INK, kind: o.kind || 'dot', r: (0.8 + Math.random() * 1.8) * (o.r || 1), g: o.g == null ? 130 : o.g, rot: Math.random() * 6, w: (Math.random() - 0.5) * 8 }); }
   };
   S.onEvent = function (e, sim) {
-    if (K.Ch2fx) K.Ch2fx.onEvent(e, sim, S);
+    if (K.Ch2fx) K.Ch2fx.onEvent(e, sim, S); if (K.Ch3fx) K.Ch3fx.onEvent(e, sim, S); if (K.Bonus) K.Bonus.onEvent(e, sim, S); if (K.Juice) K.Juice.onEvent(e, sim, S); if (K.Loops) K.Loops.onEvent(e, sim, S); if (K.SG) K.SG.onEvent(e, sim, S);
     if (K.live) K.live.onEvent(e, sim); if (K.show) K.show.onEvent(e, sim);
     switch (e.type) {
       case 'star': if (K.Ch2fx && K.Ch2fx.on(sim)) { K.Ch2fx.starFx(e, sim, S); break; } S.burst(e.X, e.y, 9, { col: '#f4c23c', kind: 'pstar', sp: 0.95, g: 70, life: 1.5, r: 1.1 }); S.burst(e.X, e.y, 6, { col: '#fff2b8', kind: 'pstar', sp: 0.6, g: 50, life: 1.1, r: 0.75 }); S.waves.push({ X: e.X, t: 0 }); S.punch = Math.max(S.punch, 0.5); S.stains = S.stains || []; S.stains.push({ X: e.X, y: e.y, t: 0, v: S.stains.length % 3 }); if (S.stains.length > 30) S.stains.shift(); S.lrings = S.lrings || []; S.lrings.push({ X: e.X, y: e.y, t: -(e.sd || 0), v: S.lrings.length % 5 }); S.toLamp = S.toLamp || []; for (var i = 0; i < 3; i++) S.toLamp.push({ X: e.X, y: e.y, t: -i * 0.06, sw: [-1, 0.35, 1][i], h: [] }); break;
@@ -69,16 +69,20 @@
   };
   var GEAR = { slope: 'feather', forest: 'hood', wave: 'straw', greek: 'laurel', soot: 'beret', rope: 'pole', star: 'nightcap', moon: 'helmet', atom: 'glasses', road: 'cap' };
   function pose(sim, clock, dt) {
-    var T = sim.T, sl = T.onGround ? sim.slopeBack(T.X) : 0, o = { t: clock, phase: T.phase, u: T.u, air: !T.onGround, vy: T.vy, slope: sl, scale: 1.28, scarf: sim.scarf === 'worn', blink: (clock % 3.1) < 0.12, sing: S.singT > 0 ? Math.min(1, S.singT / 0.16) : 0, squash: S.squash > 0 ? S.squash : 0, dir: 1 };
+    var T = sim.T, sl = T.onGround ? (sim.sp && T.sl != null ? T.sl : sim.slopeBack(T.X)) : 0, o = { t: clock, phase: T.phase, u: T.u, air: !T.onGround, vy: T.vy, slope: sl, scale: 1.28, scarf: sim.scarf === 'worn', blink: (clock % 3.1) < 0.12, sing: S.singT > 0 ? Math.min(1, S.singT / 0.16) : 0, squash: S.squash > 0 ? S.squash : 0, dir: 1 };
     o.slide = T.onGround && sl > 0.75 && T.u > 190 ? Math.min(1, (S.slideT || 0)) : 0; o.rot = T.onGround ? Math.atan(sl) * (o.slide ? 0.8 : 0.1) : K.clamp(T.vy / 1100, -0.22, 0.3);
     // 足もとの様子でのしぐさ（js/moves.js）。下の決まり（こわがる・手をふる など）が、あとから上書きする
-    if (K.moves) K.moves.apply(o, sim);
+    if (K.moves && !sim.sp) K.moves.apply(o, sim); // 宇宙の面（体が軽い）は、地上の しぐさ（よいしょ 等）を使わない。字は ch3fx.js
     if (K.show && K.show.shocked()) o.wow = true;
     if (sim.eraser && sim.eraser.on && T.X - sim.eraser.X < 150) o.fear = true; if (sim.edgeT > 0.05) o.fear = true; if (sim.light < 0.22) o.headTilt = 0.2;
     if (T.blocked && T.onGround) o.still = true; if (sim.penX() - T.X < 0.3 * sim.L0 && !sim.ending) o.fear = true;
     // 三夜: うしろ（左、過去のほう）へ手をふる
     var wb = sim.stage.waveBack, tw = sim.stageT(); if (wb && tw >= wb[0] && tw <= wb[1] && !sim.ending) { o.waveB = true; o.look = K.smooth(Math.min(tw - wb[0], wb[1] - tw) / 0.3); o.smile = true; o.fear = false; }
     o.gear = sim.stage.boss ? null : GEAR[sim.stage.theme]; if (S.joy > 0 && !sim.ending) { o.smile = true; o.wave = true; o.lift = Math.abs(Math.sin(S.joy * 7)) * 9; } if (S.tilt > 0) o.headTilt = 0.28; if (sim.dark) { o.fear = true; o.headTilt = 0.1; } if (sim.stage.boss && sim.stageT() > 6) o.sad = true; if (S.poseX) Object.assign(o, S.poseX);
+    // 三章（宇宙）: 月のまわりを走る間は、足を月に向ける。宙を ふわっと飛んでいる間は、目を丸く
+    if (sim.sp) { if (T.spin != null) { o.rot = T.spin; o.rotFree = true; o.air = false; o.wow = true; } else if (!T.onGround && T.floated) o.wow = true; }
+    // 一章・二章の輪（js/loops.js）: レールを走る間は、足をレールに、頭を輪の内がわへ
+    if (T.rail && T.spin != null) { o.rot = T.spin; o.rotFree = true; o.air = false; o.wow = true; o.slide = 0; o.still = false; o.climb = 0; }
     return o;
   }
   S.update = function (dt, sim, clock) {
@@ -91,7 +95,7 @@
       if (K.moves) K.moves.update(dt, sim); if (K.gapWarn) K.gapWarn.update(dt, sim); if (K.live) K.live.update(dt, sim); if (K.show) K.show.update(dt, sim);
       var T = sim.T, sl = T.onGround ? sim.slopeBack(T.X) : 0; S.slideT = K.clamp((S.slideT || 0) + (sl > 0.75 && T.u > 190 ? dt * 5 : -dt * 5), 0, 1);
       var want = K.smooth(sim.light / 0.5) * 0.6 + 0.4; if (sim.dark) want = 0.55; if (sim.ending && sim.ending.type === 'clear') want = 1.08; if (sim.f < 0.4 && sim.inZeno && sim.inZeno(sim.penX())) want *= 0.35 + 1.6 * sim.f; S.satNow += (want - S.satNow) * (1 - Math.exp(-dt * 4));
-      if (T.active && !sim.ending) { var sx = C.NOW_X + T.X - sim.penX(), o = pose(sim, clock || 0), nk = A.neck(sx, T.y, o); S.scarf && S.scarf.step(nk[0], nk[1], dt, T.u * 0.9, Math.sin((clock || 0) * 1.3) * 30); }
+      if (T.active && !sim.ending) { var sx = C.NOW_X + T.X - sim.penX(), sy9 = T.y, o = pose(sim, clock || 0); if (sim.v3 && K.V3) { var tk9 = K.V3.travK(sim); sx = tk9.x; sy9 = tk9.y; } var nk = A.neck(sx, sy9, o); S.scarf && S.scarf.step(nk[0], nk[1], dt, T.u * 0.9, Math.sin((clock || 0) * 1.3) * 30); }
       // 手に下げた灯りのゆれ（振り子）。走るとうしろへ、歩くたびに小さくゆれる
       if (T.active) { var swT = K.clamp((T.u - 150) * 0.0016, -0.3, 0.42) + (T.onGround ? 0 : K.clamp(T.vy * 0.0005, -0.25, 0.25)); S.lswV += ((swT - S.lsw) * 70 - S.lswV * 4.2) * Math.min(dt, 0.05) + (T.onGround && !T.blocked ? Math.cos(T.phase * 2) * 1.5 * dt * K.clamp(T.u / 220, 0, 1.4) : 0); S.lsw = K.clamp(S.lsw + S.lswV * Math.min(dt, 0.05), -0.8, 0.8); }
       stepLamp(dt, sim);
@@ -282,7 +286,14 @@
   function text(ctx, s, x, y, size, o) {
     o = o || {}; ctx.save(); ctx.globalAlpha = o.alpha == null ? 1 : o.alpha;
     ctx.font = (o.bold ? 'bold ' : '') + size + 'px ' + (o.font || F_HAND); ctx.textAlign = o.align || 'center'; ctx.textBaseline = o.base || 'middle'; ctx.fillStyle = o.col || INK;
-    ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.halo) { ctx.lineJoin = 'round'; ctx.lineWidth = o.halo; ctx.strokeStyle = o.haloCol || 'rgba(248,241,224,0.92)'; ctx.strokeText(s, 0, 0); } ctx.fillText(s, 0, 0); ctx.restore();
+    ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.halo) { ctx.lineJoin = 'round'; ctx.lineWidth = o.halo; ctx.strokeStyle = o.haloCol || (lightOnCh3(o.col) ? 'rgba(30,38,72,0.82)' : 'rgba(248,241,224,0.92)'); ctx.strokeText(s, 0, 0); } ctx.fillText(s, 0, 0); ctx.restore();
+  }
+  // 三章: 明るい色の字（金・クリーム・うすい青）に クリームのふちだと、紙の上でも夜空の上でも ぼやけて読めない → こい藍のふちにする（一章・二章は そのまま）
+  function lightOnCh3(col) {
+    var sm = K.state && K.state.sim; if (!sm || !sm.stage || sm.stage.ch !== 3 || !col) return false; var r, g, b, m;
+    if (col[0] === '#' && col.length === 7) { r = parseInt(col.substr(1, 2), 16); g = parseInt(col.substr(3, 2), 16); b = parseInt(col.substr(5, 2), 16); }
+    else if ((m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(col))) { r = +m[1]; g = +m[2]; b = +m[3]; } else return false;
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.62;
   }
   K.sceneText = text;
   function vtext(ctx, s, x, y, size, o) { for (var i = 0; i < s.length; i++) { var ch = s[i]; if (ch === 'ー') { text(ctx, '｜', x, y + i * size * 1.06, size * 0.8, o); } else text(ctx, ch, x, y + i * size * 1.06, size, o); } }
@@ -348,10 +359,23 @@
   // 遊びの最中の字は、一度に一つ。始まりと始まりの間は CAP_GAP 秒あける（お題と返事は会話なので、すぐ出す）
   var CAP_GAP = 8;
   function capBusy() { return !!(S.memo && S.memo.t < S.memo.dur) || !!S.capLine || S.capNote != null || !!(S.toast && S.toast.t < 2.2); }
-  function capFree() { return !capBusy() && (S.titleT >= 3.9 || S.noTitle) && S.tSinceStart >= 3.6 && S.tSinceStart - (S.capT == null ? -99 : S.capT) >= CAP_GAP; }
+  function capGap() { return K.state && K.state.stage && K.state.stage.ch === 3 ? 1.2 : CAP_GAP; }
+  function capFree() { return !capBusy() && (S.titleT >= 3.9 || S.noTitle) && S.tSinceStart >= 3.6 && S.tSinceStart - (S.capT == null ? -99 : S.capT) >= capGap(); }
   function capStart() { S.capT = S.tSinceStart; }
   S.capFree = capFree;
   // 上の帯の字の中心: 画面の内側に収め、消しゴムのかかる所（左）を避ける
+  // 話の字（画面の上の一行）: 左上の札の右から「いま」の線の左までに収める（線と札に かかっていた）。
+  // はみ出す時は 句読点・かぎ・空白の所で 二行に。それでも はみ出す時は 字を少し小さく
+  function capSplit(s) { var n = s.length, best = -1, bd = 1e9, i; for (i = 2; i < n - 2; i++) { var c = s.charAt(i - 1), c2 = s.charAt(i), b = '。？！?!」'.indexOf(c) >= 0 || c2 === '「' ? 0.25 : '、,.'.indexOf(c) >= 0 ? 0.08 : c === ' ' ? 0 : -1; if (b < 0) continue; var d = Math.abs(i - n / 2) / n - b; if (d < bd) { bd = d; best = i; } } if (best < 0) best = Math.ceil(n / 2); return [s.slice(0, best).replace(/\s+$/, ''), s.slice(best).replace(/^\s+/, '')]; } // 文の終わり・かぎの前を いちばんに、次に 読点
+  function capDraw(ctx, sim, s, fs, o) {
+    var L = S.hudRect && S.hudRect[3] > 70 ? S.hudRect[2] + 14 : 18, R = C.NOW_X - 24, ex = sim && sim.eraser && sim.eraser.on ? SXf(sim)(sim.eraser.X) + 90 : -999, w, x;
+    ctx.font = fs + 'px ' + F_HAND; w = ctx.measureText(s).width;
+    if (w <= R - L) { x = K.clamp(Math.max(384, ex + w / 2), L + w / 2, R - w / 2); text(ctx, s, x, 100, fs, o); return; }
+    var pr = capSplit(s), f = fs, wm;
+    for (;;) { ctx.font = f + 'px ' + F_HAND; wm = Math.max(ctx.measureText(pr[0]).width, ctx.measureText(pr[1]).width); if (wm <= R - L || f <= 18) break; f -= 1; }
+    x = K.clamp(Math.max(384, ex + wm / 2), L + wm / 2, Math.max(L + wm / 2, R - wm / 2)); var y1 = 100 - (f + 6) / 2;
+    text(ctx, pr[0], x, y1, f, o); text(ctx, pr[1], x, y1 + f + 6, f, o);
+  }
   function capX(ctx, sim, w, want) { var lo = w / 2 + 18, hi = C.W - w / 2 - 18; if (S.hudRect) { var lo9 = S.hudRect[2] + 12 + w / 2; if (lo9 <= hi) lo = Math.max(lo, lo9); } var ex = sim && sim.eraser && sim.eraser.on ? SXf(sim)(sim.eraser.X) + 90 : -999; return K.clamp(Math.max(want, ex + w / 2), lo, Math.max(lo, hi)); }
   function memoHold(m) { return m.kind === 'ask' ? m.dur - 0.5 : Math.min(m.dur - 0.5, 1.9); }
   // voice: 出来事を通らずに出す字（一回だけの反応・十二夜のシールの言葉など）は、出した時にミチの声でも言う
@@ -393,11 +417,11 @@
   }
   // 返事の合図（紙の上のしるし。旅人がそこまで来ると、とどく）
   function drawMarks(ctx, sim, clock) {
-    var SX = SXf(sim); S.marks.forEach(function (q) { var x = SX(q.X), y = sim.trailAt(q.X); if (x < -20 || y == null || q.done > 1) return; var d = q.done || 0; ctx.save(); ctx.globalAlpha = 1 - d; ctx.strokeStyle = RED; ctx.lineWidth = 2.4; for (var k = 0; k < 2; k++) { var f = (clock * 1.1 + k * 0.5) % 1; ctx.globalAlpha = (1 - d) * (1 - f) * 0.8; ctx.beginPath(); ctx.arc(x, y - 4, 6 + f * 18 + d * 30, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1 - d; ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x, y - 4, 5.4, 0, 7); ctx.fill(); ctx.restore(); glow(x, y - 4, 26, '#ff6a48', 0.5 * (1 - d)); });
+    if (sim.v3) return; var SX = SXf(sim); S.marks.forEach(function (q) { var x = SX(q.X), y = sim.trailAt(q.X); if (x < -20 || y == null || q.done > 1) return; var d = q.done || 0; ctx.save(); ctx.globalAlpha = 1 - d; ctx.strokeStyle = RED; ctx.lineWidth = 2.4; for (var k = 0; k < 2; k++) { var f = (clock * 1.1 + k * 0.5) % 1; ctx.globalAlpha = (1 - d) * (1 - f) * 0.8; ctx.beginPath(); ctx.arc(x, y - 4, 6 + f * 18 + d * 30, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1 - d; ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x, y - 4, 5.4, 0, 7); ctx.fill(); ctx.restore(); glow(x, y - 4, 26, '#ff6a48', 0.5 * (1 - d)); });
   }
   // 前の回の旅人（消えた紙の上を、まだ歩いている）
   function drawGhostRun(ctx, sim, clock) {
-    var g = S.ghostRun; if (!g) return; var SX = SXf(sim), i, on = false, x, X; ctx.save(); ctx.strokeStyle = 'rgba(80,84,120,0.42)'; ctx.lineWidth = 2; ctx.setLineDash([5, 8]); ctx.beginPath(); for (x = 0; x <= C.W; x += 8) { X = sim.penX() + x - C.NOW_X; if (X < 0 || X > g.X1) { on = false; continue; } var v = g.tr[Math.round(X / 8)]; if (v == null) { on = false; continue; } if (on) ctx.lineTo(x, v); else { ctx.moveTo(x, v); on = true; } } ctx.stroke(); ctx.restore();
+    var g = S.ghostRun; if (!g || sim.v3) return; var SX = SXf(sim), i, on = false, x, X; ctx.save(); ctx.strokeStyle = 'rgba(80,84,120,0.42)'; ctx.lineWidth = 2; ctx.setLineDash([5, 8]); ctx.beginPath(); for (x = 0; x <= C.W; x += 8) { X = sim.penX() + x - C.NOW_X; if (X < 0 || X > g.X1) { on = false; continue; } var v = g.tr[Math.round(X / 8)]; if (v == null) { on = false; continue; } if (on) ctx.lineTo(x, v); else { ctx.moveTo(x, v); on = true; } } ctx.stroke(); ctx.restore();
     var k = Math.floor(sim.n / 12) - 1, r = g.rec[Math.min(k, g.rec.length - 1)], over = k - g.rec.length; if (r && r[2] && over < 26) { var gx = SX(r[0]); if (gx > -40 && gx < C.NOW_X + 20) { var al = 0.34 * (over > 0 ? 1 - over / 26 : 1); A.shade(ctx, gx, r[1], { phase: sim.T.phase + 1, scale: 1.1, alpha: al, col: '#4a5078' }); ctx.save(); ctx.globalAlpha = al; ctx.strokeStyle = '#b06a62'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(gx, r[1] - 40); ctx.quadraticCurveTo(gx - 14, r[1] - 42 + Math.sin(clock * 5) * 3, gx - 26, r[1] - 36 + Math.sin(clock * 5 + 1) * 5); ctx.stroke(); ctx.restore(); } }
   }
   // 転がる玉（二夜）
@@ -430,6 +454,19 @@
   }
 
   // ==== 線（筆あと） ====
+  // ぴったりの金のしるし（sim.golds）: 線の上に、金のクレヨンで 短く なぞった跡と、小さな四つの光。描いた線と いっしょに 左へ流れていく
+  function drawGolds(ctx, sim, clock) {
+    var g = sim.golds; if (!g || !g.length) return; var SX = SXf(sim), i, k;
+    for (i = 0; i < g.length; i++) {
+      var X = g[i], x = SX(X); if (x < -30 || x > C.NOW_X + 10) continue; var y = sim.trailAt(X); if (y == null || y === Infinity || sim.isHole(X)) continue;
+      var nw = K.clamp((C.NOW_X - x) / 60, 0, 1);
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(232,176,48,0.9)'; ctx.lineWidth = 5; ctx.beginPath(); for (k = -14; k <= 14; k += 4) { var yy = sim.trailAt(X + k); if (yy == null || yy === Infinity) continue; var px = SX(X + k), py = yy - 1 + (K.hash(i, k + 20, 31) - 0.5) * 1.2; if (k === -14) ctx.moveTo(px, py); else ctx.lineTo(px, py); } ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,236,170,0.85)'; ctx.lineWidth = 1.6; ctx.stroke();
+      var sy = y - 16 - 3 * nw, r = 5 + 2 * Math.sin(clock * 3 + i); ctx.fillStyle = '#f2bf3c'; ctx.strokeStyle = 'rgba(140,90,10,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, sy - r); ctx.quadraticCurveTo(x + 1.2, sy - 1.2, x + r, sy); ctx.quadraticCurveTo(x + 1.2, sy + 1.2, x, sy + r); ctx.quadraticCurveTo(x - 1.2, sy + 1.2, x - r, sy); ctx.quadraticCurveTo(x - 1.2, sy - 1.2, x, sy - r); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+  }
   function drawLine(ctx, sim, th, stage) {
     var cam = sim.penX(), x, pts = [], segs = [], i, inkc = th.lineCol || th.pal.ink;
     for (x = -10; x <= C.NOW_X + 1; x += 2.5) { var X = cam + Math.min(x, C.NOW_X) - C.NOW_X, v = sim.trailAt(X); if (v == null || sim.isHole(X)) { if (pts.length > 1) segs.push(pts); pts = []; continue; } pts.push([Math.min(x, C.NOW_X), v, X]); } if (pts.length > 1) segs.push(pts);
@@ -552,7 +589,7 @@
     for (i = 0; i < sim.stars.length; i++) {
       s = sim.stars[i]; if (s.taken || S.clean) continue; var x = SX(s.X); if (x < -40 || x > C.W + 40) continue;
       var fut = !s.marked, miss = s.marked && !s.reach && !s.air, note = s.note != null, mf = s.mT == null || now < s.mT ? 1 : K.clamp((now - s.mT) / 0.3, 0, 1);
-      var tw = 1 + Math.sin(clock * 4 + i) * 0.04 + (fut ? 0.12 * bp : 0), y = s.y + (fut ? 0 : Math.sin(clock * 2 + i) * 1.6), R = (note ? 17 : 24) * tw * (s.reach ? 1.12 : 1);
+      var tw = 1 + Math.sin(clock * 4 + i) * 0.04 + (fut ? 0.12 * bp : 0), y = s.y + (fut ? 0 : Math.sin(clock * 2 + i) * 1.6), R = (note ? 17 : 24) * tw * (s.reach ? 1.12 : 1); if (sim.v3 && K.V3) { var pj9 = K.V3.p(sim, s.X, y, s.z); x = pj9[0]; y = pj9[1]; R *= pj9[2]; if (!s.reach && K.V3.focus(pj9[3]) < 0.5) { K.V3.ghost(ctx, x, y, R, clock, i); continue; } }
       if (miss) { var dr = K.smooth(mf); y += 9 * dr; ctx.save(); ctx.globalAlpha = 0.14 * dr; ctx.drawImage(mkBloom('#8a8a9a', i), x - R * 1.3, y - R * 1.3, R * 2.6, R * 2.6); ctx.restore();
         ctx.save(); ctx.translate(x, y); ctx.rotate(0.28 * dr * (i % 2 ? 1 : -1)); if (dr < 1) { ctx.globalAlpha = 1 - dr; ctx.drawImage(mkStar('on', i + b8), -R, -R, R * 2, R * 2); } ctx.globalAlpha = 0.78 * dr; ctx.drawImage(mkStar('pen', i + b8), -R, -R, R * 2, R * 2); ctx.restore(); continue; }
       var ba = fut ? 0.3 + 0.14 * bp : 0.32 + 0.3 * mf, bs = R * (fut ? 1.5 : 1.5 + 0.3 * mf) * (1 + 0.03 * Math.sin(clock * 2.3 + i));
@@ -567,7 +604,7 @@
     }
   }
   // 旅人が取った光の跡: 紙に金の水彩がしみて、うすく残る（道の上に、光の点々が続いていく）。取った瞬間の光の輪も
-  function drawStains(ctx, sim, th) { var SX = SXf(sim), lc = th.light || '#ffce5a', dk = (th.dark || 0) >= 0.4, pc = dk ? lc : '#efa92c';
+  function drawStains(ctx, sim, th) { if (sim.v3) return; var SX = SXf(sim), lc = th.light || '#ffce5a', dk = (th.dark || 0) >= 0.4, pc = dk ? lc : '#efa92c';
     (S.stains || []).forEach(function (q) { var x = SX(q.X); if (x < -90 || x > C.W + 90) return; var g = K.smooth(Math.min(1, q.t / 0.35)), a = q.t < 0.35 ? 0.72 * g : Math.max(0.16, 0.72 - (q.t - 0.35) * 0.24), r = 24 + 24 * g; ctx.save(); ctx.globalAlpha = a * (dk ? 0.25 : 0.8); ctx.drawImage(mkBloom(pc, q.v), x - r, q.y - r, r * 2, r * 2); ctx.restore(); if (dk) glow(x, q.y, r * 1.2, lc, a * 0.55); });
     (S.lrings || []).forEach(function (q) { if (q.t < 0) return; var x = SX(q.X), f = q.t / 0.6, e = 1 - Math.pow(1 - f, 3); ctx.save(); ctx.globalAlpha = 1 - f; ctx.strokeStyle = '#f0b02a'; ctx.lineWidth = 3.4 * (1 - f) + 0.8; wob(ctx, x, q.y, 12 + 58 * e, 12 + 54 * e, 11 + q.v, 44); ctx.stroke(); ctx.restore(); glow(x, q.y, 50 + 70 * e, '#ffd987', 0.75 * (1 - f)); });
   }
@@ -580,11 +617,11 @@
     for (var k = 0; k < 4; k++) glow(x, K.lerp(top + 40, y, k / 3), 46, '#ffd987', 0.5 + 0.1 * Math.sin(clock * 3 + k));
   }
   function drawScarfOnGround(ctx, sim) { if (sim.scarf !== 'lying') return; var x = SXf(sim)(sim.scarfX); if (x < -20 || x > C.NOW_X + 260) return; var y = sim.trailAt(sim.scarfX); if (y == null) y = (sim.stage.startY || 400) - 1; ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#a3241b'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x - 18, y - 4); ctx.bezierCurveTo(x - 6, y - 16, x + 4, y + 2, x + 20, y - 9); ctx.stroke(); ctx.strokeStyle = RED; ctx.lineWidth = 6; ctx.stroke(); ctx.restore(); glow(x, y - 8, 46, '#ff8a6a', 0.5); }
-  function drawFlags(ctx, sim, clock) { var SX = SXf(sim); S.flags.forEach(function (f) { var x = SX(f.X), y = sim.trailAt(f.X); if (x < -40 || y == null) return; var g = elastic(Math.min(1, f.t / 0.7)); ctx.save(); ctx.translate(x, y); ctx.scale(g, g); ctx.strokeStyle = '#4a3a34'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -58); ctx.stroke(); ctx.fillStyle = RED; ctx.beginPath(); ctx.moveTo(0, -58); var w = Math.sin(clock * 5) * 3; ctx.quadraticCurveTo(14, -62 + w, 28, -54 + w); ctx.lineTo(22, -47 + w); ctx.lineTo(28, -39 + w); ctx.quadraticCurveTo(14, -46 + w, 0, -40); ctx.closePath(); ctx.fill(); ctx.restore(); }); }
+  function drawFlags(ctx, sim, clock) { var SX = SXf(sim); S.flags.forEach(function (f) { var x = SX(f.X), y = sim.trailAt(f.X); if (sim.v3 && K.V3 && y != null) { var pf9 = K.V3.p(sim, f.X, y, sim.trailZAt(f.X)); x = pf9[0]; y = pf9[1]; } if (x < -40 || y == null) return; var g = elastic(Math.min(1, f.t / 0.7)); ctx.save(); ctx.translate(x, y); ctx.scale(g, g); ctx.strokeStyle = '#4a3a34'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -58); ctx.stroke(); ctx.fillStyle = RED; ctx.beginPath(); ctx.moveTo(0, -58); var w = Math.sin(clock * 5) * 3; ctx.quadraticCurveTo(14, -62 + w, 28, -54 + w); ctx.lineTo(22, -47 + w); ctx.lineTo(28, -39 + w); ctx.quadraticCurveTo(14, -46 + w, 0, -40); ctx.closePath(); ctx.fill(); ctx.restore(); }); }
 
   // ==== 旅人 ====
   function drawTraveler(ctx, sim, clock, th) {
-    var T = sim.T; if (!T.active) return; th = K.THEMES[themeAt(sim.stage, T.X)] || th; var SX = SXf(sim), x = SX(T.X), y = T.y, o = pose(sim, clock), al = 1, e = sim.ending;
+    var T = sim.T; if (!T.active) return; th = K.THEMES[themeAt(sim.stage, T.X)] || th; var SX = SXf(sim), x = SX(T.X), y = T.y, o = pose(sim, clock), al = 1, e = sim.ending, v3k = sim.v3 && K.V3 ? K.V3.travK(sim) : null; if (v3k) { x = v3k.x; y = v3k.y; }
     if (e && e.type === 'fail' && e.reason === 'void') { var ev = e.t * 2 / e.dur; o.look = K.smooth(ev / 0.3); o.air = false; o.still = true; o.rot = 0; o.fear = false; if (ev > 1.15) { var k = (ev - 1.15) * 1.6; x += 30 * k; y += 60 * k + 420 * k * k; o.rot = k * 1.2; o.air = true; o.still = false; o.vy = 200; } }
     else if (e && e.type === 'fail') { o.look = 0; o.fear = true; o.still = e.reason !== 'fall'; al = 1 - K.smooth(e.t / e.dur) * (e.reason === 'dark' ? 0.4 : 0.9); if (e.reason === 'dark') { o.headTilt = 0.4; o.fear = false; } }
     else if (e && e.type === 'clear') { o.still = true; o.rot = 0; if (!sim.stage.boss) { o.wave = e.t > 0.25; o.smile = true; } else { o.sad = true; o.look = K.smooth(e.t / 0.8); } }
@@ -593,14 +630,16 @@
     if (!e) { x += o.offX || 0; y += o.offY || 0; }
     // 夜の面のまわりの明るさ: WebGL では灯の輪が紙を照らすので、2D のときだけ
     if (th.dark > 0.4 && !th.noAura && !K.gl.ok) { ctx.save(); var ag = ctx.createRadialGradient(x, y - 46, 8, x, y - 46, 62); ag.addColorStop(0, 'rgba(255,236,196,0.62)'); ag.addColorStop(0.5, 'rgba(255,226,170,0.34)'); ag.addColorStop(1, 'rgba(255,220,160,0)'); ctx.globalAlpha = al; ctx.fillStyle = ag; ctx.fillRect(x - 64, y - 110, 128, 128); ctx.restore(); }
-    ctx.save(); ctx.globalAlpha = al; if (K.Ch2fx && K.Ch2fx.on(sim)) K.Ch2fx.pencil(ctx);
+    ctx.save(); ctx.globalAlpha = al; if (v3k) { ctx.translate(x, y); ctx.scale(v3k.k, v3k.k * v3k.sq); ctx.translate(-x, -y); ctx.globalAlpha = al * v3k.sideA; } if (sim.gw && sim.gw.h) { var gk9 = sim.gw.h * 2.2; ctx.translate(x, y); ctx.scale(1 - gk9, 1 + gk9); ctx.translate(-x, -y); } /* 重力波: 旅人も 縦にのびて 横にちぢむ（js/space3.js。本物より大きく見せる） */ if (K.Ch2fx && K.Ch2fx.on(sim)) K.Ch2fx.pencil(ctx);
     if (th.ride === 'boat') drawBoat(ctx, x, y, o, clock);
     if (o.scarf && S.scarf && !(e && e.reason === 'void' && e.t > 1.15)) { if (e) { var nk = A.neck(x, y, o); S.scarf.step(nk[0], nk[1], 1 / 60, 40, 0); } S.scarf.draw(ctx, 8); }
     ctx.shadowColor = 'rgba(255,251,240,0.95)'; ctx.shadowBlur = 4 * (S.px || 1); A.michi(ctx, x, y - (o.lift || 0) + (th.ride === 'boat' ? -5 : 0.5), th.ride === 'boat' ? Object.assign(o, { still: T.onGround, rot: o.rot * 1.3, slide: 0, mv: null, climb: 0, brake: 0, effort: false, sweat: 0, wow: false }) : o); ctx.shadowBlur = 0; ctx.restore();
-    if (K.moves && !e) K.moves.draw(ctx, sim, SX, th);
+    if (v3k && o.hand) o.hand = [x + (o.hand[0] - x) * v3k.k, y + (o.hand[1] - y) * v3k.k * v3k.sq];
+    if (v3k && v3k.topA > 0) K.V3.michiTop(ctx, sim, clock, al * v3k.topA, S);
+    if (K.moves && !e && !sim.sp) K.moves.draw(ctx, sim, SX, th);
     if (th.dark) glow(x, y - 30, 90, '#ffd9a0', (0.22 * th.dark + 0.1) * (0.35 + 0.65 * S.lampL));
     // 灯（ミチが起きていること）: 旅人が手に下げたランタン。数字や目盛りは出さない
-    if (lampOn && o.hand) drawLamp(ctx, sim, clock, o.hand[0], o.hand[1], al); else S.lant = null;
+    if (lampOn && o.hand && !(v3k && v3k.sideA < 0.5)) drawLamp(ctx, sim, clock, o.hand[0], o.hand[1], al); else if (!(v3k && v3k.topA > 0)) S.lant = null;
     if (S.lant) {
       var lx = S.lant[0], ly = S.lant[1];
       (S.toLamp || []).forEach(function (q, qi) { if (q.t < 0) return; var f = K.smooth(Math.min(1, q.t / 0.55)), x0 = SX(q.X), d = Math.hypot(x0 - lx, q.y - ly), a0 = Math.atan2(q.y - ly, x0 - lx) + qi * 2.1, rr = Math.max(46, d) * (1 - f) * (1 + 0.3 * Math.sin(f * Math.PI)), an = a0 + (q.sw >= 0 ? 1 : -1) * f * Math.PI * (1.5 + 0.6 * Math.abs(q.sw)), px = lx + Math.cos(an) * rr * 1.15, py = ly + Math.sin(an) * rr * 0.85 - Math.sin(f * Math.PI) * 14, hh = q.h || (q.h = []), j; hh.push([px, py]); if (hh.length > 12) hh.shift();
@@ -629,7 +668,7 @@
     ctx.save(); ctx.clip(); ctx.strokeStyle = 'rgba(150,28,18,0.45)'; ctx.lineWidth = 1.1; for (i = 0; i < 5; i++) { var hy = -r + (i + 0.5) * r * 0.42; ctx.beginPath(); ctx.moveTo(-r, hy + 3); ctx.lineTo(r, hy - 3 + (K.hash(i, 7, 61) - 0.5) * 2); ctx.stroke(); } ctx.restore();
     ctx.strokeStyle = 'rgba(120,20,14,0.8)'; ctx.lineWidth = 1.3; ctx.stroke(); var fk = faceK(sim); drawDotFace(ctx, sim, clock, fk); ctx.restore();
     drawDotStk(ctx, sim, x, sim.dotY, 1 - st * 0.42, 1 + st * 0.6, bl); glow(x, sim.dotY, 36, '#ff5a38', 0.45); glow(x, sim.dotY, 90, '#ff7a4a', 0.16);
-    if (S.chainT > 0 && sim.chain > 2) text(ctx, '×' + sim.chain, sim.wave ? x - 62 : x + 20, sim.dotY - 24 - (0.9 - S.chainT) * 16, 19 + Math.min(8, sim.chain), { col: '#c9760c', align: 'left', halo: 5, alpha: Math.min(1, S.chainT * 2.2) });
+    if (S.chainT > 0 && sim.chain > 2) text(ctx, '×' + sim.chain, sim.wave ? x - 62 : !S.clean && !(sim.stage && sim.stage.ch === 2) ? x + 44 : x + 20, sim.dotY - 24 - (0.9 - S.chainT) * 16, 19 + Math.min(8, sim.chain), { col: '#c9760c', align: 'left', halo: 5, alpha: Math.min(1, S.chainT * 2.2) });
     if (S.hold > 0) { ctx.save(); ctx.strokeStyle = RED; ctx.lineWidth = 3; ctx.globalAlpha = 0.85; wob(ctx, x, sim.dotY, 18 + S.hold * 46, 18 + S.hold * 46, 7); ctx.stroke(); ctx.restore(); }
     if (!S.clean && !(sim.stage && sim.stage.ch === 2)) drawNowLamp(ctx, sim, clock, x, sim.dotY, na);
     if (Math.abs(vel) > 120 && Math.random() < 0.5) S.parts.push({ X: sim.penX() - 2, y: sim.dotY + (Math.random() - 0.5) * 8, vx: 20 + Math.random() * 30, vy: -vel * 0.08 + (Math.random() - 0.5) * 30, life: 0.45, col: RED, kind: 'ink', r: 0.8 + Math.random() * 1.2, g: 160, rot: 0, w: 0 });
@@ -878,18 +917,20 @@
     ctx.restore();
   }
   // はなまる
-  function hanamaru(ctx, x, y, r, a, grade) { if (a <= 0) return; ctx.save(); ctx.translate(x, y); ctx.scale(2 - a, 2 - a); ctx.globalAlpha = a; ctx.strokeStyle = RED; ctx.lineWidth = r * 0.13; ctx.lineCap = 'round'; ctx.beginPath(); var i; for (i = 0; i <= 40; i++) { var t = i / 40 * 4.2 * Math.PI, rr = r * 0.12 + r * 0.5 * i / 40; if (i) ctx.lineTo(Math.cos(t) * rr, Math.sin(t) * rr); else ctx.moveTo(Math.cos(t) * rr, Math.sin(t) * rr); } ctx.stroke(); if (grade > 1) { ctx.beginPath(); for (i = 0; i <= 60; i++) { var t2 = i / 60 * 6.2832, r2 = r * (0.82 + 0.17 * Math.abs(Math.sin(t2 * 3.5))); if (i) ctx.lineTo(Math.cos(t2) * r2, Math.sin(t2) * r2); else ctx.moveTo(Math.cos(t2) * r2, Math.sin(t2) * r2); } ctx.stroke(); } ctx.restore(); }
+  function hanamaru(ctx, x, y, r, a, grade) { if (a <= 0) return; ctx.save(); ctx.translate(x, y); ctx.scale(2 - a, 2 - a); ctx.globalAlpha = a; if (grade > 2) { var gw = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.05); gw.addColorStop(0, 'rgba(255,214,110,0.55)'); gw.addColorStop(1, 'rgba(240,184,60,0.08)'); ctx.fillStyle = gw; ctx.beginPath(); ctx.arc(0, 0, r * 1.02, 0, 7); ctx.fill(); } ctx.strokeStyle = RED; ctx.lineWidth = r * 0.13; ctx.lineCap = 'round'; ctx.beginPath(); var i; for (i = 0; i <= 40; i++) { var t = i / 40 * 4.2 * Math.PI, rr = r * 0.12 + r * 0.5 * i / 40; if (i) ctx.lineTo(Math.cos(t) * rr, Math.sin(t) * rr); else ctx.moveTo(Math.cos(t) * rr, Math.sin(t) * rr); } ctx.stroke(); if (grade > 1) { if (grade > 2) { ctx.strokeStyle = '#c98a0c'; ctx.lineWidth = r * 0.16; } ctx.beginPath(); for (i = 0; i <= 60; i++) { var t2 = i / 60 * 6.2832, r2 = r * (0.82 + 0.17 * Math.abs(Math.sin(t2 * 3.5))); if (i) ctx.lineTo(Math.cos(t2) * r2, Math.sin(t2) * r2); else ctx.moveTo(Math.cos(t2) * r2, Math.sin(t2) * r2); } ctx.stroke(); } ctx.restore(); }
   S.hanamaru = hanamaru; S.hanaURL = function (g) { var c = wc.canvas(96, 96), x = c.getContext('2d'); x.scale(2, 2); if (g) hanamaru(x, 24, 24, 20, 1, g); else { x.strokeStyle = 'rgba(120,110,110,0.4)'; x.setLineDash([3, 4]); x.lineWidth = 1.6; x.beginPath(); x.arc(24, 24, 18, 0, 7); x.stroke(); } return c.toDataURL(); };
   S.bloom = mkBloom; S.star = mkStar; S.starURL = function (k) { return mkStar(k).toDataURL(); };
   function drawHud(ctx, sim, stage, clock, o) {
     var i, n = sim.stars.length, en = K.lang === 'en', hc = o.th.hudHalo || 'rgba(248,241,224,0.9)', tcol = o.th.hudCol || INK;
+    if (K.Ch3fx && K.Ch3fx.ageRuler && K.Ch3fx.on && K.Ch3fx.on(sim)) K.Ch3fx.ageRuler(ctx, sim, clock);
+    if (K.Loops && K.Loops.pops) K.Loops.pops(ctx, sim, S);
     // 灯の残りは、ここには出さない（ランタンの炎・紙を照らす輪・まぶたで見せる）
     // 一夜は、操作の案内だけから始める: 名前の札と光の列は、最初の光を拾ってから。進み帯は中ほどから
     var first9 = o.si === 0, prog9 = K.clamp(sim.penX() / sim.goalX, 0, 1), showStars = !first9 || sim.got > 0, showBar = !first9 || prog9 > 0.45;
     S.hudK = K.clamp((S.hudK || 0) + (first9 && sim.got === 0 ? -0.05 : 0.04), 0, 1);
     // 旅人（と、その上の吹き出し）が札の下に入る間は、札を薄くする
     var hr9 = S.hudRect, tx9 = sim.T ? SXf(sim)(sim.T.X) : -999, under9 = !!(hr9 && sim.T && tx9 > hr9[0] - 40 && tx9 < hr9[2] + 70 && sim.T.y - 150 < hr9[3]); S.hudDim = K.clamp((S.hudDim || 0) + (under9 ? 0.08 : -0.05), 0, 1);
-    var ha = K.clamp((S.titleT - 3.3) / 0.5, 0, 1) * (first9 ? S.hudK : 1) * (1 - 0.68 * S.hudDim); if (ha > 0) { ctx.save(); ctx.globalAlpha = ha; var nmS = K.T(stage.name.ja, stage.name.en), whS = K.T(stage.when.ja, stage.when.en); ctx.font = '24px ' + F_HAND; var nw = ctx.measureText(nmS).width; ctx.font = '18px ' + F_HAND; var ww = ctx.measureText(whS).width, sw = Math.max(170, Math.max(nw, ww) + 76); var lph = K.live ? K.live.panelH : 0; scrap(ctx, 8, 6, sw, 66 + lph); S.hudRect = [6, 4, 12 + sw, 76 + lph]; var liH = stage.ch === 2 ? (stage.page || 1) - 1 : o.si; seal(ctx, 34, 37, 15, en ? String(liH + 1) : NUM[liH]); text(ctx, nmS, 60, 26, 24, { align: 'left', col: INK, alpha: ha }); text(ctx, whS, 60, 52, 18, { align: 'left', col: '#3b4668', alpha: ha }); if (K.live) K.live.drawPanel(ctx, 18, 80, sw - 4, ha, clock);
+    var ha = K.clamp((S.titleT - 3.3) / 0.5, 0, 1) * (first9 ? S.hudK : 1) * (1 - 0.68 * S.hudDim); if (ha > 0) { ctx.save(); ctx.globalAlpha = ha; var nmS = K.T(stage.name.ja, stage.name.en), whS = K.T(stage.when.ja, stage.when.en); ctx.font = '24px ' + F_HAND; var nw = ctx.measureText(nmS).width; ctx.font = '18px ' + F_HAND; var ww = ctx.measureText(whS).width, sw = Math.max(170, Math.max(nw, ww) + 76); var lph = K.live ? K.live.panelH : 0; scrap(ctx, 8, 6, sw, 66 + lph); S.hudRect = [6, 4, 12 + sw, 76 + lph]; var liH = (stage.ch || 1) >= 2 ? (stage.page || 1) - 1 : o.si; seal(ctx, 34, 37, 15, en ? String(liH + 1) : NUM[liH]); text(ctx, nmS, 60, 26, 24, { align: 'left', col: INK, alpha: ha }); text(ctx, whS, 60, 52, 18, { align: 'left', col: '#3b4668', alpha: ha }); if (K.live) K.live.drawPanel(ctx, 18, 80, sw - 4, ha, clock);
     ctx.restore(); }
     // 光
     var xr = C.W - 66, sp = n > 13 ? 14 : 18, sk = first9 ? K.clamp(S.hudK * 1.4, 0, 1) : 1; if (showStars || sk > 0) { ctx.save(); ctx.globalAlpha = sk; if (n > 18) { var bw = 170, bx = xr - bw, f = sim.got / n; ctx.strokeStyle = 'rgba(40,40,60,0.3)'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx, 19); ctx.quadraticCurveTo(bx + bw / 2, 22, bx + bw, 18); ctx.stroke(); var c2h = stage.ch === 2 && K.Ch2fx && K.Ch2fx.bubble; ctx.strokeStyle = c2h ? '#7fb2e0' : GOLD; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(bx, 19); ctx.quadraticCurveTo(bx + bw * f / 2, 21, bx + bw * f, 19 - f); ctx.stroke(); if (c2h) K.Ch2fx.bubble(ctx, bx - 13, 20, 10); else ctx.drawImage(mkStar('on', 1), bx - 24, 8, 24, 24); }
@@ -897,7 +938,7 @@
     // 進み
     var px0 = 300, px1 = 660, py = 524, g = sim.goalX, fT = K.clamp(sim.T.active ? sim.T.X / g : 0, 0, 1), fN = K.clamp(sim.penX() / g, 0, 1); S.barK = K.clamp((S.barK || 0) + (showBar ? 0.04 : -0.1), 0, 1); ctx.save(); ctx.globalAlpha = S.barK; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(250,244,229,0.9)'; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(px0 - 4, py - 2); ctx.lineTo(px1 + 8, py - 2); ctx.stroke(); ctx.strokeStyle = 'rgba(34,48,92,0.34)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px0, py); ctx.lineTo(px1, py); ctx.stroke(); ctx.strokeStyle = RED; ctx.globalAlpha = 0.85 * S.barK; ctx.beginPath(); ctx.moveTo(px0, py); ctx.lineTo(K.lerp(px0, px1, fT), py); ctx.stroke(); ctx.globalAlpha = S.barK; (stage.check || []).forEach(function (t) { var x = K.lerp(px0, px1, t * C.SCROLL / g); ctx.fillStyle = sim.T.X >= t * C.SCROLL ? RED : 'rgba(34,48,92,0.5)'; ctx.beginPath(); ctx.moveTo(x, py - 9); ctx.lineTo(x + 7, py - 6); ctx.lineTo(x, py - 3); ctx.fill(); ctx.fillRect(x - 0.6, py - 9, 1.3, 9); }); ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(K.lerp(px0, px1, fN), py, 3, 0, 7); ctx.fill(); ctx.fillStyle = '#31508f'; ctx.strokeStyle = '#fff5e2'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(K.lerp(px0, px1, fT), py, 5.5, 0, 7); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#4a2c22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px1 + 2, py + 2); ctx.lineTo(px1 + 3, py - 15); ctx.stroke(); ctx.fillStyle = RED; ctx.beginPath(); ctx.moveTo(px1 + 3, py - 15); ctx.quadraticCurveTo(px1 + 9, py - 17, px1 + 15, py - 12); ctx.lineTo(px1 + 3, py - 8); ctx.closePath(); ctx.fill(); ctx.restore();
     // 文
-    var l, lfs = en ? 24 : 26; for (i = 0; i < stage.lines.length; i++) { l = stage.lines[i]; var t = l[3] === 'z' ? sim.zt : sim.stageT(), lst = S.lineSt[i] || 0; if (l[3] === 'z' && sim.zt <= 0) continue; if (lst === 0 && t >= l[0]) { if (t > l[1] - 1.4) S.lineSt[i] = 2; else if (capFree()) { S.lineSt[i] = 1; S.capLine = { i: i }; capStart(); } } if (lst === 1 || S.lineSt[i] === 1) { if (t > l[1]) { S.lineSt[i] = 2; if (S.capLine && S.capLine.i === i) S.capLine = null; continue; } if (!S.capLine || S.capLine.i !== i) continue; var a = K.clamp(Math.min(t - l[0], l[1] - t) / 0.5, 0, 1), ls = K.T(l[2].ja, l[2].en); ctx.font = lfs + 'px ' + F_HAND; var lw9 = ctx.measureText(ls).width; text(ctx, ls, capX(ctx, sim, lw9, 384), 100, lfs, { col: tcol, alpha: a, halo: 7, haloCol: hc }); } }
+    var l, lfs = en ? 24 : 26; for (i = 0; i < stage.lines.length; i++) { l = stage.lines[i]; var t = l[3] === 'z' ? sim.zt : l[3] === 'r' ? sim.tReal : sim.stageT(), lst = S.lineSt[i] || 0; if (l[3] === 'z' && sim.zt <= 0) continue; if (lst === 0 && t >= l[0]) { if (l[3] === 'r' ? t > l[1] + 6 : t > l[1] - 1.4) S.lineSt[i] = 2; else if (capFree()) { S.lineSt[i] = 1; S.capLine = { i: i, t0: l[3] === 'r' ? t : l[0] }; capStart(); } } if (lst === 1 || S.lineSt[i] === 1) { var e0 = S.capLine && S.capLine.i === i && S.capLine.t0 != null ? S.capLine.t0 : l[0], e1 = e0 + l[1] - l[0]; if (t > e1) { S.lineSt[i] = 2; if (S.capLine && S.capLine.i === i) S.capLine = null; continue; } if (!S.capLine || S.capLine.i !== i) continue; var a = K.clamp(Math.min(t - e0, e1 - t) / 0.5, 0, 1), ls = K.T(l[2].ja, l[2].en); capDraw(ctx, sim, ls, lfs, { col: tcol, alpha: a, halo: 7, haloCol: hc }); } }
     if (S.toast && !sim.dark) { var tt = S.toast.t, ta = K.clamp(Math.min(tt / 0.12, (2.2 - tt) / 0.5), 0, 1); if (S.toast.pop) drawPop(ctx, S.toast.s, tt, ta); else { var tfs = S.toast.big ? 34 : 22; ctx.font = tfs + 'px ' + F_HAND; var tw9 = ctx.measureText(S.toast.s).width; text(ctx, S.toast.s, capX(ctx, sim, tw9, 384), 100, tfs, { col: RED, alpha: ta, halo: 8, haloCol: 'rgba(250,244,229,0.95)' }); } }
     // 灯が消えている間: ミチの寝息と、短い手がかり（まぶたの上に）
     if (sim.dark && !sim.ending && sim.stage.ch === 2) { var zy2 = sim.T.y > 300 ? 132 : 438, br8 = Math.sin(clock * 5); text(ctx, K.T('はぁ、はぁ……', 'Huff, huff…'), 384, zy2 + br8 * 3, en ? 32 : 38, { col: '#c8341f', alpha: 0.9, rot: -0.04, halo: 8 }); text(ctx, K.T('シャボン玉に点を通して、息を ととのえて', 'Run the dot through a soap bubble to catch her breath'), 384, zy2 + 44, en ? 19 : 21, { col: '#3a3448', alpha: 0.95, halo: 7 }); }
@@ -913,7 +954,7 @@
   function drawTitleCard(ctx, stage, si, th) {
     var t = S.titleT; S.noTitle = si === 0; if (t > 3.9 || si === 0) return; var a = K.clamp(Math.min((t - 0.25) / 0.5, (3.9 - t) / 0.7), 0, 1); if (a <= 0) return; var en = K.lang === 'en', tc = th.hudCol || INK, hc = th.hudHalo || 'rgba(248,241,224,0.9)', cx = 838; ctx.save(); ctx.globalAlpha = a;
     // 夜の題は、右の白い紙の側（「いま」より先）に。旅人とは重ならない
-    var c2 = stage.ch === 2, nP = K.CH2 ? K.CH2.length : 6, liT = c2 ? (stage.page || 1) - 1 : si;
+    var c2 = (stage.ch || 1) >= 2, nP = ((K.chList && K.chList(stage.ch)) || K.CH2 || []).length || 6, liT = c2 ? (stage.page || 1) - 1 : si;
     if (c2) text(ctx, K.T('あと' + KAN[nP - liT] + 'ページ', (nP - liT) + (nP - liT === 1 ? ' page left' : ' pages left')), cx, 82, 22, { col: RED, alpha: a, halo: 7, haloCol: hc });
     else text(ctx, K.T('あと' + KAN[12 - si] + '夜', (12 - si) + (si === 11 ? ' night left' : ' nights left')), cx, 82, 22, { col: RED, alpha: a, halo: 7, haloCol: hc });
     if (en) { var ez = 56; ctx.font = ez + 'px ' + F_HAND; var ew = ctx.measureText(stage.name.en).width; if (ew > 230) ez = Math.floor(ez * 230 / ew); text(ctx, stage.name.en, cx, 214, ez, { col: tc, alpha: a, halo: 10, haloCol: hc }); var wz = 20; ctx.font = wz + 'px ' + F_HAND; var ww9 = ctx.measureText(stage.when.en).width; if (ww9 > 236) wz = Math.max(18, Math.floor(wz * 236 / ww9)); text(ctx, stage.when.en, cx, 262, wz, { col: tc, alpha: a, halo: 7, haloCol: hc }); seal(ctx, cx, 304, 17, String(si + 1)); }
@@ -944,16 +985,17 @@
     S.themeId = themeAt(stage, cam - 120); var th = K.THEMES[S.themeId], thL = K.THEMES[idL]; K.needTheme(idL); K.needTheme(idR); S.spectral = !!th.spectral;
     var e = sim.ending, z = 1 + S.punch * 0.016, cx = C.NOW_X, cy = sim.dotY, T = sim.T;
     if (e && e.reason === 'void') { var et = e.t * 2 / e.dur, f = K.smooth(Math.min(1, et / 0.5)) * (1 - K.smooth((et - 1.15) / 0.4)); z = 1 + 1.5 * f; cx = C.NOW_X + T.X - cam; cy = T.y - 40; } else if (e && e.type === 'clear') { z = 1 + 0.12 * K.smooth(e.t / 1.2); cx = C.NOW_X + T.X - cam; cy = T.y - 30; } else if (e && e.reason === 'dark') { z = 1 + 0.35 * K.smooth(e.t / e.dur); cx = C.NOW_X + T.X - cam; cy = T.y - 30; }
+    if (sim.v3 && K.V3 && e && cx !== C.NOW_X) { var pe9 = K.V3.p(sim, T.X, T.y, T.z); cx = pe9[0]; cy = pe9[1] - 34; }
     var sh = S.shake > 0 ? S.shake * 12 : 0, ox = (Math.random() - 0.5) * sh, oy = (Math.random() - 0.5) * sh; if (o.view) { z = o.view[2]; if (z > 1.001) { cx = (o.view[3] - z * o.view[0]) / (1 - z); cy = (o.view[4] - z * o.view[1]) / (1 - z); } else { cx = o.view[0]; cy = o.view[1]; } } S.view = [cx, cy, z];
     var boil = Math.floor(clock * 8);
     fx.setTransform(S.px, 0, 0, S.px, 0, 0); fx.clearRect(0, 0, C.W, C.H); gx.setTransform(1, 0, 0, 1, 0, 0); gx.globalCompositeOperation = 'source-over'; gx.globalAlpha = 1; gx.fillStyle = '#000'; gx.fillRect(0, 0, gw.width, gw.height); gx.globalCompositeOperation = 'lighter';
     var pan = o.pan || 0; S.viewO = [ox, oy, pan]; function tf(c, k) { c.setTransform(k * z, 0, 0, k * z, k * (cx - cx * z + ox + pan * z), k * (cy - cy * z + oy)); } tf(fx, S.px); tf(gx, GS);
-    var ctx = fx, late9 = +(sim.stage.id) >= 7; layer(ctx, function (c) { if (th.behind) th.behind(c, sim, clock, SXf(sim), S); drawScenery(c, sim, stage, clock, 'back'); }, late9 ? function (c) { clearNear(c, sim, 0.55); } : null, late9 ? { alpha: 0.85, filter: 'saturate(70%)' } : null); layer(ctx, function (c) { if (K.Intrude) K.Intrude.draw(c, sim, stage, clock, 'back', S); }, null, { alpha: +(sim.stage.id) >= 7 ? 0.62 : 0.8, filter: +(sim.stage.id) >= 7 ? 'saturate(55%)' : 'saturate(80%)' }); drawPlants(ctx, sim, stage, clock, 'props'); drawBounds(ctx, sim, th, clock); drawWords(ctx, sim); drawZeno(ctx, sim, clock);
+    var ctx = fx, late9 = +(sim.stage.id) >= 7; if (sim.v3 && K.V3) K.V3.earth(ctx, sim, clock); layer(ctx, function (c) { if (th.behind) th.behind(c, sim, clock, SXf(sim), S); drawScenery(c, sim, stage, clock, 'back'); }, late9 ? function (c) { clearNear(c, sim, 0.55); } : null, late9 ? { alpha: 0.85, filter: 'saturate(70%)' } : null); layer(ctx, function (c) { if (K.Intrude) K.Intrude.draw(c, sim, stage, clock, 'back', S); }, null, { alpha: +(sim.stage.id) >= 7 ? 0.62 : 0.8, filter: +(sim.stage.id) >= 7 ? 'saturate(55%)' : 'saturate(80%)' }); drawPlants(ctx, sim, stage, clock, 'props'); drawBounds(ctx, sim, th, clock); drawWords(ctx, sim); drawZeno(ctx, sim, clock);
     var erS = K.gl.ok && sim.eraser && sim.eraser.on ? SXf(sim)(sim.eraser.X) - 104 : null;
     if (K.paperFx) K.paperFx.back(ctx, sim, clock, o);
-    drawPlants(ctx, sim, stage, clock, 'buried'); drawLine(ctx, sim, th, stage); drawSup(ctx, sim, th, clock); drawPrints(ctx, sim, th); drawRoadStk(ctx, sim, clock, 'fg', erS); drawPlants(ctx, sim, stage, clock, 'flora'); drawFlags(ctx, sim, clock); drawGhostRun(ctx, sim, clock); drawMarks(ctx, sim, clock); drawGoal(ctx, sim, clock, th); drawScarfOnGround(ctx, sim); drawHaz(ctx, sim, stage, clock); if (K.Ch2fx) K.Ch2fx.line(ctx, sim, SXf(sim), clock); layer(ctx, function (c) { if (K.Intrude) K.Intrude.draw(c, sim, stage, clock, 'mid', S); }, function (c) { clearNear(c, sim); }); drawStains(ctx, sim, th); drawRings(ctx, sim, clock); drawTraces(ctx, sim, clock); drawStars(ctx, sim, th, clock); drawCats(ctx, sim, clock); drawBirds(ctx, sim, clock); if (K.gapWarn) K.gapWarn.draw(ctx, sim, SXf(sim), clock);
+    drawPlants(ctx, sim, stage, clock, 'buried'); if (sim.v3 && K.V3) { K.V3.back(ctx, sim, clock); K.V3.slabs(ctx, sim, clock, 'back'); K.V3.line(ctx, sim, th); } else drawLine(ctx, sim, th, stage); drawSup(ctx, sim, th, clock); drawPrints(ctx, sim, th); drawRoadStk(ctx, sim, clock, 'fg', erS); drawPlants(ctx, sim, stage, clock, 'flora'); drawFlags(ctx, sim, clock); drawGhostRun(ctx, sim, clock); drawMarks(ctx, sim, clock); drawGoal(ctx, sim, clock, th); drawScarfOnGround(ctx, sim); drawHaz(ctx, sim, stage, clock); if (K.Ch2fx) K.Ch2fx.line(ctx, sim, SXf(sim), clock); if (!sim.v3) drawGolds(ctx, sim, clock); if (K.Loops) K.Loops.draw(ctx, sim, clock, S); layer(ctx, function (c) { if (K.Intrude) K.Intrude.draw(c, sim, stage, clock, 'mid', S); }, function (c) { clearNear(c, sim); }); drawStains(ctx, sim, th); drawRings(ctx, sim, clock); drawTraces(ctx, sim, clock); drawStars(ctx, sim, th, clock); if (K.Bonus) K.Bonus.draw(ctx, sim, clock); drawCats(ctx, sim, clock); drawBirds(ctx, sim, clock); if (K.gapWarn) K.gapWarn.draw(ctx, sim, SXf(sim), clock);
     if (split < C.W + 40) tear(ctx, split, clock);
-    drawFriend(ctx, sim, clock); drawBall(ctx, sim); if (K.Ch2fx) K.Ch2fx.behind(ctx, sim, SXf(sim), clock, null); drawTraveler(ctx, sim, clock, th); if (K.Ch2fx) K.Ch2fx.front(ctx, sim, SXf(sim), clock); layer(ctx, function (c) { if (th.front) th.front(c, sim, clock, SXf(sim), S); drawScenery(c, sim, stage, clock, 'front'); }, function (c) { roadBand(c, sim, 0.5); }); layer(ctx, function (c) { if (K.Intrude) K.Intrude.draw(c, sim, stage, clock, 'front', S); }, function (c) { clearNear(c, sim); }); drawWeather(ctx, th); fadeLeft(ctx, sim); drawEraser(ctx, sim, clock); drawNotes(ctx, sim, stage); drawGhost(ctx, sim); drawFlow(ctx, sim, clock); drawChasers(ctx, sim, clock); if (o.rew) { S.lid *= 0.86; S.blinkT = null; S.lampR = 1500; S.lampL = Math.max(S.lampL, sim.light); } if (!o.noHud) drawLids(ctx, sim, clock); drawNow(ctx, sim, clock); drawStkFly(ctx, sim); drawFaceCrayon(ctx, sim, clock); if (!o.noHud) drawAskHint(ctx, sim, clock); S.drawParts(ctx, sim); if (K.live && !o.noHud) K.live.drawPops(ctx, SXf(sim)); if (K.show) K.show.draw(ctx, sim, SXf(sim)); drawEdgeWarn(ctx, sim, clock); if (!o.noHud && !o.rew) drawLag(ctx, sim, clock);
+    drawFriend(ctx, sim, clock); drawBall(ctx, sim); if (K.Ch2fx) K.Ch2fx.behind(ctx, sim, SXf(sim), clock, null); if (K.Ch3fx) K.Ch3fx.behind(ctx, sim, SXf(sim), clock); if (K.SG) K.SG.back(ctx, sim, clock, S); drawTraveler(ctx, sim, clock, th); if (sim.v3 && K.V3) K.V3.slabs(ctx, sim, clock, 'front'); if (K.Juice) K.Juice.draw(ctx, sim, clock, S); if (K.Loops) K.Loops.front(ctx, sim, clock, S); if (K.SG) K.SG.front(ctx, sim, clock, S); if (K.Ch2fx) K.Ch2fx.front(ctx, sim, SXf(sim), clock); if (K.Ch3fx) K.Ch3fx.front(ctx, sim, SXf(sim), clock); layer(ctx, function (c) { if (th.front) th.front(c, sim, clock, SXf(sim), S); drawScenery(c, sim, stage, clock, 'front'); }, function (c) { roadBand(c, sim, 0.5); }); layer(ctx, function (c) { if (K.Intrude) K.Intrude.draw(c, sim, stage, clock, 'front', S); }, function (c) { clearNear(c, sim); }); drawWeather(ctx, th); fadeLeft(ctx, sim); drawEraser(ctx, sim, clock); drawNotes(ctx, sim, stage); drawGhost(ctx, sim); drawFlow(ctx, sim, clock); drawChasers(ctx, sim, clock); if (o.rew) { S.lid *= 0.86; S.blinkT = null; S.lampR = 1500; S.lampL = Math.max(S.lampL, sim.light); } if (!o.noHud) drawLids(ctx, sim, clock); drawNow(ctx, sim, clock); drawStkFly(ctx, sim); drawFaceCrayon(ctx, sim, clock); if (!o.noHud) drawAskHint(ctx, sim, clock); S.drawParts(ctx, sim); if (K.live && !o.noHud) K.live.drawPops(ctx, SXf(sim)); if (K.show) K.show.draw(ctx, sim, SXf(sim)); drawEdgeWarn(ctx, sim, clock); if (!o.noHud && !o.rew) drawLag(ctx, sim, clock);
     if (K.paperFx) K.paperFx.front(ctx, sim, clock, o);
     fx.setTransform(S.px, 0, 0, S.px, 0, 0); if (!o.noHud && !o.rew) { drawHud(fx, sim, stage, clock, { si: o.si || 0, moved: o.moved, th: th }); drawTitleCard(fx, stage, o.si || 0, th); } if (!o.noHud && !o.noStack) drawStack(fx, clock); if (o.over2d) o.over2d(fx);
     var sc9 = K.SCENERY[S.themeId], md = th.mood ? th.mood(sim) : sc9 && sc9.mood ? sc9.mood(sim) : null, tint = S.tint, tk = S.tintK; if (md && md[1] > tk) { tint = md[0]; tk = md[1]; }

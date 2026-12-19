@@ -40,6 +40,8 @@
     this.teach = stage.teach != null ? { X: stage.teach * C.SCROLL, on: false, done: false } : null; this.teachHold = false;
     this.beatOn = stage.ch === 2 && stage.beat !== false; this.beatQ = 0; this.beatCD = 0; this.beatN = 0; this.beatT = -9;
     this.wave = this.beatOn; this.spikes = []; this.bpm = 92; this.bpmRest = stage.bpmRest || 92;
+    // 三章: 宇宙ごみ debris: [[時刻, 高さ, 半径, 種類]]（旅人がぶつかると、はね返されて灯が減る）。宇宙の体の動きは js/space.js（stage.space）
+    this.debris = (stage.debris || []).map(function (d, i) { return { X: d[0] * C.SCROLL, y: d[1], r: d[2] || 18, kind: d[3] || 'rock', hit: false, spin: K.hash(i, 3, 5) }; });
     // 大事な所（ここだけは、波がないと今まで通りの失敗）。ほかは、よじのぼる・はい上がるで先へ（ぶじ と 息が減る）
     this.must = (stage.must || []).map(function (m) { return [m[0] * C.SCROLL, m[1] * C.SCROLL]; }); this.rescues = 0;
     // 続けてのしくじり（波なしでぶつかる・よじのぼる・はい上がる）。missMax 回続くとミス。うまく越える（物を通りすぎる・波で跳んで無事に着く）と 0 に戻る
@@ -78,7 +80,19 @@
     this.T = { active: false, X: 0, y: this.dotY, u: C.SCROLL, vy: 0, onGround: true, airT: 0, phase: 0, blocked: false, wallT: 99, arrived: false, hopN: 0 };
     if (!stage.enter) this.spawnTraveler(this.L0);
     this.lagMax = this.L0; this.lagMin = this.L0; this.edgeT = 0; this.snap = null; this.cps = (stage.check || []).map(function (t) { return { X: t * C.SCROLL, done: false }; });
+    this.calm = stage.space ? [[-1e9, 0.9 * C.SCROLL]] : [];
+    this.sp = null; if (stage.space && this.spaceInit) this.spaceInit();
+    this.cliffT = stage.space && stage.space.surf ? 70 : 0; // 波乗りは時間がゆっくりになるので、急な線も崖（階段）にしない
+    this.v3 = null; if (stage.turn && this.turnInit) this.turnInit();
+    // スタート「よーい、ドン」（opt.start の時だけ。はじめての一夜・旅人があとから来る面・教える面・宇宙・回る面は なし）。ゴールの記録は this.run
+    this.pre = opt.start && Sim.startable(stage) ? { t: 0, n: 0, best: 0 } : null; this.go = null;
+    this.run = { rocket: false, goal: null };
   }
+  // スタート台（よーい、ドン）を使う面か
+  Sim.startable = function (st) { return !st.enter && st.teach == null && st.id !== '1' && !st.space && !st.turn && !st.noStart && !st.aed; };
+  // 「よーい」の拍（秒）と「ドン」の時刻。ドンの 0.14 秒前〜0.22 秒後に、ハートを すばやく下へ（ROCKET_V px/秒 より速く）ふりおろすと、ロケットスタート
+  var PRE_BEAT = 0.5, PRE_GO = 2.0, ROCKET_V = 320;
+  Sim.PRE_BEAT = PRE_BEAT; Sim.PRE_GO = PRE_GO;
   var P = Sim.prototype;
   // 坂の効きと、遅れを戻す力。しくじるたびに（aD）、坂はやさしく・戻す力は強くなる
   P.slopeK = function () { var st = this.stage, a = this.aD || 0; this.GS = C.GSLOPE * (st.slope || 1) * (1 - 0.12 * a) * (0.42 + 0.58 * Math.min(1, this.L0 / C.LAG0)); this.RX = (st.relax || C.RELAX) * (1 + 0.3 * a) * Math.sqrt(Math.max(1, C.LAG0 / this.L0)); };
@@ -90,7 +104,11 @@
   var HIT_STOP = 0.08, STALL = 0.75, STK_DELAY = 0.75, CAT_DELAY = 0.6, CAT_R = 26, FACE_DUR = 1.7, ASK_HOLD = 0.6;
   Sim.STALL = STALL; Sim.ASK_HOLD = ASK_HOLD; Sim.FACE_DUR = FACE_DUR; Sim.CAT_R = CAT_R; Sim.STK_DELAY = STK_DELAY; Sim.CAT_DELAY = CAT_DELAY;
 
-  P.emit = function (type, X, y, a) { this.ev.push({ type: type, X: X, y: y, a: a }); };
+  P.emit = function (type, X, y, a) { this.ev.push({ type: type, X: X, y: y, a: a }); if (isPerfect(type, a)) this.goldAt(X); };
+  // ぴったりの金のしるし: ぴったりの瞬間、その場所の線に 金の しるしが残る（消えない。まきもどすと、その先の しるしは 消える＝別の世界線）
+  //   ぴったり = 光の まんなか（center）・拍のドクン（二章の beatPerfect／beat の perfect）・三章の向きかえ（turnJudge の perfect）・ママのドクン（momBeat の perfect）
+  function isPerfect(type, a) { return type === 'center' || type === 'beatPerfect' || (a && ((type === 'beat' && a.perfect && !a.pend) || (type === 'turnJudge' && a.r === 'perfect') || (type === 'momBeat' && a.ok && a.perfect) || (type === 'loopLive' && a.perfect))); }
+  P.goldAt = function (X) { var g = this.golds || (this.golds = []); if (g.length && X - g[g.length - 1] < 24) return; g.push(X); };
   P.penX = function () { return this.pk * C.DX; };
   P.stageT = function () { return this.penX() / C.SCROLL; };
   P.spawnTraveler = function (lag) {
@@ -116,16 +134,19 @@
     return [b[b.length - 1][1], b[b.length - 1][2]];
   };
   P.hazY = function (h, X) { return h.y0 + (h.y1 - h.y0) * K.clamp((X - h.X0) / (h.X1 - h.X0), 0, 1); };
-  function valAt(arr, hs, X) {
+  function valAt(arr, hs, X, ct) {
     var k = X / C.DX - hs, L = arr.length;
     if (k <= 0) return arr[0];
     var i = Math.floor(k);
     if (i >= L - 1) return (k - (L - 1) < 1e-6) ? arr[L - 1] : null;
     var a = arr[i], b = arr[i + 1], f = k - i;
-    if (Math.abs(a - b) > 5) return f < 0.5 ? a : b;
+    if (Math.abs(a - b) > (ct || 5)) return f < 0.5 ? a : b;
     return a + (b - a) * f;
   }
-  P.trailAt = function (X) { return valAt(this.hist, this.hs, X); };
+  P.trailAt = function (X) { return valAt(this.hist, this.hs, X, this.cliffT); };
+  P.trailZAt = function (X) { return this.histZ ? valAt(this.histZ, this.hs, X) : null; };
+  // 宇宙の面: この間の線では、旅人は宙へ飛ばない（巻き戻し・一時停止のあとに点がマウスへ向かう所、回る間のらせん）
+  P.inCalm = function (X) { var c = this.calm, i; if (!c) return false; for (i = 0; i < c.length; i++) if (X >= c[i][0] && X < c[i][1]) return true; return false; };
   // 二つの道: もう一つの点の高さ（重ならない所では null）
   P.supK = function (X) { var z = inAny(this.sup, X); return z ? K.smooth(Math.min(1, (X - z.X0) / 84, (z.X1 - X) / 84)) : 0; };
   P.y2 = function () { var X = this.penX(), z = inAny(this.sup, X); if (!z) return null; return K.clamp(K.lerp(this.dotY, 2 * z.c - this.dotY, this.supK(X)), C.TOP + 4, C.BOT - 4); };
@@ -160,6 +181,13 @@
   };
   P.edgeX = function () { return Math.max(this.penX() - C.NOW_X + C.EDGE, this.eraser && this.eraser.on ? this.eraser.X : -1e9); };
 
+  function writeZ(S, pk0, pk1, z0, z1) {
+    for (var k = Math.floor(pk0 + 1e-9) + 1; k <= Math.floor(pk1 + 1e-9); k++) {
+      var f = pk1 > pk0 ? (k - pk0) / (pk1 - pk0) : 1, z = z0 + (z1 - z0) * f, i = k - S.hs;
+      while (S.histZ.length < i) S.histZ.push(S.histZ[S.histZ.length - 1]);
+      if (S.histZ.length === i) S.histZ.push(z); else S.histZ[i] = z;
+    }
+  }
   function writeSamples(S, pk0, pk1, y0, y1) {
     for (var k = Math.floor(pk0 + 1e-9) + 1; k <= Math.floor(pk1 + 1e-9); k++) {
       var f = pk1 > pk0 ? (k - pk0) / (pk1 - pk0) : 1;
@@ -172,7 +200,7 @@
   // しおり: ここから再開できるように、今を丸ごと写しておく
   function copy(v) { if (Array.isArray(v)) { if (v.length && typeof v[0] === 'object') return v.map(copy); return v.slice(); } if (v && typeof v === 'object') { var o = {}, k; for (k in v) if (Object.prototype.hasOwnProperty.call(v, k)) o[k] = copy(v[k]); return o; } return v; }
   P.snapshot = function () { var o = {}, k; for (k in this) if (Object.prototype.hasOwnProperty.call(this, k) && k !== 'stage' && k !== 'snap' && k !== 'ev') o[k] = copy(this[k]); return o; };
-  Sim.restore = function (stage, snap, opt) { opt = opt || {}; var s = Object.create(P), c = copy(snap), k; for (k in c) s[k] = c[k]; s.stage = stage; s.ev = []; s.snap = snap; s.fRun = null; s.beatQ = 0; s.beatCD = 0; s.teachHold = false; if (s.teach) { s.teach.on = false; } if (s.T) s.T.pushT = 0; s.over = null; s.ending = null; s.aE = Math.min(2, opt.aE || 0); s.aD = Math.min(4, opt.aD || 0); s.drain = (stage.drain || 18) * (1 + 0.12 * s.aD); s.slopeK(); s.light = Math.max(0.8, s.light); if (s.T) { s.T.stam = null; s.T.slip = null; s.T.roll = null; s.T.down = 0; s.T.sprint = 0; s.T.slipN = 0; s.T.slipAgo = 99; } s.dark = false; s.darkT = 0; s.darkN = 0; s.low = false; s.edgeT = 0; s.invuln = 0.9; s.resumed = true; return s; };
+  Sim.restore = function (stage, snap, opt) { opt = opt || {}; var s = Object.create(P), c = copy(snap), k; for (k in c) s[k] = c[k]; s.stage = stage; s.ev = []; s.snap = snap; s.fRun = null; s.beatQ = 0; s.beatCD = 0; s.teachHold = false; if (s.teach) { s.teach.on = false; } if (s.T) s.T.pushT = 0; s.over = null; s.ending = null; s.aE = Math.min(2, opt.aE || 0); s.aD = Math.min(4, opt.aD || 0); s.drain = (stage.drain || 18) * (1 + 0.12 * s.aD); s.slopeK(); s.light = Math.max(0.8, s.light); if (s.T) { s.T.stam = null; s.T.slip = null; s.T.roll = null; s.T.down = 0; s.T.sprint = 0; s.T.slipN = 0; s.T.slipAgo = 99; } s.dark = false; s.darkT = 0; s.darkN = 0; s.low = false; s.edgeT = 0; s.invuln = 0.9; s.resumed = true; if (s.sp) { s.calm = (s.calm || []).concat([[s.penX() - 4, s.penX() + 0.9 * C.SCROLL]]); } return s; };
   // しおりを立てる前に、先の道が通れるかを見る
   P.pathOk = function () { var X, a = this.T.y, b, gapW = 0, run = 0; for (X = this.T.X; X < this.penX() - 4; X += 6) { b = this.g(X); if (b == null) break; if (b === Infinity) { gapW += 6; if (gapW > 60) return false; run = 0; continue; } if (gapW === 0 && b < a - 90) return false; if (gapW === 0 && (a - b) / 6 > CLIMB) { run += a - b; if (run > this.stamMax(X) * 0.9) return false; } else run = 0; gapW = 0; a = b; } for (X = this.penX() - 10; X < this.penX() + 130; X += 10) for (var i = 0; i < this.haz.length; i++) { var h = this.haz[i]; if (X > h.X0 && X < h.X1 && Math.abs(this.dotY - this.hazY(h, X)) < h.hw + 40) return false; } if (this.inGap(this.penX()) || this.inGap(this.penX() + 90) || this.inZeno(this.penX())) return false; return true; };
 
@@ -181,10 +209,15 @@
     if (this.over) return;
     this.ev.length = 0;
     if (this.hitStop > 0) { this.hitStop -= C.DT; return; }
+    if (this.pre) return this.preStep(inp);
     this.n++; this.tReal += C.DT;
+    if (this.go) this.goStep();
     if (this.ending) return this.stepEnding();
     var i, s, f = this.zoneF(this.penX()), pk0 = this.pk;
+    if (this.v3) this.turnPre();
     if (this.teach && !this.teach.done && (this.wave ? this.penX() > this.teach.X - (stage0(this).teachZ || 84) : (this.T.active && this.T.X > this.teach.X - 62))) { this.teachHold = true; if (!this.teach.on) { this.teach.on = true; this.emit('teach', this.T.X, this.T.y); } }
+    if (this.sp && this.sp.surf) { var sf9 = this.surfF(); this.sp.fNow = sf9; f *= sf9; this.sp.vmax = Math.max(this.sp.vmax, sf9); }
+    else if (this.flowStep) f *= this.flowStep(); // 一章・二章（と三章の地上）: フィーバーや鼓動で、時間が速く流れる（js/juice.js）
     if (this.teachHold) { f = 0; this.T.u = 0; }
     if (this.inZeno(this.penX())) f = K.clamp(0.035 + this.zv * 1.5, 0.035, 1.0);
     this.f = f; var pk1 = pk0 + f, X1 = pk1 * C.DX;
@@ -195,10 +228,12 @@
       else if (this.lastDir) { this.target = this.dotY + this.vy * 0.05; this.lastDir = 0; }
       else if (inp.y != null) this.target = inp.y;
     }
+    if (this.sp && this.sp3Pre) this.sp3Pre(); // 三章の続き（js/space3.js）: 重力波・あらわれる輪・ママの線
     var b = this.bounds(X1), top = b[0], bot = b[1], fl = this.flow.length ? this.flowAt(X1) : 0; this.gale = fl;
     if (this.tremble && X1 > this.tremble[0]) { var tk = K.clamp((X1 - this.tremble[0]) / Math.max(1, this.tremble[1] - this.tremble[0]), 0, 1), ph = this.n * 0.9; this.dotY += (Math.sin(ph) * 0.6 + Math.sin(ph * 2.7 + 1) * 0.4) * (2 + 7 * tk); this.trembleK = tk; }
     if (fl) { this.target += fl * C.DT; this.dotY += fl * C.DT; }
     this.target = K.clamp(this.target, Math.max(top, this.dotY - 170), Math.min(bot, this.dotY + 170));
+    if (this.snapStep) this.snapStep();
     var y00 = this.dotY;
     // 筆の重さ: 動きだしと止まりぎわを、すこし丸める
     var wantV = K.clamp((this.target - this.dotY) * C.EASE, -C.VMAX, C.VMAX); this.vy += (wantV - this.vy) * (1 - Math.exp(-C.DT / C.LAGV));
@@ -254,7 +289,8 @@
     for (i = 0; i < this.chasers.length; i++) { var c2 = this.chasers[i]; if (c2.on) c2.side = this.dotY - c2.y >= 0 ? 1 : -1; }
     if (this.sup.length && this.invuln <= 0 && inAny(this.sup, X1)) { var yb = this.supY(X1); for (i = 0; i < this.haz.length; i++) { var hb = this.haz[i]; if (X1 < hb.X0 || X1 > hb.X1) continue; if (Math.abs(yb - this.hazY(hb, X1)) < hb.hw + C.DOT_R) { this.invuln = 0.9; this.hits++; this.light = Math.max(0.02, this.light - (this.stage.hurt || 0.08)); this.emit('hit', X1, yb, { by: 'twin' }); this.hitStop = HIT_STOP; break; } } }
 
-    writeSamples(this, pk0, pk1, ported ? this.dotY : this.prevY, this.dotY);
+    if (this.v3) { var w0 = this.v3w(this.prevY, this.v3.phi0), w1 = this.v3w(this.dotY, this.v3.phi); writeSamples(this, pk0, pk1, w0[0], w1[0]); writeZ(this, pk0, pk1, w0[1], w1[1]); }
+    else { writeSamples(this, pk0, pk1, ported ? this.dotY : this.prevY, this.dotY); if (this.gw) this.gwWrite(pk0, pk1); }
     if (this.flat.length) { var fast = Math.abs(this.dotY - this.prevY) / C.DT > FLAT_V && this.inFlat(X1), Xa = pk0 * C.DX; if (fast) { if (this.fRun && this.fRun[1] >= Xa - 0.5) this.fRun[1] = X1; else { this.fRun = [Xa, X1]; this.fholes.push(this.fRun); } } else if (this.fRun) { if (this.fRun[1] - this.fRun[0] < 6) this.fholes.pop(); this.fRun = null; } }
     this.prevY = this.dotY; this.pk = pk1; if (this.sup.length) { var zz = inAny(this.sup, X1); if (zz) { var ys = this.supY(X1), k2; for (k2 = Math.floor(pk0) + 1; k2 <= Math.floor(pk1 + 1e-9); k2++) this.h2[k2] = ys; } }
     if (this.n % 12 === 0) this.rec.push([Math.round(this.T.X), Math.round(this.T.y), this.T.active ? 1 : 0, Math.round(pk1 * 100) / 100]);
@@ -298,24 +334,30 @@
     for (i = 0; i < this.stars.length; i++) {
       s = this.stars[i];
       if (s.A && !s.marked) s.y = s.y0 + s.A * Math.sin(6.2831853 * (this.tReal / s.P + s.ph));
-      if (!s.marked && this.penX() >= s.X) { s.marked = true; var gv = this.g(s.X), g2 = this.sup.length ? this.trail2At(s.X) : null; s.air = gv === Infinity; s.reach = gv != null && gv !== Infinity && Math.abs(gv - C.BODY - s.y) < C.STAR_R - 3; if (!s.reach && g2 != null && Math.abs(g2 - C.BODY - s.y) < C.STAR_R - 3) s.reach = true; if (!s.air) { if (s.reach) { this.chain++; this.chainMax = Math.max(this.chainMax, this.chain); if (this.dark && !this.wave) this.relight(0.17, s.X, s.y, 'spark'); /* 二章は、旅人が玉を取った時だけ息が戻る（点が通るだけでは戻らない） */ } else { if (this.chain > 2) this.emit('chainLost', s.X, s.y, this.chain); this.chain = 0; } this.emit(s.reach ? 'mark' : 'miss', s.X, s.y, s); } }
+      if (!s.marked && this.penX() >= s.X) { s.marked = true; var gv = this.g(s.X), g2 = this.sup.length ? this.trail2At(s.X) : null; s.air = gv === Infinity; s.reach = gv != null && gv !== Infinity && Math.abs(gv - C.GRAB - s.y) < C.STAR_R - 3; if (!s.reach && g2 != null && Math.abs(g2 - C.GRAB - s.y) < C.STAR_R - 3) s.reach = true; if (this.v3) s.reach = this.reach3(s, gv); if (this.sp && !s.reach) s.air = true; if (!s.air) { if (s.reach) { this.chain++; this.chainMax = Math.max(this.chainMax, this.chain); if (this.dark && !this.wave) this.relight(0.17, s.X, s.y, 'spark'); /* 二章は、旅人が玉を取った時だけ息が戻る（点が通るだけでは戻らない） */ } else { if (this.chain > 2) this.emit('chainLost', s.X, s.y, this.chain); this.chain = 0; } this.emit(s.reach ? 'mark' : 'miss', s.X, s.y, s); } }
     }
+    if (this.loopGate) this.loopGate(); // 一章・二章の輪の門（js/loops.js）
     if (!this.travelerStep()) return;
+    if (this.debris.length) this.debrisStep();
+    if (this.v3) this.turnPost();
+    if (this.bonusStep) this.bonusStep();
+    if (this.sp && this.sp3Post) this.sp3Post();
     var T = this.T;
     if (T.active && !T.arrived) {
       for (i = 0; i < this.stars.length; i++) {
         s = this.stars[i]; if (s.taken) continue;
-        var dx = T.X - s.X, dy = T.y - C.BODY - s.y, hitS = dx * dx + dy * dy < C.STAR_R * C.STAR_R; if (!hitS && this.sup.length && Math.abs(dx) < C.STAR_R) { var gg2 = this.trail2At(T.X); if (gg2 != null) { dy = gg2 - C.BODY - s.y; hitS = dx * dx + dy * dy < C.STAR_R * C.STAR_R; } }
-        if (hitS) { s.taken = true; this.got++; var gn1 = this.stage.gain || 0.36; s.close = this.penX() - T.X < 0.6 * this.L0; if (s.close) gn1 *= 1.5; if (this.dark) this.relight(Math.max(0.3, gn1), s.X, s.y, 'relight'); else this.light = Math.min(1, this.light + gn1); this.emit('star', s.X, s.y, s); }
+        var bc9 = this.bodyC(), gc9 = this.grabC(), dx = bc9[0] - s.X, dyB9 = bc9[1] - s.y, dyG9 = gc9[1] - s.y, dy = dyB9 * dyG9 <= 0 ? 0 : (Math.abs(dyB9) < Math.abs(dyG9) ? dyB9 : dyG9), dz9 = this.v3 ? this.T.z - s.z : 0, hitS = dx * dx + dy * dy + dz9 * dz9 < C.STAR_R * C.STAR_R; if (!hitS && this.sup.length && Math.abs(dx) < C.STAR_R) { var gg2 = this.trail2At(T.X); if (gg2 != null) { dy = gg2 - C.GRAB - s.y; hitS = dx * dx + dy * dy < C.STAR_R * C.STAR_R; } }
+        if (hitS) { s.taken = true; this.got++; var gn1 = this.stage.gain || 0.36; s.close = this.penX() - T.X < 0.6 * this.L0; if (s.close) gn1 *= 1.5; if (this.dark) this.relight(Math.max(0.3, gn1), s.X, s.y, 'relight'); else this.light = Math.min(1, this.light + gn1); this.emit('star', s.X, s.y, s); if (this.pushSail) this.pushSail(s); }
       }
       if (!this.dark && !this.teachHold) this.light -= C.DT / this.drain * (this.inZeno(this.penX()) ? Math.max(0.15, this.f) : 1);
+      if (this.juiceStep) this.juiceStep();
       if (!this.low && this.light < 0.36) { this.low = true; this.emit('low', T.X, T.y); } else if (this.low && this.light > 0.56) this.low = false;
       // 灯が弱い間は、心臓の鼓動のような知らせ（弱いほど速い）
       if (!this.dark && this.light < 0.36) { this.beatT -= C.DT; if (this.beatT <= 0) { var lk = K.clamp(1 - this.light / 0.36, 0, 1); this.beatT = 1.2 - 0.62 * lk; this.emit('lowBeat', T.X, T.y, { k: lk }); } } else this.beatT = 0;
       if (!this.dark && this.light <= 0) { this.light = 0; this.dark = true; this.darkT = 0; this.darkN++; this.darkMax = (this.stage.sleep || [6, 4.4, 3.2, 2.6])[Math.min(3, this.darkN - 1)]; this.emit('dark', T.X, T.y); }
       if (this.dark) { this.light = 0; this.darkT += C.DT * (this.inZeno(this.penX()) ? Math.max(0.15, this.f) : 1); if (this.darkT >= this.darkMax) { this.endWith('fail', 'dark'); return; } }
       if (this.scarf === 'lying' && T.X >= this.scarfX) { this.scarf = 'worn'; this.emit('scarf', T.X, T.y); }
-      for (i = 0; i < this.cps.length; i++) if (!this.cps[i].done && T.X >= this.cps[i].X && T.onGround && !T.slip && !T.roll && !(T.down > 0) && this.pathOk()) { this.cps[i].done = true; this.emit('check', T.X, T.y); this.snap = this.snapshot(); }
+      for (i = 0; i < this.cps.length; i++) if (!this.cps[i].done && T.X >= this.cps[i].X && T.onGround && !T.rail && !T.slip && !T.roll && !(T.down > 0) && this.pathOk()) { this.cps[i].done = true; this.emit('check', T.X, T.y); this.snap = this.snapshot(); }
       var lag = this.penX() - T.X; this.lagMax = Math.max(this.lagMax, lag); this.lagMin = Math.min(this.lagMin, lag);
       if (T.X < this.edgeX()) {
         var byEraser = this.eraser && this.eraser.on && this.eraser.X > this.penX() - C.NOW_X + C.EDGE;
@@ -323,19 +365,40 @@
         if (this.edgeT > (byEraser ? 1.6 : 1.1)) { this.endWith('fail', T.slipAgo < 3 ? 'steep' : T.wallT < 2.5 ? 'wall' : (byEraser ? 'erased' : 'oblivion')); return; }
         T.u = Math.max(T.u, C.SCROLL * (byEraser ? 1.06 : 1.12)); // 端にふれている間は、こわくて走る
       } else this.edgeT = Math.max(0, this.edgeT - C.DT * 1.2);
-      if (T.X >= this.goalX) { T.arrived = true; this.endWith('clear', 'clear'); }
+      if (T.X >= this.goalX) { T.arrived = true; this.goalRun(); this.endWith('clear', 'clear'); }
     }
   };
 
+  // 旅人の体のまん中（月のまわりを走っている間は、体が月の外を向く: T.spin）
+  // 光を拾う所: 胸（足もと＋BODY）から腰（足もと＋GRAB）まで。線が光のまん中を通れば、旅人も光を拾う。
+  //   前は胸だけで、ハートを光の上のほうに重ねると取れなかった。宙で取る光は、前と同じ（胸で届く）
+  P.grabC = function () { var T = this.T; if (T.spin != null) return [T.X + Math.sin(T.spin) * C.GRAB, T.y - Math.cos(T.spin) * C.GRAB]; return [T.X, T.y - C.GRAB]; };
+  P.bodyC = function () { var T = this.T; if (T.spin != null) return [T.X + Math.sin(T.spin) * C.BODY, T.y - Math.cos(T.spin) * C.BODY]; return [T.X, T.y - C.BODY]; };
+  // 宇宙ごみ: 旅人の体にふれると、はね返されて灯が減る（一つにつき一回）
+  P.debrisStep = function () {
+    var T = this.T, i, d; if (!T.active || T.arrived) return;
+    var bc = this.bodyC();
+    for (i = 0; i < this.debris.length; i++) {
+      d = this.debris[i]; if (d.hit || Math.abs(bc[0] - d.X) > d.r + 30) continue;
+      var dy = bc[1] - d.y, dx = bc[0] - d.X, dz = this.v3 ? T.z - d.z : 0;
+      if (dx * dx + dy * dy + dz * dz < (d.r + 16) * (d.r + 16)) {
+        d.hit = true; this.hits++; this.light = Math.max(0.02, this.light - (this.stage.debrisHurt || 0.14));
+        if (T.orb) { T.orb.sw = Math.max(T.orb.sw, Math.PI * 3.2); } else { T.u = Math.max(C.UMIN, T.u * 0.55); if (!T.onGround) T.vy = Math.max(T.vy, 60); else { T.vy = -120; T.onGround = false; T.airT = 0; T.y0air = T.y; T.surf = -1; } }
+        this.emit('hit', T.X, T.y, { by: 'debris', kind: d.kind }); this.hitStop = HIT_STOP;
+      }
+    }
+  };
   P.travelerStep = function () {
     var T = this.T; if (!T.active) return true;
     if (T.arrived) return true;
-    if (this.teachHold) { T.u = 0; T.vy = 0; return true; }
+    if (this.teachHold && (T.onGround || !this.sp)) { T.u = 0; T.vy = 0; return true; }
+    if (this.sp) return this.spaceStep();
     var f = this.zoneF(T.X), dt = C.DT * f, s, G = C.G * this.gravAt(T.X);
     T.wallT += dt; if (T.onGround) T.y0air = T.y; T.slipAgo = (T.slipAgo == null ? 99 : T.slipAgo) + dt;
     if (T.onGround) T.jumped = false;
     if (this.beatOn) this.beatStep(dt, G);
     if (T.slip) return this.slipStep(dt);
+    if (this.loopRide && this.loopRide(dt)) return true; // 輪のレールを走る（js/loops.js）
     // 腹ばいで、ずざーっとすべって止まる（少しだけ前へ）
     if (T.down > 0) { T.down -= dt; T.vy = 0; var ud = Math.max(C.UMIN, T.u * 0.8), gd = this.g(T.X + ud * dt); if (gd != null && gd !== Infinity && T.X + ud * dt < this.penX() - 4) { T.X += ud * dt; T.y = gd; } else T.down = 0; if (T.down <= 0) { T.down = 0; this.emit('getup', T.X, T.y); } return true; }
     if (T.sprint > 0) T.sprint -= dt;
@@ -350,7 +413,7 @@
       if (Math.floor(T.phase / Math.PI) !== Math.floor(ph0 / Math.PI)) this.emit('step', T.X, T.y, this.g(T.X));
     }
     if (this.push > 0) { this.push -= dt; T.u = Math.max(T.u, C.SCROLL * 1.28); }
-    var lag = this.penX() - T.X, uWant = C.SCROLL + this.KL * (lag - this.L0);
+    var lag = this.penX() - T.X, uWant = C.SCROLL * (this.flowBase != null ? this.flowBase : (this.flowNow || 1)) + this.KL * (lag - this.L0);
     // 転がる: 前転（受け身）も、ごろごろ倒れるのも、勢いは落とさない（倒れた時は、終わりに腹ばいで少しすべる）
     if (T.roll) { T.roll.t += dt; if (T.roll.t >= T.roll.dur) { var cr = T.roll.crash; T.roll = null; if (cr) { T.down = 0.3; this.emit('sprawl', T.X, T.y); } else this.emit('unroll', T.X, T.y); } }
     // がけでは足が地面をけれないので、勢いは増えない（減るだけ）。助走の勢いは、しばらく保つ
@@ -410,6 +473,7 @@
     this.emit('wave', X, y, { si: this.spikes.length - 1, lv: lv, zoned: !!zoned }); return sp;
   };
   P.beat = function () {
+    if (this.v3) return this.turnPress();
     if (this.wave) {
       if (!this.beatOn || this.over || this.ending || this.tReal - (this.beatTR == null ? -9 : this.beatTR) < 0.09) return false;
       if (this.teachHold) { this.teachHold = false; this.teach.done = true; this.T.u = C.SCROLL; this.emit('teachDone', this.T.X, this.T.y); }
@@ -601,8 +665,43 @@
     this.emit(type === 'clear' ? 'clear' : 'fail', this.T.X, this.T.y, reason);
   };
   P.stepEnding = function () {
-    this.ending.t += C.DT;
+    this.ending.t += C.DT; if (this.ending.type === 'clear') this.coast();
     if (this.ending.t >= this.ending.dur) this.over = { type: this.ending.type, reason: this.ending.reason };
+  };
+  // ---- スタート台: 「よーい」の間は時間が進まない。ハートの高さで、旅人の立つ台（足もとから「いま」までの平らな線）が上下する ----
+  P.preStep = function (inp) {
+    var q = this.pre, b = this.bounds(0), lo = b[0] + 26, hi = b[1] - 8, n;
+    q.t += C.DT;
+    if (inp) { if (inp.dir) this.target = this.dotY + inp.dir * 40; else if (inp.y != null) this.target = inp.y; }
+    this.target = K.clamp(this.target, lo, hi);
+    var wantV = K.clamp((this.target - this.dotY) * C.EASE, -C.VMAX, C.VMAX); this.vy += (wantV - this.vy) * (1 - Math.exp(-C.DT / C.LAGV));
+    this.dotY = K.clamp(this.dotY + this.vy * C.DT, lo, hi); if (this.dotY <= lo || this.dotY >= hi) this.vy = 0;
+    for (n = 0; n < this.hist.length; n++) this.hist[n] = this.dotY;
+    this.prevY = this.dotY; if (this.T.active) { this.T.y = this.dotY; this.T.vy = 0; this.T.onGround = true; this.T.y0air = this.dotY; }
+    n = Math.floor(q.t / PRE_BEAT + 1e-9); if (n > q.n && n <= 3) { q.n = n; this.emit('preBeat', 0, this.dotY, { n: n }); }
+    if (q.t >= PRE_GO - 0.14) q.best = Math.max(q.best, this.vy);
+    if (q.t >= PRE_GO - 1e-9) { this.pre = null; this.go = { t: 0, best: q.best, h: this.dotY }; this.run.padX = this.T.X; this.run.padH = this.dotY; this.emit('go', 0, this.dotY, { h: this.dotY }); }
+  };
+  // ドンのあと 0.22 秒まで、ふりおろしを見る
+  P.goStep = function () {
+    var g = this.go; g.t += C.DT; g.best = Math.max(g.best, this.vy); if (g.t < 0.22 && g.best < ROCKET_V) return;
+    this.go = null; var T = this.T;
+    if (g.best >= ROCKET_V && T.active) { this.run.rocket = true; T.u = Math.max(T.u, C.SCROLL * 1.55); T.sprint = 0.9; this.chain++; this.chainMax = Math.max(this.chainMax, this.chain); this.emit('rocket', T.X, T.y, { v: g.best }); }
+    else this.emit('start', T.X, T.y);
+  };
+  // ゴール: 旅人がゴールの線を越えた時の速さ（ふつうの速さの何倍か）と、宙にいたか。決め方の位（3 金: ×1.8 か 宙で×1.45・2 銀: ×1.4 か 宙で×1.1・1 銅）
+  P.goalRun = function () {
+    var T = this.T, v = T.u / C.SCROLL, air = !T.onGround && !T.orb, rank = v >= 1.8 || (air && v >= 1.45) ? 3 : v >= 1.4 || (air && v >= 1.1) ? 2 : 1, kind = air ? 'dive' : v >= 1.6 ? 'dash' : v >= 1.25 ? 'run' : 'walk';
+    this.run.goal = { v: Math.round(v * 100) / 100, air: air, rank: rank, kind: kind };
+    this.emit('goal', T.X, T.y, this.run.goal); if (rank >= 2) this.hitStop = Math.max(this.hitStop, rank === 3 ? 0.16 : 0.08);
+  };
+  // クリアのあと: 旅人は勢いのまま少し走りぬけて止まる（宙にいたら着地まで）。「いま」の線はこえない
+  P.coast = function () {
+    var T = this.T, dt = C.DT; if (!T.active || this.sp || this.v3) return;
+    T.u *= Math.exp(-dt * 1.7); if (T.u < 8) return; var Xn = Math.min(T.X + T.u * dt, this.penX() - 14), gn = this.g(Xn);
+    if (!T.onGround) { T.vy += C.G * dt; var yn = T.y + T.vy * dt; T.X = Xn; if (gn != null && gn !== Infinity && yn >= gn) { T.y = gn; T.vy = 0; T.onGround = true; } else T.y = Math.min(yn, C.H + 40); }
+    else if (gn != null && gn !== Infinity && Math.abs(gn - T.y) < 40) { T.X = Xn; T.y = gn; } else if (gn === Infinity) { T.onGround = false; T.vy = 0; T.X = Xn; }
+    T.phase += T.u * dt / 8.4;
   };
   K.Sim = Sim;
 })(typeof window !== 'undefined' ? window : globalThis);
