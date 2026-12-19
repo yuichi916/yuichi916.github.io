@@ -208,7 +208,10 @@ async def one(b, VW, VH):
         st = await opened(pg, 2.5)
         check(st["hd"] is None and st["mode"] == "title", f"{tag} 小さな {sid}（短辺の 15%）では何も開かない {st}")
         await idle(pg)
+    adopted = {"三角": "tri", "四角": "square", "五角": "pentagon"}   # 採った組と同じ形は「開かない側」から外す（三角は 12/19 にヒツジの組として採った。開くことは 1) で確かめる）
     for i, (name, _) in enumerate(scribbles(VW / 2, VH * 0.4, m * 0.18)):
+        if adopted.get(name) in ids:
+            continue
         # 開いた線は描き始めをずらせないので、描き始めが空（ボタンでない）になる高さを選ぶ
         for cy in (0.4, 0.25, 0.62, 0.15):
             pts = scribbles(VW / 2, VH * cy, m * 0.18)[i][1]

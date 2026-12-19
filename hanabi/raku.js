@@ -194,6 +194,9 @@ export function frontScore(pts, id) {
   if (id === 'circle' && Math.hypot(...w.slice(2)) > CIRCLE_RIPPLE) return 0;   // 丸: 角や平らな辺の波（3〜8 倍）が無い
   if (id === 'drop') { const T = DROP_W || (DROP_W = ripple(fitBox(frontTpl('drop'))));
     if (Math.hypot(...w.map((x, i) => x - T[i])) > DROP_RIPPLE || solidity(b) < DROP_SOLID) return 0; }   // しずく: 波の並びが型と同じ・へこみが無い
+  // 三角: 輪ゴムをかけた形（凸包）を単純にすると角が 3 つ・へこみが無い。四角は 4、五角・家の輪郭は 5、しずく・丸・ハートは丸みで角が増える。
+  // 傾きには左右されない（上の幅の物差しは 14° 傾けると下の辺が斜めになって使えなかった）。上がとがった向きは型との近さ（±20°）で見る
+  if (id === 'tri' && (corners(b, TRI_EPS) !== 3 || solidity(b) < TRI_SOLID)) return 0;
   return Math.max(0, 1 - best / 0.7071);
 }
 // 外枠の中心から見た距離 r(θ) の揺れ（平均を 1 として 1 を引いたもの）の、1〜8 倍の波の大きさ。形を回しても変わらない
@@ -217,6 +220,21 @@ let DROP_W = null;
 //     細かい手ぶれだけの 96 通りは最高 0.015 ／ 六角 0.062・今まで丸が開いた落書きの最低 0.058。七角 0.045・八角 0.033 は丸として開く（手で描けばほぼ丸）
 const CIRCLE_RIPPLE = 0.05;
 const DROP_RIPPLE = 0.095;    // しずくの手書き 96 通りの最高 0.083 ／ 五角 0.138・四角 0.226・しずくに 0.86 以上で近い落書き 72 本の最低 0.104（0.086 の 1 本は下の凸で落ちる）
+// 三角（12/19 年越しの組）。角の数え方の許し（外枠が 1 の座標）とへこみの境目。tests/hanabi_sky_test.mjs が通るのは許し 0.18〜0.20（0.16 で角の丸い三角が 1 本開かず、0.22 で落書きが 1 本開く）→ 真ん中。
+// 別の種で測った値: 落書き 4 万本で三角に開いたのは 2 本（ハートは今までどおり 23 本）・角の丸い三角（丸み 0〜8%・傾き ±0.25・手ぶれ 12px まで）1440 通りの 99.6% が開く
+const TRI_EPS = 0.19, TRI_SOLID = 0.9;
+// 凸包を Douglas-Peucker で単純にしたときの角の数（閉じた輪。eps は外枠が 1 の座標での許し）
+function corners(b, eps) {
+  const q = [...b].sort((a, c) => a[0] - c[0] || a[1] - c[1]), cr = (o, a, c) => (a[0] - o[0]) * (c[1] - o[1]) - (a[1] - o[1]) * (c[0] - o[0]), lo = [], up = [];
+  for (const x of q) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], x) <= 0) lo.pop(); lo.push(x); }
+  for (const x of [...q].reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], x) <= 0) up.pop(); up.push(x); }
+  const h = lo.slice(0, -1).concat(up.slice(0, -1)), n = h.length; if (n < 3) return n;
+  const dist = (p, a, c) => { const dx = c[0] - a[0], dy = c[1] - a[1], L = Math.hypot(dx, dy) || 1e-9; return Math.abs(dx * (a[1] - p[1]) - dy * (a[0] - p[0])) / L; };
+  const keep = new Set(), dp = (i, j) => { let m = -1, k = -1; for (let t = i + 1; t < j; t++) { const d = dist(h[t % n], h[i % n], h[j % n]); if (d > m) { m = d; k = t; } } if (m > eps) { keep.add(k % n); dp(i, k); dp(k, j); } };
+  let i0 = 0, j0 = 0, far = -1; for (let a = 0; a < n; a++) for (let c = a + 1; c < n; c++) { const d = Math.hypot(h[a][0] - h[c][0], h[a][1] - h[c][1]); if (d > far) { far = d; i0 = a; j0 = c; } }
+  keep.add(i0); keep.add(j0); dp(i0, j0); dp(j0, i0 + n);
+  return keep.size;
+}
 const DROP_SOLID = 0.945;     // しずくの手書き 96 通りの最低 0.950 ／ 上の 0.086 の落書き 0.941
 // 輪 b（fitBox の座標）を、上から高さの f の所で横に切った幅
 function widthAt(b, f) {
@@ -225,7 +243,7 @@ function widthAt(b, f) {
   return x1 > x0 ? x1 - x0 : 0;
 }
 // 開く境目: 丸は手書き 96 通りの最低 0.917・しずくは 0.880（終わりが 8% 行き過ぎた線）より下。丸・しずくに開く落書きは、上の波と凸の検査で 4 万本中 0 本（ハートは今の判定のまま: 23 本）
-export const FRONT_OK = { heart: HEART_OK, circle: 0.9, drop: 0.87 };
+export const FRONT_OK = { heart: HEART_OK, circle: 0.9, drop: 0.87, tri: 0.85 };
 export const SKY_MARGIN = 0.03;   // 2 番目の形との差。丸としずくは上の検査で同時には 0 より大きくならないので、ハートとの取り違えに効く
 export function skyMatch(pts, ids) {
   const sc = ids.map((id) => ({ id, score: frontScore(pts, id) })).sort((a, b) => b.score - a.score);

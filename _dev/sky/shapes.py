@@ -77,6 +77,24 @@ WHALE_BODY = [(0.00, 0.40), (0.10, 0.62), (0.35, 0.78), (0.70, 0.80), (0.95, 0.7
 WHALE_TAIL = [(0.00, 0.40), (-0.18, 0.62), (-0.10, 0.42), (-0.22, 0.24), (0.00, 0.40)]
 WHALE_EYE = (0.86, 0.48)
 
+# ---- 羊（2027 年の干支・未）。もこもこの胴（上と後ろにふくらみ）、前に下がった頭、4 本の脚
+def _sheep_body():
+    pts = []
+    n = 72
+    for i in range(n + 1):
+        t = 2 * math.pi * i / n          # 0 = 右（頭の側）から反時計回り
+        bx, by = 0.44 + 0.40 * math.cos(t), 0.56 + 0.24 * math.sin(t)
+        top = max(0.0, math.sin(t))      # ふくらみは上半分と後ろに強く、腹は弱く
+        bump = (0.045 + 0.035 * top) * abs(math.sin(7 * t))
+        pts.append((bx + bump * math.cos(t), by + bump * math.sin(t)))
+    return pts
+SHEEP_BODY = _sheep_body()
+SHEEP_HEAD = [(0.80, 0.70), (0.90, 0.72), (0.99, 0.66), (1.07, 0.54), (1.10, 0.44), (1.05, 0.37), (0.96, 0.38), (0.88, 0.46), (0.83, 0.52)]
+SHEEP_EAR = [(0.90, 0.66), (0.80, 0.62), (0.88, 0.60)]
+def _leg(x):
+    return [(x, 0.36), (x, 0.18), (x, 0.0)]
+SHEEP_EYE = (0.99, 0.56)
+
 
 def _side(parts, eye, flip=True):
     """線の列（Catmull-Rom）と印の点を置く。印は小さな輪にして最後の線に足す（アヒルの目と同じ作り）"""
@@ -99,4 +117,5 @@ SIDES = {
     'rabbit': lambda flip=True: _side([RAB_BODY], RAB_EYE, flip),
     'fish': lambda flip=True: _side([FISH_BODY, FISH_TAIL], FISH_EYE, flip),
     'whale': lambda flip=True: _side([WHALE_BODY, WHALE_TAIL], WHALE_EYE, flip),
+    'sheep': lambda flip=True: _side([SHEEP_BODY, SHEEP_HEAD, SHEEP_EAR, _leg(0.16), _leg(0.30), _leg(0.58), _leg(0.70)], SHEEP_EYE, flip),
 }

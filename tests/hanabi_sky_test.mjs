@@ -121,6 +121,28 @@ const WARPS = (k) => [{}, { noise: 14 }, { sx: 1.3, noise: 8 }, { sy: 1.3, noise
     const m = skyMatch(p, IDS); if (m) wh.push(`${turns} 周${out ? '（外へ）' : ''}→${m.id} ${m.score.toFixed(3)}`); }
   ok(!wh.length, 'circle: 半径が半分まで変わる 1.25〜1.5 周の渦は、線の終わりを切っても開かない', wh.join(', '));
 }
+{ // 角の丸い三角（手で描くと角が丸くなる）: 角を半径 r（辺の 0〜8%）の弧で丸める × 傾き ±0.2 × 書き始め 6 × 向き 2 × 手ぶれ ±4px。12/19 年越しの組
+  // 乱数は自前の種で回す（下の落書きの並びを変えない）。辺の 10% より丸いと何も開かない（しずくにも化けない）ことも見る
+  if (IDS.includes('tri')) {
+    let sd = 4242; const r2 = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    const roundTri = (r, rot) => { const V = [90, 210, 330].map((a) => [Math.cos((a * Math.PI) / 180 + rot), -Math.sin((a * Math.PI) / 180 + rot)]), side = Math.hypot(V[1][0] - V[0][0], V[1][1] - V[0][1]), R = r * side, d = R * Math.sqrt(3), p = [];
+      for (let i = 0; i < 3; i++) { const P = V[i], A = V[(i + 2) % 3], B = V[(i + 1) % 3], ua = [(A[0] - P[0]) / side, (A[1] - P[1]) / side], ub = [(B[0] - P[0]) / side, (B[1] - P[1]) / side];
+        const t1 = [P[0] + ua[0] * d, P[1] + ua[1] * d], t2 = [P[0] + ub[0] * d, P[1] + ub[1] * d], bis = [ua[0] + ub[0], ua[1] + ub[1]], bl = Math.hypot(...bis), Cc = [P[0] + (bis[0] / bl) * 2 * R, P[1] + (bis[1] / bl) * 2 * R];
+        const a1 = Math.atan2(t1[1] - Cc[1], t1[0] - Cc[0]); let da = Math.atan2(t2[1] - Cc[1], t2[0] - Cc[0]) - a1; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+        if (R > 0) for (let k = 0; k <= 8; k++) { const a = a1 + (da * k) / 8; p.push([Cc[0] + R * Math.cos(a), Cc[1] + R * Math.sin(a)]); } else p.push(P);
+        const N = V[(i + 1) % 3], e = [N[0] + ((P[0] - N[0]) / side) * d, N[1] + ((P[1] - N[1]) / side) * d];
+        for (let k = 1; k < 10; k++) p.push([t2[0] + ((e[0] - t2[0]) * k) / 10, t2[1] + ((e[1] - t2[1]) * k) / 10]); }
+      return p; };
+    const draw = (r, rot, st, dir) => { let V = roundTri(r, rot); if (dir < 0) V = V.reverse(); const off = Math.floor((st / 6) * V.length), W = [...V.slice(off), ...V.slice(0, off), V[off]];
+      return W.map(([x, y]) => [300 + 150 * x + (r2() - 0.5) * 8, 300 + 150 * y + (r2() - 0.5) * 8]); };
+    let n = 0, hit = 0; const miss = [];
+    for (const r of [0, 0.03, 0.06, 0.08]) for (const rot of [-0.2, 0, 0.2]) for (let st = 0; st < 6; st++) for (const dir of [1, -1]) {
+      const m = skyMatch(draw(r, rot, st, dir), IDS); n++; if (m?.id === 'tri') hit++; else if (miss.length < 4) miss.push(`丸み ${r} 傾き ${rot} 書き始め ${st} 向き ${dir} → ${m ? m.id : 'なし'}`); }
+    ok(hit === n, `tri: 角の丸い三角（丸みは辺の 0〜8%）${n} 通りを全部三角と見分ける`, `${hit}/${n}${miss.length ? ' ' + miss.join(', ') : ''}`);
+    const odd = []; for (const r of [0.12, 0.15]) { const m = skyMatch(draw(r, 0, 0, 1), IDS); if (m && m.id !== 'tri') odd.push(`丸み ${r} → ${m.id}`); }
+    ok(!odd.length, 'tri: もっと丸い三角は、三角以外の組に化けない', odd.join(', '));
+  }
+}
 { // ハートの判定は今までと同じ
   let same = true; for (let s = 0; s < 8; s++) for (const dir of [1, -1]) for (const o of WARPS(s)) { const p = hand('heart', s / 8, dir, o); if (frontScore(p, 'heart') !== heartScore(p)) same = false; }
   ok(same, "frontScore(pts, 'heart') は heartScore(pts) と同じ");
@@ -132,7 +154,7 @@ const WARPS = (k) => [{}, { noise: 14 }, { sx: 1.3, noise: 8 }, { sy: 1.3, noise
   const poly = (v, cl = 1) => { const p = []; const k = v.length - (cl ? 0 : 1); for (let i = 0; i < k; i++) { const a = v[i], b = v[(i + 1) % v.length]; for (let u = 0; u < 1; u += 0.05) p.push(Cp(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)); } if (cl) p.push(Cp(...v[0])); return p; };
   const rg = (n0, r = 1) => Array.from({ length: n0 }, (_, i) => [Math.cos(-1.57 + (i * 6.2832) / n0) * r, Math.sin(-1.57 + (i * 6.2832) / n0) * r]);
   const raku14 = { 丸: path((u) => Cp(Math.cos(u * 6.283), Math.sin(u * 6.283))), 二重丸: path((u) => Cp(Math.cos(u * 12.566), Math.sin(u * 12.566))), 渦: path((u) => Cp(u * Math.cos(u * 18), u * Math.sin(u * 18))), 八の字: path((u) => Cp(Math.sin(u * 6.283), Math.sin(u * 12.566) / 2)), 三角: poly(rg(3)), 四角: poly(rg(4)), 五角: poly(rg(5)), 六角: poly(rg(6)), 家の輪郭: poly([[0, 1], [0, 0], [0.5, -0.6], [1, 0], [1, 1]]), ハート: path((u) => { const t = u * 6.283; return Cp((16 * Math.sin(t) ** 3) / 17, -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17); }), 三つ輪: path((u) => Cp(Math.cos(u * 6.283) * (0.6 + 0.4 * Math.cos(u * 18.85)), Math.sin(u * 6.283) * (0.6 + 0.4 * Math.cos(u * 18.85)))), とげとげ星の輪郭: poly(rg(5).flatMap((p, i) => [p, [Math.cos(-1.57 + 0.628 + i * 1.2566) * 0.4, Math.sin(-1.57 + 0.628 + i * 1.2566) * 0.4]])), ぎざぎざ: poly([[-1, 0], [-0.6, -1], [-0.2, 1], [0.2, -1], [0.6, 1], [1, 0]], 0), 七芒星: poly([0, 3, 6, 2, 5, 1, 4].map((i) => rg(7)[i])) };
-  const ADOPT = { heart: 'ハート', circle: '丸' };   // 採った形と同じもの（14 形のうち）は除く
+  const ADOPT = { heart: 'ハート', circle: '丸', tri: '三角' };   // 採った形と同じもの（14 形のうち）は除く
   const no = Object.fromEntries(Object.entries(raku14).filter(([k]) => !Object.entries(ADOPT).some(([id, name]) => name === k && IDS.includes(id))));
   for (const id of ['heart', 'circle', 'drop', 'square', 'tri', 'moon'].filter((x) => !IDS.includes(x))) no[`採らなかった候補: ${id}`] = hand(id, 0, 1);
   for (const id of IDS) { no[`${id} を半分でやめた`] = hand(id, 0, 1, { part: 0.5 }); no[`${id} を半分でやめた（逆向き）`] = hand(id, 0.5, -1, { part: 0.5 }); }
