@@ -238,20 +238,22 @@ body.embed #constellationLayer{top:0;height:100%;}
   margin-top:4px;opacity:.95;
   text-shadow:0 0 14px rgba(0,0,0,.95), 0 0 6px rgba(0,0,0,.85);}
 
+/* Galaxy labels: Japanese name first (that is what a first-time visitor
+   reads), the English slug small underneath. */
 .galaxy-label{position:absolute;transform:translate(-50%,-50%);
-  font-family:"Cormorant Garamond",serif;font-style:italic;
-  color:rgba(255,236,180,.95);letter-spacing:.26em;text-transform:uppercase;
+  font-family:"Shippori Mincho",serif;font-weight:700;
+  color:rgba(255,246,222,.97);letter-spacing:.08em;
   white-space:nowrap;user-select:none;text-align:center;
-  padding:7px 16px;border-radius:16px;
-  background:rgba(10,8,20,.58);
+  padding:6px 13px 5px;border-radius:12px;
+  background:rgba(10,8,20,.55);
   backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
   box-shadow:0 0 14px rgba(0,0,0,.5);
   transition:opacity .3s, font-size .3s, background-color .2s;}
 .galaxy-label:hover{background:rgba(10,8,20,.85);}
-.galaxy-label .gx-jp{display:block;
-  font-family:"Shippori Mincho",serif;font-style:normal;font-weight:700;
-  color:rgba(255,255,255,.98);letter-spacing:.14em;
-  margin-top:5px;font-size:.62em;}
+.galaxy-label .gx-en{display:block;
+  font-family:"Cormorant Garamond",serif;font-style:italic;font-weight:600;
+  color:rgba(240,200,120,.8);letter-spacing:.24em;text-transform:uppercase;
+  margin-top:2px;font-size:.56em;}
 body.embed #stars,body.embed #galaxyLayer{top:0;}
 .legend{position:fixed;bottom:60px;left:16px;z-index:10;
   background:rgba(20,16,26,.95);border:1px solid rgba(212,160,80,.18);
@@ -718,70 +720,6 @@ body.embed #hubLayer{top:0;}
   .mini-player{width:280px;left:auto;right:16px;bottom:60px;}
 }
 
-/* ─── Guided tour ─────────────────────────────────────────────
-   Step-through onboarding: spotlight + tooltip card moves over each
-   UI element while a dark overlay dims everything else. */
-.tour-spot{position:fixed;z-index:78;pointer-events:none;
-  border-radius:12px;
-  box-shadow:0 0 0 9999px rgba(6,4,16,.86),
-             0 0 0 3px var(--amber),
-             0 0 22px rgba(240,200,120,.55);
-  transition:top .35s cubic-bezier(.2,.7,.3,1),
-             left .35s cubic-bezier(.2,.7,.3,1),
-             width .35s cubic-bezier(.2,.7,.3,1),
-             height .35s cubic-bezier(.2,.7,.3,1),
-             border-radius .25s;
-  display:none;}
-.tour-spot.active{display:block;animation:spotPulse 2.2s ease-in-out infinite;}
-.tour-spot.circle{border-radius:50%;}
-@keyframes spotPulse{
-  0%,100%{box-shadow:0 0 0 9999px rgba(6,4,16,.86),
-                     0 0 0 3px var(--amber),
-                     0 0 22px rgba(240,200,120,.55);}
-  50%   {box-shadow:0 0 0 9999px rgba(6,4,16,.86),
-                     0 0 0 4px var(--amber-soft),
-                     0 0 36px rgba(240,200,120,.85);}
-}
-.tour-card{position:fixed;z-index:79;
-  width:min(380px,calc(100vw - 32px));
-  background:rgba(20,16,26,.98);border:1px solid var(--amber);
-  border-radius:8px;padding:18px 22px;
-  box-shadow:0 18px 40px rgba(0,0,0,.7), 0 0 22px rgba(212,160,80,.22);
-  backdrop-filter:blur(14px);
-  font-family:"Shippori Mincho",serif;color:var(--paper);
-  display:none;}
-.tour-card.active{display:block;animation:fadein .3s ease;}
-.tour-card .tc-step{font-family:"Cormorant Garamond",serif;font-style:italic;
-  color:var(--amber);font-size:11px;letter-spacing:.22em;
-  text-transform:uppercase;margin-bottom:4px;}
-.tour-card h3{font-family:"Shippori Mincho",serif;font-weight:700;
-  font-size:18px;color:var(--paper);margin-bottom:8px;
-  letter-spacing:.04em;line-height:1.4;}
-.tour-card .tc-body{font-size:13px;line-height:1.85;
-  color:var(--paper-dim);margin-bottom:16px;}
-.tour-card .tc-body em{font-style:normal;color:var(--amber);font-weight:600;}
-.tour-card .tc-body kbd{font-family:"Inter",sans-serif;font-size:11px;
-  padding:2px 6px;background:rgba(28,20,40,.7);border:1px solid rgba(212,160,80,.25);
-  border-radius:3px;color:var(--amber-soft);}
-.tour-nav{display:flex;align-items:center;gap:8px;}
-.tour-nav .tc-progress{flex:1;font-family:"Inter",sans-serif;font-size:11px;
-  color:var(--ink-soft);letter-spacing:.06em;}
-.tour-nav button{font-family:"Inter",sans-serif;font-size:12px;font-weight:700;
-  padding:8px 14px;border-radius:4px;cursor:pointer;
-  letter-spacing:.04em;transition:all .15s;border:1px solid transparent;
-  background:transparent;color:var(--paper-dim);}
-.tour-nav button.primary{background:linear-gradient(180deg,#f5c878,#d4a050);
-  color:var(--night);border-color:#d4a050;}
-.tour-nav button.primary:hover{background:linear-gradient(180deg,#ffd890,#e0b060);
-  transform:translateY(-1px);box-shadow:0 4px 12px rgba(212,160,80,.4);}
-.tour-nav button.ghost{border-color:rgba(212,160,80,.3);}
-.tour-nav button.ghost:hover{border-color:var(--amber);color:var(--paper);}
-.tour-skip{position:absolute;top:8px;right:12px;
-  background:transparent;border:none;color:var(--ink-soft);
-  font-size:11px;font-family:"Inter",sans-serif;cursor:pointer;
-  letter-spacing:.06em;padding:4px 6px;}
-.tour-skip:hover{color:var(--amber);}
-
 /* Copyright notice — bottom-center, subtle, single line on desktop */
 .copyright{position:fixed;bottom:6px;left:50%;transform:translateX(-50%);
   z-index:6;pointer-events:none;
@@ -800,84 +738,6 @@ body.embed #hubLayer{top:0;}
     background:rgba(10,8,20,.7);}
 }
 body.embed .copyright{display:none;}  /* hide inside salon iframe */
-
-/* ─── Onboarding: welcome modal + dice hint + help button ─────── */
-.welcome-modal{position:fixed;inset:0;z-index:80;
-  background:radial-gradient(ellipse 70% 50% at 50% 40%,rgba(40,30,60,.6),rgba(0,0,0,.85));
-  display:none;align-items:center;justify-content:center;
-  backdrop-filter:blur(8px);animation:welcomeFade .5s ease;}
-.welcome-modal.open{display:flex;}
-@keyframes welcomeFade{from{opacity:0}to{opacity:1}}
-.welcome-card{position:relative;width:min(560px,92vw);
-  background:linear-gradient(180deg,rgba(28,20,40,.98),rgba(20,16,26,.98));
-  border:1px solid var(--amber);border-radius:10px;
-  padding:38px 40px 32px;text-align:center;
-  box-shadow:0 30px 80px rgba(0,0,0,.7), 0 0 40px rgba(212,160,80,.18);}
-.welcome-card .eyebrow{font-family:"Cormorant Garamond",serif;font-style:italic;
-  color:var(--amber);letter-spacing:.32em;text-transform:uppercase;font-size:12px;
-  margin-bottom:8px;}
-.welcome-card h1{font-family:"Shippori Mincho",serif;font-weight:700;
-  font-size:28px;color:var(--paper);margin-bottom:8px;line-height:1.3;
-  text-shadow:0 0 18px rgba(240,200,120,.25);}
-.welcome-card h1 em{font-style:normal;color:var(--amber-soft);}
-.welcome-card .sub{font-family:"Shippori Mincho",serif;font-size:13px;
-  color:var(--paper-dim);line-height:1.9;margin-bottom:24px;}
-.welcome-steps{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:26px;
-  text-align:left;}
-.welcome-step{display:flex;align-items:flex-start;gap:14px;
-  padding:12px 14px;background:rgba(15,12,22,.7);
-  border:1px solid rgba(212,160,80,.18);border-radius:6px;
-  font-family:"Shippori Mincho",serif;}
-.welcome-step .ws-icon{font-size:24px;width:36px;flex-shrink:0;text-align:center;
-  filter:drop-shadow(0 0 6px currentColor);}
-.welcome-step.s1 .ws-icon{color:#f0c878}
-.welcome-step.s2 .ws-icon{color:#ff7080}
-.welcome-step.s3 .ws-icon{color:#bf8aff}
-.welcome-step .ws-text{flex:1;}
-.welcome-step .ws-title{font-weight:700;color:var(--paper);font-size:14px;
-  margin-bottom:3px;letter-spacing:.04em;}
-.welcome-step .ws-desc{font-size:11.5px;color:var(--paper-dim);line-height:1.7;}
-.welcome-actions{display:flex;gap:10px;justify-content:center;}
-.welcome-btn{font-family:"Inter",sans-serif;font-size:13.5px;font-weight:700;
-  padding:13px 28px;border-radius:4px;cursor:pointer;border:none;
-  letter-spacing:.06em;transition:all .2s;display:inline-block;
-  text-decoration:none;}
-.welcome-btn.primary{background:linear-gradient(180deg,#f5c878,#d4a050);
-  color:var(--night);border:1px solid #d4a050;
-  box-shadow:0 4px 14px rgba(212,160,80,.4);}
-.welcome-btn.primary:hover{background:linear-gradient(180deg,#ffd890,#e0b060);
-  transform:translateY(-2px);box-shadow:0 8px 22px rgba(212,160,80,.55);}
-.welcome-btn.ghost{background:transparent;color:var(--paper-dim);
-  border:1px solid rgba(212,160,80,.3);}
-.welcome-btn.ghost:hover{color:var(--paper);border-color:var(--amber);}
-
-/* Dice pulse hint — pulsing ring around the 🎲 button until user clicks once */
-.dice-hint{position:fixed;bottom:16px;right:16px;width:36px;height:36px;
-  border-radius:4px;pointer-events:none;z-index:9;
-  border:2px solid var(--amber);
-  box-shadow:0 0 18px rgba(240,200,120,.6);
-  animation:diceHintPulse 1.6s ease-in-out infinite;}
-@keyframes diceHintPulse{
-  0%,100%{transform:scale(1);opacity:.85;}
-  50%{transform:scale(1.18);opacity:.4;}
-}
-.dice-hint-arrow{position:fixed;bottom:60px;right:24px;z-index:9;
-  font-family:"Cormorant Garamond",serif;font-style:italic;
-  color:var(--amber);font-size:13px;pointer-events:none;
-  text-shadow:0 0 8px rgba(0,0,0,.9), 0 2px 4px rgba(0,0,0,.7);
-  white-space:nowrap;animation:diceHintPulse 2.2s ease-in-out infinite;}
-.dice-hint-arrow::after{content:" ↓";color:var(--amber-soft);font-style:normal;}
-
-/* Persistent help (?) button */
-.help-btn{position:fixed;bottom:18px;right:318px;z-index:9;
-  width:52px;height:52px;border-radius:50%;
-  background:rgba(20,16,26,.92);border:1px solid rgba(212,160,80,.3);
-  color:var(--paper-dim);font-family:"Shippori Mincho",serif;
-  font-size:26px;font-weight:700;cursor:pointer;
-  backdrop-filter:blur(12px);transition:all .2s;
-  display:flex;align-items:center;justify-content:center;}
-.help-btn:hover{border-color:var(--amber);color:var(--paper);
-  box-shadow:0 0 14px rgba(212,160,80,.4);}
 
 /* ─── Mobile (≤780px) — compact layout, touch-friendly targets ──── */
 @media(max-width:780px){
@@ -920,36 +780,24 @@ body.embed .copyright{display:none;}  /* hide inside salon iframe */
   /* Legend: hide on mobile (info panel handles legibility) */
   .legend{display:none;}
 
-  /* Achievement panel: smaller, top-right */
-  .achv-panel{bottom:auto;top:54px;right:8px;padding:6px 10px;font-size:10px;}
-
-  /* Controls (dice / zoom / help): smaller, smaller buttons */
-  .controls{bottom:8px;right:8px;gap:4px;}
+  /* Controls: dice + reset only on phones (pinch zooms), 44px targets,
+     history + filter stacked in the same column so nothing else floats. */
+  .controls{bottom:8px;right:8px;gap:6px;}
   .controls button{width:44px;height:44px;font-size:16px;}  /* 44px tap target */
-  .help-btn{bottom:8px;right:auto;left:8px;width:44px;height:44px;font-size:20px;}
+  .controls #zoomIn,.controls #zoomOut{display:none;}
+  .controls #dice{width:52px;height:52px;}
 
-  /* Mini-player: smaller, top-center floating */
-  .mini-player{left:auto;right:8px;bottom:auto;top:96px;width:calc(100vw - 100px);max-width:280px;}
+  /* Mini-player: docked just under the header, right side */
+  .mini-player{left:auto;right:8px;bottom:auto;top:50px;width:min(250px,64vw);}
 
   /* Galaxy labels: smaller font on mobile (avoid overlap) */
-  .galaxy-label{font-size:11px !important;letter-spacing:.2em;}
-  .galaxy-label .gx-jp{font-size:.5em;letter-spacing:.1em;}
+  .galaxy-label{font-size:12px !important;letter-spacing:.06em;padding:4px 9px;}
+  .galaxy-label .gx-en{font-size:.62em;}
 
   /* Hub stars: smaller on mobile to reduce clutter */
   .hub-star.lg svg{width:14px;height:14px;}
   .hub-star.md svg{width:10px;height:10px;}
   .hub-star.sm svg{width:7px;height:7px;}
-
-  /* Welcome modal: tighter padding, smaller text */
-  .welcome-card{padding:24px 22px 22px;}
-  .welcome-card h1{font-size:20px;line-height:1.35;}
-  .welcome-card .sub{font-size:12px;line-height:1.7;}
-  .welcome-card .eyebrow{font-size:10px;letter-spacing:.24em;margin-bottom:6px;}
-  .welcome-step{padding:10px 12px;gap:10px;}
-  .welcome-step .ws-icon{font-size:20px;width:30px;}
-  .welcome-step .ws-title{font-size:13px;}
-  .welcome-step .ws-desc{font-size:11px;line-height:1.6;}
-  .welcome-btn{padding:12px 22px;font-size:13px;}
 
   /* Node tip on touch: bigger, centered above tap point */
   .node-tip{max-width:calc(100vw - 24px);font-size:13px;padding:8px 14px;}
@@ -957,11 +805,11 @@ body.embed .copyright{display:none;}  /* hide inside salon iframe */
   /* Halo neighbour labels too noisy on small screens — limit visibility */
   .halo-label{font-size:11px;}
 
-  /* Dice hint arrow further from edge so it's visible */
-  .dice-hint{right:8px;bottom:8px;width:44px;height:44px;}
-  .dice-hint-arrow{right:18px;bottom:60px;}
-
-  #filterToggle{bottom:60px;left:8px;width:44px;height:44px;font-size:18px;}
+  #filterToggle{bottom:auto;top:auto;left:auto;right:8px;bottom:174px;width:44px;height:44px;font-size:18px;}
+  .hist-fab{left:auto;right:8px;bottom:124px;width:44px;height:44px;font-size:18px;}
+  /* While the artist sheet is up, the floating buttons step aside so the
+     sheet (and its 似た音楽へ button) is never covered. */
+  body.info-open .controls,body.info-open #filterToggle,body.info-open .hist-fab{display:none;}
 }
 /* Filter toggle FAB — visible on desktop too now that the panel
    defaults to collapsed. Discreet badge bottom-left. */
@@ -985,6 +833,172 @@ body.embed .copyright{display:none;}  /* hide inside salon iframe */
 /* Header bar more solid for readability against bright nebulae */
 .bar{background:linear-gradient(180deg,rgba(8,6,16,.97),rgba(8,6,16,.75)) !important;}
 .legend .row,.filter-panel .item{color:#d4c8b0;}
+
+/* ═══ Music-first layout (2026-12) ══════════════════════════════════
+   Fewer things float over the map: the records live behind the Lv badge,
+   the help button became 灯's face, and the right-hand column holds every
+   map tool. */
+.achv-panel{display:none !important;}
+.const-name{display:none !important;}
+#constellationLayer .const-line{opacity:.3;}
+.lv-badge{gap:7px;}
+.lv-badge .lv-num b{margin-left:2px;}
+.lv-badge .progress{height:3px;width:46px;background:rgba(240,200,120,.18);border-radius:2px;overflow:hidden;}
+.lv-badge .progress span{display:block;height:100%;background:linear-gradient(90deg,#d4a050,#f8e0a0);transition:width .4s;}
+.score-pill.meet .of{color:var(--ink-soft);}
+#filterToggle{left:auto;right:84px;bottom:18px;}
+.hist-fab{right:144px;bottom:18px;}
+/* Right side = music (artist panel above, player below); left = 灯. */
+.mini-player{left:auto;right:92px;bottom:84px;}
+@media(max-height:700px){ .mini-player{right:210px;bottom:18px;} }
+.toast-stack{top:64px;right:auto;left:50%;transform:translateX(-50%);align-items:center;}
+.toast{animation:toastIn2 .3s ease, toastOut2 .4s ease 3.6s forwards;}
+@keyframes toastIn2{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes toastOut2{from{opacity:1}to{opacity:0;transform:translateY(-8px)}}
+/* "+3" floats up from the Lv badge instead of a toast over the artist */
+.pts-float{position:fixed;z-index:31;pointer-events:none;
+  font-family:"Inter",sans-serif;font-weight:700;font-size:14px;color:var(--amber-soft);
+  text-shadow:0 0 8px rgba(240,200,120,.6),0 1px 3px rgba(0,0,0,.9);
+  animation:ptsUp 1.4s ease-out forwards;}
+@keyframes ptsUp{from{opacity:0;transform:translate(-50%,6px)}15%{opacity:1}to{opacity:0;transform:translate(-50%,26px)}}
+body.mp-open .copyright{display:none;}
+
+/* ═══ 案内役: 灯とコン（『一筆花火2』より） ═══════════════════════════ */
+.ug-gate{position:fixed;inset:0;z-index:90;display:none;overflow:hidden;
+  background:radial-gradient(ellipse 80% 70% at 62% 50%,rgba(14,10,30,.5),rgba(4,3,10,.86));
+  backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);}
+.ug-gate.open{display:block;animation:ugFade .5s ease both;}
+.ug-gate.leaving{animation:ugFadeOut .45s ease both;pointer-events:none;}
+@keyframes ugFade{from{opacity:0}to{opacity:1}}
+@keyframes ugFadeOut{to{opacity:0}}
+.ug-stand{position:absolute;bottom:0;left:max(0px,calc(50% - 500px));
+  height:min(90vh,880px);width:auto;pointer-events:none;
+  filter:drop-shadow(0 0 28px rgba(255,170,80,.2));
+  animation:ugStandIn .7s ease-out both;}
+@keyframes ugStandIn{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:none}}
+.ug-card{position:absolute;top:50%;left:calc(50% - 90px);transform:translateY(-46%);
+  width:min(460px,calc(100vw - 32px));
+  padding:20px 22px 14px;border-radius:14px;
+  background:linear-gradient(180deg,rgba(28,24,52,.96),rgba(16,14,34,.97));
+  border:1px solid rgba(255,214,150,.38);
+  box-shadow:0 14px 44px rgba(0,0,0,.6),0 0 32px rgba(255,170,80,.12);
+  animation:ugCardIn .55s .15s ease-out both;}
+@keyframes ugCardIn{from{opacity:0;transform:translateY(-40%)}to{opacity:1;transform:translateY(-46%)}}
+.ug-kon{position:absolute;right:10px;top:-92px;height:104px;width:auto;pointer-events:none;
+  filter:drop-shadow(0 0 16px rgba(255,200,120,.35));
+  animation:ugBob 3.2s 1s ease-in-out infinite;}
+@keyframes ugBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.ug-who{font-size:12px;letter-spacing:.18em;color:#e9c27a;font-weight:700;}
+.ug-say{font-family:"Shippori Mincho",serif;font-weight:700;
+  font-size:clamp(19px,2.3vw,23px);line-height:1.6;color:#fff3df;margin:6px 0 12px;}
+.ug-moods{display:flex;flex-direction:column;margin:0 -8px;}
+.ug-mood{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  background:none;border:none;border-radius:8px;padding:10px 10px;cursor:pointer;color:#fff3df;
+  font-family:"Shippori Mincho",serif;font-size:17px;font-weight:700;line-height:1.3;
+  transition:background .15s;}
+.ug-mood:hover,.ug-mood:focus-visible{background:rgba(255,214,150,.1);outline:none;}
+.ug-mood .ug-dot{flex:0 0 auto;width:11px;height:11px;border-radius:50%;
+  background:currentColor;box-shadow:0 0 10px currentColor;}
+.ug-mood .ug-g{font-family:"Inter",sans-serif;font-size:11.5px;font-weight:500;
+  color:rgba(255,243,223,.5);margin-left:auto;padding-left:8px;white-space:nowrap;}
+.ug-gate-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;
+  margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,214,150,.15);
+  font-size:12px;color:rgba(255,243,223,.5);}
+.ug-solo{background:none;border:none;color:rgba(255,243,223,.78);font-size:13px;cursor:pointer;
+  text-decoration:underline;text-underline-offset:3px;padding:6px 0;}
+.ug-solo:hover{color:#fff3df;}
+
+/* Dock: 灯's face bottom-left; her words pop up above it. */
+.ug{position:fixed;left:18px;bottom:18px;z-index:40;pointer-events:none;}
+body.ug-gate-open .ug{display:none;}
+.ug-face{pointer-events:auto;position:relative;display:block;width:66px;height:66px;
+  border-radius:50%;padding:0;cursor:pointer;overflow:hidden;
+  border:2px solid rgba(255,214,150,.75);background:#1c1834;
+  box-shadow:0 6px 18px rgba(0,0,0,.6),0 0 16px rgba(255,170,80,.22);
+  transition:transform .2s, opacity .3s;}
+.ug-face:hover,.ug-face:focus-visible{transform:translateY(-2px) scale(1.04);outline:none;
+  box-shadow:0 6px 18px rgba(0,0,0,.6),0 0 22px rgba(255,170,80,.5);}
+.ug-face img{width:100%;height:100%;object-fit:cover;display:block;}
+.ug-kon-face{position:absolute;left:46px;bottom:-4px;width:32px;height:32px;border-radius:50%;
+  object-fit:cover;border:1.5px solid rgba(255,200,120,.7);pointer-events:none;
+  box-shadow:0 3px 8px rgba(0,0,0,.6);transition:transform .25s;}
+.ug.talk-kon .ug-kon-face{transform:scale(1.5) translate(4px,-4px);}
+.ug.talking .ug-face{animation:ugTalk .9s ease-in-out infinite;}
+@keyframes ugTalk{0%,100%{box-shadow:0 6px 18px rgba(0,0,0,.6),0 0 14px rgba(255,170,80,.25)}
+  50%{box-shadow:0 6px 18px rgba(0,0,0,.6),0 0 26px rgba(255,190,100,.7)}}
+body.ug-off .ug-face{width:40px;height:40px;opacity:.55;}
+body.ug-off .ug-kon-face{display:none;}
+.ug-bubble{pointer-events:auto;position:absolute;left:0;bottom:80px;
+  width:min(390px,calc(100vw - 36px));
+  padding:10px 14px 12px;border-radius:14px 14px 14px 4px;
+  background:linear-gradient(180deg,rgba(28,24,52,.97),rgba(16,14,34,.97));
+  border:1px solid rgba(255,214,150,.38);
+  box-shadow:0 10px 32px rgba(0,0,0,.6),0 0 24px rgba(255,170,80,.1);
+  opacity:0;visibility:hidden;transform:translateY(8px);
+  transition:opacity .25s, transform .25s, visibility 0s .25s;}
+.ug.open .ug-bubble{opacity:1;visibility:visible;transform:none;transition:opacity .25s, transform .25s;}
+.ug-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;}
+.ug.talk-kon .ug-who{color:#ffcf8a;}
+.ug-x{background:none;border:none;color:rgba(255,243,223,.5);font-size:18px;line-height:1;
+  cursor:pointer;padding:2px 4px;}
+.ug-x:hover{color:#fff3df;}
+.ug-line{font-family:"Shippori Mincho",serif;font-size:16px;line-height:1.65;color:#fff3df;
+  text-wrap:pretty;line-break:strict;word-break:auto-phrase;}
+.ug-line b{color:var(--amber-soft);}
+.ug-line small{display:block;margin-top:4px;font-family:"Inter",sans-serif;font-size:11.5px;
+  line-height:1.6;color:rgba(255,243,223,.55);}
+.ug-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;}
+.ug-acts:empty{display:none;}
+.ug-act{font-family:"Inter",sans-serif;font-size:13px;font-weight:600;
+  padding:8px 12px;border-radius:5px;cursor:pointer;
+  border:1px solid rgba(255,214,150,.32);background:rgba(255,214,150,.06);color:#fff3df;}
+.ug-act:hover,.ug-act:focus-visible{border-color:var(--amber);background:rgba(255,214,150,.14);outline:none;}
+.ug-act.primary{background:linear-gradient(180deg,#f5c878,#d4a050);color:#1a1020;border-color:#d4a050;}
+.ug-acts.col{flex-direction:column;gap:0;margin:6px -8px 0;}
+.ug-acts.col .ug-mood{font-size:15px;padding:8px 10px;}
+/* Pulsing ring that points at the button 灯 is talking about */
+.ug-ring{position:fixed;z-index:41;pointer-events:none;display:none;
+  border:2px solid #f0c878;border-radius:12px;
+  box-shadow:0 0 0 4px rgba(240,200,120,.16),0 0 22px rgba(240,200,120,.6);
+  animation:ugRing 1.3s ease-in-out infinite;}
+.ug-ring.on{display:block;}
+.ug-ring.round{border-radius:50%;}
+@keyframes ugRing{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.07);opacity:.5}}
+@media (prefers-reduced-motion: reduce){
+  .ug-ring,.ug-kon,.ug.talking .ug-face{animation:none !important;}
+}
+
+/* ─── Phones ─────────────────────────────────────────────────────── */
+@media(max-width:780px){
+  .brand-t,.back-t,.loc-pin,.score-pill.meet .of{display:none !important;}
+  .brand{font-size:18px;}
+  .lv-badge .progress{width:28px;}
+  .copyright{display:none;}
+  #filterToggle{left:auto;right:8px;bottom:174px;width:44px;height:44px;font-size:18px;}
+  .hist-fab{left:auto;right:8px;bottom:124px;}
+  .mini-player{left:auto;right:8px;bottom:auto;top:50px;}
+  .toast-stack{top:50px;left:8px;right:8px;transform:none;}
+  body.mp-open .toast-stack{right:calc(min(250px,64vw) + 16px);}
+  .ug{left:8px;bottom:8px;}
+  .ug-face{width:54px;height:54px;}
+  .ug-kon-face{left:38px;width:26px;height:26px;}
+  .ug-bubble{bottom:66px;width:calc(100vw - 76px);}
+  .ug-line{font-size:15px;}
+  /* With the artist sheet open, her face steps aside and her words sit
+     right above the sheet. */
+  body.info-open .ug{bottom:calc(var(--sheet-h, 0px) + 8px);}
+  body.info-open .ug-face,body.info-open .ug-kon-face{display:none;}
+  body.info-open .ug-bubble{bottom:0;width:calc(100vw - 16px);}
+  /* Gate: 灯 stands behind, the card sits at the bottom */
+  .ug-stand{left:50%;transform:translateX(-62%);height:78vh;bottom:auto;top:3vh;animation:none;}
+  .ug-card{top:auto;bottom:12px;left:12px;right:12px;width:auto;transform:none;
+    padding:16px 16px 10px;animation:ugCardInM .5s .1s ease-out both;}
+  @keyframes ugCardInM{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  .ug-kon{height:84px;top:-74px;}
+  .ug-say{font-size:19px;margin:4px 0 8px;}
+  .ug-mood{font-size:16px;padding:9px 10px;}
+  .ug-mood .ug-g{font-size:10.5px;}
+}
 </style>
   <meta property="og:image:type" content="image/png">
   <meta name="color-scheme" content="dark light">
@@ -1046,23 +1060,21 @@ body.embed .copyright{display:none;}  /* hide inside salon iframe */
 </svg>
 
 <header class="bar">
-  <a href="index.html" class="brand">◐ Views Engineer</a>
-  <a href="salon.html">← Salon</a>
+  <a href="index.html" class="brand">◐<span class="brand-t"> Views Engineer</span></a>
+  <a href="salon.html" class="back-link">←<span class="back-t"> Salon</span></a>
   <div class="search">
-    <input id="searchInput" type="text" placeholder="アーティスト検索 / search artists..." autocomplete="off"/>
+    <input id="searchInput" type="text" placeholder="音楽家を探す（例: Yoasobi）" autocomplete="off" aria-label="音楽家を名前で探す"/>
   </div>
   <div class="game-stats">
     <span class="loc-pin" id="locPin" title="いま見ている銀河"><span class="loc-icon">📍</span><span class="loc-text">音楽宇宙</span></span>
-    <span class="lv-badge" id="lvBadge" title="クリックで実績一覧">
-      <span class="lv-num" id="lvNum">1</span>
+    <span class="lv-badge" id="lvBadge" title="これまでの記録を見る" role="button" tabindex="0">
+      <span class="lv-num">Lv<b id="lvNum">1</b></span>
       <span class="lv-title" id="lvTitle">旅人</span>
-    </span>
-    <span class="score-pill">
-      <span class="pts" id="scorePts">0</span> pts
       <span class="progress"><span id="scoreBar" style="width:0%"></span></span>
+      <span id="scorePts" hidden>0</span>
     </span>
-    <span class="score-pill" title="あなたが出会った音楽">
-      出会 <span class="pts" id="visitedCount">0</span> / <span id="statNodes">0</span>
+    <span class="score-pill meet" title="これまでに出会った音楽家">
+      出会い <span class="pts" id="visitedCount">0</span><span class="of"> / <span id="statNodes">0</span></span>
     </span>
   </div>
 </header>
@@ -1111,8 +1123,8 @@ body.embed .copyright{display:none;}  /* hide inside salon iframe */
   <div class="sub" id="infoSub"></div>
   <div class="album" id="infoAlbum"></div>
   <div class="play-row">
-    <button class="play-btn" id="playBtn" type="button">▶ 即試聴</button>
-    <button class="play-btn chain" id="chainBtn" type="button" style="background:linear-gradient(180deg,#7a4af0,#5028a8);border-color:#5028a8;display:none">つぎへ →</button>
+    <button class="play-btn" id="playBtn" type="button">▶ 聴く</button>
+    <button class="play-btn chain" id="chainBtn" type="button" title="線でつながった、似た音楽家へ" style="background:linear-gradient(180deg,#7a4af0,#5028a8);border-color:#5028a8;display:none">似た音楽へ →</button>
     <button class="fav-btn" id="favBtn" type="button" title="お気に入りに追加">☆</button>
   </div>
   <div class="player" id="infoPlayer"></div>
@@ -1121,13 +1133,13 @@ body.embed .copyright{display:none;}  /* hide inside salon iframe */
 </div>
 
 <div class="filter-panel" id="filterPanel">
-  <h3>Genre Filter · ジャンル絞り込み</h3>
+  <h3>ジャンルで絞る</h3>
   <div id="filterItems"></div>
   <div class="toggle-all">
     <a id="filterAll">すべて表示</a>
     <a id="filterNone">すべて隠す</a>
-    <a id="filterUnvisited">未訪問のみ</a>
-    <a id="filterPlayable">▶ 即試聴可のみ</a>
+    <a id="filterUnvisited">まだ出会っていない星</a>
+    <a id="filterPlayable">▶ すぐ聴ける星だけ</a>
   </div>
 </div>
 
@@ -1141,7 +1153,7 @@ body.embed .copyright{display:none;}  /* hide inside salon iframe */
 <div class="halo-layer" id="haloLayer"></div>
 <div class="selected-ring" id="selectedRing"></div>
 <div class="node-tip" id="nodeTip"></div>
-<div class="loading" id="loading">universe loading…</div>
+<div class="loading" id="loading">星図を読みこみ中…</div>
 
 <!-- Persistent mini-player. Stays playing while the visitor explores
      other nodes — closing the info panel does NOT stop it. -->
@@ -1155,70 +1167,42 @@ body.embed .copyright{display:none;}  /* hide inside salon iframe */
   <div class="mp-body" id="mpBody"></div>
 </div>
 
-<!-- Welcome / onboarding modal -->
-<div class="welcome-modal" id="welcomeModal">
-  <div class="welcome-card">
-    <div class="eyebrow">Welcome · ようこそ</div>
-    <h1>音楽宇宙へ、 <em>はじめての一歩</em>。</h1>
-    <p class="sub">
-      19,810 アーティスト × 42,744 関連の宇宙地図。<br>
-      まだ知らない、 でもきっと好きになる音楽との出会いをデザインしました。<br>
-      下の <strong>3 つの操作</strong> だけ覚えれば、 あとは漂うだけです。
-    </p>
-    <div class="welcome-steps">
-      <div class="welcome-step s1">
-        <div class="ws-icon">🎲</div>
-        <div class="ws-text">
-          <div class="ws-title">サイコロを振る</div>
-          <div class="ws-desc">右下の 🎲 ボタンで、 まだ訪れていないアーティストへランダムに飛ぶ。 迷ったらまずこれ。</div>
-        </div>
-      </div>
-      <div class="welcome-step s2">
-        <div class="ws-icon">✦</div>
-        <div class="ws-text">
-          <div class="ws-title">星をクリック</div>
-          <div class="ws-desc">気になる点をクリックすると、 即座に YouTube で再生 + 推奨アルバムが表示。 訪問した分だけスコアが上がります。</div>
-        </div>
-      </div>
-      <div class="welcome-step s3">
-        <div class="ws-icon">→</div>
-        <div class="ws-text">
-          <div class="ws-title">「つぎへ →」 で旅する</div>
-          <div class="ws-desc">情報パネルの紫ボタンで、 関連する作家へ連鎖。 連鎖が長いほど発見ボーナスが大きい。</div>
-        </div>
-      </div>
-    </div>
-    <div class="welcome-actions">
-      <button class="welcome-btn primary" id="welcomeStart">▶ 機能ツアーを始める</button>
-      <button class="welcome-btn ghost" id="welcomeSkip">スキップ</button>
+<!-- 案内役: 灯とコン（『一筆花火2』より）。初めての人には「どんな音楽が
+     聴きたい？」の入口だけを出し、気分を1つ押せば声→その星へ→曲、の順で
+     音楽まで1タップで届く。使い方は前もって並べず、その場面で一言ずつ。 -->
+<div class="ug-gate" id="ugGate" role="dialog" aria-modal="true" aria-labelledby="ugGateSay">
+  <img class="ug-stand" src="assets/universe/guide/akari_stand.webp" alt="" width="388" height="1000">
+  <div class="ug-card">
+    <img class="ug-kon" src="assets/universe/guide/kon.webp" alt="" width="480" height="406">
+    <div class="ug-who">灯（あかり）</div>
+    <p class="ug-say" id="ugGateSay">ようこそ、音の宇宙へ。<br>どんな音楽が聴きたい？</p>
+    <div class="ug-moods" id="ugGateMoods"></div>
+    <div class="ug-gate-foot">
+      <span>🔊 声が出ます</span>
+      <button type="button" class="ug-solo" id="ugSolo">自分で見てまわる</button>
     </div>
   </div>
 </div>
 
-<!-- Persistent help button (re-opens the welcome modal) -->
-<button class="help-btn" id="helpBtn" title="使い方を見る">？</button>
-
-<!-- Guided tour overlay: dark backdrop with a spotlight + tooltip card.
-     Driven by TOUR_STEPS in JS. -->
-<div class="tour-spot" id="tourSpot"></div>
-<div class="tour-card" id="tourCard">
-  <button class="tour-skip" id="tourSkip">スキップ ×</button>
-  <div class="tc-step" id="tcStep">Step 1</div>
-  <h3 id="tcTitle"></h3>
-  <div class="tc-body" id="tcBody"></div>
-  <div class="tour-nav">
-    <span class="tc-progress" id="tcProgress"></span>
-    <button class="ghost" id="tourPrev">← 戻る</button>
-    <button class="primary" id="tourNext">次へ →</button>
+<div class="ug" id="ug">
+  <div class="ug-bubble" id="ugBubble" aria-live="polite">
+    <div class="ug-head"><span class="ug-who" id="ugWho">灯</span><button type="button" class="ug-x" id="ugX" aria-label="閉じる">×</button></div>
+    <div class="ug-line" id="ugLine"></div>
+    <div class="ug-acts" id="ugActs"></div>
   </div>
+  <button type="button" class="ug-face" id="ugFace" aria-label="灯に話しかける（使い方・気分・声の切り替え）" title="灯に話しかける">
+    <img id="ugFaceImg" src="assets/universe/guide/akari_smile.webp" alt="" width="256" height="256">
+  </button>
+  <img class="ug-kon-face" id="ugKonFace" src="assets/universe/guide/kon_face.webp" alt="" width="256" height="256">
 </div>
+<div class="ug-ring" id="ugRing"></div>
+<div class="ug-ring" id="ugRing2"></div>
 
 <!-- Copyright notice -->
 <div class="copyright" id="copyright">
   © 2026 <a href="https://yuichi916.github.io/" target="_blank" rel="noopener">Views Engineer</a> ·
-  Music data from MusicBrainz, Last.fm, Wikipedia.
-  Built with <a href="https://www.sigmajs.org/" target="_blank" rel="noopener">Sigma.js</a>.
-  All artist names, album titles, and YouTube content remain the property of their respective owners.
+  データ MusicBrainz・Last.fm・Wikipedia ·
+  案内 <a href="hanabi/" target="_blank" rel="noopener">灯とコン（一筆花火2）</a>
 </div>
 
 <!-- Mobile-only filter toggle FAB (hidden on desktop) -->
@@ -1260,6 +1244,28 @@ const GENRE_COLORS = {
   nature: '#88c878',
   unknown: '#7a2a3a',
 };
+// Japanese genre names for everything a visitor reads (panel, tooltip, filter)
+const GENRE_JP = {
+  ambient: 'アンビエント', classic: 'クラシック', jazz: 'ジャズ', metal: 'メタル',
+  progressive: 'プログレ', healing: 'ヒーリング', celt: 'ケルト', jpop: 'J-POP',
+  anime: 'アニソン', game: 'ゲーム音楽', indies: 'インディーズ', 'pop-rock': 'ポップ・ロック',
+  'blues-folk': 'ブルース・フォーク', nature: 'ネイチャー', unknown: 'その他',
+};
+function genreJp(g){ return GENRE_JP[g] || g || ''; }
+// Videos that do not play when embedded (checked 2026-12-20): 31 gone, private
+// or embed-disabled by oEmbed, and 391 more that oEmbed passed but the real
+// embedded player refused (YouTube onError, mostly 150 = blocked by the rights
+// holder). Plus any this browser has since hit — those stars stop claiming "すぐ聴ける".
+const DEAD_YT = new Set(['4ZsHEjEccU0','dHOVVDv8kV4','9pJ-EXk1jG8','1ex_bNIFR1A','OBAzBJhpwXQ','Yyn5YhcJvy8','hoi70neCugU','Gg9ZdYAQJY0','UtCEN83bIik','c3GTrYLHK4Y','ejrITg-yNss','zKeVCw_Rt4U','VdryH4cPgU8','CJREJBrLd1w','wUn2OMmP9BQ','oLi46MAgxqc','gbVYEPXJJOg','L3X5tB7v0x8','QyJyWdht8sA','to7geDYUxYs','AGpOzIMmHcY','-ta-Tlo2mnM','391V-d16xVI','5vtPtkc1rfo','HrV62z46Wq0','sv8noS7yHO8','yxfurQR8kuQ','yeE46CbA6I0','IID50zwmpQY','Z9hY3v8duq0','L6_42PtN6tc','-83HCIbrfWU','-HrL_B7DaTg','-OyXpzd6WBk','-f4K88dqi1A','-lQENTkiUqg','-qx6urGG0LU','0G9Qd_84YZs','0HSrVoVSTjw','0VNi2QCu4rc','0YQTV3DD88Y','0dTYOylOCzM','0u-n5AuKMsI','1-iPq3qWeQQ','109Fdv5kCbg','13hLPHctsmA','15mHs2AljZs','19KstSgU-c0','1BBcGemV9mY','1EHeIahtWpI','1J00015lLDM','1kDd0-lT5jI','2-Ba4LSCp7s','20WRoTJJ5Ko','2axi_m0BD-o','2cxwTtfXG0c','2ijtYd6VGyY','312_M1Lu4tY','37dw2r45Xzg','37pwFG1_m4w','3MxhHeRUYno','3WA6Y5uJB7g','3Xj_pIaej8Q','3rrwF7jbW1g','45aXYwKXYhk','4F-4rY4g4Do','4PcooUVi8Zk','4SuL_gB5_dw','4iyF7RArbD4','5B9_CQ0J6OE','5KTDD87VPyk','5v0OIAhaLy0','63D43-xGZdo','683pyNCszJ0','68EjBaKSC3Q','6R6Gp7kKKlA','6_sxxk7qWlA','6jf8w4Zb2iY','6n3Fmui_4qc','7FlUtBAJczY','7NUTlEApBAs','7g78UsBegbg','855ikG1_Exs','8EJ-vZyBzOQ','8Hjs4jR_f48','8Zq79hK3rz4','8ejtIwBpqK4','8obJ2-1nPDM','8po5D14XO10','8zNRKC6BwRQ','9BJg_xJL_s4','9QFeX2td45Q','9QvoeddedM0','9q4HsnrO2cg','9tneBPsO7-s','9wxrB41PMhw','A2wPXemtM1o','AB_zVyuAEDk','ALg1_BBBz6s','AdIg8Ywdyrg','AwROSsMZ0Ro','B6VQCi1-LFs','BFfFm8qMnSo','BVWfqOSdzs4','BddSN2jNS9E','Bjm83x9_E4w','CP0wcwCQbOs','C_HBCr-7Occ','CaCSuzR4DwM','CuX9Xn5JMBY','Cxs3RClv-8g','DGoqXJigrX8','DTxrPgpW9Tc','DYYSbSSmnjg','D_5kc3tleEY','DdDsmKbDeFM','E5RLAyU_6Tk','E6wkSadejQU','EIly8muXwb8','EMF_6gSoMDM','Ed0ZA54TavI','F3aoTeQg-aA','FPoTZmDEH5s','FQyRpMYBamM','FV_kvLz9qY8','FaMBH-ZlLs4','FcZOnrL9VKM','FhAyF1qtxGc','FtF_1cWXwe8','FxMNn7H_pl0','FxhlK_hHvrI','G7f4K3aVMrk','GK8OTk42U8o','GVhToqroEqo','GeS_e-Ax5wY','Gj6G0564gs4','GryxQEhYRr4','Gs8pBBH6-FU','GtCZt7ChN6g','GxWiRU1wrPo','H6c2PvfAydU','H8y4rbKoaJg','HBEzWI3MEUc','HDcrwR2NOSQ','HFcAxXfwpIo','Hd9ofjyhqno','HuTxyhTN8wk','IIJ56d-8yPs','I_Es_7QGI94','Ikf3TG03u_s','Iqno_tXaFrs','J4AjVBYC9hA','JNv18SGnvEk','JZAS0BmzoVI','Jf0kftDhzCc','Jn9r0avp0fY','KFWoBt2vbMs','KfSpimdmnEY','KqTr5P3wW6E','KrQV8nTCwqg','KsunE_yxUbw','L4qwiC-HL9k','LDPa-RnUNoY','LHcP4MWABGY','LOBsQbg3t2U','Lbtyif6s9ZA','M3nkuJO2y5I','MDQG_kA6ong','MHenmtN3Dow','MKTZm3JQEww','MMYfWLDGZgo','MYZTv82RE68','Mh0-OzeI3Ho','N0L7Gj4llOE','NAZcx3pU5GE','Ngy8JdAbwJ4','Nvj3j-EhHK4','NxBhvUP2fvw','Nxazmzy0vAo','NzSrbYDifYg','O4JaxuvJMqk','O7sf8T8G-go','OGGwv3Zjq88','OUFxzSfaxVY','OVcZOVGAVWc','Oi5NqM4CeTA','Ozor-bT-sOs','POP6j6m66Xs','PWQSDyK9r-4','Pd_Kti6jvy8','Q97zbRuEkmM','QD_ufu-wUFY','QT1YVeirMJA','Q_PFlkHH7IA','QaofP9GxwAg','QibeMDrRJvU','QuPWGBsxR8Q','QuieFKtvvgo','R3Bbr2m-eIM','RGb7xzPcrm4','RHlRspijQwU','RavHtJJocfk','RimpTzbXePc','Rs-FxpH2H94','S3CCz8d62ko','SFwuWu5wv60','TCdYKG2x3yI','TDWWOdbKOXA','TKzgKSqBIeY','TR6TY1MsdVU','TSJLrHRuZVc','TY_mHFQUOsk','Tc1srn5Jp6M','TkqsDrlwII8','TtUdx4J0i64','TzwqnlYMqIg','U3xVBIxAO-s','UDVtMYqUAyw','UOn0qeUhaTE','V0cX15Rz690','V4Heh-WkI-w','VMJf8lrwdbQ','VMYDhqVwJWU','V_RRM9F9PfY','Vs20FyIRHF8','Vz6eWP8VLuo','W-06-baeMXA','W4nqnFDaBC4','W5oYZicmT0U','WDt98zxCEUs','WJXw0lL5-vA','WJfV-sV_1nc','WQI0mU3lsa8','WU2rtZsQlBY','WbJ79HjeuHg','WiXHlRHtSv8','Wl7IW7OiaHc','Wof1dSX-G2o','X7C1PAWmzWw','XDzW5rz3SC4','XeDjXyf0mLk','Xsn8fIqhk9w','Xt7ITk0iqmg','YIvneuL0PSA','YM8l1sO2M5g','YY3j4iaaKgQ','Yr23OC2yYHY','ZW8Cj22KXtM','ZdKHmdIw-50','ZgNHSP3FOtk','Zkx6C4LEzWE','ZupmswxZTM4','_0fJo8niR5M','_6Ml-qgkx6g','_CAmfLL-SdY','_DdjccSQuPA','_IYnosc2Rv4','_Mhap21LCc8','_V4Pot_vh6c','_bcWi7YCok4','_hilTuLZA_k','a7s2OdN4s9E','aE9TWZneLtQ','aQ-CoYA4XRw','adCO1TRBjRQ','aepwfotvFWU','ai1BgVAlJHk','ajMKiXhM8K0','alBN2xhK5Go','bFZR-xGIxDo','bH5DrnE1ag4','bMZ_fi8TkG0','bU9eQDWya6A','buaTT3d9_xc','bv02awFktic','bv_4sZCLlr0','bzHgyYj2-8I','c56t7upa8Bk','co95CWJTOx8','cphDmAwBVE4','d7f5IYqFyTs','dFCHAjRMap4','dJMHK63T930','dfx3Ecnjn-U','dvTTFBFNpLQ','dyB-L89i5LY','e5ZttIf0yhg','e6AsCNZGUgc','eGZNQ03MHO0','eK-NuNAXFT8','eRYiL_kUHo4','eTBGuJBrPTY','eYrCaM_PIYE','eoHGTLYotnE','f--e5fca2Jg','f4-NaGa4gp4','fIdKD6JkIpU','fVKReGUC0D0','fXlSrXpBuwI','fr-PEcJQOCE','fuWtbt9FVzo','fygXy47lzlg','gTcnUzKvfoU','gV_fYjbjhwk','gjApsufhnvU','gmWCgvtYxwQ','gumFHXFE2rE','h0QsCNFXkHI','h0ffIJ7ZO4U','h4TT-79VJHA','hE9lRbyui_E','hEihQoMJC98','hK-otBlMuac','hMCVe0cs4DI','hZH0K3meRzk','h_Xg_PG2Vls','h_hvdK6_KlE','hjS43ClYnzc','hrgWFL_DBiw','i5YjpQK1Nv0','iEBAmO7RXEw','iIGaKPNkbok','iJB3sqFVDI8','iKJACtfsmwI','iaTGTkj9wDM','il-4gGlm_hA','imIW41AmclY','ipBNYbuq_fY','iwMlmzFKxvE','j4xCb_OU_lM','j8BxQLj90I0','jOf_AyF3U9A','jboI5xBTe44','jdYJf_ybyVo','jhYEGwVPsbY','jqQ1K0nCS70','kXi8xdajnFs','kaqnbqRoLlw','khIcWREWTeY','knqU9Jp8HSY','l0XCbIZ8zVU','lFfMQbtn-hY','lrNnMNrKqQc','lw0TGTxqtZU','m2jzfVF7noA','m9rtKGYBwCw','mBVlQdtEeh4','mQX9tFNuAyI','mVuZVSO74xs','mbs8g5N1d6A','mrC_w6xdGto','muNW1nHSvyU','nK-Tco0jtY0','nM__lPTWThU','nNTyfVh3nmU','nVm4r10RYJk','nkByHLM5oyg','nlPHYNG6ZF4','nn_0zPAfyo8','nq5No8qsowA','o0X0QUwU-no','o3ZDJMvLYvQ','oL67BbWbABg','oWzEgQBi8vw','pA8VbLCqvuA','pAXaMzl5V7U','pdlAZj5iDc8','piSkB9G7wu4','pnSBQVRDbdw','psQx_uQ01GY','pw012T-qkok','q7rjJ4CWNXo','qDFLftFzjjo','qI4RBiLNVtA','qMKaBDRCWJc','qmaHAOeaep0','qzZulX2GuVc','rXTtDK4s7n4','rn_3jw7Hh6c','s1tsUNcfYP4','swimDDHcoBc','sxYsSOGpJoc','t2kdBtSVCig','t39WcoGW-lM','tDnArOPE79g','tYhazAiaaA8','tbU3zdAgiX8','tlkX2EuFcFQ','trrtsdy4EL0','tuyZ9f6mHZk','u9SB4AvMCNU','uKIfp05cNyM','uLZuqAu4xfU','uNJhrIATZ0M','ufXU3px4cV4','vU78E7S0fgs','vUO2mDamQEE','vf9w4BxudZE','vkc9fd7u56g','wlzsnOlGDP8','wuXz9aFSih0','x7VAva4vIbk','xAPv4Brcb9s','xG5ZWAoy2kE','xGh6WzCPa5A','xIzdOf9oJVo','xS0cWWoy3UM','xXa2duD4o_M','x_oibuMr-eE','xcd4HOg3P0Q','xgPI9tT16Tk','xjqzftaWkmg','xqWRVA6RtFw','yB8bktgxcQA','yXsfEOAJEYk','yfRa15sQmuY','z45xGGTo3J0','zH_Q4-RXpTM','zRekHkcS2X0','zSCfVxxko8s','zaySXFmoJYU','zo6Q8M7jDBk']);
+const BAD_YT_KEY = 'universe_bad_yt_v1';
+let BAD_YT = [];
+try { BAD_YT = JSON.parse(localStorage.getItem(BAD_YT_KEY) || '[]'); BAD_YT.forEach(v => DEAD_YT.add(v)); } catch (e) {}
+// The guide (灯とコン) is defined in its own script below; every call goes
+// through this so the map keeps working if the guide is missing.
+function ugHook(name, ...args){
+  try { if (window.UG && typeof window.UG[name] === 'function') return window.UG[name](...args); }
+  catch (e) { console.warn('guide', name, e); }
+}
 
 async function loadGraph() {
   try {
@@ -1267,7 +1273,7 @@ async function loadGraph() {
     if (!r.ok) throw new Error('universe.json not found — run build_universe.py');
     return await r.json();
   } catch (e) {
-    document.getElementById('loading').textContent = 'universe loading… ' + e.message;
+    document.getElementById('loading').textContent = '星図を読みこめませんでした: ' + e.message;
     throw e;
   }
 }
@@ -1304,7 +1310,7 @@ function buildGraph(data) {
       album: n.album,
       degree: deg,
       isHub: isHub,
-      yt: n.yt,
+      yt: (n.yt && !DEAD_YT.has(n.yt)) ? n.yt : undefined,
       asin: n.asin,
       origin: n.origin,
       country: n.country,
@@ -1384,12 +1390,13 @@ function pushHistory(id, label){
 }
 
 function toggleFavorite(id, label){
+  // No toast: the ☆→★ button itself is the feedback (toasts used to cover
+  // the artist's name). The guide mentions where favourites go, once.
   if (favorites.has(id)){
     favorites.delete(id);
-    toast('score', `<span class="pts">★</span> お気に入りから外しました — ${label}`);
   } else {
     favorites.add(id);
-    toast('score', `<span class="pts">★</span> お気に入りに追加 — ${label}`);
+    ugHook('onFavorite', id, label);
   }
   saveState();
   refreshFavoritesUI();
@@ -1475,6 +1482,22 @@ function toast(klass, html, dur){
   setTimeout(() => el.remove(), dur || 4200);
 }
 
+// Small "+3" that rises from the Lv badge — the score stays visible without
+// covering the artist panel.
+function floatPts(pts, bits){
+  const b = document.getElementById('lvBadge');
+  if (!b || document.body.classList.contains('embed')) return;
+  const r = b.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'pts-float';
+  el.textContent = '+' + pts;
+  el.title = (bits || []).join(' · ');
+  el.style.left = (r.left + r.width / 2) + 'px';
+  el.style.top = (r.bottom - 4) + 'px';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1500);
+}
+
 function ripple(x, y, kind){
   const r = document.createElement('div');
   r.className = 'ripple' + (kind ? ' ' + kind : '');
@@ -1512,21 +1535,25 @@ function awardClick(id){
   pushHistory(id, a.label);
   state.score = (state.score || 0) + pts;
   if (isNew && pts > 0){
-    toast('score', `<span class="pts">+${pts}</span> pts <span style="color:var(--ink-soft);font-size:11.5px;margin-left:8px">${bits.join(' · ')}</span>`);
+    floatPts(pts, bits);
   }
   // Level up?
   const cur = levelFor(state.score - pts);
   const next = levelFor(state.score);
   if (next.lv > cur.lv){
-    toast('cheer', `<span class="title">★ Lv ${next.lv} ${next.title} に昇格</span><span class="body">${next.desc}</span>`, 6000);
-    // Find chip position & ripple — reuse toastStack region
-    ripple(window.innerWidth / 2, 80, 'lvup');
+    const lvb = document.getElementById('lvBadge').getBoundingClientRect();
+    ripple(lvb.left + lvb.width / 2, lvb.top + lvb.height / 2, 'lvup');
     applyLevelGating();
+    if (!ugHook('onLevelUp', next)){
+      toast('cheer', `<span class="title">★ Lv ${next.lv} ${next.title}</span><span class="body">${next.desc}</span>`, 6000);
+    }
   }
   // Achievements
   const earned = checkAchievements();
   for (const a of earned){
-    toast('cheer', `<span class="title">${a.icon} 実績解禁: ${a.name}</span><span class="body">${a.desc}</span>`, 5500);
+    if (!ugHook('onAchievement', a)){
+      toast('cheer', `<span class="title">${a.icon} ${a.name}</span><span class="body">${a.desc}</span>`, 5500);
+    }
   }
   // Update UI
   refreshGameUI();
@@ -1740,11 +1767,11 @@ async function main() {
     const wasVisited = visited.has(node);
     const locked = !wasVisited && isLockedByLevel(a);
     if (locked){
-      tipEl.innerHTML = `？ <span class="tip-genre">未解禁の領域 · Lv で解放</span>`;
+      tipEl.innerHTML = `？ <span class="tip-genre">かくれた星 · さわると聴ける</span>`;
     } else {
-      const ytBadge = a.yt ? '<span class="tip-yt">▶ 即試聴</span>' : '';
+      const ytBadge = a.yt ? '<span class="tip-yt">▶ すぐ聴ける</span>' : '';
       const album = a.album ? `<span class="tip-album">${a.album}</span>` : '';
-      tipEl.innerHTML = `${a.label}${ytBadge}<span class="tip-genre">${(a.genre || '').toUpperCase()} · 関連 ${Math.round(a.degree || 0)}</span>${album}`;
+      tipEl.innerHTML = `${a.label}${ytBadge}<span class="tip-genre">${genreJp(a.genre)} · 似た音楽家 ${Math.round(a.degree || 0)}</span>${album}`;
     }
     placeTipAtMouse();
     tipEl.classList.add('show');
@@ -1836,11 +1863,9 @@ async function main() {
   sigma.on('clickNode', ({ node, event }) => {
     const attrs = graph.getNodeAttributes(node);
     const wasVisited = visited.has(node);
-    if (!wasVisited && isLockedByLevel(attrs)){
-      // Locked: hint, but don't open. Award a small "peek" experience.
-      toast('unlock', `<span class="title">？ 未解禁の領域</span><span class="body">Lv が上がるとマイナーな作家が解放されます</span>`, 3500);
-      return;
-    }
+    // Music first: a faint "hidden" star still plays when touched. Levels
+    // only decide what is drawn brightly, never what can be heard.
+    if (!wasVisited && isLockedByLevel(attrs)) ugHook('onHiddenStar', node);
     // Ripple at click position for sphere-style flair
     if (event && event.original){
       ripple(event.original.clientX, event.original.clientY);
@@ -1884,6 +1909,8 @@ async function main() {
   };
   document.getElementById('achvPanel').onclick = achvOpen;
   document.getElementById('lvBadge').onclick = achvOpen;
+  document.getElementById('lvBadge').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); achvOpen(); } };
+  window.openRecords = achvOpen;
   document.getElementById('achvModalClose').onclick = () =>
     document.getElementById('achvModal').classList.remove('open');
   document.getElementById('achvModal').onclick = (e) => {
@@ -2001,183 +2028,6 @@ async function main() {
 
   document.getElementById('loading').classList.add('hidden');
   document.getElementById('visitedCount').textContent = visited.size.toLocaleString();
-
-  // ── Onboarding: welcome modal on first visit + dice hint until first click
-  const WELCOME_KEY = 'salon_universe_welcome_seen_v1';
-  const HINT_KEY = 'salon_universe_hint_dismissed_v1';
-  const welcomeModal = document.getElementById('welcomeModal');
-  function openWelcome(){
-    welcomeModal.classList.add('open');
-  }
-  function closeWelcome(){
-    welcomeModal.classList.remove('open');
-    try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) {}
-    showDiceHint();
-  }
-  document.getElementById('welcomeStart').onclick = () => {
-    welcomeModal.classList.remove('open');
-    try { localStorage.setItem(WELCOME_KEY, '1'); } catch (e) {}
-    startGuidedTour();
-  };
-  document.getElementById('welcomeSkip').onclick = closeWelcome;
-  welcomeModal.addEventListener('click', (ev) => {
-    if (ev.target.id === 'welcomeModal') closeWelcome();
-  });
-  document.getElementById('helpBtn').onclick = openWelcome;
-
-  // ─── Guided tour: spotlight + tooltip drives through every feature ──
-  const TOUR_STEPS = [
-    {
-      target: null,  // hero step — no specific element, centered overlay
-      title: '音楽宇宙へ、 ようこそ',
-      body: '<em>19,810 アーティスト × 42,744 関連</em> の地図を、 これから順番に案内します。 各機能の場所をハイライトしながら進めていきます。',
-    },
-    {
-      target: '#dice',
-      title: '🎲 サイコロ — 迷ったらまずこれ',
-      body: 'まだ訪れていないアーティストへ <em>ランダムに飛ぶ</em> ボタン。 何から聴いていいか迷ったら、 このサイコロを振ってみてください。',
-      shape: 'circle',
-    },
-    {
-      target: '#searchInput',
-      title: 'アーティスト検索',
-      body: '名前で直接探したいときはここ。 例えば <kbd>Yoasobi</kbd> や <kbd>Helloween</kbd> と入力すると、 候補がリスト表示されます。 候補をクリックでカメラが飛びます。',
-    },
-    {
-      target: '.bar .game-stats',
-      title: 'Lv / スコア — あなたの探索の証',
-      body: 'アーティストをクリックするたびにスコアが上がり、 一定値で <em>レベルアップ</em>。 上がるごとに <em>マイナーな領域が解放</em> されていきます。 進捗バーで次のLvまでの距離が見えます。',
-    },
-    {
-      target: '#filterToggle',
-      title: '⛬ フィルター',
-      body: 'ジャンルで絞り込んだり、 <em>「未訪問のみ」</em> や <em>「▶ 即試聴可のみ」</em> に切替えたりできます。 デフォルトは即試聴可だけ表示しています。',
-      shape: 'circle',
-    },
-    {
-      target: '#histFab',
-      title: '📜 履歴・お気に入り・推薦',
-      body: 'クリックした履歴、 <em>★ で保存したお気に入り</em>、 さらに <em>「✨ おすすめ」</em> タブ (お気に入りを起点に「これも好きかも」 を並べる) も。 JSON で書き出し / 読み込みもできます。',
-      shape: 'circle',
-    },
-    {
-      target: '#helpBtn',
-      title: '？ いつでも使い方',
-      body: 'このツアーを後から見直すときはこのボタン。 機能が増えたときも、 ここから最新のガイドに戻れます。',
-      shape: 'circle',
-    },
-    {
-      target: null,
-      title: 'では、 最初の一歩を。',
-      body: 'まずは <em>🎲 サイコロ</em> を押してみるのがおすすめ。 出てきた作家をクリックすると <em>YouTube が即再生</em> され、 関連アーティストを <em>「つぎへ →」</em> で辿れます。 ★ で保存も忘れずに。',
-    },
-  ];
-
-  const tourSpot = document.getElementById('tourSpot');
-  const tourCard = document.getElementById('tourCard');
-  let _tourIdx = 0;
-
-  function startGuidedTour(){
-    _tourIdx = 0;
-    renderTourStep();
-  }
-  function endTour(){
-    tourSpot.classList.remove('active');
-    tourCard.classList.remove('active');
-    showDiceHint();  // gentle nudge once tour is done
-  }
-  function placeTourCard(rect){
-    // Pick a card position that avoids overlapping the spotlight.
-    const card = tourCard;
-    const cw = Math.min(380, window.innerWidth - 32);
-    const ch = card.offsetHeight || 200;
-    const margin = 16;
-    // Prefer placing card on the side with most space
-    const space = {
-      below: window.innerHeight - (rect.bottom + margin) - ch,
-      above: rect.top - margin - ch,
-      right: window.innerWidth - (rect.right + margin) - cw,
-      left:  rect.left - margin - cw,
-    };
-    let pos = 'below';
-    if (space.below < 0){
-      if (space.above >= 0) pos = 'above';
-      else if (space.right >= 0) pos = 'right';
-      else if (space.left  >= 0) pos = 'left';
-      else pos = 'below';
-    }
-    let x, y;
-    if (pos === 'below'){
-      x = Math.max(margin, Math.min(window.innerWidth - cw - margin, rect.left + rect.width/2 - cw/2));
-      y = rect.bottom + margin;
-    } else if (pos === 'above'){
-      x = Math.max(margin, Math.min(window.innerWidth - cw - margin, rect.left + rect.width/2 - cw/2));
-      y = rect.top - margin - ch;
-    } else if (pos === 'right'){
-      x = rect.right + margin;
-      y = Math.max(margin, Math.min(window.innerHeight - ch - margin, rect.top + rect.height/2 - ch/2));
-    } else {
-      x = rect.left - margin - cw;
-      y = Math.max(margin, Math.min(window.innerHeight - ch - margin, rect.top + rect.height/2 - ch/2));
-    }
-    card.style.left = x + 'px';
-    card.style.top  = y + 'px';
-  }
-  function renderTourStep(){
-    const step = TOUR_STEPS[_tourIdx];
-    if (!step){ endTour(); return; }
-    document.getElementById('tcStep').textContent = `Step ${_tourIdx + 1} / ${TOUR_STEPS.length}`;
-    document.getElementById('tcTitle').textContent = step.title;
-    document.getElementById('tcBody').innerHTML = step.body;
-    document.getElementById('tcProgress').textContent = '';
-    document.getElementById('tourPrev').disabled = (_tourIdx === 0);
-    document.getElementById('tourPrev').style.opacity = (_tourIdx === 0) ? '.4' : '1';
-    document.getElementById('tourNext').textContent =
-      (_tourIdx === TOUR_STEPS.length - 1) ? '🚀 探索を始める' : '次へ →';
-
-    if (step.target){
-      const el = document.querySelector(step.target);
-      if (el){
-        const r = el.getBoundingClientRect();
-        const pad = 6;
-        tourSpot.style.left   = (r.left - pad) + 'px';
-        tourSpot.style.top    = (r.top  - pad) + 'px';
-        tourSpot.style.width  = (r.width  + pad * 2) + 'px';
-        tourSpot.style.height = (r.height + pad * 2) + 'px';
-        tourSpot.classList.toggle('circle', step.shape === 'circle');
-        tourSpot.classList.add('active');
-        // Place card after spot is sized (next frame so offsetHeight is correct)
-        tourCard.classList.add('active');
-        requestAnimationFrame(() => placeTourCard(r));
-        return;
-      }
-    }
-    // No target — center the card, hide spotlight
-    tourSpot.classList.remove('active');
-    tourSpot.style.width = '0';
-    tourSpot.style.height = '0';
-    tourCard.classList.add('active');
-    requestAnimationFrame(() => {
-      const cw = tourCard.offsetWidth, ch = tourCard.offsetHeight;
-      tourCard.style.left = ((window.innerWidth  - cw) / 2) + 'px';
-      tourCard.style.top  = ((window.innerHeight - ch) / 2) + 'px';
-    });
-  }
-  document.getElementById('tourNext').onclick = () => {
-    _tourIdx++;
-    if (_tourIdx >= TOUR_STEPS.length){ endTour(); return; }
-    renderTourStep();
-  };
-  document.getElementById('tourPrev').onclick = () => {
-    if (_tourIdx <= 0) return;
-    _tourIdx--;
-    renderTourStep();
-  };
-  document.getElementById('tourSkip').onclick = endTour;
-  // Re-position card on window resize so it stays anchored to target
-  window.addEventListener('resize', () => {
-    if (tourCard.classList.contains('active')) renderTourStep();
-  });
 
   // Favorite toggle in info panel
   document.getElementById('favBtn').onclick = () => {
@@ -2532,47 +2382,6 @@ async function main() {
     });
   }
 
-  // Dice hint: pulsing ring around 🎲 + arrow tag, dismissed on first
-  // node visit or after 20s.
-  let _diceHintTimer = null;
-  function showDiceHint(){
-    if (visited.size > 0) return;  // returning users skip
-    try { if (localStorage.getItem(HINT_KEY) === '1') return; } catch(e) {}
-    if (document.getElementById('diceHintEl')) return;
-    const hint = document.createElement('div');
-    hint.className = 'dice-hint';
-    hint.id = 'diceHintEl';
-    document.body.appendChild(hint);
-    const arr = document.createElement('div');
-    arr.className = 'dice-hint-arrow';
-    arr.id = 'diceHintArrow';
-    arr.textContent = 'ここを押して始める';
-    document.body.appendChild(arr);
-    _diceHintTimer = setTimeout(dismissDiceHint, 20000);
-  }
-  function dismissDiceHint(){
-    document.getElementById('diceHintEl')?.remove();
-    document.getElementById('diceHintArrow')?.remove();
-    clearTimeout(_diceHintTimer);
-    try { localStorage.setItem(HINT_KEY, '1'); } catch (e) {}
-  }
-  // Hook dismissal into any first interaction (dice / node / chain / search)
-  ['dice','playBtn','chainBtn'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('click', dismissDiceHint, { once: true });
-  });
-  sigma.on('clickNode', dismissDiceHint);
-
-  // Show welcome on first visit OR if user has never visited anything yet
-  let _seen = false;
-  try { _seen = localStorage.getItem(WELCOME_KEY) === '1'; } catch (e) {}
-  if (!_seen){
-    setTimeout(openWelcome, 400);
-  } else if (visited.size === 0){
-    // Returning user but no visits — still show subtle dice hint
-    setTimeout(showDiceHint, 600);
-  }
-
   // Galaxy labels — render the constellation names at each genre centroid.
   // Reposition them on every camera update so they track the universe.
   const galaxyData = data.galaxies || [];
@@ -2585,7 +2394,7 @@ async function main() {
     el.dataset.x = gx.x;
     el.dataset.y = gx.y;
     el.dataset.r = gx.radius;
-    el.innerHTML = `${gx.slug.toUpperCase()}<span class="gx-jp">${gx.name_jp}</span>`;
+    el.innerHTML = `${gx.name_jp}<span class="gx-en">${gx.slug}</span>`;
     galLayer.appendChild(el);
     labelEls.push(el);
   }
@@ -2782,41 +2591,9 @@ async function main() {
   // Reset camera to a sensible overview (graph spans roughly [-1000, 1000])
   sigma.getCamera().setState({ x: 0.5, y: 0.5, ratio: 1.1, angle: 0 });
 
-  // Surface today's pick as a clickable banner — no auto-camera-move so the
-  // visitor still sees the whole universe at first paint.
-  const today = pickOfTheDay();
-  if (today && !visited.has(today)){
-    const a = graph.getNodeAttributes(today);
-    showTodayHint(a.label, today);
-  }
-}
-
-function showTodayHint(label, id){
-  let el = document.getElementById('today-hint');
-  if (!el){
-    el = document.createElement('div');
-    el.id = 'today-hint';
-    el.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);'
-      + 'background:rgba(20,16,26,.96);border:1px solid var(--amber);'
-      + 'border-radius:18px;padding:10px 22px;color:var(--amber-soft);'
-      + 'font-family:Cormorant Garamond,serif;font-style:italic;font-size:13.5px;'
-      + 'letter-spacing:.04em;z-index:15;box-shadow:0 6px 18px rgba(0,0,0,.55);'
-      + 'cursor:pointer;backdrop-filter:blur(8px);transition:all .3s;';
-    document.body.appendChild(el);
-  }
-  el.innerHTML = `今日のおすすめ: <strong style="color:var(--paper);font-weight:600">${label}</strong> <span style="opacity:.6;font-size:11px;margin-left:6px">クリックで訪れる →</span>`;
-  el.onclick = () => {
-    focusNode(id);
-    markVisited(id);
-    el.style.opacity = '0';
-    setTimeout(() => el.remove(), 400);
-  };
-  // Auto-fade after a while if the visitor doesn't engage
-  setTimeout(() => {
-    if (el && document.body.contains(el)) {
-      el.style.opacity = '0.4';
-    }
-  }, 8000);
+  // The map is ready: the guide either runs the visitor's queued mood pick
+  // or greets a returning visitor with today's pick (no banner over the map).
+  ugHook('onReady');
 }
 
 function flashHint(text){
@@ -2855,7 +2632,7 @@ function buildFilterPanel(){
     <label class="item">
       <input type="checkbox" data-g="${g}" checked>
       <span class="swatch" style="background:${GENRE_COLORS[g] || '#7a2a3a'}"></span>
-      <span>${g}</span>
+      <span>${genreJp(g)}</span>
       <span class="count">${c.toLocaleString()}</span>
     </label>`).join('');
   document.getElementById('filterItems').innerHTML = html;
@@ -3011,8 +2788,8 @@ function showInfo(id) {
   document.getElementById('infoName').textContent = a.label;
   const wasVisited = visited.has(id);
   const sub = wasVisited
-    ? `${(a.genre || '').toUpperCase()} · 再会`
-    : `${(a.genre || '').toUpperCase()} · 初めての出会い`;
+    ? `${genreJp(a.genre)} · 再会`
+    : `${genreJp(a.genre)} · 初めての出会い`;
   document.getElementById('infoSub').textContent = sub;
   // Album: title only (year dropped per user request — cleaner)
   const albEl = document.getElementById('infoAlbum');
@@ -3037,7 +2814,9 @@ function showInfo(id) {
       playBtn.title = '🔒 BG固定中 — クリックでこの曲に切替';
     } else {
       playBtn.title = 'クリックで再生';
-      setTimeout(() => loadMiniPlayer(id, a.label, a.yt), 50);
+      // If 灯 is announcing this star, the song starts when she finishes.
+      const go = () => { if (currentNodeId === id) loadMiniPlayer(id, a.label, a.yt); };
+      if (!ugHook('holdMusic', go)) setTimeout(go, 50);
     }
   } else {
     playBtn.disabled = false;
@@ -3058,7 +2837,7 @@ function showInfo(id) {
   };
   const srcStr = Object.entries(srcCount).sort((x,y) => y[1] - x[1])
     .map(([k,v]) => `${SRC_LABEL[k] || k} ${v}`).join(' · ');
-  let meta = `関連 ${Math.round(a.degree || 0)} 作家`;
+  let meta = `似た音楽家 ${Math.round(a.degree || 0)} 組`;
   if (a.origin) meta += `<br>出身: ${a.origin}`;
   if (a.country) meta += (a.origin ? ' · ' : '<br>出身: ') + a.country;
   if (a.years_active) meta += `<br>活動: ${a.years_active}`;
@@ -3089,11 +2868,15 @@ function showInfo(id) {
     if (neighbors.length){
       chainBtn.style.display = '';
       chainBtn.onclick = () => {
-        const fresh = neighbors.filter(n => !visited.has(n.nid) &&
-          !isLockedByLevel(n.attrs));
-        const pool = fresh.length ? fresh : neighbors;
+        // Prefer neighbours that play right here (and are not filtered out),
+        // then ones not met yet — the chain should keep the music going.
+        const playable = neighbors.filter(n => n.attrs.yt && !n.attrs.hidden);
+        const base = playable.length ? playable : neighbors;
+        const fresh = base.filter(n => !visited.has(n.nid));
+        const pool = fresh.length ? fresh : base;
         const next = pool[Math.floor(Math.random() * pool.length)];
         lastClickViaChain = true;
+        ugHook('onChain', next.nid);
         focusNode(next.nid);
       };
     } else {
@@ -3103,6 +2886,8 @@ function showInfo(id) {
   // Sync the ★ favorite button state for this node
   refreshFavoritesUI();
   document.getElementById('info').classList.add('open');
+  document.body.classList.add('info-open');
+  ugHook('onShowInfo', id);
 }
 
 // Today's pick — deterministic artist (preferring well-connected hubs you
@@ -3136,7 +2921,7 @@ function resetPlayer(){
     btn.textContent = '■ 停止';
   } else {
     btn.classList.remove('playing');
-    btn.textContent = '▶ 即試聴';
+    btn.textContent = '▶ 聴く';
   }
 }
 
@@ -3165,10 +2950,64 @@ function loadMiniPlayer(id, label, yt){
   titleEl.innerHTML = `<span class="mp-yt-badge">▶ NOW</span>${label}`;
   // youtube.com/embed (NOT youtube-nocookie) so Premium-logged-in browsers
   // can pass auth cookies and skip ads.
-  body.innerHTML = `<iframe src="https://www.youtube.com/embed/${yt}?autoplay=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  // enablejsapi lets the guide lower the music while she speaks (and put
+  // it back after). Nothing else is controlled from the page.
+  const origin = /^https?:/.test(location.protocol) ? '&origin=' + encodeURIComponent(location.origin) : '';
+  body.innerHTML = `<iframe src="https://www.youtube.com/embed/${yt}?autoplay=1&rel=0&modestbranding=1&enablejsapi=1${origin}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="${String(label).replace(/"/g, '&quot;')}"></iframe>`;
+  const fr = body.querySelector('iframe');
+  // Ask the player to report back (errors, volume) — see onUnplayable.
+  fr.addEventListener('load', () => {
+    try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'mp', channel: 'widget' }), '*'); } catch (e) {}
+  });
   mini.classList.add('open');
   mini.classList.remove('minimized');
+  document.body.classList.add('mp-open');
   resetPlayer();
+  ugHook('onSongStart', id, fr);
+}
+
+// A video that refuses to play here (removed, or embedding blocked by the
+// rights holder — oEmbed cannot see the latter) must not leave a first-time
+// visitor staring at an error: forget it, and move on to a similar star.
+window.addEventListener('message', (e) => {
+  let host = ''; try { host = new URL(e.origin).hostname; } catch (x) {}
+  if (!/(^|\.)youtube\.com$/.test(host)) return;
+  let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
+  if (!d || d.event !== 'onError') return;
+  const fr = document.querySelector('#mpBody iframe');
+  if (!fr || e.source !== fr.contentWindow) return;
+  onUnplayable(_playingNodeId);
+});
+function onUnplayable(id){
+  if (!id || !graph || !graph.hasNode(id)) return;
+  const yt = graph.getNodeAttribute(id, 'yt');
+  if (yt && !DEAD_YT.has(yt)){
+    DEAD_YT.add(yt); BAD_YT.push(yt);
+    try { localStorage.setItem(BAD_YT_KEY, JSON.stringify(BAD_YT.slice(-300))); } catch (e) {}
+  }
+  graph.setNodeAttribute(id, 'yt', undefined);
+  if (document.getElementById('filterPanel').dataset.playableOnly === 'true') graph.setNodeAttribute(id, 'hidden', true);
+  const label = graph.getNodeAttribute(id, 'label');
+  const wasShown = currentNodeId === id;
+  stopMiniPlayer();
+  if (sigma) sigma.refresh();
+  const next = playableNear(id);
+  if (!ugHook('onUnplayable', label)){
+    toast('unlock', `<span class="title">${label} は、ここでは再生できませんでした</span><span class="body">似た音楽へ移ります</span>`, 3500);
+  }
+  if (next && wasShown) setTimeout(() => { if (currentNodeId === id){ lastClickViaChain = false; focusNode(next); } }, 1600);
+}
+function playableNear(id){
+  const near = [];
+  graph.forEachNeighbor(id, (nid, a) => { if (a.yt && !a.hidden) near.push(nid); });
+  let pool = near.filter(n => !visited.has(n));
+  if (!pool.length) pool = near;
+  if (!pool.length){
+    const g = graph.getNodeAttribute(id, 'genre');
+    pool = allNodeIds.filter(n => n !== id && !visited.has(n) && graph.getNodeAttribute(n, 'yt') &&
+      !graph.getNodeAttribute(n, 'hidden') && graph.getNodeAttribute(n, 'genre') === g);
+  }
+  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
 }
 
 function stopMiniPlayer(){
@@ -3176,14 +3015,18 @@ function stopMiniPlayer(){
   const mini = document.getElementById('miniPlayer');
   mini.classList.remove('open');
   document.getElementById('mpBody').innerHTML = '';
+  document.body.classList.remove('mp-open');
   resetPlayer();
+  ugHook('onSongStop');
 }
 
 function closeInfo() {
   document.getElementById('info').classList.remove('open');
+  document.body.classList.remove('info-open');
   currentNodeId = null;
   _selectedNodeId = null;
   placeSelectedRing();
+  ugHook('onCloseInfo');
   // Note: mini-player keeps playing — user must close it explicitly.
 }
 
@@ -3271,6 +3114,379 @@ main().catch(err => {
     loadingEl.textContent = 'load failed: ' + (err ? err.message : 'unknown error');
   }
 });
+</script>
+<script>
+/* ═══ 案内役: 灯とコン（『一筆花火2』より） ════════════════════════════
+   - 初めての人: 入口で「どんな音楽が聴きたい？」。気分を1つ押すと、
+     灯かコンの声 → その星へ飛ぶ → 声が終わってから曲。音楽まで1タップ。
+     入口は地図の読み込み中から出しておくので、待ち時間にもなる。
+   - 使い方は前もって並べない。その場面が来たら一言だけ（各1回）。
+     曲の最中に話すときは YouTube の音量を下げ、話し終えたら戻す。
+   - 顔を押すと: 気分で選ぶ・使い方・おしゃべり・声のオンオフ・案内をしまう。 */
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const gate = $('ugGate'), ug = $('ug'), lineEl = $('ugLine'), whoEl = $('ugWho'),
+        acts = $('ugActs'), faceImg = $('ugFaceImg');
+  if (!gate || !ug) return;
+
+  const KEY = 'universe_guide_v1';
+  const S = { seen: false, voice: true, off: false, done: [] };
+  try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  const done = new Set(S.done || []);
+  const mark = (k) => { done.add(k); S.done = [...done]; save(); };
+  const IMG = 'assets/universe/guide/', VOICE = 'assets/universe/voice/';
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // key: [話し手, 灯の表情, 画面に出す文]。声は assets/universe/voice/<key>.mp3
+  const L = {
+    md_calm:  ['akari', 'smile', 'じゃあ、静かな星へ行こう。'],
+    md_up:    ['kon', '', '元気な星へ、いくコン！'],
+    md_hard:  ['akari', 'joy', '激しいの、いいね。赤い星へ行こう。'],
+    md_night: ['akari', 'smile', '大人の夜だね。青い星へ行こう。'],
+    md_any:   ['kon', '', 'じゃあ、コンが決めるコン！'],
+    s_solo:   ['akari', 'smile', 'うん。気になる星があったら、さわってみてね。'],
+    h_next:   ['akari', 'joy', '気に入ったら ☆ を。むらさきのボタンで、似た音楽へ旅できるよ。'],
+    h_chain:  ['kon', '', '線でつながった星は、似てる音楽どうしコン。'],
+    h_dice:   ['akari', 'smile', '迷ったら、サイコロ。まだ知らない星へ、連れていくね。'],
+    h_fav:    ['kon', '', 'お気に入りは、この巻物にしまっておくコン。'],
+    h_lv:     ['kon', '', 'レベルが上がって、かくれた星が見えてきたコン！'],
+    h_search: ['akari', 'smile', '名前で探したいときは、上の検索だよ。'],
+    h_hidden: ['akari', 'surprise', '暗い星を見つけたね。そういう星に、掘り出し物があるんだ。'],
+    hp:       ['akari', 'joy', 'どうしたの？ なんでも聞いてね。'],
+    t1:       ['akari', 'joy', 'なあに？ 音楽、楽しんでる？'],
+    t2:       ['kon', '', 'この音、おいしそうコン！'],
+    t2b:      ['akari', 'laugh', '音は、食べられないよ。'],
+    t3:       ['akari', 'smile', 'こっそり教えるね。暗くて小さい星ほど、掘り出し物なんだ。'],
+    t4:       ['kon', '', 'コンは、花火みたいにはじける曲が好きコン！'],
+    t4b:      ['akari', 'laugh', 'じゃあ、元気な星だね。'],
+    t5:       ['akari', 'smile', '音楽って、星座みたいだね。ひとつ好きになると、となりも気になるの。'],
+  };
+  const FACE = { smile: 'akari_smile', joy: 'akari_joy', laugh: 'akari_laugh', surprise: 'akari_surprise' };
+  // 色は銀河の色と同じ（「赤い星」=メタル、「青い星」=ジャズ）
+  const MOODS = [
+    { id: 'calm',  label: 'しずかに浸りたい', g: 'ヒーリング・クラシック', color: '#f0c878', genres: ['healing', 'ambient', 'classic', 'nature', 'celt'], line: 'md_calm' },
+    { id: 'up',    label: '元気がほしい',     g: 'J-POP・アニソン・ゲーム', color: '#ff6b9d', genres: ['jpop', 'anime', 'game', 'pop-rock'], line: 'md_up' },
+    { id: 'hard',  label: '激しいのがいい',   g: 'メタル', color: '#e23a4e', genres: ['metal'], line: 'md_hard' },
+    { id: 'night', label: 'おとなの夜に',     g: 'ジャズ', color: '#5fc8ff', genres: ['jazz'], line: 'md_night' },
+    { id: 'any',   label: 'おまかせ',         g: 'コンが選ぶ', color: '#ffd9a0', genres: null, line: 'md_any' },
+  ];
+
+  // ── voice ──────────────────────────────────────────────────────────
+  const cache = {};
+  const audio = (k) => cache[k] || (cache[k] = Object.assign(new Audio(VOICE + k + '.mp3'), { preload: 'auto' }));
+  const activated = () => (navigator.userActivation ? navigator.userActivation.hasBeenActive : true);
+  const readMs = (html) => Math.min(6500, Math.max(1800, html.replace(/<[^>]+>/g, '').length * 115));
+
+  // ── YouTube ducking (lower the song while she talks, then restore) ──
+  let ytFrame = null, ytVol = 100, ducked = false;
+  window.addEventListener('message', (e) => {
+    if (!/(^|\.)youtube(-nocookie)?\.com$/.test((() => { try { return new URL(e.origin).hostname; } catch (x) { return ''; } })())) return;
+    let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
+    if (d && d.event === 'infoDelivery' && d.info && typeof d.info.volume === 'number' && !ducked) ytVol = d.info.volume;
+  });
+  const yt = (func, args) => { try { ytFrame && ytFrame.contentWindow && ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); } catch (e) {} };
+  function duck(){ if (!ytFrame || !_playingNodeId) return; ducked = true; yt('setVolume', [Math.max(4, Math.round(ytVol * 0.22))]); }
+  function unduck(){ if (!ducked) return; ducked = false; yt('setVolume', [ytVol]); }
+
+  // ── bubble ─────────────────────────────────────────────────────────
+  let cur = null, hideT = null, epoch = 0, menuOpen = false, preMusic = false, heldMusic = null;
+  const queue = [];
+  function setWho(who, face){
+    ug.classList.toggle('talk-kon', who === 'kon');
+    whoEl.textContent = who === 'kon' ? 'コン' : '灯';
+    if (who !== 'kon') faceImg.src = IMG + (FACE[face] || 'akari_smile') + '.webp';
+  }
+  function setActs(list){
+    acts.className = 'ug-acts';
+    acts.innerHTML = '';
+    menuOpen = !!list;
+    if (!list) return;
+    if (list === 'moods'){ acts.className = 'ug-acts col'; moodButtons(acts); return; }
+    for (const [label, fn, primary] of list){
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ug-act' + (primary ? ' primary' : ''); b.textContent = label;
+      b.onclick = (e) => { e.stopPropagation(); fn(); };
+      acts.appendChild(b);
+    }
+  }
+  function openB(){ clearTimeout(hideT); ug.classList.add('open'); }
+  function closeB(){
+    epoch++; stopLine(); clearTimeout(hideT);
+    ug.classList.remove('open', 'talk-kon'); setActs(null); ring(null);
+    setTimeout(nextQueued, 900);
+  }
+  function stopLine(){
+    if (!cur) return;
+    const c = cur; cur = null;
+    clearTimeout(c.timer);
+    if (c.audio){ try { c.audio.pause(); } catch (e) {} }
+    ug.classList.remove('talking'); unduck();
+    c.resolve();
+  }
+  // say('h_dice') or say({ who, face, html }) → resolves when the line is over
+  function say(spec, opt = {}){
+    stopLine(); clearTimeout(hideT);
+    const s = typeof spec === 'string' ? { key: spec, who: L[spec][0], face: L[spec][1], html: L[spec][2] } : spec;
+    setWho(s.who, s.face);
+    lineEl.innerHTML = s.html;
+    setActs(opt.acts || null);
+    openB();
+    ring(opt.ring || null);
+    const voiced = s.key && S.voice && activated() && !opt.mute;
+    return new Promise((resolve) => {
+      const c = cur = { resolve, timer: 0, audio: null };
+      const finish = () => {
+        if (cur !== c) return;
+        cur = null; ug.classList.remove('talking'); unduck();
+        if (!menuOpen) hideT = setTimeout(() => { ug.classList.remove('open', 'talk-kon'); ring(null); setTimeout(nextQueued, 700); }, opt.hold ?? 2600);
+        resolve();
+      };
+      if (voiced){
+        const a = audio(s.key); c.audio = a;
+        try { a.currentTime = 0; } catch (e) {}
+        a.onended = finish;
+        a.onerror = () => { c.timer = setTimeout(finish, readMs(s.html)); };
+        ug.classList.add('talking'); duck();
+        const p = a.play();
+        if (p && p.catch) p.catch(() => { ug.classList.remove('talking'); unduck(); c.timer = setTimeout(finish, readMs(s.html)); });
+      } else {
+        c.timer = setTimeout(finish, readMs(s.html));
+      }
+    });
+  }
+  function busy(){ return !!cur || menuOpen || gate.classList.contains('open'); }
+  // A one-time tip. Waits its turn; never talks over another line or a menu.
+  function hint(key, opt){
+    if (S.off || done.has(key)) return;
+    if (busy()){ if (!queue.some((q) => q[0] === key)) queue.push([key, opt]); return; }
+    mark(key); say(key, opt);
+  }
+  function nextQueued(){
+    if (busy() || ug.classList.contains('open')) return;
+    while (queue.length){
+      const [k, o] = queue.shift();
+      if (k === '_note'){ say(o.spec, o.opt); return; }
+      if (!done.has(k)){ mark(k); say(k, o); return; }
+    }
+  }
+  function note(spec, opt){   // text-only line (achievements etc.)
+    if (S.off) return false;
+    if (busy()){ queue.push(['_note', { spec, opt }]); return true; }
+    say(spec, opt); return true;
+  }
+
+  // ── pulsing ring around the button she is talking about ────────────
+  let ringSel = null;
+  function ring(sel){ ringSel = sel; placeRings(); setTimeout(placeRings, 60); setTimeout(placeRings, 380); }
+  function placeRings(){
+    [$('ugRing'), $('ugRing2')].forEach((r, i) => {
+      const el = ringSel && ringSel[i] && document.querySelector(ringSel[i]);
+      const b = el && el.getBoundingClientRect();
+      if (!b || !b.width || !b.height){ r.classList.remove('on'); return; }
+      const pad = 5;
+      Object.assign(r.style, { left: (b.left - pad) + 'px', top: (b.top - pad) + 'px', width: (b.width + pad * 2) + 'px', height: (b.height + pad * 2) + 'px' });
+      r.classList.toggle('round', getComputedStyle(el).borderRadius === '50%');
+      r.classList.add('on');
+    });
+  }
+  window.addEventListener('resize', placeRings);
+  // phones: keep her words right above the artist sheet
+  const infoEl = $('info');
+  if (window.ResizeObserver && infoEl){
+    new ResizeObserver(() => { document.documentElement.style.setProperty('--sheet-h', infoEl.offsetHeight + 'px'); placeRings(); }).observe(infoEl);
+  }
+
+  // ── moods ──────────────────────────────────────────────────────────
+  function moodButtons(box){
+    box.innerHTML = MOODS.map((m) => `<button type="button" class="ug-mood" data-m="${m.id}" style="color:${m.color}"><span class="ug-dot"></span><span style="color:#fff3df">${m.label}</span><span class="ug-g">${m.g}</span></button>`).join('');
+    box.querySelectorAll('.ug-mood').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); chooseMood(MOODS.find((x) => x.id === b.dataset.m)); }; });
+  }
+  let ready = false, pendingMood = null;
+  function pickFor(m){
+    const deg = (id) => graph.getNodeAttribute(id, 'degree') || 0;
+    const ok = (id) => { const a = graph.getNodeAttributes(id); return a.yt && !a.hidden && (!m.genres || m.genres.includes(a.genre)); };
+    // first choice: a star already visible at this level (not a "？" mystery dot)
+    const seen = (id) => !isLockedByLevel(graph.getNodeAttributes(id));
+    let pool = allNodeIds.filter((id) => ok(id) && !visited.has(id) && seen(id));
+    if (!pool.length) pool = allNodeIds.filter((id) => ok(id) && !visited.has(id));
+    if (!pool.length) pool = allNodeIds.filter(ok);
+    if (!pool.length) pool = allNodeIds.filter((id) => graph.getNodeAttribute(id, 'yt'));
+    pool.sort((a, b) => deg(b) - deg(a));
+    const top = pool.slice(0, m.genres ? 40 : 160);
+    return top[Math.floor(Math.random() * top.length)];
+  }
+  function fly(m){
+    const id = pickFor(m);
+    if (!id) return;
+    lastClickViaChain = false;
+    focusNode(id);
+  }
+  function chooseMood(m){
+    if (!m) return;
+    closeGate();
+    S.seen = true; save();
+    epoch++;
+    // hold the song only while her voice is actually playing
+    preMusic = S.voice && activated();
+    say(m.line, { hold: 2200 }).then(() => {
+      preMusic = false;
+      const go = heldMusic; heldMusic = null;
+      if (go) go();
+    });
+    if (ready) fly(m); else pendingMood = m;
+  }
+
+  // ── gate (first visit only) ────────────────────────────────────────
+  let gateShown = false;
+  function openGate(){
+    gateShown = true;
+    moodButtons($('ugGateMoods'));
+    gate.classList.add('open');
+    document.body.classList.add('ug-gate-open');
+    MOODS.forEach((m) => audio(m.line));
+    audio('s_solo');
+    setTimeout(() => { const f = gate.querySelector('.ug-mood'); if (f && !IS_TOUCH) f.focus({ preventScroll: true }); }, 600);
+  }
+  function closeGate(){
+    if (!gate.classList.contains('open')) return;
+    gate.classList.add('leaving');
+    document.body.classList.remove('ug-gate-open');
+    setTimeout(() => gate.classList.remove('open', 'leaving'), 450);
+  }
+  $('ugSolo').onclick = () => { closeGate(); S.seen = true; save(); mark('s_solo'); say('s_solo', { hold: 2400 }); };
+  gate.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('ugSolo').click(); });
+
+  // ── 灯's face: tap = skip while talking, otherwise the menu ──────────
+  const CHATS = [['t1'], ['t2', 't2b'], ['t3'], ['t4', 't4b'], ['t5']];
+  let lastChat = -1;
+  async function chat(){
+    let i; do { i = Math.floor(Math.random() * CHATS.length); } while (i === lastChat && CHATS.length > 1);
+    lastChat = i;
+    const ep = ++epoch;
+    for (const k of CHATS[i]){ if (ep !== epoch) return; await say(k, { hold: 2400 }); if (ep !== epoch) return; await sleep(250); }
+  }
+  async function tour(){
+    const ep = ++epoch;
+    const steps = [['s_solo', null]];
+    if (infoEl.classList.contains('open')) steps.push(['h_next', ['#favBtn', '#chainBtn']]);
+    steps.push(['h_dice', ['#dice']], ['h_search', ['#searchInput']], ['h_fav', ['#histFab']], ['h_chain', null]);
+    for (const [k, r] of steps){
+      if (ep !== epoch) return;
+      mark(k);
+      await say(k, { ring: r, hold: 900 });
+      if (ep !== epoch) return;
+      await sleep(450);
+    }
+  }
+  function menu(){
+    if (cur){ closeB(); return; }
+    if (ug.classList.contains('open') && menuOpen){ closeB(); return; }
+    say('hp', { acts: [
+      ['気分で選ぶ', () => say({ who: 'akari', face: 'smile', html: 'どんな音楽が聴きたい？' }, { acts: 'moods' }), true],
+      ['使い方を聞く', tour],
+      ['おしゃべり', () => { setActs(null); chat(); }],
+      [S.voice ? '声を消す' : '声を出す', () => {
+        S.voice = !S.voice; save(); setActs(null);
+        say({ who: 'akari', face: 'smile', html: S.voice ? '声、出すね。' : '声は消しておくね。文字だけで話すよ。' });
+      }],
+      [S.off ? '案内をもどす' : '案内をしまう', () => {
+        S.off = !S.off; save(); setActs(null);
+        document.body.classList.toggle('ug-off', S.off);
+        say({ who: 'akari', face: 'smile', html: S.off ? 'わかった、しばらく静かにしてるね。用があったら、顔を押して。' : 'ただいま。また、ときどき話しかけるね。' }, { hold: 2000 });
+      }],
+      ['このページについて', about],
+    ] });
+  }
+  function about(){
+    const n = ($('statNodes') && $('statNodes').textContent) || '19,810';
+    say({ who: 'akari', face: 'smile',
+      html: `${n} 組の音楽家を、似ている同士で線につないだ地図だよ。<small>データ: MusicBrainz・Last.fm・Wikipedia ／ 描画: Sigma.js ／ 曲は YouTube の埋め込みで流れます。アーティスト名・アルバム名・動画の権利は、それぞれの持ち主にあります。<br>案内: 灯とコン（<a href="hanabi/" target="_blank" rel="noopener" style="color:inherit">一筆花火2</a> より）・声: ElevenLabs</small>` },
+      { acts: [['閉じる', closeB]] });
+  }
+  $('ugFace').onclick = (e) => { e.stopPropagation(); menu(); };
+  $('ugX').onclick = (e) => { e.stopPropagation(); closeB(); };
+
+  // ── hooks called by the map (ugHook) ───────────────────────────────
+  let songs = 0, viaChain = false, tipT = 0;
+  const later = (fn, ms) => { clearTimeout(tipT); tipT = setTimeout(fn, ms); };
+  window.UG = {
+    // song start waits while she announces the star the visitor asked for
+    holdMusic(go){ if (!preMusic) return false; heldMusic = go; return true; },
+    onSongStart(id, frame){
+      ytFrame = frame; ducked = false;
+      songs++;
+      const chained = viaChain; viaChain = false;
+      // let the music have the first ~10 seconds before any tip
+      if (!done.has('h_next')) later(() => { if (infoEl.classList.contains('open')) hint('h_next', { ring: ['#favBtn', '#chainBtn'], hold: 4200 }); }, 11000);
+      else if (chained && !done.has('h_chain')) later(() => hint('h_chain'), 9000);
+      else if (songs >= 4 && !done.has('h_dice')) later(() => hint('h_dice', { ring: ['#dice'] }), 9000);
+      else if (songs >= 6 && !done.has('h_search')) later(() => hint('h_search', { ring: ['#searchInput'] }), 9000);
+    },
+    onSongStop(){ ytFrame = null; ducked = false; clearTimeout(tipT); },
+    onUnplayable(label){
+      if (S.off) return false;
+      epoch++; stopLine(); setActs(null);
+      say({ key: 'h_skip', who: 'kon', html: `<b>${esc(label)}</b> は、ここでは聴けないみたいコン。となりへいくコン！` }, { hold: 1800 });
+      return true;
+    },
+    onChain(){ viaChain = true; },
+    onShowInfo(){},
+    onCloseInfo(){ if (songs >= 1 && !done.has('h_dice')) setTimeout(() => hint('h_dice', { ring: ['#dice'] }), 700); },
+    onFavorite(){ setTimeout(() => hint('h_fav', { ring: ['#histFab'] }), 350); },
+    onHiddenStar(){ if (!done.has('h_hidden')) later(() => hint('h_hidden'), 8000); },
+    onLevelUp(lv){
+      if (S.off) return false;
+      if (!done.has('h_lv')){
+        if (busy()) { queue.push(['h_lv', {}]); return true; }
+        mark('h_lv');
+        say({ key: 'h_lv', who: 'kon', html: L.h_lv[2] + `<small>Lv ${lv.lv}「${esc(lv.title)}」— ${esc(lv.desc)}</small>` });
+        return true;
+      }
+      return note({ who: 'kon', html: `Lv ${lv.lv}「${esc(lv.title)}」になったコン！<small>${esc(lv.desc)}</small>` }, { hold: 3200 });
+    },
+    onAchievement(a){
+      if (a.id === 'first') return true;   // the first star is reward enough
+      return note({ who: 'kon', html: `${a.icon} 記録「${esc(a.name)}」を手に入れたコン。<small>${esc(a.desc)}</small>` }, { hold: 3000 });
+    },
+    onReady(){
+      ready = true;
+      if (pendingMood){ const m = pendingMood; pendingMood = null; fly(m); return; }
+      if (gateShown || S.off) return;   // this visit already began at the gate
+      // returning visitor: today's pick, text only (no sound before a tap)
+      const id = todayPick();
+      if (!id) return;
+      const name = esc(graph.getNodeAttribute(id, 'label'));
+      const html = S.seen ? `おかえり。今日のおすすめは <b>${name}</b>。` : `はじめまして、案内の灯だよ。今日のおすすめは <b>${name}</b>。`;
+      S.seen = true; save();
+      setTimeout(() => {
+        if (busy()) return;
+        say({ who: 'akari', face: 'smile', html }, { mute: true, acts: [
+          ['▶ 聴いてみる', () => { closeB(); lastClickViaChain = false; focusNode(id); }, true],
+          ['気分で選ぶ', () => say({ who: 'akari', face: 'smile', html: 'どんな音楽が聴きたい？' }, { acts: 'moods' })],
+        ] });
+        hideT = setTimeout(() => { if (menuOpen && !cur) closeB(); }, 16000);
+      }, 900);
+    },
+  };
+  function todayPick(){
+    let pool = allNodeIds.filter((id) => graph.getNodeAttribute(id, 'yt') && !visited.has(id) && !graph.getNodeAttribute(id, 'hidden'));
+    const shown = pool.filter((id) => !isLockedByLevel(graph.getNodeAttributes(id)));
+    if (shown.length) pool = shown;
+    if (!pool.length) return null;
+    pool.sort((a, b) => (graph.getNodeAttribute(b, 'degree') || 0) - (graph.getNodeAttribute(a, 'degree') || 0));
+    const top = pool.slice(0, 300);
+    const d = new Date();
+    return top[(d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) % top.length];
+  }
+
+  // ── start ──────────────────────────────────────────────────────────
+  if (S.off) document.body.classList.add('ug-off');
+  const params = new URLSearchParams(location.search);
+  const firstTime = !S.seen && (visited.size === 0);
+  if ((firstTime && !S.off) || params.get('guide') === '1') openGate();
+})();
 </script>
 </body>
 </html>
