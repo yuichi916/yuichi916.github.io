@@ -1157,6 +1157,10 @@ body.ug-off .ug-kon-face{display:none;}
 .ug-tracks .ug-pn{font-size:14.5px;}
 .ug-now-t{cursor:pointer;}
 .ug-q[hidden]{display:none !important;}
+.ug-aff{margin:12px 4px 2px;padding-top:10px;border-top:1px dashed rgba(255,214,150,.22);
+  font-family:"Shippori Mincho",serif;font-size:13px;line-height:1.65;color:rgba(255,243,223,.72);}
+.ug-aff a{color:#f0c878;text-underline-offset:3px;}
+.ug-aff small{display:block;margin-top:2px;font-family:"Inter",sans-serif;font-size:10.5px;color:rgba(255,243,223,.38);}
 .ug-say,.ug-ask-say,.ug-lv-title,.ug-line{word-break:auto-phrase;text-wrap:pretty;}
 .ug-timer{align-items:center;margin:0 0 8px;}
 .ug-timer-l{font-size:12px;color:rgba(255,243,223,.55);margin-right:2px;}
@@ -1424,7 +1428,8 @@ body.ug-off .ug-kon-face{display:none;}
 <div class="copyright" id="copyright">
   © 2026 <a href="https://yuichi916.github.io/" target="_blank" rel="noopener">Views Engineer</a> ·
   データ MusicBrainz・Last.fm・Wikipedia ·
-  案内 <a href="hanabi/" target="_blank" rel="noopener">灯とコン（一筆花火2）</a>
+  案内 <a href="hanabi/" target="_blank" rel="noopener">灯とコン（一筆花火2）</a> ·
+  Amazonのアソシエイトとして、Views Engineer は適格販売により収入を得ています
 </div>
 
 <!-- Mobile-only filter toggle FAB (hidden on desktop) -->
@@ -3636,6 +3641,8 @@ main().catch(err => {
     return d.getUTCFullYear() + '-W' + String(Math.ceil(((d - y0) / 86400000 + 1) / 7)).padStart(2, '0');
   }
   const N = 20;
+  const AFF_MU = 'https://www.amazon.co.jp/music/unlimited?tag=viewsengineer-22';
+  const AFF_NOTE = 'Amazonのアソシエイトとして、Views Engineer は適格販売により収入を得ています。';
   // a list of the week: the same 20 for everyone until next Monday
   const weekCache = {};
   function weekTracks(spec){
@@ -4038,6 +4045,8 @@ main().catch(err => {
       ol.appendChild(li);
     });
     bodyEl.appendChild(ol);
+    // one quiet line under the songs (Amazon アソシエイト。表記は規約で必須)
+    bodyEl.appendChild(el('p', 'ug-aff', `広告なしで、アルバムをまるごと聴きたい日は、<a href="${AFF_MU}" target="_blank" rel="sponsored noopener">Amazon Music Unlimited</a> もあるよ。<small>広告 · ${AFF_NOTE}</small>`));
     markNow();
     askEl.scrollTop = 0;
     if (!opt.quiet && !spokenLists.has(id)){ spokenLists.add(id); speak(Lx.line); }
@@ -4231,7 +4240,7 @@ main().catch(err => {
   function about(){
     const n = ($('statNodes') && $('statNodes').textContent) || '19,810';
     say({ who: 'akari', face: 'smile',
-      html: `${n} 組の音楽家を、似ている同士で線につないだ地図だよ。<small>データ: MusicBrainz・Last.fm・Wikipedia ／ 描画: Sigma.js ／ 曲は YouTube の埋め込みで流れます。アーティスト名・アルバム名・動画の権利は、それぞれの持ち主にあります。<br>案内: 灯とコン（<a href="hanabi/" target="_blank" rel="noopener" style="color:inherit">一筆花火2</a> より）・声: ElevenLabs</small>` },
+      html: `${n} 組の音楽家を、似ている同士で線につないだ地図だよ。<small>データ: MusicBrainz・Last.fm・Wikipedia ／ 描画: Sigma.js ／ 曲は YouTube の埋め込みで流れます。アーティスト名・アルバム名・動画の権利は、それぞれの持ち主にあります。<br>${AFF_NOTE}<br>案内: 灯とコン（<a href="hanabi/" target="_blank" rel="noopener" style="color:inherit">一筆花火2</a> より）・声: ElevenLabs</small>` },
       { acts: [['閉じる', closeB]] });
   }
   $('ugFace').onclick = (e) => { e.stopPropagation(); menu(); };
