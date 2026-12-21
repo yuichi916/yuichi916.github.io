@@ -1167,6 +1167,24 @@ body.ug-off .ug-kon-face{display:none;}
 .ug-timer .ug-act{padding:3px 10px;font-size:12px;}
 .ug-timer .ug-act[aria-pressed="true"]{border-color:#f0c878;color:#f0c878;background:rgba(240,200,120,.12);}
 .ug-mine + .ug-mine{margin-top:6px;}
+/* あなたの星座: the lines over the map, and its page in the ask panel */
+#ugCLayer{position:absolute;top:54px;left:0;right:0;bottom:0;pointer-events:none;z-index:6;overflow:hidden;}
+body.embed #ugCLayer{top:0;}
+#ugCLayer svg{display:block;overflow:visible;}
+#ugCLayer .ug-c-under{stroke:rgba(6,4,14,.72);stroke-width:5;stroke-linecap:round;}
+#ugCLayer .ug-c-ln{stroke-width:2;stroke-opacity:.95;stroke-dasharray:3 5;stroke-linecap:round;}
+#ugCLayer .ug-c-st{filter:drop-shadow(0 0 4px rgba(255,220,150,.9));}
+#ugCLayer .ug-c-lab{font-family:"Shippori Mincho",serif;font-weight:700;font-size:13px;text-anchor:middle;
+  paint-order:stroke;stroke:rgba(6,4,14,.85);stroke-width:3px;letter-spacing:.04em;}
+.ug-cz{background:rgba(255,217,138,.09);border-color:rgba(255,217,138,.4);}
+.ug-cz .ug-today-t b{color:#ffe6b0;}
+.ug-c-card{display:block;width:100%;height:auto;aspect-ratio:1200/630;margin:6px 0 8px;border-radius:4px;
+  background:#0d0a1c;border:1px solid rgba(255,214,150,.16);}
+.ug-c-sub{font-size:12.5px;color:rgba(255,243,223,.72);margin-bottom:6px;}
+.ug-c-wait{font-size:13.5px;line-height:1.8;color:rgba(255,243,223,.78);margin:4px 2px 8px;}
+.ug-c-wait b{color:#ffe6b0;font-size:16px;}
+.ug-c-teaser{cursor:pointer;}
+.ug-c-tog{display:block;margin:6px 0 2px;font-size:12px;}
 .ug-mine + .ug-lv-sub,.ug-ask-body > .ug-lv-sub:first-child{margin:6px 2px 0;}
 /* ─── Phones: 灯にたずねる・テーマの札 ───────────────────────────── */
 @media(max-width:780px){
@@ -1295,6 +1313,14 @@ body.ug-off .ug-kon-face{display:none;}
 <div id="hubLayer"></div>
 <svg id="constellationLayer"></svg>
 <div id="galaxyLayer"></div>
+<div id="ugCLayer"></div>
+<noscript><div style="position:relative;z-index:20;max-width:720px;margin:80px auto;padding:20px;color:#f3eadb;background:rgba(10,8,20,.92);line-height:1.8">
+<h1 style="font-size:22px">音楽の宇宙 — いまの気分から、まだ知らない好きな音楽へ</h1>
+<p>19,810組の音楽家を、似ている同士で線につないだ地図です（動かすには JavaScript が必要です）。文字で読める一覧もあります。</p>
+<p><a style="color:#f0c878" href="universe/">おすすめリストと似ている音楽家の一覧</a> ／
+<a style="color:#f0c878" href="universe/list/sleep.html">睡眠用BGM</a> ／ <a style="color:#f0c878" href="universe/list/study.html">勉強用・作業用BGM</a> ／
+<a style="color:#f0c878" href="universe/list/cry.html">泣ける曲</a> ／ <a style="color:#f0c878" href="universe/list/fantasy.html">ファンタジーの音楽</a> ／
+<a style="color:#f0c878" href="universe/list/hard.html">激しい音楽・メタル</a></p></div></noscript>
 
 <div class="legend">
   <h3>Discovery Map · 出会いの地図</h3>
@@ -1429,6 +1455,7 @@ body.ug-off .ug-kon-face{display:none;}
   © 2026 <a href="https://yuichi916.github.io/" target="_blank" rel="noopener">Views Engineer</a> ·
   データ MusicBrainz・Last.fm・Wikipedia ·
   案内 <a href="hanabi/" target="_blank" rel="noopener">灯とコン（一筆花火2）</a> ·
+  <a href="universe/">おすすめリストと似ている音楽家の一覧</a> ·
   Amazonのアソシエイトとして、Views Engineer は適格販売により収入を得ています
 </div>
 
@@ -1488,6 +1515,11 @@ let BAD_YT = [];
 try { BAD_YT = JSON.parse(localStorage.getItem(BAD_YT_KEY) || '[]'); BAD_YT.forEach(v => DEAD_YT.add(v)); } catch (e) {}
 // The guide (灯とコン) is defined in its own script below; every call goes
 // through this so the map keeps working if the guide is missing.
+let _seoPages = null;
+function loadSeoPages(){
+  if (!_seoPages) _seoPages = fetch('universe/pages.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  return _seoPages;
+}
 function ugHook(name, ...args){
   try { if (window.UG && typeof window.UG[name] === 'function') return window.UG[name](...args); }
   catch (e) { console.warn('guide', name, e); }
@@ -1629,6 +1661,7 @@ function toggleFavorite(id, label){
     ugHook('onFavorite', id, label);
   }
   saveState();
+  ugHook('onFavChange', id);
   refreshFavoritesUI();
   refreshHubStars();  // favorited stars get gold ring
   if (sigma) sigma.refresh();
@@ -3089,6 +3122,13 @@ function showInfo(id) {
     `<button type="button" class="share-btn" data-share="${String(id).replace(/"/g, '&quot;')}" title="この音楽家を、だれかに教える">↗ 共有</button>`,
   ];
   document.getElementById('infoLinks').innerHTML = links.join('');
+  // 文字で読める「〇〇に似ているアーティスト」のページがある星には、その入口
+  loadSeoPages().then((pg) => {
+    if (!pg || !pg[id] || currentNodeId !== id) return;
+    const box = document.getElementById('infoLinks');
+    if (!box || box.querySelector('.seo-link')) return;
+    box.insertAdjacentHTML('beforeend', `<a class="seo-link" href="universe/a/${pg[id]}.html" target="_blank" rel="noopener">📄 似ている音楽家の一覧</a>`);
+  });
 
   // つぎへ — chain to a related artist YOU haven't seen yet.
   const chainBtn = document.getElementById('chainBtn');
@@ -4005,10 +4045,17 @@ main().catch(err => {
     bodyEl.innerHTML = '';
     if (!ready){ bodyEl.appendChild(el('p', 'ug-lv-sub', '星を読みこんでいます…')); return; }
     const seeds = mineSeeds();
+    const cz = makeC(myStars());
+    if (cz){
+      const row = el('div', 'ug-mine ug-cz', `<div class="ug-today-t"><b>あなたの星座「${esc(cz.name)}」</b>${esc(cz.sub)} · 星 ${cz.ids.length}</div>`);
+      row.appendChild(btn('見る', 'ug-act primary', openCView));
+      bodyEl.appendChild(row);
+    }
     if (seeds.length >= 2) bodyEl.appendChild(forYouRow('あなたへのリスト', `☆ と最後まで聴いた ${seeds.length}組から、まだ会っていない星を`, makeMine));
     const now = _playingNodeId || (infoEl.classList.contains('open') ? currentNodeId : null);
     if (now && graph.hasNode(now)) bodyEl.appendChild(forYouRow(`「${nameOf(now)}」が好きなら`, '似ている音楽家を20組', () => makeLike(now)));
     if (seeds.length < 2) bodyEl.appendChild(el('p', 'ug-lv-sub', '☆ をつけたり最後まで聴いたりすると、あなたへのリストができます'));
+    if (!cz){ const n = myStars().length; const p = el('p', 'ug-lv-sub ug-c-teaser', `星が${C_MIN}つになると、あなたの星座ができます（いま ${n}）`); p.onclick = (e) => { e.stopPropagation(); openCView(); }; bodyEl.appendChild(p); }
     bodyEl.appendChild(todayBox());
     bodyEl.appendChild(el('div', 'ug-sec', 'おすすめリスト <span>毎週月曜に入れかわります</span>'));
     const grid = el('div', 'ug-moods grid');
@@ -4102,10 +4149,11 @@ main().catch(err => {
     closeB();
     askEl.classList.add('open');
     document.body.classList.add('ask-open');
-    if (opt.list && ready) openListView(opt.list, { quiet: true }); else { if (opt.list) pendingView = opt.list; renderHome(); }
+    if (opt.c && ready) openCView();
+    else if (opt.list && ready) openListView(opt.list, { quiet: true }); else { if (opt.list) pendingView = opt.list; renderHome(); }
     askEl.scrollTop = 0;
-    if (!opt.quiet && !opt.list && !askedVoice){ askedVoice = true; speak('a_ask'); }
-    if (!IS_TOUCH && !opt.list) setTimeout(() => $('ugAskInput').focus({ preventScroll: true }), 80);
+    if (!opt.quiet && !opt.list && !opt.c && !askedVoice){ askedVoice = true; speak('a_ask'); }
+    if (!IS_TOUCH && !opt.list && !opt.c) setTimeout(() => $('ugAskInput').focus({ preventScroll: true }), 80);
   }
   function closeAsk(){
     if (!askEl.classList.contains('open')) return;
@@ -4231,6 +4279,7 @@ main().catch(err => {
     if (ug.classList.contains('open') && menuOpen){ closeB(); return; }
     say('hp', { acts: [
       ['灯にたずねる', () => openAsk(), true],
+      ['あなたの星座', () => openAsk({ quiet: true, c: true })],
       ['使い方を聞く', tour],
       ['おしゃべり', () => { setActs(null); chat(); }],
       [S.radio ? '流しっぱなしをやめる' : '流しっぱなしにする', () => { setRadio(!S.radio); setActs(null); say({ who: 'akari', face: 'smile', html: S.radio ? '曲が終わったら、似た音楽へ続けるね。' : '曲が終わったら、そこで止めるね。' }, { mute: true }); }],
@@ -4274,6 +4323,293 @@ main().catch(err => {
     note({ who: 'akari', face: 'smile', html: S.radio ? '曲が終わったら、似た音楽へ続けるね。' : '曲が終わったら、そこで止めるね。' }, { mute: true, hold: 2200 });
   };
   setRadio(S.radio !== false);
+
+  // ── あなたの星座 ─────────────────────────────────────────────────────
+  // ☆ をつけた星と最後まで聴いた曲が「あなたの星」。3つになると地図の上で線に
+  // つながり、名前がつく（仲間といちばんつながっている星の名前 ＋ 座）。聴くほど
+  // 育って形が変わる。画像にして保存・投稿でき、リンク（?c=）を開いた人の地図には
+  // その星座が出て、星の曲を順に聴ける。カードとリンクは同じ星から作るので、
+  // 届いた先でも同じ名前になる。
+  const C_MAX = 16, C_MIN = 3;
+  const gc = (p) => { try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'universe-c-' + p, title: 'universe-c-' + p, event: true }); } catch (e) {} };
+  let sharedC = null, cBound = false, cRaf = 0, cCard = null;
+  function myStars(){
+    const fav = [...favorites].filter((id) => graph.hasNode(id)).reverse();
+    const heard = (S.liked || []).slice().reverse().filter((id) => graph.hasNode(id) && !favorites.has(id));
+    return [...fav, ...heard].slice(0, C_MAX);
+  }
+  function galaxyName(g){
+    const e = document.querySelector(`#galaxyLayer .galaxy-label[data-slug="${g}"]`);
+    return (e && e.firstChild && e.firstChild.textContent.trim()) || genreJp(g) || '名もない星域';
+  }
+  // the shape: a minimum spanning tree over the map positions, so it reads as a constellation
+  function mst(ids){
+    const P = ids.map((id) => graph.getNodeAttributes(id)), n = ids.length, edges = [];
+    const inT = new Array(n).fill(false), best = new Array(n).fill(Infinity), from = new Array(n).fill(-1);
+    best[0] = 0;
+    for (let k = 0; k < n; k++){
+      let u = -1;
+      for (let i = 0; i < n; i++) if (!inT[i] && (u < 0 || best[i] < best[u])) u = i;
+      inT[u] = true;
+      if (from[u] >= 0) edges.push([ids[from[u]], ids[u]]);
+      for (let v = 0; v < n; v++) if (!inT[v]){ const d = Math.hypot(P[u].x - P[v].x, P[u].y - P[v].y); if (d < best[v]){ best[v] = d; from[v] = u; } }
+    }
+    return edges;
+  }
+  function makeC(list){
+    const ids = [...new Set(list || [])].filter((id) => graph.hasNode(id)).slice(0, C_MAX);
+    if (ids.length < C_MIN) return null;
+    const set = new Set(ids);
+    let heart = ids[0], hs = -1;
+    for (const id of ids){
+      let k = 0; graph.forEachNeighbor(id, (n) => { if (set.has(n)) k++; });
+      const s = k * 1e4 + deg(id);
+      if (s > hs){ hs = s; heart = id; }
+    }
+    const gcount = new Map();
+    for (const id of ids){ const g = graph.getNodeAttribute(id, 'genre') || 'unknown'; gcount.set(g, (gcount.get(g) || 0) + 1); }
+    const gs = [...gcount.entries()].sort((a, b) => b[1] - a[1]);
+    const g1 = galaxyName(gs[0][0]);
+    const sub = gs.length === 1 || gs[0][1] >= ids.length * 0.8 ? `${g1}の奥` : `${g1}と${galaxyName(gs[1][0])}のあいだ`;
+    const tc = new Map();
+    for (const id of ids) for (const t of new Set((graph.getNodeAttribute(id, 'mb_tags') || []).map((x) => String(x).toLowerCase()))) tc.set(t, (tc.get(t) || 0) + 1);
+    const tags = [...tc.entries()].filter((x) => x[1] >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x[0]);
+    const hn = nameOf(heart);
+    return { ids, heart, name: hn + (/[　-鿿＀-￯]$/.test(hn) ? '座' : ' 座'), sub, tags, genres: gcount.size, edges: mst(ids) };
+  }
+  const cUrl = (c) => location.origin + location.pathname + '?c=' + encodeURIComponent(c.ids.join('|'));
+  function makeCList(c, kind){
+    const id = 'c:' + kind;
+    made[id] = { id, title: c.name, sub: kind === 'mine' ? 'あなたの星座' : '届いた星座', color: '#ffd98a', line: 'l_mine', tracks: c.ids.filter(playable) };
+    return id;
+  }
+  // the lines on the map (yours in gold, one that came in a link in pale blue)
+  function schedC(){ if (!cRaf) cRaf = requestAnimationFrame(() => { cRaf = 0; drawC(); }); }
+  function drawC(){
+    const layer = $('ugCLayer');
+    if (!layer || !ready || typeof sigma === 'undefined' || !sigma) return;
+    const sets = [];
+    const mine = S.cOn !== false ? makeC(myStars()) : null;
+    if (mine) sets.push([mine, '#ffd98a', mine.name]);
+    const other = sharedC ? makeC(sharedC) : null;
+    if (other) sets.push([other, '#a8d8ff', '届いた星座 · ' + other.name]);
+    if (!sets.length){ layer.innerHTML = ''; return; }
+    const W = layer.clientWidth, H = layer.clientHeight;
+    let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+    for (const [c, col, label] of sets){
+      const pos = new Map(c.ids.map((id) => { const a = graph.getNodeAttributes(id); return [id, sigma.graphToViewport({ x: a.x, y: a.y })]; }));
+      for (const [p, q] of c.edges){
+        const A = pos.get(p), B = pos.get(q), xy = `x1="${A.x.toFixed(1)}" y1="${A.y.toFixed(1)}" x2="${B.x.toFixed(1)}" y2="${B.y.toFixed(1)}"`;
+        svg += `<line ${xy} class="ug-c-under"/><line ${xy} stroke="${col}" class="ug-c-ln"/>`;
+      }
+      for (const id of c.ids){
+        const v = pos.get(id);
+        if (id === c.heart){ const r = 9; svg += `<path class="ug-c-st" fill="${col}" d="M${v.x} ${v.y - r}L${v.x + r * 0.22} ${v.y - r * 0.22}L${v.x + r} ${v.y}L${v.x + r * 0.22} ${v.y + r * 0.22}L${v.x} ${v.y + r}L${v.x - r * 0.22} ${v.y + r * 0.22}L${v.x - r} ${v.y}L${v.x - r * 0.22} ${v.y - r * 0.22}Z"/>`; }
+        else svg += `<circle class="ug-c-st" cx="${v.x.toFixed(1)}" cy="${v.y.toFixed(1)}" r="2.6" fill="${col}"/>`;
+      }
+      const h = pos.get(c.heart);
+      svg += `<text class="ug-c-lab" x="${h.x.toFixed(1)}" y="${(h.y - 15).toFixed(1)}" fill="${col}">${esc(label)}</text>`;
+    }
+    layer.innerHTML = svg + '</svg>';
+  }
+  function bindC(){
+    if (cBound || typeof sigma === 'undefined' || !sigma) return;
+    cBound = true;
+    sigma.getCamera().on('updated', schedC);
+    window.addEventListener('resize', schedC);
+  }
+  // fly so that all the stars are on screen
+  function fitStars(ids){
+    const ds = ids.map((id) => sigma.getNodeDisplayData(id)).filter(Boolean);
+    if (!ds.length) return;
+    const xs = ds.map((d) => d.x), ys = ds.map((d) => d.y);
+    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    sigma.getCamera().animate({ x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, ratio: Math.min(1.1, Math.max(0.14, span * 1.6)) }, { duration: 900 });
+  }
+  // the card: a page of a star atlas, 1200×630 (the size X shows whole)
+  function flipY(){ const a = sigma.graphToViewport({ x: 0, y: 0 }), b = sigma.graphToViewport({ x: 0, y: 100 }); return b.y < a.y ? -1 : 1; }
+  function fitText(x, text, weight, size, family, maxW){
+    let s = size;
+    do { x.font = `${weight} ${s}px ${family}`; if (x.measureText(text).width <= maxW) break; s -= 2; } while (s > 18);
+    return s;
+  }
+  async function cardCanvas(c){
+    const W = 1200, H = 630, cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const x = cv.getContext('2d');
+    const MIN = '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif';
+    const names = c.ids.map(nameOf).join('');
+    try { await Promise.race([Promise.all([document.fonts.load(`700 60px ${MIN}`, c.name + 'あなたの星座'), document.fonts.load(`400 24px ${MIN}`, c.sub + names + '音楽の宇宙星銀河からの')]), sleep(2500)]); } catch (e) {}
+    const bg = x.createRadialGradient(W * 0.64, H * 0.42, 30, W * 0.64, H * 0.42, W * 0.78);
+    bg.addColorStop(0, '#1d1634'); bg.addColorStop(0.55, '#0d0a1c'); bg.addColorStop(1, '#040309');
+    x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    // the constellation's box, padded, on the right two thirds; the sky continues behind the words
+    const fy = flipY();
+    const pts = c.ids.map((id) => { const a = graph.getNodeAttributes(id); return { id, x: a.x, y: a.y * fy }; });
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const AX = 400, AY = 70, AW = W - AX - 70, AH = H - AY - 80;
+    const spanX = Math.max(320, (Math.max(...xs) - Math.min(...xs)) * 1.12), spanY = Math.max(320, (Math.max(...ys) - Math.min(...ys)) * 1.12);
+    const s = Math.min(AW / spanX, AH / spanY);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const X = (gx) => AX + AW / 2 + (gx - cx) * s, Y = (gy) => AY + AH / 2 + (gy - cy) * s;
+    // a faint graticule, as on an old star chart
+    x.strokeStyle = 'rgba(240,200,120,0.06)'; x.lineWidth = 1;
+    for (let gx = 0; gx <= W; gx += 100){ x.beginPath(); x.moveTo(gx + 0.5, 0); x.lineTo(gx + 0.5, H); x.stroke(); }
+    for (let gy = 30; gy <= H; gy += 100){ x.beginPath(); x.moveTo(0, gy + 0.5); x.lineTo(W, gy + 0.5); x.stroke(); }
+    // every other star of the universe in this part of the sky
+    graph.forEachNode((id, a) => {
+      const px = X(a.x), py = Y(a.y * fy);
+      if (px < -4 || px > W + 4 || py < -4 || py > H + 4) return;
+      x.globalAlpha = a.hidden ? 0.16 : 0.5;
+      x.fillStyle = a.origColor || '#c8b8a0';
+      const r = Math.min(2.4, 0.6 + (a.size || 2) * 0.12);
+      x.beginPath(); x.arc(px, py, r, 0, 6.2832); x.fill();
+    });
+    x.globalAlpha = 1;
+    // the words sit on a darker left side
+    const fade = x.createLinearGradient(0, 0, 620, 0);
+    fade.addColorStop(0, 'rgba(4,3,9,0.92)'); fade.addColorStop(0.62, 'rgba(4,3,9,0.6)'); fade.addColorStop(1, 'rgba(4,3,9,0)');
+    x.fillStyle = fade; x.fillRect(0, 0, 620, H);
+    // lines, then stars
+    const P = new Map(pts.map((p) => [p.id, { x: X(p.x), y: Y(p.y) }]));
+    x.strokeStyle = 'rgba(255,222,150,0.85)'; x.lineWidth = 1.6; x.setLineDash([2, 6]); x.lineCap = 'round';
+    for (const [p, q] of c.edges){ const A = P.get(p), B = P.get(q); x.beginPath(); x.moveTo(A.x, A.y); x.lineTo(B.x, B.y); x.stroke(); }
+    x.setLineDash([]);
+    for (const p of pts){
+      const v = P.get(p.id), big = p.id === c.heart;
+      const g = x.createRadialGradient(v.x, v.y, 0, v.x, v.y, big ? 26 : 15);
+      g.addColorStop(0, 'rgba(255,230,170,0.55)'); g.addColorStop(1, 'rgba(255,230,170,0)');
+      x.fillStyle = g; x.beginPath(); x.arc(v.x, v.y, big ? 26 : 15, 0, 6.2832); x.fill();
+      x.fillStyle = '#fff4d8';
+      if (big){
+        const r = 13; x.beginPath();
+        x.moveTo(v.x, v.y - r); x.lineTo(v.x + r * 0.2, v.y - r * 0.2); x.lineTo(v.x + r, v.y); x.lineTo(v.x + r * 0.2, v.y + r * 0.2);
+        x.lineTo(v.x, v.y + r); x.lineTo(v.x - r * 0.2, v.y + r * 0.2); x.lineTo(v.x - r, v.y); x.lineTo(v.x - r * 0.2, v.y - r * 0.2); x.closePath(); x.fill();
+      } else { x.beginPath(); x.arc(v.x, v.y, 3.4, 0, 6.2832); x.fill(); }
+    }
+    // names beside the stars: the heart first, then the best known; none on top of another
+    const order = [c.heart, ...c.ids.filter((id) => id !== c.heart).sort((a, b) => deg(b) - deg(a))];
+    const boxes = [];
+    x.textBaseline = 'middle';
+    for (const id of order.slice(0, 9)){
+      const v = P.get(id), big = id === c.heart;
+      x.font = `${big ? 700 : 400} ${big ? 20 : 16}px ${MIN}`;
+      const t = nameOf(id), w = x.measureText(t).width;
+      let lx = v.x + (big ? 18 : 10);
+      if (lx + w > W - 16) lx = v.x - (big ? 18 : 10) - w;
+      const box = [lx - 4, v.y - 12, lx + w + 4, v.y + 12];
+      if (box[0] < 380 || boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+      boxes.push(box);
+      x.fillStyle = big ? '#ffe6b0' : 'rgba(255,240,215,0.82)';
+      x.fillText(t, lx, v.y);
+    }
+    // the words
+    x.textBaseline = 'alphabetic';
+    x.fillStyle = '#f0c878'; x.font = `600 21px ${MIN}`;
+    try { x.letterSpacing = '6px'; } catch (e) {}
+    x.fillText('あなたの星座', 64, H - 262);
+    try { x.letterSpacing = '0px'; } catch (e) {}
+    const ns = fitText(x, c.name, 700, 64, MIN, 520);
+    x.fillStyle = '#fff3df'; x.font = `700 ${ns}px ${MIN}`; x.fillText(c.name, 60, H - 186);
+    fitText(x, c.sub, 400, 26, MIN, 520);
+    x.fillStyle = 'rgba(255,243,223,0.82)'; x.fillText(c.sub, 64, H - 140);
+    x.font = `400 17px ${MIN}`; x.fillStyle = 'rgba(255,243,223,0.55)';
+    x.fillText(`星 ${c.ids.length}　·　${c.genres}つの銀河から${c.tags.length ? '　·　' + c.tags.join(' / ') : ''}`, 64, H - 106);
+    x.fillStyle = 'rgba(240,200,120,0.75)'; x.font = `600 16px ${MIN}`;
+    x.fillText('音楽の宇宙　yuichi916.github.io/universe.html', 64, H - 46);
+    return cv;
+  }
+  function cardBlob(c){
+    return cardCanvas(c).then((cv) => new Promise((res) => cv.toBlob((b) => res(b), 'image/png')));
+  }
+  function cText(c){ return `わたしの音楽の星座は「${c.name}」。${c.sub}。`; }
+  async function saveCard(c){
+    gc('save');
+    const b = cCard && cCard.name === c.name && cCard.n === c.ids.length ? cCard.blob : await cardBlob(c);
+    if (!b) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = `音楽の星座_${c.name.replace(/[\\/:*?"<>|]/g, '')}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    askSay('画像を保存したよ。投稿に貼ると、星座が見えるよ。', 'joy');
+  }
+  function postC(c){
+    gc('x');
+    window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(cText(c) + ' #音楽の星座') + '&url=' + encodeURIComponent(cUrl(c)), '_blank', 'noopener');
+  }
+  async function copyC(c){
+    gc('copy');
+    try { await navigator.clipboard.writeText(cUrl(c)); askSay('リンクをコピーしたよ。開いた人の地図に、この星座が出るよ。', 'joy'); }
+    catch (e) { window.prompt('このリンクをコピーしてね', cUrl(c)); }
+  }
+  async function shareCard(c){
+    gc('share');
+    const b = await cardBlob(c);
+    try {
+      const f = new File([b], '音楽の星座.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], text: cText(c), url: cUrl(c) });
+      else await navigator.share({ text: cText(c), url: cUrl(c) });
+    } catch (e) {}
+  }
+  function openCView(){
+    view = 'c';
+    gc('view');
+    bodyEl.innerHTML = '';
+    const top = el('div', 'ug-lv-top');
+    top.appendChild(btn('← リストの一覧', 'ug-back', renderHome));
+    bodyEl.appendChild(top);
+    bodyEl.appendChild(el('div', 'ug-lv-title', 'あなたの星座'));
+    const ids = myStars(), c = makeC(ids);
+    if (!c){
+      askSay('☆ をつけた星と、最後まで聴いた曲が、あなたの星になるよ。', 'smile');
+      bodyEl.appendChild(el('p', 'ug-c-wait', `星が${C_MIN}つになると、地図の上で線につながって、名前がつきます。<br>いまの星 <b>${ids.length}</b> / ${C_MIN}`));
+      const row = el('div', 'ug-acts ug-lv-acts');
+      row.appendChild(btn('▶ きょうの3曲', 'ug-act primary', playToday));
+      row.appendChild(btn('おすすめリストを見る', 'ug-act', renderHome));
+      bodyEl.appendChild(row);
+      return;
+    }
+    askSay(`あなたの星座は「${esc(c.name)}」。聴くほど星がふえて、形が変わるよ。`, 'joy');
+    const img = el('img', 'ug-c-card'); img.alt = `あなたの星座「${c.name}」の図`; img.width = 1200; img.height = 630;
+    bodyEl.appendChild(img);
+    cardBlob(c).then((b) => { if (!b || view !== 'c') return; if (cCard) URL.revokeObjectURL(cCard.url); cCard = { blob: b, url: URL.createObjectURL(b), name: c.name, n: c.ids.length }; img.src = cCard.url; });
+    bodyEl.appendChild(el('div', 'ug-c-sub', `${esc(c.sub)} · 星 ${c.ids.length} · ${c.genres}つの銀河から`));
+    const row = el('div', 'ug-acts ug-lv-acts');
+    row.appendChild(btn('▶ この星座の曲を流す', 'ug-act primary', () => { gc('play'); startList(makeCList(c, 'mine'), { quiet: true }); }));
+    row.appendChild(btn('星座のそばの、まだ聴いていない曲', 'ug-act', () => { gc('grow'); startList(makeMine(), { quiet: true }); }));
+    if (IS_TOUCH && navigator.share) row.appendChild(btn('画像を送る', 'ug-act', () => shareCard(c)));
+    row.appendChild(btn('画像を保存', 'ug-act', () => saveCard(c)));
+    row.appendChild(btn('X に投稿', 'ug-act', () => postC(c)));
+    row.appendChild(btn('リンクをコピー', 'ug-act', () => copyC(c)));
+    bodyEl.appendChild(row);
+    bodyEl.appendChild(el('p', 'ug-lv-sub', 'リンクを開いた人の地図には、この星座が出て、星の曲を順に聴けます。'));
+    const ol = el('ol', 'ug-tracks');
+    for (const id of c.ids){ const li = el('li'); li.appendChild(pickRow(id, () => { closeAsk(); stopLine(); lastClickViaChain = false; focusNode(id); })); ol.appendChild(li); }
+    bodyEl.appendChild(ol);
+    bodyEl.appendChild(btn(S.cOn !== false ? '地図の線をかくす' : '地図に線を出す', 'ug-back ug-c-tog', () => { S.cOn = S.cOn === false; save(); schedC(); openCView(); }));
+    askEl.scrollTop = 0;
+  }
+  // the third star: show what just happened, once
+  function checkBorn(){
+    schedC();
+    if (done.has('c_born') || S.off || myStars().length < C_MIN) return;
+    mark('c_born'); gc('born');
+    note({ who: 'akari', face: 'joy', html: `星が${C_MIN}つになったから、地図の上で線につないでみたよ。<br>これが、あなたの星座。` }, { mute: true, hold: 7000, acts: [['星座を見る', () => { closeB(); openAsk({ quiet: true, c: true }); }, true], ['あとで', closeB]] });
+  }
+  // a constellation that came in a link
+  function arriveC(){
+    const c = makeC(sharedC);
+    if (!c){ sharedC = null; return false; }
+    gc('arrive');
+    fitStars(c.ids);
+    schedC();
+    setTimeout(() => say({ who: 'akari', face: 'joy', html: `星座が届いたよ。<b>「${esc(c.name)}」</b>、星は ${c.ids.length}。<small>${esc(c.sub)}</small>` }, { mute: true, acts: [
+      ['▶ この星座を聴く', () => { closeB(); gc('play-shared'); startList(makeCList(c, 'shared'), { quiet: true }); }, true],
+      ['自分の星座をつくるには', () => say({ who: 'akari', face: 'smile', html: `曲に ☆ をつけたり、最後まで聴いたりすると、あなたの星になるよ。${C_MIN}つで星座になる。` }, { mute: true, acts: [['おすすめリストを見る', () => openAsk(), true], ['閉じる', closeB]] })],
+      ['閉じる', closeB],
+    ] }), 1300);
+    return true;
+  }
 
   // ── share ─────────────────────────────────────────────────────────
   const shareUrl = (id) => location.origin + location.pathname + '?a=' + encodeURIComponent(id);
@@ -4329,7 +4665,7 @@ main().catch(err => {
     onSongStop(){ ytFrame = null; ducked = false; clearTimeout(tipT); },
     // the song finished: remember it (あなたへのリスト); the list goes on, or a similar star
     onSongEnded(id){
-      if (id){ S.liked = [...(S.liked || []).filter((x) => x !== id), id].slice(-200); save(); }
+      if (id){ S.liked = [...(S.liked || []).filter((x) => x !== id), id].slice(-200); save(); setTimeout(checkBorn, 2500); }
       if (fading) return true;
       if (Q){ setTimeout(() => nextQ(), 800); return true; }
       if (!S.radio) return true;
@@ -4353,7 +4689,8 @@ main().catch(err => {
     onChain(){ viaChain = true; },
     onShowInfo(){},
     onCloseInfo(){ if (songs >= 1 && !done.has('h_dice')) setTimeout(() => hint('h_dice', { ring: ['#hudDice|#dice'] }), 700); },
-    onFavorite(){ setTimeout(() => hint('h_fav', { ring: ['#hudHist|#histFab'] }), 350); },
+    onFavorite(){ setTimeout(() => hint('h_fav', { ring: ['#hudHist|#histFab'] }), 350); setTimeout(checkBorn, 400); },
+    onFavChange(){ schedC(); },
     onHiddenStar(){ if (!done.has('h_hidden')) later(() => hint('h_hidden'), 8000); },
     onRecordsOpen(){ renderDays(); },
     onLevelUp(lv){
@@ -4372,6 +4709,8 @@ main().catch(err => {
     },
     onReady(){
       ready = true;
+      bindC(); schedC();
+      if (sharedC && arriveC()) return;
       if (pending){ const p = pending; pending = null; startList(p.id, Object.assign({}, p.opt, { quiet: true })); return; }
       if (pendingName){ const t = pendingName; pendingName = null; byName(t); return; }
       if (pendingFind){ const q = pendingFind; pendingFind = null; runFind(q); return; }
@@ -4413,6 +4752,8 @@ main().catch(err => {
       if (!pick) html += '<br>きょうの3曲、用意してあるよ。';
       actsList.push(['▶ きょうの3曲', playToday, !pick]);
     }
+    const cz = makeC(myStars());
+    if (cz && actsList.length < 3) actsList.push([`あなたの星座「${cz.name}」`, () => openAsk({ quiet: true, c: true })]);
     actsList.push(['灯にたずねる', () => openAsk()]);
     S.seen = true; save();
     setTimeout(() => {
@@ -4426,8 +4767,10 @@ main().catch(err => {
   if (S.off) document.body.classList.add('ug-off');
   const params = new URLSearchParams(location.search);
   const sharedId = params.get('a');
+  const cParam = params.get('c');
+  if (cParam) sharedC = cParam.split('|').map((x) => x.trim()).filter(Boolean).slice(0, C_MAX);
   const firstTime = !S.seen && (visited.size === 0);
-  if (params.get('guide') === '1' || (firstTime && !S.off && !sharedId)) openGate();
+  if (params.get('guide') === '1' || (firstTime && !S.off && !sharedId && !sharedC)) openGate();
   if (params.get('ask') === '1' && !gate.classList.contains('open')) setTimeout(() => openAsk({ quiet: true }), 300);
   const wantList = params.get('list');
   if (wantList && LIST_BY_ID[wantList] && !gate.classList.contains('open')) setTimeout(() => openAsk({ list: wantList, quiet: true }), 300);

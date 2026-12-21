@@ -67,6 +67,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("mazeru.html",          "遊ぶ"),
     ("salon",                "遊ぶ — 音楽の宇宙"),
     ("universe.html",        "遊ぶ — 音楽の宇宙"),
+    ("universe/",            "遊ぶ — 音楽の宇宙"),   # 入口と場面別のおすすめ（文字で読める一覧）
     ("world.html",           "遊ぶ"),
     ("stop.html",            "遊ぶ"),
     ("niwa.html",            "遊ぶ"),
@@ -87,11 +88,18 @@ SECTIONS: list[tuple[str, str]] = [
 DEFAULT_SECTION = "そのほか"
 
 
+# 1組1ページの「似ているアーティスト」（universe/a/）と銀河の一覧（universe/g/）は数が多く、
+# 中身は入口 universe/ と場面別のリスト（universe/list/）からたどれるので、llms.txt には重ねない（sitemap には載せる）
+EXCLUDE_PREFIXES = ("universe/a/", "universe/g/")
+
+
 def public_pages() -> list[Path]:
     out = []
     for p in sorted(ROOT.glob("**/*.html")):
         rel = p.relative_to(ROOT)
         if EXCLUDE_DIRS & set(rel.parts):
+            continue
+        if rel.as_posix().startswith(EXCLUDE_PREFIXES):
             continue
         if rel.name in EXCLUDE_FILES:
             continue

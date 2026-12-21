@@ -63,6 +63,10 @@ POLICY: list[tuple[str, tuple[str, str]]] = [
     # Top-level "app" pages
     ("salon.html",       ("weekly",  "0.9")),
     ("universe.html",    ("weekly",  "0.9")),
+    ("universe/list/",   ("weekly",  "0.8")),   # 場面別のおすすめ（審査をやり直すと変わる）
+    ("universe/a/",      ("monthly", "0.5")),   # 「〇〇に似ているアーティスト」1組1ページ
+    ("universe/g/",      ("monthly", "0.6")),
+    ("universe/",        ("weekly",  "0.8")),
     ("niwa.html",        ("weekly",  "0.9")),
     ("cabin.html",       ("weekly",  "0.9")),
     ("stopwatch.html",   ("monthly", "0.8")),
