@@ -4112,36 +4112,48 @@ main().catch(err => {
   const unlock = () => { if (_miniLocked) $('mpLock').click(); };
   const SVG_PLAY = 'M7 4.6 19.4 12 7 19.4z', SVG_PAUSE = 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z';
   function onPlayerInfo(i){
-    if (i.videoData && 'errorCode' in i.videoData) PL.err = i.videoData.errorCode || null;
-    if (typeof i.playerState === 'number' && i.playerState !== PL.st){ const was = PL.st; PL.st = i.playerState; renderPlay(); cutOff(was); }
+    const vd = i.videoData, now = _playingNodeId && graph.hasNode(_playingNodeId) ? graph.getNodeAttribute(_playingNodeId, 'yt') : '';
+    if (vd && 'errorCode' in vd && (!vd.video_id || vd.video_id === now)) PL.err = vd.errorCode || null;   // 前の曲の知らせは見ない
+    if (typeof i.playerState === 'number' && i.playerState !== PL.st){ PL.st = i.playerState; PL.ad = false; renderPlay(); cutOff(); }
     if (typeof i.duration === 'number' && i.duration > 0) PL.d = i.duration;
-    if (typeof i.currentTime === 'number'){ PL.t = i.currentTime; if (PL.t > 90) cuts = 0; renderPos(); }
+    if (typeof i.currentTime === 'number'){ 
+      // 広告のあいだは「未開始」のまま時間だけ進む
+      const ad = PL.st === -1 && !PL.err && !_awaitNew && (PL.ad || i.currentTime > PL.t + 0.05);
+      PL.t = i.currentTime; if (PL.t > 90) cuts = 0;
+      if (ad !== PL.ad){ PL.ad = ad; renderPlay(); }
+      renderPos();
+    }
   }
   // YouTube が途中で送るのをやめた（「未開始」に戻る）とき、黙ったままにしない。
   // 途中の広告でも「未開始」に戻るので、エラーの印（errorCode）があるときだけ。
   // 続けて3曲で切れたら、回線か YouTube の側なので、そこで止まって待つ。
   let cuts = 0, cutT = 0;
-  function cutOff(was){
+  function cutOff(){
     clearTimeout(cutT);
     if (PL.st === 0) cuts = 0;
-    if (PL.st !== -1 || !PL.err || (was !== 1 && was !== 3) || PL.t < 3 || _awaitNew || aim) return;
+    if (PL.st !== -1 || !PL.err) return;
     const id = _playingNodeId;
+    // 始まる前のエラーは「ここでは鳴らせない曲」。枠を使い回すと onError が来ないことがある
+    const dead = PL.t < 3 && !/^(ump|net)/.test(PL.err);
     cutT = setTimeout(() => {
-      if (PL.st !== -1 || _playingNodeId !== id || aim || fading || _miniLocked || !(Q || S.radio)) return;
+      if (PL.st !== -1 || !PL.err || !id || _playingNodeId !== id || aim) return;
+      if (dead){ onUnplayable(id); return; }
+      if (fading || _miniLocked || !(Q || S.radio)) return;
       if (++cuts > 3) return;
       nextSong();
       whyNow = Q ? whyNow : '途中で切れたので、つぎの曲へ'; renderNow();
-    }, 2500);
+    }, dead ? 1200 : 2500);
   }
   function renderPlay(){
-    const on = PL.st === 1 || PL.st === 3 || (PL.st === -1 && _awaitNew);
+    const on = PL.st === 1 || PL.st === 3 || PL.ad || (PL.st === -1 && _awaitNew);
     $('mpPlayD').setAttribute('d', on ? SVG_PAUSE : SVG_PLAY);
     $('mpPlay').setAttribute('aria-label', on ? '一時停止' : '再生');
   }
   function renderPos(){
     if (Date.now() < PL.seekT) return;     // a finger is on it, or the jump has not arrived yet
-    $('mpT0').textContent = clock(PL.t); $('mpT1').textContent = clock(PL.d);
-    const p = $('mpPos'); p.value = PL.d ? Math.round(PL.t / PL.d * 1000) : 0; p.style.setProperty('--p', (PL.d ? PL.t / PL.d * 100 : 0) + '%');
+    const t = PL.ad ? 0 : PL.t;
+    $('mpT0').textContent = PL.ad ? '広告' : clock(PL.t); $('mpT1').textContent = clock(PL.d);
+    const p = $('mpPos'); p.value = PL.d ? Math.round(t / PL.d * 1000) : 0; p.style.setProperty('--p', (PL.d ? t / PL.d * 100 : 0) + '%');
   }
   const wheelAt = (v) => $('mpEi').style.setProperty('--v', v / 100);
   function renderDock(){
@@ -4164,7 +4176,7 @@ main().catch(err => {
     if (hist.nav) hist.nav = false;
     else if (hist.ids[hist.i] !== id){ hist.ids = hist.ids.slice(0, hist.i + 1); hist.ids.push(id); if (hist.ids.length > 80) hist.ids.shift(); hist.i = hist.ids.length - 1; }
     aim = null; plan = null;
-    PL.t = 0; PL.d = 0; PL.st = -1; PL.seekT = 0; PL.err = null;
+    PL.t = 0; PL.d = 0; PL.st = -1; PL.seekT = 0; PL.err = null; PL.ad = false;
     if (Q && Q.list[Q.i] !== id){
       // a star was touched by hand in the middle of a list: the list waits
       const at = Q.list.indexOf(id);
@@ -4262,7 +4274,7 @@ main().catch(err => {
   }
   function toggle(){
     if (!ytFrame || !_playingNodeId){ if (currentNodeId) startPlayer(); return; }
-    if (PL.st === 1 || PL.st === 3) yt('pauseVideo'); else yt('playVideo');
+    if (PL.st === 1 || PL.st === 3 || PL.ad) yt('pauseVideo'); else yt('playVideo');
   }
   function seek(sec){ PL.t = sec; PL.seekT = 0; renderPos(); PL.seekT = Date.now() + 900; yt('seekTo', [sec, true]); if (PL.st === 2) yt('playVideo'); }
 
