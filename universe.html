@@ -4112,17 +4112,19 @@ main().catch(err => {
   const unlock = () => { if (_miniLocked) $('mpLock').click(); };
   const SVG_PLAY = 'M7 4.6 19.4 12 7 19.4z', SVG_PAUSE = 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z';
   function onPlayerInfo(i){
+    if (i.videoData && 'errorCode' in i.videoData) PL.err = i.videoData.errorCode || null;
     if (typeof i.playerState === 'number' && i.playerState !== PL.st){ const was = PL.st; PL.st = i.playerState; renderPlay(); cutOff(was); }
     if (typeof i.duration === 'number' && i.duration > 0) PL.d = i.duration;
     if (typeof i.currentTime === 'number'){ PL.t = i.currentTime; if (PL.t > 90) cuts = 0; renderPos(); }
   }
   // YouTube が途中で送るのをやめた（「未開始」に戻る）とき、黙ったままにしない。
+  // 途中の広告でも「未開始」に戻るので、エラーの印（errorCode）があるときだけ。
   // 続けて3曲で切れたら、回線か YouTube の側なので、そこで止まって待つ。
   let cuts = 0, cutT = 0;
   function cutOff(was){
     clearTimeout(cutT);
     if (PL.st === 0) cuts = 0;
-    if (PL.st !== -1 || (was !== 1 && was !== 3) || PL.t < 3 || _awaitNew || aim) return;
+    if (PL.st !== -1 || !PL.err || (was !== 1 && was !== 3) || PL.t < 3 || _awaitNew || aim) return;
     const id = _playingNodeId;
     cutT = setTimeout(() => {
       if (PL.st !== -1 || _playingNodeId !== id || aim || fading || _miniLocked || !(Q || S.radio)) return;
@@ -4162,7 +4164,7 @@ main().catch(err => {
     if (hist.nav) hist.nav = false;
     else if (hist.ids[hist.i] !== id){ hist.ids = hist.ids.slice(0, hist.i + 1); hist.ids.push(id); if (hist.ids.length > 80) hist.ids.shift(); hist.i = hist.ids.length - 1; }
     aim = null; plan = null;
-    PL.t = 0; PL.d = 0; PL.st = -1; PL.seekT = 0;
+    PL.t = 0; PL.d = 0; PL.st = -1; PL.seekT = 0; PL.err = null;
     if (Q && Q.list[Q.i] !== id){
       // a star was touched by hand in the middle of a list: the list waits
       const at = Q.list.indexOf(id);
