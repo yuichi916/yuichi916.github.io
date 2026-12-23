@@ -5,8 +5,8 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>音楽の宇宙 — いまの気分から、まだ知らない好きな音楽へ</title>
-<meta name="description" content="「いまは、なにをしているところ？」に答えると、勉強中・寝る前・旅の途中など、場面に合うおすすめリストがすぐ流れます。好きな音楽家の名前からは、似ている音楽家を20組。19,661組の音楽家を、似ている同士で星座のようにつないだ地図です。おすすめリストは毎週月曜に入れかわります。">
+<title>音楽の宇宙 — 似ている音楽をたどって、まだ知らない好きな曲へ</title>
+<meta name="description" content="似ている音楽の星だけをたどって、きつねのコンを目的の音楽家の星へ連れていく遊びと、19,661組の音楽家の地図。星をさわると曲がすぐ流れます。毎日0時に新しい旅。勉強中・寝る前など、場面に合うおすすめリストは毎週月曜に入れかわります。">
 <meta name="keywords" content="作業用BGM,勉強用BGM,睡眠用BGM,おすすめプレイリスト,似ているアーティスト,音楽発見,類似アーティスト,音楽セレンディピティ,music discovery,similar artists,音楽宇宙地図,artist map,music graph,WebGL,Last.fm,MusicBrainz,Wikipedia,Yoasobi,Helloween,Tenhi,Brian Eno,Yuki Kajiura,Joe Hisaishi,おすすめ音楽,アルバム推薦,music recommendation,interactive music map,音楽探索,music exploration">
 <meta name="author" content="yuichi916 / Views Engineer">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
@@ -25,22 +25,22 @@
 <!-- Open Graph -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Salon des Sons · Music Universe">
-<meta property="og:title" content="音楽の宇宙 — いまの気分から、まだ知らない好きな音楽へ">
-<meta property="og:description" content="「いまなにしてる？」に答えると、場面に合うおすすめリストがすぐ流れる。好きな音楽家から、似ている20組へ。19,661組の音楽家の地図。">
+<meta property="og:title" content="米津玄師からB'zまで、似ている音楽だけで何歩？｜音楽の宇宙">
+<meta property="og:description" content="きつねのコンを、似ている音楽の星だけをたどって、目的の星へ連れていく遊び。星をさわると、その曲が鳴ります。毎日0時に、新しい旅。">
 <meta property="og:url" content="https://yuichi916.github.io/universe.html">
-<meta property="og:image" content="https://yuichi916.github.io/assets/og/universe-2026-12.jpg">
+<meta property="og:image" content="https://yuichi916.github.io/assets/og/universe-tabi.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="案内役の灯が「いまは、なにをしているところ？」とたずねる、音楽の宇宙の入口">
+<meta property="og:image:alt" content="米津玄師の星に立つコンと、似ている音楽の星。遠くに B'z の星が光っている">
 <meta property="og:locale" content="ja_JP">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@ViewsEngineer">
 <meta name="twitter:creator" content="@ViewsEngineer">
-<meta name="twitter:title" content="音楽の宇宙 — いまの気分から、まだ知らない好きな音楽へ">
-<meta name="twitter:description" content="「いまなにしてる？」に答えると、場面に合うおすすめリストがすぐ流れる。好きな音楽家から、似ている20組へ。19,661組の音楽家の地図。">
-<meta name="twitter:image" content="https://yuichi916.github.io/assets/og/universe-2026-12.jpg">
+<meta name="twitter:title" content="米津玄師からB'zまで、似ている音楽だけで何歩？｜音楽の宇宙">
+<meta name="twitter:description" content="きつねのコンを、似ている音楽の星だけをたどって、目的の星へ連れていく遊び。星をさわると、その曲が鳴ります。毎日0時に、新しい旅。">
+<meta name="twitter:image" content="https://yuichi916.github.io/assets/og/universe-tabi.jpg">
 
 <!-- JSON-LD: WebApplication + WebSite + BreadcrumbList -->
 <script type="application/ld+json">
@@ -118,8 +118,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Shippori+Mincho:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 
 <!-- Sigma.js + Graphology for WebGL graph rendering -->
-<script src="https://cdn.jsdelivr.net/npm/graphology@0.25.4/dist/graphology.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sigma@3.0.0/dist/sigma.min.js"></script>
+<link rel="preload" href="assets/universe/watari.json" as="fetch" crossorigin>
+<script>
+window.mapLibs = Promise.all(['graphology@0.25.4/dist/graphology.umd.min.js', 'sigma@3.0.0/dist/sigma.min.js'].map((u) => new Promise((ok, ng) => {
+  const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/' + u; s.async = false; s.onload = ok; s.onerror = () => ng(new Error('map library')); document.head.appendChild(s);
+})));
+window.mapLibs.catch(() => {});
+</script>
 <!-- @sigma/node-border has no UMD bundle and ESM module identity won't
      interop cleanly with UMD-loaded Sigma. Border attributes set in the
      reducer are silently ignored by the default circle program; the
@@ -1346,6 +1351,213 @@ body .mini-player .ug-now.on{display:flex;}
   .ug-moods.grid .ug-rec{display:table;margin:2px 0 1px;}
 }
 /* ═══ /PLAYER2 ═══ */
+/* ═══ WATARI ═══ */
+/* 星わたり: 入口がそのまま遊び。空は canvas、星とコンはその上 */
+.wt{position:fixed;inset:0;z-index:88;overflow:hidden;background:#080612;color:#fff3df;--wt-b:236px;animation:ugFade .35s ease both;}
+.wt[hidden],.wt [hidden]{display:none!important;}
+#wtSky{position:absolute;inset:0;width:100%;height:100%;}
+body.wt-on .hud,body.wt-on .ug,body.wt-on .bar,body.wt-on .controls,body.wt-on .info,body.wt-on .ug-ring,body.wt-on .toast-stack,body.wt-on #filterToggle,body.wt-on .hist-fab{visibility:hidden!important;}
+body.wt-on .mini-player{z-index:95;left:auto!important;top:auto!important;right:16px!important;bottom:16px!important;}
+body.wt-on .mp-seek,body.wt-on .mp-row,body.wt-on .mp-more,body.wt-on #mpLock,body.wt-on #mpMinimize{display:none!important;}
+.wt-bar{position:absolute;left:0;right:0;top:0;height:58px;display:flex;align-items:center;gap:12px;padding:0 10px 0 18px;z-index:3;}
+.wt-ttl{flex:1;min-width:0;font:500 12px/1.3 "Shippori Mincho",serif;color:rgba(255,243,223,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.wt-ttl small{display:block;font:600 11px/1.5 "Inter",sans-serif;color:#e9c27a;letter-spacing:.04em;}
+.wt-ttl b{font-weight:700;font-size:17px;color:#fff3df;}
+.wt-ttl i{font-style:normal;margin:0 5px;}
+.wt-cnt{flex:0 0 auto;font:500 13px/1 "Shippori Mincho",serif;color:rgba(255,243,223,.72);}
+.wt-cnt b{font-size:24px;color:#fff3df;margin-right:2px;font-variant-numeric:tabular-nums;}
+.wt-x{flex:0 0 auto;border:0;background:none;color:rgba(255,243,223,.72);font:600 12.5px/1 "Inter",sans-serif;padding:14px 8px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,243,223,.3);}
+.wt-x:hover{color:#fff3df;}
+.wt-field{position:absolute;left:0;right:0;top:58px;bottom:var(--wt-b);z-index:2;}
+#wtLines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;transition:opacity .25s;}
+#wtLines .way{stroke-width:1.7;stroke-dasharray:1 7;stroke-linecap:round;opacity:.72;}
+#wtLines .way.lit{stroke-width:3;opacity:1;stroke-dasharray:1 9;animation:wtWay .8s linear infinite;}
+@keyframes wtWay{to{stroke-dashoffset:-10}}
+#wtLines .gone{stroke:#ffe2a8;stroke-width:2;opacity:.5;}
+.wt.moving #wtLines{opacity:0;}
+/* 星: 白い芯と、銀河の色の光 */
+/* 星の芯が (--ox,--oy)。箱は指の当たりの大きさ */
+.wt-o,.wt-goal,.wt-cur{--ox:46px;--oy:42px;position:absolute;left:0;top:0;width:calc(var(--ox)*2);height:98px;margin:calc(var(--oy)*-1) 0 0 calc(var(--ox)*-1);transform-origin:var(--ox) var(--oy);padding:0;border:0;background:none;color:#fff3df;}
+.wt-goal{--ox:60px;--oy:46px;height:116px;}
+.wt-o,.wt-goal{cursor:pointer;}
+.wt-o i,.wt-goal i,.wt-cur i{position:absolute;left:calc(var(--ox) - 30px);top:calc(var(--oy) - 30px);width:60px;height:60px;transform:scale(var(--s,1));
+  background:radial-gradient(circle,#fffdf4 0 8%,var(--c) 17%,color-mix(in srgb,var(--c) 42%,transparent) 34%,transparent 69%);}
+.wt-o i::before,.wt-goal i::before{content:"";position:absolute;inset:6px;background:#fffaf0;opacity:.92;clip-path:polygon(50% 0,53% 45%,100% 50%,53% 55%,50% 100%,47% 55%,0 50%,47% 45%);}
+.wt-o i{animation:wtTw 2.6s calc(var(--n,0)*-.55s) ease-in-out infinite;}
+@keyframes wtTw{0%,100%{filter:brightness(.92)}50%{filter:brightness(1.28)}}
+.wt-o b{position:absolute;top:calc(var(--oy) + 21px);left:calc(var(--ox) - 64px);width:128px;text-align:center;font:700 14.5px/1.28 "Shippori Mincho",serif;text-wrap:balance;overflow-wrap:anywhere;line-break:strict;text-shadow:0 0 6px #080612,0 0 3px #080612,0 1px 2px #080612;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.wt-o small{position:absolute;top:calc(var(--oy) - 38px);left:calc(var(--ox) - 64px);width:128px;text-align:center;font:600 10.5px/1.3 "Inter",sans-serif;color:color-mix(in srgb,var(--c) 62%,#fff);text-shadow:0 0 5px #080612,0 0 3px #080612;}
+.wt-o:focus-visible,.wt-goal:focus-visible{outline:none;}
+.wt-o:focus-visible i,.wt-goal:focus-visible i{outline:2px solid #fff3df;outline-offset:2px;border-radius:50%;}
+@media(hover:hover){.wt-o:hover i{filter:brightness(1.5);}.wt-o:hover b{color:#ffe6b0;}}
+.wt-o.seen{opacity:.5;}
+.wt-o.lit{opacity:1;}
+.wt-o.lit i::after,.wt-goal.next i::after{content:"";position:absolute;inset:4px;border-radius:50%;border:2px solid #fff0c8;animation:wtRing 1.5s ease-out infinite;}
+@keyframes wtRing{from{transform:scale(.55);opacity:1}to{transform:scale(1.5);opacity:0}}
+.wt-opts .wt-o{animation:ugFade .35s calc(var(--n,0)*.05s) ease both;}
+.wt.moving .wt-o:not(.me),.wt.arrived .wt-o{opacity:0;animation:none;transition:opacity .22s;pointer-events:none;}
+.wt.moving .wt-o.me b,.wt.moving .wt-o.me small{opacity:0;}
+.wt-goal{transition:transform .8s cubic-bezier(.3,.8,.2,1);z-index:1;}
+.wt-goal:disabled{cursor:default;color:#fff3df;}
+.wt-goal i{left:calc(var(--ox) - 40px);top:calc(var(--oy) - 40px);width:80px;height:80px;}
+.wt-goal b{position:absolute;top:calc(var(--oy) + 24px);left:calc(var(--ox) - 130px);width:260px;text-align:center;font:700 19px/1.25 "Shippori Mincho",serif;color:#fff6e2;text-shadow:0 0 8px #080612,0 0 4px #080612;}
+.wt-goal small{position:absolute;top:calc(var(--oy) + 50px);left:calc(var(--ox) - 80px);width:160px;text-align:center;font:600 12.5px/1 "Inter",sans-serif;color:#ffe2a8;text-shadow:0 0 5px #080612;}
+.wt-goal small em{font:700 25px/1 "Shippori Mincho",serif;margin-left:3px;color:#fff3df;font-variant-numeric:tabular-nums;}
+.wt.moving .wt-goal:not(.next) small{opacity:.4;}
+.wt.arrived .wt-goal{display:none;}
+.wt-cur{pointer-events:none;}
+.wt-cur i{--s:1.15;}
+.wt-cur b{position:absolute;top:calc(var(--oy) + 13px);left:calc(var(--ox) - 110px);width:220px;text-align:center;font:700 16px/1.25 "Shippori Mincho",serif;color:#fff6e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 6px #080612,0 0 3px #080612;}
+.wt.moving .wt-cur{opacity:0;transition:opacity .25s;}
+.wt-kon{position:absolute;left:0;top:0;width:80px;height:auto;margin:0;pointer-events:none;z-index:2;translate:-50% -100%;transform-origin:50% 100%;filter:drop-shadow(0 0 12px rgba(255,200,120,.45));}
+.wt:not(.moving) .wt-kon{animation:wtBob 2.4s ease-in-out infinite;}
+@keyframes wtBob{0%,100%{margin-top:0}50%{margin-top:-5px}}
+.wt.arrived .wt-kon{animation:wtJoy .55s ease-in-out 6;}
+@keyframes wtJoy{0%,100%{margin-top:0}50%{margin-top:-24px}}
+.wt-pop{position:absolute;z-index:3;translate:-50% -100%;padding:6px 13px 7px;border-radius:14px 14px 14px 3px;background:#fff3df;color:#2a1a30;font:700 14px/1.3 "Shippori Mincho",serif;white-space:nowrap;opacity:0;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.5);}
+.wt-pop.on{animation:wtPop .3s cubic-bezier(.3,1.5,.5,1) both;}
+@keyframes wtPop{from{opacity:0;transform:translateY(8px) scale(.9)}to{opacity:1;transform:none}}
+.wt-prev{position:absolute;left:10px;bottom:2px;z-index:3;max-width:32%;padding:9px 6px;border:0;background:none;color:rgba(255,243,223,.72);font:500 12px/1.3 "Shippori Mincho",serif;text-align:left;cursor:pointer;}
+.wt-prev b{display:block;font-weight:700;color:color-mix(in srgb,var(--c) 45%,#fff3df);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.wt-prev.lit{color:#ffe2a8;animation:wtTw 1.4s ease-in-out infinite;}
+.wt-lamp{position:absolute;right:12px;bottom:4px;z-index:3;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0;border:0;background:none;color:rgba(255,243,223,.8);font:600 11px/1.2 "Inter",sans-serif;cursor:pointer;}
+.wt-lamp img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:1.5px solid rgba(255,214,150,.7);box-shadow:0 0 14px rgba(255,190,100,.35);}
+.wt-lamp:hover img{box-shadow:0 0 20px rgba(255,200,120,.75);}
+.wt.moving .wt-prev,.wt.moving .wt-lamp,.wt.arrived .wt-lamp{opacity:0;pointer-events:none;}
+/* 灯のことば */
+.wt-stand{display:none;}
+.wt-say{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;gap:12px;align-items:flex-start;padding:16px 16px calc(16px + env(safe-area-inset-bottom));min-height:236px;
+  background:linear-gradient(180deg,rgba(24,19,48,.0),rgba(24,19,48,.94) 22px);}
+.wt-say>img{flex:0 0 auto;width:62px;height:62px;border-radius:50%;object-fit:cover;border:2px solid rgba(255,214,150,.7);margin-top:12px;}
+.wt-say-in{flex:1;min-width:0;padding-top:8px;}
+.wt-say-in p{font:700 17.5px/1.62 "Shippori Mincho",serif;color:#fff3df;text-wrap:pretty;line-break:strict;word-break:auto-phrase;}
+.wt-say-in p b{color:#ffe2a8;}
+.wt-say-in p small{display:block;font:500 12.5px/1.5 "Inter",sans-serif;color:rgba(255,243,223,.62);}
+.wt-say-b{display:flex;flex-wrap:wrap;align-items:center;gap:2px 16px;margin-top:10px;}
+.wt-say-b span{flex:1 1 100%;font:500 12px/1.4 "Inter",sans-serif;color:rgba(255,243,223,.55);}
+.wt-chip{border:0;border-bottom:1px solid rgba(255,214,150,.4);background:none;color:#ffe6b8;font:700 14.5px/1.3 "Shippori Mincho",serif;padding:9px 0 5px;cursor:pointer;}
+.wt-chip:hover{color:#fff;border-color:#f0c878;}
+/* 着いたあと */
+.wt-end{position:absolute;left:0;right:0;top:58px;bottom:var(--wt-b);z-index:5;overflow-y:auto;overscroll-behavior:contain;display:none;padding:14px 20px 18px;text-align:center;background:linear-gradient(180deg,rgba(10,7,24,0),rgba(10,7,24,.82) 90px);}
+.wt.ended .wt-end{display:block;animation:ugFade .4s ease both;}
+.wt.ended .wt-kon,.wt.ended .wt-cur,.wt.ended .wt-pop,.wt.ended #wtLines{display:none;}
+.wt.ended .wt-say{visibility:hidden;}
+.wt-e-s{font-size:38px;line-height:1.15;letter-spacing:.1em;margin-right:-.1em;color:#ffd98a;text-shadow:0 0 22px rgba(255,190,90,.6);}
+.wt-e-s i{font-style:normal;color:rgba(255,243,223,.17);text-shadow:none;}
+.wt-e-t{font:500 17px/1.4 "Shippori Mincho",serif;margin-top:2px;}
+.wt-e-t b{font-size:34px;margin-right:3px;font-variant-numeric:tabular-nums;}
+.wt-e-t small{display:block;font:500 12.5px/1.6 "Inter",sans-serif;color:rgba(255,243,223,.62);}
+.wt-e-v{margin-top:4px;font:700 17px/1.5 "Shippori Mincho",serif;color:#ffe2a8;}
+.wt-e-p{margin:9px auto 0;max-width:520px;font:700 14px/1.8 "Shippori Mincho",serif;}
+.wt-e-p span{display:inline-block;color:color-mix(in srgb,var(--c) 38%,#fff3df);}
+.wt-e-p span+span::before{content:"→";margin:0 7px;color:rgba(255,243,223,.4);font-weight:500;}
+.wt-e-b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:13px auto 0;max-width:560px;}
+.wt-e-b .ug-act{font-size:14px;padding:11px 15px;}
+.wt-e-b .ug-act small{display:block;font:600 11.5px/1.5 "Inter",sans-serif;opacity:.75;}
+.wt-e-b .ug-act.primary{text-wrap:balance;word-break:auto-phrase;flex:1 1 100%;max-width:420px;font:700 16px/1.4 "Shippori Mincho",serif;padding:12px 16px;}
+.wt-e-k{display:block;width:104px;height:auto;margin:30px auto 0;filter:drop-shadow(0 0 14px rgba(255,200,120,.4));animation:wtHop .55s ease-in-out 5;}
+@keyframes wtHop{50%{transform:translateY(-16px)}}
+.wt-week{display:flex;justify-content:center;gap:4px;margin:16px 0 2px;}
+.wt-week i{width:40px;font:600 11px/1.3 "Inter",sans-serif;font-style:normal;color:rgba(255,243,223,.45);border-top:2px solid rgba(255,243,223,.14);padding-top:4px;}
+.wt-week i.on{border-color:#f0c878;color:#ffe2a8;}
+.wt-week i.today{color:#fff3df;}
+.wt-week em{display:block;height:13px;font-style:normal;font-size:9.5px;color:#ffd98a;letter-spacing:-.02em;}
+.wt-e-n{font:500 14.5px/1.7 "Shippori Mincho",serif;color:rgba(255,243,223,.86);margin-top:6px;text-wrap:balance;}
+.wt-e-n b{color:#ffe2a8;}
+/* 背の低い画面 */
+@media(max-height:700px) and (max-width:780px){
+  .wt-bar{height:46px;}.wt-ttl b{font-size:15px;}.wt-cnt b{font-size:20px;}
+  .wt-field,.wt-end{top:46px;}
+  .wt-o b{font-size:12.5px;top:calc(var(--oy) + 15px);left:calc(var(--ox) - 48px);width:96px;line-height:1.2;}
+  .wt-o small{display:none;}
+  .wt-o i{left:calc(var(--ox) - 24px);top:calc(var(--oy) - 24px);width:48px;height:48px;}
+  .wt-goal b{font-size:15px;top:calc(var(--oy) + 15px);}.wt-goal small{top:calc(var(--oy) + 35px);font-size:11px;}.wt-goal small em{font-size:18px;}
+  .wt-goal i{left:calc(var(--ox) - 30px);top:calc(var(--oy) - 30px);width:60px;height:60px;}
+  .wt-cur b{font-size:14px;top:calc(var(--oy) + 9px);}
+  .wt-lamp img{width:38px;height:38px;}
+  .wt-pop{font-size:12.5px;padding:4px 10px 5px;}
+  .wt-end{padding-top:4px;}
+  .wt-e-s{font-size:28px;}
+}
+@media(max-width:780px){
+  body.wt-on .mini-player{left:0!important;right:0!important;bottom:0!important;}
+  body.wt-on .mp-head{padding-top:0;padding-bottom:0;}
+  body.mp-open .wt-say{display:none;}
+  .ug-kon-face{pointer-events:auto;cursor:pointer;width:42px;height:42px;}
+}
+@media(min-width:781px){
+  .wt{--wt-b:128px;}
+  .wt-bar{height:66px;padding:0 26px;}
+  .wt-ttl b{font-size:21px;}.wt-ttl{font-size:14px;}
+  .wt-field,.wt-end{top:66px;left:20px;right:392px;}
+  .wt-bar{z-index:6;pointer-events:none;}.wt-bar .wt-x{pointer-events:auto;}
+  .wt-end{top:0;bottom:0;padding-top:calc(66px + 5vh);background:radial-gradient(ellipse 50% 56% at 50% 42%,rgba(10,7,24,.88) 30%,rgba(10,7,24,.5) 70%,transparent 100%);}
+  .wt-say.on-way .wt-say-in{text-align:center;}.wt-say.on-way>img{display:none;}
+  .wt-say{left:20px;right:392px;justify-content:center;min-height:128px;padding:6px 0 18px;background:none;}
+  .wt-say-in{flex:0 1 560px;padding-top:4px;}
+  .wt-say-in p{font-size:18.5px;line-height:1.55;}
+  .wt-say-b{margin-top:2px;flex-wrap:nowrap;}
+  .wt-say-b span{flex:0 0 auto;}
+  .wt-chip{padding:5px 0 2px;}
+  .wt-o b{font-size:16.5px;left:calc(var(--ox) - 90px);width:180px;top:calc(var(--oy) + 24px);}
+  .wt-o small{font-size:11.5px;top:calc(var(--oy) - 42px);}
+  .wt-o i{left:calc(var(--ox) - 36px);top:calc(var(--oy) - 36px);width:72px;height:72px;}
+  .wt-goal b{font-size:23px;top:calc(var(--oy) + 28px);}.wt-goal small{top:calc(var(--oy) + 60px);}.wt-goal small em{font-size:29px;}
+  .wt-goal i{left:calc(var(--ox) - 50px);top:calc(var(--oy) - 50px);width:100px;height:100px;}
+  .wt-cur b{font-size:18px;}
+  .wt-lamp{right:40px;bottom:14px;}.wt-lamp img{width:58px;height:58px;}
+  .wt-prev{left:40px;bottom:16px;font-size:13px;max-width:180px;}
+  .ug-kon-face{pointer-events:auto;cursor:pointer;}
+}
+/* たての画面のタブレット: 星は幅いっぱいに、ことばは再生の枠の左に */
+@media(min-width:781px) and (max-width:1023px){
+  .wt{--wt-b:266px;}
+  .wt-field,.wt-end{right:20px;}
+  .wt-say{min-height:250px;align-items:center;}
+  .wt-say-b{flex-wrap:wrap;}.wt-say-b span{flex:1 1 100%;}
+}
+@media(min-width:1180px){
+  .wt-stand{display:block;position:absolute;left:28px;bottom:0;height:min(84vh,800px);width:auto;z-index:1;pointer-events:none;filter:drop-shadow(0 0 28px rgba(255,170,80,.22));}
+  .wt-field,.wt-end{left:300px;}
+  .wt-say{left:300px;}
+  .wt-say>img,.wt-lamp img{display:none;}
+  .wt-lamp{font-size:13px;padding:10px 14px;border:1px solid rgba(255,214,150,.4);border-radius:5px;background:rgba(20,15,40,.55);}
+  .wt-lamp:hover{border-color:#f0c878;color:#fff;}
+}
+@media(prefers-reduced-motion:reduce){.wt *,.wt{animation:none!important;transition:none!important;}.wt-pop.on{opacity:1;}}
+/* 入口: PC の下の帯と、コンの顔の印 */
+.hud-w{border:1px solid rgba(255,214,150,.5);background:rgba(255,214,150,.07);color:#fff3df;border-radius:8px;padding:7px 13px;text-align:left;cursor:pointer;max-width:230px;}
+.hud-w b{display:block;font:700 15.5px/1.3 "Shippori Mincho",serif;}
+.hud-w small{display:block;font:500 11.5px/1.35 "Inter",sans-serif;color:rgba(255,243,223,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.hud-w:hover,.hud-w:focus-visible{border-color:#f0c878;background:rgba(255,214,150,.15);outline:none;}
+#hudRadio{display:none;}
+body.wt-wait .ug-kon-face{border-color:#ffd98a;animation:wtCall 2.2s ease-in-out infinite;}
+@keyframes wtCall{0%,100%{box-shadow:0 0 0 0 rgba(255,217,138,.7)}60%{box-shadow:0 0 0 9px rgba(255,217,138,0)}}
+/* 旅の手帳 */
+.wt-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:6px 0 12px;}
+.wt-cal span{text-align:center;font:600 11px/1.8 "Inter",sans-serif;color:rgba(255,243,223,.45);}
+.wt-cal button{height:46px;border:0;border-radius:4px;background:rgba(255,255,255,.035);color:rgba(255,243,223,.7);font:600 13px/1.2 "Inter",sans-serif;cursor:pointer;}
+.wt-cal button small{display:block;font-size:9.5px;color:#ffd98a;}
+.wt-cal button.on{background:rgba(255,214,150,.17);color:#fff3df;}
+.wt-cal button.today{box-shadow:inset 0 0 0 1.5px #f0c878;}
+.wt-cal button:disabled{background:none;color:rgba(255,243,223,.2);cursor:default;}
+.wt-cal button:not(:disabled):hover{background:rgba(255,214,150,.26);}
+a.ug-act{text-decoration:none;}
+.wt-th{stroke:#ffd98a;stroke-width:1.3;opacity:.55;stroke-linecap:round;}
+@media(min-width:1500px) and (min-height:860px){
+  .wt-ttl b{font-size:26px;}.wt-ttl{font-size:16px;}.wt-ttl small{font-size:13px;}
+  .wt-o b{font-size:21px;width:230px;left:calc(var(--ox) - 115px);top:calc(var(--oy) + 34px);}
+  .wt-o small{font-size:14px;width:230px;left:calc(var(--ox) - 115px);top:calc(var(--oy) - 58px);}
+  .wt-o i{left:calc(var(--ox) - 50px);top:calc(var(--oy) - 50px);width:100px;height:100px;}
+  .wt-goal b{font-size:30px;top:calc(var(--oy) + 38px);}.wt-goal small{font-size:15px;top:calc(var(--oy) + 80px);}.wt-goal small em{font-size:36px;}
+  .wt-goal i{left:calc(var(--ox) - 66px);top:calc(var(--oy) - 66px);width:132px;height:132px;}
+  .wt-cur b{font-size:23px;}
+  .wt-pop{font-size:18px;}
+  .wt{--wt-b:150px;}.wt-say-in{flex-basis:680px;}.wt-say-in p{font-size:23px;}.wt-chip{font-size:17px;}.wt-say-b span{font-size:14px;}
+  .wt-lamp{font-size:15px;}.wt-prev{font-size:15px;max-width:220px;}
+}
+/* ═══ /WATARI ═══ */
 </style>
   <meta property="og:image:type" content="image/png">
   <meta name="color-scheme" content="dark light">
@@ -1565,6 +1777,25 @@ body .mini-player .ug-now.on{display:flex;}
   </div>
 </div>
 
+<!-- 星わたり -->
+<div class="wt" id="wt" role="dialog" aria-modal="true" aria-labelledby="wtT" hidden>
+  <canvas id="wtSky" aria-hidden="true"></canvas>
+  <img class="wt-stand" src="assets/universe/guide/akari_stand.webp" alt="" width="388" height="1000" loading="lazy">
+  <div class="wt-bar"><div class="wt-ttl" id="wtT"></div><div class="wt-cnt" id="wtCnt" aria-live="polite"></div><button type="button" class="wt-x" id="wtX">地図へ</button></div>
+  <div class="wt-field" id="wtField">
+    <svg id="wtLines" aria-hidden="true"></svg>
+    <button type="button" class="wt-goal" id="wtGoal"><i></i><b></b><small></small></button>
+    <div class="wt-opts" id="wtOpts"></div>
+    <div class="wt-cur" id="wtCur"><i></i><b></b></div>
+    <button type="button" class="wt-prev" id="wtPrev" hidden>もどる<b></b></button>
+    <button type="button" class="wt-lamp" id="wtLamp" hidden><img src="assets/universe/guide/akari_smile.webp" alt="" width="46" height="46">灯に聞く</button>
+    <img class="wt-kon" id="wtKon" src="assets/universe/guide/kon.webp" alt="コン" width="480" height="406">
+    <div class="wt-pop" id="wtPop" aria-live="polite"></div>
+  </div>
+  <div class="wt-say" id="wtSay"><img src="assets/universe/guide/akari_joy.webp" alt="灯" width="62" height="62"><div class="wt-say-in"><p id="wtSayT"></p><div class="wt-say-b" id="wtSayB"></div></div></div>
+  <div class="wt-end" id="wtEnd"></div>
+</div>
+<!-- /星わたり -->
 <div class="ug" id="ug">
   <div class="ug-bubble" id="ugBubble" aria-live="polite">
     <div class="ug-head"><span class="ug-who" id="ugWho">灯</span><button type="button" class="ug-x" id="ugX" aria-label="閉じる">×</button></div>
@@ -1574,7 +1805,7 @@ body .mini-player .ug-now.on{display:flex;}
   <button type="button" class="ug-face" id="ugFace" aria-label="灯に話しかける（使い方・気分・声の切り替え）" title="灯に話しかける">
     <img id="ugFaceImg" src="assets/universe/guide/akari_smile.webp" alt="" width="256" height="256">
   </button>
-  <img class="ug-kon-face" id="ugKonFace" src="assets/universe/guide/kon_face.webp" alt="" width="256" height="256">
+  <img class="ug-kon-face" id="ugKonFace" src="assets/universe/guide/kon_face.webp" alt="コンと旅する" title="コンと旅する" role="button" tabindex="0" width="256" height="256">
   <button type="button" class="ug-cta" id="ugCta">灯にたずねる</button>
 </div>
 
@@ -1597,6 +1828,7 @@ body .mini-player .ug-now.on{display:flex;}
 <!-- PC: 操作は画面の下の中央にまとめる（灯はその左端） -->
 <nav class="hud" id="hud" aria-label="操作">
   <button type="button" class="hud-ask" id="hudAsk"><b>灯にたずねる</b><small>おすすめリスト・きょうの3曲</small></button>
+  <button type="button" class="hud-w" id="hudW"><b>コンと旅する</b><small id="hudWs">似ている音楽だけをたどる遊び</small></button>
   <button type="button" class="hud-b" id="hudDice" title="まだ知らない音楽をひとつ"><span class="hud-i">🎲</span>おまかせ</button>
   <button type="button" class="hud-b" id="hudRoute" title="好きな2組を選んで、似た音楽だけをたどる旅へ"><span class="hud-i"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 19a2 2 0 1 0 0-.01M20 5a2 2 0 1 0 0-.01M6 18.5c7 0 3-13 12-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>航路</button>
   <button type="button" class="hud-b" id="hudRadio" aria-pressed="true" title="曲が終わったら、似た音楽へ続ける"><span class="hud-i">∞</span>続けて流す<span class="hud-st" id="hudRadioSt">ON</span></button>
@@ -2126,7 +2358,7 @@ if (IS_MOBILE) document.body.classList.add('mobile');
 
 async function main() {
 
-  const data = await loadGraph();
+  const [data] = await Promise.all([loadGraph(), window.mapLibs]);
   applyMoved(data.moved || {});
   graph = buildGraph(data);
 
@@ -3443,7 +3675,18 @@ function startPlayer(){
   loadMiniPlayer(currentNodeId, a.label, a.yt);
 }
 
-function loadMiniPlayer(id, label, yt){
+// The player frame, made ready before the first touch (nothing plays): then the
+// first song needs only one message to start, not a whole page to load.
+function warmPlayer(yt){
+  const body = document.getElementById('mpBody');
+  if (!yt || body.querySelector('iframe')) return;
+  const origin = /^https?:/.test(location.protocol) ? '&origin=' + encodeURIComponent(location.origin) : '';
+  body.innerHTML = `<iframe src="https://www.youtube.com/embed/${yt}?playsinline=1&rel=0&modestbranding=1&enablejsapi=1${origin}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="YouTube"></iframe>`;
+  const fr = body.querySelector('iframe');
+  const hello = () => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'mp', channel: 'widget' }), '*'); } catch (e) {} };
+  fr.addEventListener('load', () => { hello(); setTimeout(hello, 600); setTimeout(hello, 1800); });
+}
+function loadMiniPlayer(id, label, yt, start = 0){
   _playingNodeId = id;
   _songEnded = false; _awaitNew = true;
   const mini = document.getElementById('miniPlayer');
@@ -3453,14 +3696,14 @@ function loadMiniPlayer(id, label, yt){
   let fr = body.querySelector('iframe');
   if (fr && _frameReady && fr.contentWindow){
     fr.title = String(label);
-    fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'loadVideoById', args: [yt, 0] }), '*');
+    fr.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'loadVideoById', args: [yt, start] }), '*');
   } else {
     // youtube.com/embed (NOT youtube-nocookie) so Premium-logged-in browsers
     // can pass auth cookies and skip ads. enablejsapi lets the page's own
     // buttons (再生・位置・つぎ) and 灯 talk to the player.
     _frameReady = false;
     const origin = /^https?:/.test(location.protocol) ? '&origin=' + encodeURIComponent(location.origin) : '';
-    body.innerHTML = `<iframe src="https://www.youtube.com/embed/${yt}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1${origin}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="${String(label).replace(/"/g, '&quot;')}"></iframe>`;
+    body.innerHTML = `<iframe src="https://www.youtube.com/embed/${yt}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1${start ? '&start=' + start : ''}${origin}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen title="${String(label).replace(/"/g, '&quot;')}"></iframe>`;
     fr = body.querySelector('iframe');
     // Ask the player to report back (errors, volume, position) — see onUnplayable.
     const hello = () => { try { fr.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'mp', channel: 'widget' }), '*'); } catch (e) {} };
@@ -3643,7 +3886,10 @@ main().catch(err => {
 </script>
 <script>
 /* ═══ 案内役: 灯とコン（『一筆花火2』より） ════════════════════════════
-   - 入口: 「いまは、なにをしているところ？」から始まる短い会話。
+   - 星わたり: 初めての人の入口。似ている音楽の星だけをたどって、コンを目的の星へ
+     連れていく遊び。最初に星をさわった瞬間から曲が鳴る。毎日0時に新しい旅
+     （だれでも同じ）・つづけた日・結果を送る（?w=日付&n=歩数）・旅の手帳。
+   - 気分の入口（「聴くだけなら」から）: 「いまは、なにをしているところ？」の短い会話。
      勉強中・寝る前・移動中なら、そのままおすすめリストが流れる。
      ひと休み・気分を上げたいなら、もう一問。好きな音楽家からなら、
      その人へ飛んで「似ている音」のリストを流す。
@@ -3709,6 +3955,9 @@ main().catch(err => {
     h_search:   ['akari', 'smile', '名前で探したいときは、上の検索だよ。'],
     h_hidden:   ['akari', 'surprise', '暗い星を見つけたね。そういう星に、掘り出し物があるんだ。'],
     h_steer:    ['akari', 'joy', 'つまみを動かすと、曲の激しさが変わるよ。'],
+    w_go:       ['kon', '', 'いくコン！'],
+    w_hint:     ['akari', 'joy', 'この星が、いいと思うな。'],
+    w_goal:     ['akari', 'laugh', '着いたね。コンも、うれしそう。'],
     r_ask:      ['akari', 'joy', 'どこから、どこへ行こうか。'],
     r_go:       ['akari', 'joy', 'すてきな旅になりそうだね。さあ、出発しよう。'],
     r_arr:      ['akari', 'laugh', '着いたよ。いい旅だったね。'],
@@ -3857,7 +4106,7 @@ main().catch(err => {
     const c = cur = { resolve: () => {}, timer: 0, audio: null };
     return voice(key, c).then(() => { if (cur === c){ cur = null; ug.classList.remove('talking'); unduck(); } });
   }
-  function busy(){ return !!cur || menuOpen || gate.classList.contains('open') || askEl.classList.contains('open'); }
+  function busy(){ return !!cur || menuOpen || wOn || gate.classList.contains('open') || askEl.classList.contains('open'); }
   // A one-time tip. Waits its turn; never talks over another line or a menu.
   function hint(key, opt){
     if (S.off || done.has(key)) return;
@@ -4028,7 +4277,8 @@ main().catch(err => {
     if (!ready){ pending = { id, opt }; if (!opt.quiet && LIST_BY_ID[id]) announce(LIST_BY_ID[id].line, { hold: 2200 }); closeGate(); closeAsk(); return; }
     const Lx = getList(id);
     if (!Lx || !Lx.tracks.length) return;
-    closeGate(); closeAsk();
+    ev('list-' + (LIST_BY_ID[id] ? id : 'own'));
+    closeGate(); closeAsk(); sharedR = null;
     S.seen = true;
     if (LIST_BY_ID[id]){ S.last = id; S.lastWeek = isoWeek(new Date()); }
     save();
@@ -4112,15 +4362,15 @@ main().catch(err => {
   const unlock = () => { if (_miniLocked) $('mpLock').click(); };
   const SVG_PLAY = 'M7 4.6 19.4 12 7 19.4z', SVG_PAUSE = 'M6.5 5h4v14h-4zM13.5 5h4v14h-4z';
   function onPlayerInfo(i){
-    const vd = i.videoData, now = _playingNodeId && graph.hasNode(_playingNodeId) ? graph.getNodeAttribute(_playingNodeId, 'yt') : '';
+    const vd = i.videoData, now = _playingNodeId && graph && graph.hasNode(_playingNodeId) ? graph.getNodeAttribute(_playingNodeId, 'yt') : '';
     if (vd && 'errorCode' in vd && (!vd.video_id || vd.video_id === now)) PL.err = vd.errorCode || null;   // 前の曲の知らせは見ない
     if (typeof i.playerState === 'number' && i.playerState !== PL.st){ PL.st = i.playerState; PL.ad = false; renderPlay(); cutOff(); }
     if (typeof i.duration === 'number' && i.duration > 0) PL.d = i.duration;
     if (typeof i.currentTime === 'number'){ 
       // 広告のあいだは「未開始」のまま時間だけ進む
-      const ad = PL.st === -1 && !PL.err && !_awaitNew && (PL.ad || i.currentTime > PL.t + 0.05);
+      const ad = PL.st === -1 && !PL.err && !_awaitNew && (PL.ad || (i.currentTime > PL.t + 0.05 && i.currentTime < PL.t + 3));
       PL.t = i.currentTime; if (PL.t > 90) cuts = 0;
-      if (ad !== PL.ad){ PL.ad = ad; renderPlay(); }
+      if (ad !== PL.ad){ PL.ad = ad; renderPlay(); if (ad) wAd(); }
       renderPos();
     }
   }
@@ -4138,7 +4388,7 @@ main().catch(err => {
     cutT = setTimeout(() => {
       if (PL.st !== -1 || !PL.err || !id || _playingNodeId !== id || aim) return;
       if (dead){ onUnplayable(id); return; }
-      if (fading || _miniLocked || !(Q || S.radio)) return;
+      if (fading || _miniLocked || wOn || !(Q || S.radio)) return;
       if (++cuts > 3) return;
       nextSong();
       whyNow = Q ? whyNow : '途中で切れたので、つぎの曲へ'; renderNow();
@@ -4360,7 +4610,7 @@ main().catch(err => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     const el0 = e.target, tag = (el0 && el0.tagName) || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (el0 && el0.isContentEditable)) return;
-    if (!_playingNodeId || gate.classList.contains('open') || askEl.classList.contains('open')) return;
+    if (!_playingNodeId || wOn || gate.classList.contains('open') || askEl.classList.contains('open')) return;
     if (e.key === ' '){ if (/^(BUTTON|A)$/.test(tag)) return; e.preventDefault(); toggle(); }
     else if (e.key === 'ArrowRight'){ e.preventDefault(); nextSong(); }
     else if (e.key === 'ArrowLeft'){ e.preventDefault(); prevSong(); }
@@ -4594,6 +4844,7 @@ main().catch(err => {
     bodyEl.innerHTML = '';
     if (!ready){ bodyEl.appendChild(el('p', 'ug-lv-sub', '星を読みこんでいます…')); return; }
     const seeds = mineSeeds();
+    const wr = wRow(); if (wr) bodyEl.appendChild(wr);
     const cz = makeC(myStars());
     if (cz){
       const row = el('div', 'ug-mine ug-cz', `<div class="ug-today-t"><b>あなたの星座「${esc(cz.name)}」</b>${esc(cz.sub)} · 星 ${cz.ids.length}</div>`);
@@ -4830,6 +5081,7 @@ main().catch(err => {
     if (ug.classList.contains('open') && menuOpen){ closeB(); return; }
     say('hp', { acts: [
       ['灯にたずねる', () => openAsk(), true],
+      ['コンと旅する', () => { closeB(); wOpen(); }],
       ['航路をつくる', () => openAsk({ quiet: true, route: true })],
       ['あなたの星座', () => openAsk({ quiet: true, c: true })],
       ['使い方を聞く', tour],
@@ -4948,7 +5200,7 @@ main().catch(err => {
     if (mine) sets.push([mine, '#ffd98a', mine.name]);
     const other = sharedC ? makeC(sharedC) : null;
     if (other) sets.push([other, '#a8d8ff', '届いた星座 · ' + other.name]);
-    const way = routeSvg() + wakeSvg();
+    const way = wThreads() + routeSvg() + wakeSvg();
     if (!sets.length && !way){ layer.innerHTML = ''; return; }
     const W = layer.clientWidth, H = layer.clientHeight;
     let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
@@ -5513,6 +5765,487 @@ main().catch(err => {
     return true;
   }
 
+  // ── 星わたり: 似ている音楽だけをたどって、コンを目的の星へ連れていく ─────
+  // 入口そのものが遊び。初めての人は、光る星を1つさわると曲が鳴って旅が始まる。
+  // 毎日0時に新しい旅（だれでも同じ2組）。渡った道は地図に残る。
+  // 盤面 assets/universe/watari.json は G:\universe_guide\play\build_watari.py が作る。
+  // 選択肢の決まり（wOpts）は build_watari.py の opts と同じ。変えるときは両方。
+  const wEl = $('wt'), wField = $('wtField'), wKon = $('wtKon');
+  let wD = null, wWait = null, wRun = null, wBusy = false, wOn = false;
+  const wLoad = () => wWait || (wWait = fetch('assets/universe/watari.json').then((r) => { if (!r.ok) throw new Error('watari ' + r.status); return r.json(); }).then((d) => {
+    d.ix = new Map(d.n.map((x, i) => [x[0], i])); d.t0 = d.base.split('-').map(Number); wD = d; return d;
+  }));
+  const wS = () => (S.wt = S.wt || { log: {}, free: 0 });
+  const wId = (i) => wD.n[i][0], wName = (i) => wD.n[i][1], wGen = (i) => wD.g[wD.n[i][3]], _wc = new Map();
+  // the colour of its galaxy, leaning a little to one side for each star (a journey inside one galaxy would be all one colour)
+  function wCol(i){
+    if (_wc.has(i)) return _wc.get(i);
+    const [r, g, b] = [1, 3, 5].map((k) => parseInt((GENRE_COLORS[wGen(i)] || '#f0c878').slice(k, k + 2), 16) / 255), M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, L = (M + m) / 2;
+    const h0 = !d ? 0 : M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4, s = d ? d / (1 - Math.abs(2 * L - 1)) : 0;
+    const h = (h0 * 60 + hashStr('hue' + wId(i)) % 86 - 43 + 360) % 360, f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (L - s * Math.min(L, 1 - L) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+    const c = '#' + f(0) + f(8) + f(4); _wc.set(i, c); return c;
+  }
+  const wSub = (i) => wD.s[wD.n[i][4]] || genreJp(wGen(i));
+  const wKey = (d) => ymd(d).replace(/-/g, '');
+  const wDate = (k) => new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6, 8));
+  function wPair(k){   // the two stars of a day
+    const d = wDate(k), n = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(wD.t0[0], wD.t0[1] - 1, wD.t0[2])) / 864e5);
+    return n < 0 ? null : wD.d[n % wD.d.length];
+  }
+  function wFar(g){
+    const D = new Int16Array(wD.n.length).fill(-1), q = [g]; D[g] = 0;
+    for (let i = 0; i < q.length; i++) for (const y of wD.a[q[i]]) if (D[y] < 0){ D[y] = D[q[i]] + 1; q.push(y); }
+    return D;
+  }
+  function wOpts(run, u){
+    const D = run.D, j = new Map(wD.a[u].map((x) => [x, wD.n[x][5] + hashStr(run.seed + '|' + wId(u) + '|' + wId(x)) % 1000 / 450]));
+    const L = wD.a[u].slice().sort((a, b) => (j.get(b) - j.get(a)) || (wId(a) < wId(b) ? -1 : 1));
+    if (L.includes(run.g)) return [run.g, ...L.filter((x) => x !== run.g).slice(0, 3)];
+    const c = L.filter((x) => D[x] < D[u]), s = L.filter((x) => D[x] === D[u]), f = L.filter((x) => D[x] > D[u]);
+    const o = [...c.slice(0, 2), ...s.slice(0, 2), ...f.slice(0, 1)];
+    const rest = [...c.slice(2), ...s.slice(2), ...(o.length < 3 ? f.slice(1) : [])];
+    return [...o, ...rest.slice(0, Math.max(0, (o.length >= 4 ? 5 : 4) - o.length))];
+  }
+  function wMake(key, s, g, seed, more){
+    const run = Object.assign({ key, s, g, seed: seed || key, ids: [s], mv: [], miss: 0, lamp: 0, D: wFar(g) }, more);
+    run.par = run.D[s];
+    return run.par > 0 ? run : null;
+  }
+  const wFirst = () => wMake('first', wD.first[0], wD.first[1]);
+  const wDay = (k, more) => { const p = wPair(k); return p ? wMake(k, p[0], p[1], k, more) : null; };
+  function wFree(){
+    const st = wS(), p = wD.x[(st.free || 0) % wD.x.length];
+    return wMake('x' + (st.free || 0), p[0], p[1]);
+  }
+  // from one artist (a link on that artist's page): a well-known star three or four steps away
+  function wFrom(i){
+    const D = wFar(i), c = wD.p.filter((x) => D[x] >= 3 && D[x] <= 4 && wGen(x) !== wGen(i));
+    const l = c.length ? c : wD.p.filter((x) => D[x] >= 2);
+    return l.length ? wMake('f:' + wId(i), i, l[hashStr('from-' + wId(i)) % l.length]) : null;
+  }
+  const wDone = (k) => (wS().log || {})[k];
+  const wStars = (r) => (r.k <= r.p ? (r.l ? 2 : 3) : r.k <= r.p + 2 ? 2 : 1);   // three stars: the shortest way, without asking 灯
+  function wStreak(){
+    const d = new Date(); let n = wDone(wKey(d)) ? 1 : 0;
+    d.setDate(d.getDate() - 1);
+    while (wDone(wKey(d)) && wDone(wKey(d)).on === wKey(d)){ n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+
+  // ── a small bell between two songs: up when closer, down when farther ──
+  let wAC = null;
+  function bell(notes, vol = 0.09){
+    if (!S.voice) return;
+    try {
+      wAC = wAC || new (window.AudioContext || window.webkitAudioContext)();
+      if (wAC.state === 'suspended') wAC.resume();
+      notes.forEach((f, i) => {
+        const t = wAC.currentTime + 0.02 + i * 0.11, g = wAC.createGain();
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0004, t + 1.1);
+        g.connect(wAC.destination);
+        for (const [m, a] of [[1, 1], [2.76, 0.28]]){ const o = wAC.createOscillator(), k = wAC.createGain(); o.frequency.value = f * m; k.gain.value = a; o.connect(k); k.connect(g); o.start(t); o.stop(t + 1.2); }
+      });
+    } catch (e) {}
+  }
+
+  // ── the sky: far stars, the colour of the galaxy you are in below, the goal's above ──
+  const sky = { cv: $('wtSky'), stars: [], parts: [], y: 0, vy: 0, a: [240, 200, 120], b: [240, 200, 120], ta: null, tb: null, near: 0.4, tn: 0.4, raf: 0, last: 0 };
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function skySize(){
+    const d = Math.min(1.5, devicePixelRatio || 1);
+    sky.w = innerWidth; sky.h = innerHeight; sky.cv.width = sky.w * d; sky.cv.height = sky.h * d; sky.cx = sky.cv.getContext('2d'); sky.cx.setTransform(d, 0, 0, d, 0, 0);
+    if (!sky.stars.length){ const r = rng(77); for (let i = 0; i < 190; i++) sky.stars.push([r(), r(), 0.25 + r() * 0.75, r() * 6.28]); }
+  }
+  function skyDraw(now){
+    sky.raf = 0;
+    if (!wOn) return;
+    const dt = Math.min(0.05, (now - sky.last) / 1000 || 0.016);
+    if (now - sky.last < 30 && !sky.parts.length && !sky.vy){ sky.raf = requestAnimationFrame(skyDraw); return; }
+    sky.last = now;
+    const c = sky.cx, w = sky.w, h = sky.h, k = 1 - Math.pow(0.05, dt);
+    for (let i = 0; i < 3; i++){ sky.a[i] += (sky.ta[i] - sky.a[i]) * k; sky.b[i] += (sky.tb[i] - sky.b[i]) * k; }
+    sky.near += (sky.tn - sky.near) * k;
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = '#080612'; c.fillRect(0, 0, w, h);
+    const f = sky.f || { x: w / 2, top: h * 0.15, bot: h * 0.6, w };
+    const glow = (x, y, r, col, al) => { const g = c.createRadialGradient(x, y, 0, x, y, r), s = col.map(Math.round).join(','); g.addColorStop(0, `rgba(${s},${al})`); g.addColorStop(0.45, `rgba(${s},${al * 0.36})`); g.addColorStop(1, `rgba(${s},0)`); c.fillStyle = g; c.fillRect(0, 0, w, h); };
+    glow(f.x, f.top, Math.max(w, h) * (0.32 + 0.34 * sky.near), sky.b, 0.16 + 0.3 * sky.near);
+    glow(f.x, f.bot + 60, Math.max(w, h) * 0.52, sky.a, 0.27);
+    if (sky.vy){ sky.y += sky.vy * dt; sky.vy *= Math.pow(0.02, dt); if (Math.abs(sky.vy) < 4) sky.vy = 0; }
+    c.fillStyle = '#fff6e0';
+    for (const s of sky.stars){
+      const y = (((s[1] * h * 1.1 + sky.y * s[2] * s[2]) % (h * 1.1)) + h * 1.1) % (h * 1.1), z = s[2];
+      c.globalAlpha = (0.16 + 0.5 * z) * (0.72 + 0.28 * Math.sin(now / 900 + s[3] * 3));
+      const r = 0.5 + z * z * 1.15; c.fillRect(s[0] * w - r / 2, y - r / 2, r, r + (sky.vy ? Math.min(60, Math.abs(sky.vy) * 0.03 * z) : 0));
+    }
+    c.globalAlpha = 1;
+    if (sky.parts.length){
+      c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+      sky.parts = sky.parts.filter((p) => (p.l -= dt) > 0);
+      for (const p of sky.parts){
+        const q = Math.pow(0.16, dt); p.vx *= q; p.vy = p.vy * q + 46 * dt; const x = p.x, y = p.y; p.x += p.vx * dt; p.y += p.vy * dt;
+        c.strokeStyle = `rgba(${p.c},${Math.min(1, p.l / p.m * 1.5).toFixed(3)})`; c.lineWidth = p.r; c.beginPath(); c.moveTo(x - p.vx * 0.018, y - p.vy * 0.018); c.lineTo(p.x, p.y); c.stroke();
+      }
+    }
+    sky.raf = requestAnimationFrame(skyDraw);
+  }
+  const skyGo = () => { if (!sky.raf && wOn) sky.raf = requestAnimationFrame(skyDraw); };
+  function burst(x, y, col, n = 34, sp = 190){
+    if (calm) return;
+    const base = rgb(col);
+    for (let i = 0; i < n; i++){
+      const a = Math.PI * 2 * i / n + Math.random() * 0.1, v = sp * (0.72 + Math.random() * 0.4), m = 0.8 + Math.random() * 0.5;
+      const cc = (Math.random() < 0.3 ? [255, 246, 214] : base).join(',');
+      sky.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: m, m, c: cc, r: 1.3 + Math.random() * 1.2 });
+    }
+    skyGo();
+  }
+
+  // ── placing things ──────────────────────────────────────────────────
+  const WX = { 1: [[0.5, 0.4]], 2: [[0.27, 0.42], [0.73, 0.42]], 3: [[0.18, 0.66], [0.5, 0.2], [0.82, 0.66]], 4: [[0.15, 0.74], [0.36, 0.14], [0.66, 0.14], [0.85, 0.74]], 5: [[0.14, 0.86], [0.27, 0.12], [0.5, 0.64], [0.73, 0.12], [0.86, 0.86]] };
+  function wGeo(){
+    const w = wField.clientWidth, h = wField.clientHeight, low = h < 420;
+    const big = innerWidth >= 1500 && innerHeight >= 860, cy = h - (low ? 34 : big ? 58 : 46), kon = low ? 50 : big ? 100 : 68;
+    return { w, h, low, cur: { x: w / 2, y: cy }, kon, goal: { x: w / 2, y: low ? 24 : big ? 52 : 34 }, z0: low ? 82 : Math.max(IS_MOBILE ? 118 : 146, h * (big ? 0.27 : 0.21)), z1: cy - kon - (low ? 34 : 52) };
+  }
+  const wTf = (e, p, s = 1) => { e.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) scale(${s})`; };
+  let kF = 1;   // which way コン faces
+  const kTf = (x, y, more = '') => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) ${more} scaleX(${kF})`;
+  const kTo = (x, y) => { wKon.style.transform = kTf(x, y); };
+  function wSizeField(){
+    const dock = document.body.classList.contains('mp-open') ? $('miniPlayer').offsetHeight : 0;
+    if (IS_MOBILE) wEl.style.setProperty('--wt-b', Math.max(dock, $('wtSay').offsetHeight || 0, 236) + 'px');
+    const b = wField.getBoundingClientRect(), G = wGeo();
+    sky.f = { x: b.left + b.width / 2, top: b.top + G.goal.y, bot: b.top + G.cur.y };
+  }
+  function wTitle(run){
+    const k = run.key;
+    return /^\d{8}$/.test(k) ? (k === wKey() ? 'きょうの旅' : `${wDate(k).getMonth() + 1}月${wDate(k).getDate()}日の旅`) : k === 'first' ? 'はじめの旅' : 'もうひとつの旅';
+  }
+  const wCap = (x) => (wD.n[x][7] ? '♪ ' + wD.n[x][7] : '');   // the song that will play
+  function wDraw(){
+    const run = wRun, G = wGeo(), u = run.ids[run.ids.length - 1], left = run.D[u], end = left === 0;
+    $('wtT').innerHTML = `<small>${wTitle(run)}　最短 ${run.par}歩</small><b>${esc(wName(run.s))}</b><i>から</i><b>${esc(wName(run.g))}</b><i>へ</i>`;
+    $('wtCnt').innerHTML = `<b>${run.mv.length}</b>歩`;
+    sky.ta = rgb(wCol(u)); sky.tb = rgb(wCol(run.g)); sky.tn = Math.max(0.05, 1 - (left - 1) / Math.max(4, run.par));
+    // the goal: far away it is small; one step before, it comes down among the choices
+    const goal = $('wtGoal'), next = left === 1;
+    goal.style.setProperty('--c', wCol(run.g));
+    goal.querySelector('b').textContent = wName(run.g);
+    goal.querySelector('small').innerHTML = end ? '' : next ? 'さわると到着' : `あと <em>${left}</em>`;
+    goal.disabled = !next; goal.classList.toggle('next', next); goal.hidden = end;
+    goal.setAttribute('aria-label', next ? `${wName(run.g)}。ゴールの星` : `ゴールは ${wName(run.g)}。あと ${left}歩`);
+    // where コン is
+    const cur = $('wtCur'); cur.style.setProperty('--c', wCol(u)); cur.querySelector('b').textContent = wName(u); wTf(cur, G.cur);
+    wKon.style.width = G.kon * 1.18 + 'px'; kTo(G.cur.x, G.cur.y - 7);
+    // the way back
+    const prev = $('wtPrev'), pv = run.ids.length > 1 ? run.ids[run.ids.length - 2] : -1;
+    prev.hidden = pv < 0 || end;
+    if (pv >= 0){ prev.querySelector('b').textContent = wName(pv); prev.style.setProperty('--c', wCol(pv)); prev.setAttribute('aria-label', `${wName(pv)} へもどる`); }
+    $('wtLamp').hidden = end || next;
+    const box = $('wtOpts'); box.innerHTML = '';
+    let svg = '';
+    const line = (p, q, cls, col) => { svg += `<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${q.x.toFixed(1)}" y2="${q.y.toFixed(1)}" class="${cls}"${col ? ` stroke="${col}"` : ''}/>`; };
+    if (pv >= 0 && !end) line({ x: G.cur.x - 14, y: G.cur.y + 3 }, { x: prev.offsetLeft + prev.offsetWidth + 6, y: prev.offsetTop + prev.offsetHeight / 2 }, 'gone');
+    run.o = end ? [] : wOpts(run, u);
+    if (pv >= 0 && run.o.length > 2) run.o = run.o.filter((x) => x !== pv);   // the star just left is already there as もどる
+    // left to right as on the map of galaxies, so that the same colours keep their side
+    const list = run.o.filter((x) => x !== run.g).sort((a, b) => (hashStr(run.seed + wId(a)) - hashStr(run.seed + wId(b))));
+    if (next) list.splice(list.length >> 1, 0, run.g);
+    const at = WX[Math.min(5, list.length)] || [], good = list.filter((x) => run.D[x] < left);
+    const lit = run.lit === u || run.miss >= (run.key === 'first' ? 1 : 3) || (run.key === 'first' && !run.mv.length) ? (run.key === 'first' && good.find((x) => x === wD.way[wD.way.indexOf(u) + 1])) || good.slice().sort((a, b) => wD.n[b][5] - wD.n[a][5])[0] : -1;
+    prev.classList.toggle('lit', pv >= 0 && lit === undefined);   // the only way nearer is back
+    run.P = new Map();
+    list.forEach((x, n) => {
+      const p = { x: Math.max(G.low ? 46 : 54, Math.min(G.w - (G.low ? 46 : 54), at[n][0] * G.w)), y: G.z0 + (G.z1 - G.z0) * at[n][1] };
+      if (next && x === run.g) p.y = G.z0 + (G.z1 - G.z0) * 0.12;
+      run.P.set(x, p);
+      line({ x: G.cur.x + (p.x - G.cur.x) * 0.16, y: G.cur.y - 10 + (p.y - G.cur.y) * 0.16 }, { x: p.x + (G.cur.x - p.x) * 0.12, y: p.y + (G.cur.y - p.y) * 0.12 }, x === lit || x === run.g ? 'way lit' : 'way', wCol(x));
+      if (x === run.g) return;
+      const seen = run.ids.includes(x), b = el('button', 'wt-o' + (seen ? ' seen' : '') + (x === lit ? ' lit' : ''));
+      b.type = 'button'; b.style.setProperty('--c', wCol(x)); b.style.setProperty('--s', (0.86 + Math.min(6.5, wD.n[x][5]) * 0.05).toFixed(2)); b.style.setProperty('--n', n);
+      b.innerHTML = `<i></i><b>${esc(wName(x))}</b><small>${seen ? 'さっき通った' : esc(wCap(x) || genreJp(wGen(x)))}</small>`;
+      b.setAttribute('aria-label', `${wName(x)}。${genreJp(wGen(x))}`);
+      b.dataset.i = x; wTf(b, p); b.onclick = (e) => { e.stopPropagation(); wHop(x, b); };
+      box.appendChild(b);
+    });
+    if (next) wTf(goal, run.P.get(run.g), 1.12); else wTf(goal, G.goal, 1.02 - Math.min(5, left - 1) * 0.07);
+    $('wtLines').innerHTML = svg;
+    skyGo();
+  }
+  function wPop(html, ms = 1500){
+    const p = $('wtPop'), G = wGeo(); p.innerHTML = html; p.classList.remove('on'); void p.offsetWidth; p.classList.add('on');
+    p.style.left = G.cur.x + 'px'; p.style.top = (G.cur.y - G.kon - (G.low ? 16 : 22)) + 'px';
+    clearTimeout(wPop.t); wPop.t = setTimeout(() => p.classList.remove('on'), ms);
+  }
+  // YouTube is showing an advertisement before the song: say so once, and that there is no need to wait
+  let wAdSaid = false;
+  function wAd(){
+    if (!wOn || wAdSaid || !wRun || wRun.done) return;
+    wAdSaid = true; setTimeout(() => { if (wOn && !wBusy && PL.ad && wRun && !wRun.done) wPop('曲は広告のあと。先へ進んでもいいコン', 3600); }, 1900);
+  }
+  // 灯's words: the request at the start, then one line about the star you are on
+  function wTalk(run){
+    const box = $('wtSay'), t = $('wtSayT'), b = $('wtSayB'), u = run.ids[run.ids.length - 1];
+    b.innerHTML = ''; box.classList.toggle('on-way', !!run.mv.length);
+    if (!run.mv.length){
+      const g = `<b>${esc(wName(run.g))}</b>`;
+      t.innerHTML = (run.vs ? `<b>${run.vs}歩</b>で着いた人がいるよ。` : '') + (run.key === 'first' ? `コンが、${g}の星へ行きたいみたい。<br>似ている音楽の星をさわって、連れていってあげて。` : `コンを、${g}の星へ連れていって。<br>似ている音楽の星だけを、わたっていけるよ。`);
+      b.appendChild(el('span', '', '聴くだけなら'));
+      const rec = listsNow().rec || LIST_BY_ID.any;
+      for (const [label, fn] of [
+        ...[...new Set([rec.id, 'study', 'sleep'])].slice(0, 2).map((id) => [LIST_BY_ID[id].title, () => { ev('entry-list'); wClose(true); S.seen = true; save(); startList(id, { quiet: ready }); }]),
+        ['ほかの気分から', () => { ev('entry-ask'); wClose(true); openGate(); }],
+      ]) b.appendChild(btn(label, 'wt-chip', fn));
+      return;
+    }
+    t.innerHTML = `<small>${esc(wCap(u) || wSub(u))}</small>`;
+  }
+  // the song of a star: a little way in, so that the music is already there
+  function wPlay(i, start){
+    const n = wD.n[i], id = n[0];
+    if (typeof DEAD_YT !== 'undefined' && DEAD_YT.has(n[2])){ wPop('ここは、しずかな星コン'); return; }
+    if (_miniLocked) unlock();
+    loadMiniPlayer(id, n[1], n[2], wD.st && wD.st[i] != null ? wD.st[i] : start && (!n[6] || n[6] > 120) ? 30 : 0);
+  }
+  // never hang on an animation: a hidden tab or a busy page may not finish it in time
+  const wait = (a, ms = 900) => (a && a.finished ? Promise.race([a.finished.catch(() => {}), new Promise((ok) => setTimeout(ok, ms))]) : Promise.resolve());
+  async function wHop(x, b){
+    const run = wRun;
+    if (!run || wBusy || !wOn) return;
+    wBusy = true;
+    const u = run.ids[run.ids.length - 1], m = run.D[x] < run.D[u] ? 'c' : run.D[x] > run.D[u] ? 'f' : 's', goal = x === run.g;
+    const G = wGeo(), to = run.P.get(x) || { x: $('wtPrev').offsetLeft + 40, y: $('wtPrev').offsetTop + 10 };
+    run.ids.push(x); run.mv.push(m); run.miss = m === 'c' ? 0 : run.miss + 1; run.lit = null;
+    if (run.mv.length === 1){ ev(run.key === 'first' ? 'w-hop1' : 'w-hop1-day'); S.seen = true; if (S.voice) speak('w_go'); }
+    recordDay(); wS().cur = goal ? null : { key: run.key, seed: run.seed, g: wId(run.g), ids: run.ids.map(wId), mv: run.mv, lamp: run.lamp, vs: run.vs }; save();
+    bell(goal ? [523, 659, 784, 1047, 1319] : m === 'c' ? [659, 988] : m === 's' ? [659] : [587, 440]);
+    wPlay(x, !goal);
+    wEl.classList.add('moving'); $('wtPop').classList.remove('on');
+    if (b) b.classList.add('me');
+    // コン jumps
+    const dx = to.x - G.cur.x, right = dx > 4 ? -1 : 1, y0 = G.cur.y - 7, y1 = to.y - 6, top = Math.min(y0, y1) - 60;
+    if (Math.abs(dx) > 4) kF = dx > 0 ? -1 : 1;
+    if (!calm && wKon.animate) await wait(wKon.animate([
+      { transform: kTf(G.cur.x, y0, 'scale(1.06,.9)'), easing: 'cubic-bezier(.2,.7,.4,1)' },
+      { transform: kTf(G.cur.x + dx * 0.55, top, `rotate(${right * -9}deg)`), offset: 0.52, easing: 'cubic-bezier(.6,0,.9,.6)' },
+      { transform: kTf(to.x, y1, 'scale(1.05,.92)') }], { duration: 520, fill: 'forwards' }));
+    if (!wOn || wRun !== run) { wBusy = false; return; }
+    const fb = wField.getBoundingClientRect();
+    burst(fb.left + to.x, fb.top + to.y, wCol(x), goal ? 90 : 36, goal ? 330 : 190);
+    if (goal){ wBusy = false; wArrive(); return; }
+    // the sky slides, and the star becomes the one we stand on
+    sky.vy = (G.cur.y - to.y) * 3.4; skyGo();
+    const slide = { duration: calm ? 1 : 460, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' };
+    if (wKon.animate){
+      const an = [wKon.animate([{ transform: kTf(to.x, y1) }, { transform: kTf(G.cur.x, y0) }], slide)];
+      if (b) an.push(b.animate([{ transform: `translate(${to.x}px,${to.y}px)` }, { transform: `translate(${G.cur.x}px,${G.cur.y}px)` }], slide));
+      await Promise.all(an.map((a) => wait(a)));
+      wKon.getAnimations().forEach((a) => a.cancel());
+    }
+    wEl.classList.remove('moving'); wBusy = false;
+    if (!wOn || wRun !== run) return;
+    wTalk(run); wSizeField(); wDraw();
+    const n = run.D[x];
+    wPop(run.par > 1 && n === 1 ? 'ゴールの星だコン！' : m === 'c' ? `近づいたコン！` : m === 's' ? 'おなじ遠さコン' : '遠くなったコン…', 1700);
+  }
+  $('wtGoal').onclick = (e) => { e.stopPropagation(); if (wRun && wRun.D[wRun.ids[wRun.ids.length - 1]] === 1) wHop(wRun.g, null); };
+  $('wtPrev').onclick = (e) => { e.stopPropagation(); if (wRun && wRun.ids.length > 1) wHop(wRun.ids[wRun.ids.length - 2], null); };
+  $('wtLamp').onclick = (e) => {
+    e.stopPropagation(); const run = wRun; if (!run || wBusy) return;
+    const u = run.ids[run.ids.length - 1]; if (run.lit === u) return;
+    run.lit = u; run.lamp++; ev('w-lamp'); wDraw(); if (S.voice) speak('w_hint'); wPop('灯が、ひとつ照らしてくれたコン', 2000);
+  };
+
+  // ── arrived ─────────────────────────────────────────────────────────
+  const W_MARK = { c: '🟩', s: '🟨', f: '🟥' };
+  function wShareText(k, r){
+    const p = r.s != null ? [r.s, r.g] : wPair(k), day = /^\d{8}$/.test(k);
+    return `${day ? `星わたり ${wDate(k).getMonth() + 1}/${wDate(k).getDate()}` : '星わたり'}　${wName(p[0])} → ${wName(p[1])}\n${r.mv.split('').map((c) => W_MARK[c]).join('')}${r.l ? '💡' : ''} ${r.k}歩（最短${r.p}歩）${'★'.repeat(wStars(r))}`;
+  }
+  const wUrl = (k, r) => location.origin + location.pathname + (/^\d{8}$/.test(k) ? `?w=${k}&n=${r.k}` : '?w=1');
+  function wArrive(){
+    const run = wRun, k = run.mv.length, st = wS(), day = /^\d{8}$/.test(run.key), was = st.log[run.key];
+    const r = { k, p: run.par, l: run.lamp, mv: run.mv.join(''), ids: run.ids.map(wId), on: wKey() };
+    run.done = true; run.r = r;
+    if (!was){ if (day || run.key === 'first') st.log[run.key] = r; else { st.free = (st.free || 0) + (run.key[0] === 'x' ? 1 : 0); st.trail = [r.ids, ...(st.trail || [])].slice(0, 40); } }
+    st.n = (st.n || 0) + 1; st.steps = (st.steps || 0) + k; st.cur = null; S.seen = true; save();
+    ev(run.key === 'first' ? 'w-done-first' : day ? 'w-done-day' : 'w-done-free');
+    wEl.classList.remove('moving'); wEl.classList.add('arrived');
+    if (wKon.getAnimations) wKon.getAnimations().forEach((a) => a.cancel());
+    wDraw(); wTalk(run); wPop('着いたコン！', 2600);
+    const fb = wField.getBoundingClientRect(), cols = [...new Set(run.ids)].map(wCol);
+    for (let i = 0; i < (calm ? 0 : 9); i++) setTimeout(() => { if (wOn) burst(fb.left + fb.width * (0.14 + 0.72 * Math.random()), fb.top + fb.height * (0.08 + 0.42 * Math.random()), cols[i % cols.length], 54, 210 + Math.random() * 130); }, 260 + i * 330);
+    if (S.voice) setTimeout(() => { if (wOn) speak('w_goal'); }, 700);
+    wSync();
+    setTimeout(() => { if (wOn && wRun === run) wEnd(run, r); }, calm ? 200 : 1500);
+  }
+  function wWeek(){
+    const st = wS(), d = new Date(); d.setDate(d.getDate() - 6);
+    let s = '';
+    for (let i = 0; i < 7; i++){
+      const k = wKey(d), r = st.log[k];
+      s += `<i class="${r ? 'on' : ''}${i === 6 ? ' today' : ''}"><em>${r ? '★'.repeat(wStars(r)) : ''}</em>${'日月火水木金土'[d.getDay()]}</i>`;
+      d.setDate(d.getDate() + 1);
+    }
+    return `<div class="wt-week" aria-label="この7日間">${s}</div>`;
+  }
+  function wEnd(run, r){
+    const box = $('wtEnd'), day = /^\d{8}$/.test(run.key), n = wStars(r), today = wKey();
+    box.innerHTML = `<div class="wt-e-s" aria-label="${n}つ星">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></div>` +
+      `<p class="wt-e-t"><b>${r.k}</b>歩で着いた<small>${r.k === r.p ? (r.l ? '灯といっしょに、いちばん短い道で' : 'いちばん短い道だったよ') : `いちばん短い道は ${r.p}歩`}</small></p>` +
+      (run.vs ? `<p class="wt-e-v">${run.vs}歩の人${r.k < run.vs ? `に、${run.vs - r.k}歩勝ち！` : r.k === run.vs ? 'と、ひきわけ！' : `まで、あと ${r.k - run.vs}歩`}</p>` : '') +
+      `<p class="wt-e-p">${run.ids.map((i) => `<span style="--c:${wCol(i)}">${esc(wName(i))}</span>`).join('')}</p>`;
+    const row = el('div', 'wt-e-b'), add = (t, c, f) => row.appendChild(btn(t, 'ug-act' + (c ? ' primary' : ''), f));
+    const todo = !wDone(today) ? wPair(today) : null;
+    if (todo) add('', true, () => { ev('w-open-day'); wStart(wDay(today)); }).innerHTML = `<small>つぎは、きょうの旅</small>${esc(wName(todo[0]))} → ${esc(wName(todo[1]))}`;
+    if (day){
+      const text = wShareText(run.key, r), url = wUrl(run.key, r);
+      if (IS_TOUCH && navigator.share) add('結果を送る', !todo, async () => { ev('w-share'); try { await navigator.share({ text: text + '\n#音楽の宇宙', url }); } catch (e) {} });
+      else {
+        add('X に結果を投稿', !todo, () => { ev('w-share'); window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text + '\n#音楽の宇宙') + '&url=' + encodeURIComponent(url), '_blank', 'noopener'); });
+        const c = btn('結果をコピー', 'ug-act', async () => { ev('w-share'); try { await navigator.clipboard.writeText(text + '\n' + url); c.textContent = 'コピーしたよ'; } catch (e) { window.prompt('コピーしてね', text + ' ' + url); } }); row.appendChild(c);
+      }
+    }
+    if (!todo) add('もうひとつ旅をする', !day, () => { ev('w-open-free'); wStart(wFree()); });
+    add('渡った道を地図で見る', false, () => wShowWay(r.ids));
+    box.appendChild(row);
+    if (day && run.key === today){
+      const t = new Date(); t.setDate(t.getDate() + 1); const p = wPair(wKey(t)), s = wStreak();
+      box.insertAdjacentHTML('beforeend', wWeek() + `<p class="wt-e-n">${s >= 2 ? `<b>${s}日</b>つづけて旅をしたね。` : ''}あしたは <b>${esc(wName(p[0]))}</b> から <b>${esc(wName(p[1]))}</b> へ。</p>`);
+    }
+    box.insertAdjacentHTML('beforeend', '<img class="wt-e-k" src="assets/universe/guide/kon.webp" alt="" width="480" height="406">');
+    wEl.classList.add('ended'); box.scrollTop = 0;
+    if (!IS_TOUCH){ const f = box.querySelector('.primary'); if (f) f.focus({ preventScroll: true }); }
+  }
+  // the stars you walked through count as met; the map may still be loading
+  let wOwe = [];
+  function wSync(){
+    if (wRun) wOwe.push(...wRun.ids.slice(1).map(wId));
+    if (!ready) return;
+    const l = [...new Set(wOwe)]; wOwe = [];
+    l.forEach((id) => { if (graph.hasNode(id) && !visited.has(id)){ lastClickViaChain = true; awardClick(id); } });
+  }
+  function wShowWay(ids){
+    const go = () => {
+      const l = ids.filter((id) => graph.hasNode(id)); sharedR = l; Q = null; Qback = null; schedC(); fitStars([...new Set(l)]);
+      say({ who: 'akari', face: 'joy', html: 'これが、渡ってきた道。' }, { mute: true, acts: [
+        ['▶ この道の曲を、はじめから聴く', () => { closeB(); sail(l.filter((x, i) => playable(x) && l.indexOf(x) === i)); }, true],
+        ['コンと旅する', () => { closeB(); wOpen(); }],
+        ['閉じる', () => { sharedR = null; schedC(); closeB(); }],
+      ] });
+    };
+    wClose(true);
+    if (ready) go(); else wLater = go;
+  }
+  let wLater = null;
+
+  // ── opening and closing ─────────────────────────────────────────────
+  function wStart(run){
+    if (!run) return false;
+    wRun = run; wBusy = false; whyNow = ''; leaveList(); renderNow();
+    wEl.classList.remove('ended', 'arrived', 'moving'); $('wtEnd').innerHTML = '';
+    wOn = true; wEl.hidden = false; document.body.classList.add('wt-on');
+    closeAsk(); if (ug.classList.contains('open')) closeB();
+    skySize(); wTalk(run); wSizeField(); wDraw();
+    ['w_go', 'w_goal', 'w_hint'].forEach(audio);
+    if (!run.mv.length && typeof warmPlayer === 'function') setTimeout(() => { if (wOn && wRun === run && !run.mv.length) warmPlayer(wD.n[(run.o || [])[0] ?? run.g][2]); }, 500);
+    if (run.key === 'first' && !run.mv.length) setTimeout(() => { if (wOn && wRun === run && !run.mv.length) wPop('あの光る星がいいコン！', 4200); }, 1500);
+    return true;
+  }
+  // a journey left halfway (yesterday's daily one is over)
+  function wHalf(){
+    const c = wS().cur;
+    return !!(c && c.ids && c.mv.length && wD.ix.has(c.g) && c.ids.every((i) => wD.ix.has(i)) && (c.key === wKey() || !/^\d{8}$/.test(c.key)));
+  }
+  // the journey to open now: the one left halfway, the first one, today's, then the others
+  function wNext(){
+    const c = wS().cur, today = wKey();
+    if (wHalf()){
+      const ids = c.ids.map((i) => wD.ix.get(i)), r = wMake(c.key, ids[0], wD.ix.get(c.g), c.seed, { ids, mv: c.mv.slice(), lamp: c.lamp || 0, vs: c.vs });
+      if (r) return r;
+    }
+    if (!wDone('first') && !wDone(today)) return wFirst();
+    return wDone(today) ? wFree() : wDay(today);
+  }
+  function wOpen(make){
+    return wLoad().then(() => { const r = (make || wNext)(); if (r && wStart(r)) ev(r.key === 'first' ? 'w-open-first' : /^\d/.test(r.key) ? 'w-open-day' : 'w-open-free'); return !!r; });
+  }
+  function wClose(quiet){
+    if (!wOn) return;
+    const run = wRun;
+    if (run && !run.done && run.mv.length){ ev('w-leave'); wSync(); }
+    wOn = false; wEl.hidden = true; document.body.classList.remove('wt-on'); sky.parts = [];
+    const last = run && run.mv.length ? wId(run.ids[run.ids.length - 1]) : null;
+    wRun = null;
+    if (ready) dockSync();
+    if (last && ready && _playingNodeId === last && !quiet) focusNode(last);
+    if (!quiet) setTimeout(nextQueued, 900);
+  }
+  const dockSync = () => { document.documentElement.style.setProperty('--dock-h', ($('miniPlayer').classList.contains('open') ? $('miniPlayer').offsetHeight : 0) + 'px'); if (_playingNodeId) renderDock(); renderNow(); };
+  $('wtX').onclick = (e) => { e.stopPropagation(); S.seen = true; save(); wClose(); };
+  wEl.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('wtX').click(); });
+  let wRz = 0;
+  addEventListener('resize', () => { if (!wOn) return; clearTimeout(wRz); wRz = setTimeout(() => { if (wOn && !wBusy){ skySize(); wSizeField(); wDraw(); } }, 120); });
+  if (window.ResizeObserver) new ResizeObserver(() => { if (wOn && !wBusy && IS_MOBILE){ const a = wEl.style.getPropertyValue('--wt-b'); wSizeField(); if (a !== wEl.style.getPropertyValue('--wt-b')) wDraw(); } }).observe($('miniPlayer'));
+
+  // ── in 灯にたずねる: today's journey, and the notebook ───────────────
+  function wRow(){
+    if (!wD) return null;
+    const k = wKey(), p = wPair(k), r = wDone(k), s = wStreak();
+    const row = el('div', 'ug-mine wt-row', `<div class="ug-today-t"><b>コンと旅する</b>${r ? `きょうは ${r.k}歩で着いた ${'★'.repeat(wStars(r))}${s >= 2 ? `　${s}日つづけて` : ''}` : `きょうは ${esc(wName(p[0]))} から ${esc(wName(p[1]))} へ`}</div>`);
+    row.appendChild(btn('旅の手帳', 'ug-act', openNotebook));
+    row.appendChild(btn(r ? 'もうひとつ' : '▶ 出発', 'ug-act primary', () => wOpen(r ? wFree : () => (wS().cur && wS().cur.key === k ? wNext() : wDay(k)))));
+    return row;
+  }
+  function openNotebook(){
+    view = 'wt'; askEl.classList.toggle('side', false);
+    const st = wS(), log = st.log, today = wKey();
+    askSay('いままでの旅だよ。', 'joy'); bodyEl.innerHTML = '';
+    const top = el('div', 'ug-lv-top'); top.appendChild(btn('← もどる', 'ug-back', renderHome)); bodyEl.appendChild(top);
+    bodyEl.appendChild(el('div', 'ug-lv-title', '旅の手帳'));
+    const met = new Set([...Object.values(log).flatMap((r) => r.ids), ...(st.trail || []).flat()]);
+    bodyEl.appendChild(el('p', 'ug-lv-sub', st.n ? `旅 ${st.n}回　・　${st.steps}歩　・　渡った星 ${met.size}` : 'まだ旅に出ていないよ。日付をさわると、その日の旅に出られるよ。'));
+    const grid = el('div', 'wt-cal'), d = new Date(), first = new Date(d); first.setDate(d.getDate() - d.getDay() - 28);
+    for (const w of '日月火水木金土') grid.appendChild(el('span', '', w));
+    for (let i = 0; i < 35; i++){
+      const x = new Date(first); x.setDate(first.getDate() + i); const k = wKey(x), r = log[k], p = k <= today ? wPair(k) : null;
+      const b = btn(String(x.getDate()), (r ? 'on' : '') + (k === today ? ' today' : ''), () => { if (r) wShowWay(r.ids), closeAsk(); else wOpen(() => wDay(k)); });
+      if (r) b.appendChild(el('small', '', '★'.repeat(wStars(r))));
+      b.disabled = !p; b.title = p ? `${wName(p[0])} → ${wName(p[1])}${r ? `　${r.k}歩` : ''}` : '';
+      grid.appendChild(b);
+    }
+    bodyEl.appendChild(grid);
+    const row = el('div', 'ug-acts ug-lv-acts');
+    row.appendChild(btn(wDone(today) ? '▶ もうひとつ旅をする' : '▶ きょうの旅', 'ug-act primary', () => wOpen(wDone(today) ? wFree : wNext)));
+    const cal = el('a', 'ug-act', '毎日の知らせをカレンダーに入れる'); cal.href = 'assets/universe/kon-tabi.ics'; cal.onclick = () => ev('w-ics'); row.appendChild(cal);
+    bodyEl.appendChild(row);
+    if (st.n) bodyEl.appendChild(btn(st.map === false ? '渡った道を地図に出す' : '地図の道をかくす', 'ug-back ug-c-tog', () => { st.map = st.map === false; save(); schedC(); openNotebook(); }));
+    askEl.scrollTop = 0;
+  }
+  // every way walked so far stays on the map as a thin thread
+  function wThreads(){
+    const st = S.wt; if (!st || st.map === false || !st.n || (Q && Q.id === 'route') || sharedR) return '';
+    const seen = new Set(); let s = '';
+    for (const ids of [...Object.values(st.log).map((r) => r.ids), ...(st.trail || [])].slice(-70)) for (let i = 1; i < ids.length; i++){
+      const a = ids[i - 1], b = ids[i], k = a < b ? a + '|' + b : b + '|' + a;
+      if (seen.has(k) || !graph.hasNode(a) || !graph.hasNode(b)) continue; seen.add(k);
+      const A = graph.getNodeAttributes(a), B = graph.getNodeAttributes(b), p = sigma.graphToViewport({ x: A.x, y: A.y }), q = sigma.graphToViewport({ x: B.x, y: B.y });
+      s += `<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${q.x.toFixed(1)}" y2="${q.y.toFixed(1)}" class="wt-th"/>`;
+    }
+    return s;
+  }
+  // the button on the PC bar, and コン's face: a mark while today's journey is waiting
+  function wMark(){
+    if (!wD) return;
+    const k = wKey(), p = wPair(k), r = wDone(k);
+    $('hudWs').textContent = r ? `きょうは ${r.k}歩で到着` : `${wName(p[0])} → ${wName(p[1])}`;
+    document.body.classList.toggle('wt-wait', !r);
+  }
+  $('hudW').onclick = () => wOpen();
+  $('ugKonFace').onclick = (e) => { e.stopPropagation(); wOpen(); };
+
   // ── share ─────────────────────────────────────────────────────────
   const shareUrl = (id) => location.origin + location.pathname + '?a=' + encodeURIComponent(id);
   async function share(id){
@@ -5545,6 +6278,7 @@ main().catch(err => {
       songs++;
       recordDay();
       markNow();
+      if (wOn) return;
       // today's 3: tick it off; all three → a star for today
       const list = ready ? todayList() : [];
       if (list.includes(id)){
@@ -5571,6 +6305,7 @@ main().catch(err => {
     onSongEnded(id){
       if (id){ S.liked = [...(S.liked || []).filter((x) => x !== id), id].slice(-200); save(); setTimeout(checkBorn, 2500); }
       if (fading) return true;
+      if (wOn && wRun && !wRun.done){ seek(0); yt('playVideo'); return true; }   // still choosing: the song goes round
       if (Q){ setTimeout(() => nextQ(), 800); return true; }
       if (!S.radio) return true;
       const np = planFor(id), next = np && np.id;
@@ -5584,13 +6319,14 @@ main().catch(err => {
       return true;
     },
     onUnplayable(label){
+      if (wOn){ wPop('ここは、しずかな星コン'); return true; }
       if (S.off) return false;
       epoch++; stopLine(); setActs(null);
       say({ key: 'h_skip', who: 'kon', html: `<b>${esc(label)}</b> は、ここでは聴けないみたいコン。となりへいくコン！` }, { hold: 1800 });
       return true;
     },
     // inside a list, the list's next song comes instead of a neighbour
-    takeOverNext(){ aim = null; if (!Q) return false; setTimeout(() => nextQ(), 1600); return true; },
+    takeOverNext(){ aim = null; if (wOn) return true; if (!Q) return false; setTimeout(() => nextQ(), 1600); return true; },
     onChain(){ viaChain = true; whyNow = ''; },
     onShowInfo(){},
     onCloseInfo(){ if (songs >= 1 && !done.has('h_dice')) setTimeout(() => hint('h_dice', { ring: ['#hudDice|#dice'] }), 700); },
@@ -5617,6 +6353,9 @@ main().catch(err => {
       if (sharedId) sharedId = curId(sharedId);
       if (sharedC) sharedC = sharedC.map(curId);
       bindC(); schedC();
+      wSync();
+      if (wOn) return;
+      if (wLater){ const f = wLater; wLater = null; f(); return; }
       if (sharedC && arriveC()) return;
       if (sharedR && arriveR()) return;
       if (wantRoute && !gate.classList.contains('open')){ openAsk({ quiet: true, route: true }); return; }
@@ -5641,34 +6380,31 @@ main().catch(err => {
   // returning visitor: time of day, the days in a row, the list from last
   // time (or the one for this hour), today's 3. Words only: no sound before
   // the visitor touches the page.
-  function greet(){
+  function greet(){ wLoad().then(greet2, greet2); }
+  function greet2(){
     const h = new Date().getHours();
     const hello = h < 5 ? '夜ふかしだね。' : h < 11 ? 'おはよう。' : h < 18 ? 'こんにちは。' : 'こんばんは。';
-    const n = runDays();
-    const t = todayState(), list = todayList();
-    const all = list.length && list.every((x) => t.heard.includes(x));
+    const n = runDays(), acts = [];
     const { rec } = listsNow();
     const last = S.last && LIST_BY_ID[S.last];
     // last time's list, unless it belongs to another hour (no sleep list at noon)
     const pick = last && (!last.hours || inHours(h, last.hours)) ? last : (rec || last);
     let html = hello + (n >= 2 ? ` ${n}日つづけて来てくれたね。` : S.seen ? ' おかえり。' : ' 案内の灯だよ。');
-    const actsList = [];
-    if (pick){
+    const k = wD && wKey(), todo = wD && !wDone(k), first = todo && !wDone('first'), p = wD && (first ? wD.first : wPair(k));
+    if (wD && wHalf()){ html += '<br>コンが、旅の続きを待ってるよ。'; acts.push(['▶ 旅の続きへ', () => { closeB(); wOpen(); }, true]); }
+    else if (todo){
+      html += first ? `<br>コンが、<b>${esc(wName(p[1]))}</b>の星へ行きたいみたい。` : `<br>きょうの旅は、<b>${esc(wName(p[0]))}</b> から <b>${esc(wName(p[1]))}</b> へ。`;
+      acts.push([first ? '▶ 連れていく' : '▶ コンと出発', () => { closeB(); wOpen(); }, true]);
+    } else if (pick){
       if (pick === last) html += S.lastWeek && S.lastWeek !== isoWeek(new Date()) ? `<br>「${esc(pick.title)}」、今週の曲に入れかわったよ。` : `<br>この前の「${esc(pick.title)}」、また流す？`;
       else html += `<br>いまの時間なら「${esc(pick.title)}」はどう？`;
-      actsList.push([`▶ ${pick.title}`, () => startList(pick.id), true]);
     }
-    if (!all){
-      if (!pick) html += '<br>きょうの3曲、用意してあるよ。';
-      actsList.push(['▶ きょうの3曲', playToday, !pick]);
-    }
-    const cz = makeC(myStars());
-    if (cz && actsList.length < 3) actsList.push([`あなたの星座「${cz.name}」`, () => openAsk({ quiet: true, c: true })]);
-    actsList.push(['灯にたずねる', () => openAsk()]);
+    if (pick) acts.push([`▶ ${pick.title}`, () => startList(pick.id), !acts.length]);
+    acts.push(['灯にたずねる', () => openAsk()]);
     S.seen = true; save();
     setTimeout(() => {
       if (busy()) return;
-      say({ who: 'akari', face: 'smile', html }, { mute: true, acts: actsList });
+      say({ who: 'akari', face: 'smile', html }, { mute: true, acts });
       hideT = setTimeout(() => { if (menuOpen && !cur) closeB(); }, 18000);
     }, 900);
   }
@@ -5683,7 +6419,19 @@ main().catch(err => {
   const cParam = params.get('c');
   if (cParam) sharedC = cParam.split('|').map((x) => x.trim()).filter(Boolean).slice(0, C_MAX);
   const firstTime = !S.seen && (visited.size === 0);
-  if (params.get('guide') === '1' || (firstTime && !S.off && !sharedId && !sharedC && !sharedR && !wantRoute && !wantToday)) openGate();
+  const wParam = params.get('w'), wFromId = params.get('from');
+  wLoad().then(wMark, () => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wMark(); });
+  if (S.days.length && !S.days.includes(ymd())) ev(`back-${Math.min(30, S.days.length + 1)}`);   // a new day for someone who came before
+  if (params.get('guide') === '1') openGate();
+  else if (wParam || wFromId) wOpen(() => {
+    const i = wFromId ? wD.ix.get(wFromId) : null;
+    if (i != null) return wFrom(i) || wNext();
+    if (/^\d{8}$/.test(wParam) && wParam <= wKey()) return wDay(wParam, { vs: Math.min(99, parseInt(params.get('n'), 10) || 0) }) || wNext();
+    return wNext();
+  }).catch(openGate);
+  else if (firstTime && !S.off && !sharedId && !sharedC && !sharedR && !wantRoute && !wantToday && !params.get('list') && params.get('ask') !== '1')
+    wOpen(wFirst).then((ok) => { if (!ok) openGate(); }, openGate);   // the entrance is the game itself
   if (params.get('ask') === '1' && !gate.classList.contains('open')) setTimeout(() => openAsk({ quiet: true }), 300);
   const wantList = params.get('list');
   if (wantList && LIST_BY_ID[wantList] && !gate.classList.contains('open')) setTimeout(() => openAsk({ list: wantList, quiet: true }), 300);
