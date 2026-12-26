@@ -438,6 +438,13 @@ body.nofx *{transition:none!important;animation:none!important}
 .kgr-pc{font-size:12.5px;line-height:1.6;color:var(--ink-2);text-wrap:pretty}
 .kgr-pg{padding-top:2px;font-size:12.5px;font-weight:700;color:var(--accent)}
 .kgr-pins a:hover .kgr-pv b,.kgr-pins a:hover .kgr-pc{color:var(--accent)}
+/* 横長のバッジの段（4枚の下に横いっぱい） */
+.kgr-pins li.kgr-wide{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.kgr-wide a{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-rows:auto auto;grid-template-areas:"b k c g" "b v c g";column-gap:22px;row-gap:0;align-items:center;padding:2px 16px 2px 4px}
+.kgr-pb{grid-area:b;display:block;transform:rotate(-1.5deg);transition:transform .25s}
+.kgr-pb img{display:block;height:56px;width:auto;border-radius:12px;box-shadow:0 3px 9px rgba(40,30,10,.24)}
+.kgr-wide .kgr-pk{align-self:end}.kgr-wide .kgr-pv{align-self:start;min-height:0}.kgr-wide .kgr-pg{align-self:center;padding-top:0}
+.kgr-wide a:hover .kgr-pb{transform:rotate(0) translateY(-2px)}
 
 
 @media (max-width:1100px) and (min-width:981px){
@@ -452,6 +459,8 @@ body.nofx *{transition:none!important;animation:none!important}
 }
 @media (max-width:760px){
   .kgr-pins{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kgr-wide a{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"b b" "k k" "v v" "c c" "g g";row-gap:6px;padding:12px 10px 12px 2px}
+  .kgr-pb img{height:48px}
   .kgr-pins li:nth-child(odd){border-left:0}
   .kgr-pins li:nth-child(n+3){border-top:1px solid var(--line)}
   .kgr-pins a{padding:12px 10px 12px 12px}

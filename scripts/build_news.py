@@ -163,6 +163,14 @@ def pinned_html(pinned: list[dict], fill: Filler, asof: str) -> str:
         else:
             big = fill(x["big"])
             val = f'<b data-n="{num(big)}">{esc(big)}</b><small>{esc(x["unit"])}</small>'
+        if x.get("badge"):   # 横長のバッジ（ベスト20など）は切り抜かず、4枚の下に横いっぱいの1段で出す
+            cells.append(f'        <li class="kgr-wide"><a {href(x["link"])} data-start="pin-{i + 1}">'
+                         f'<span class="kgr-pb"><img src="{esc(x["badge"])}" alt="{esc(x.get("badgeAlt", ""))}" width="250" height="56" decoding="async"></span>'
+                         f'<span class="kgr-pk">{esc(x["kicker"])}</span>'
+                         f'<span class="kgr-pv">{val}</span>'
+                         f'<span class="kgr-pc">{esc(fill(x["cap"]))}</span>'
+                         f'<span class="kgr-pg">{esc(x["go"])} →</span></a></li>')
+            continue
         cells.append(f'        <li><a {href(x["link"])} data-start="pin-{i + 1}">'
                      f'<span class="kgr-pk">{esc(x["kicker"])}</span>{pic(x)}'
                      f'<span class="kgr-pv">{val}</span>'
