@@ -148,10 +148,18 @@ function trialEnd() {
   show('none'); $('hud').classList.add('hidden');
   let d = $('trialEnd');
   if (!d) { d = document.createElement('div'); d.id = 'trialEnd'; d.className = 'screen'; document.body.appendChild(d); }
-  d.innerHTML = `<div class="panel trialpanel"><h2>${tr('体験版はここまで', 'End of the free trial')}</h2>
-<p>${tr('第一の世界を越えました。<br>続きの世界と物語は、<wbr>Playgama で<wbr>無料で遊べます。', 'You cleared the first world.<br>The next worlds and the story continue on Playgama, for free.')}</p>
-<p class="trialnote">${tr('この体験版の進みは、<wbr>Playgama には<wbr>引き継げません。', 'Progress from this trial does not carry over.')}</p>
-<a class="bigbtn" id="trialGo" href="${trialUrl('trial-end')}">${tr('Playgama で続きを遊ぶ', 'Continue on Playgama')}</a>
+  // 2026-12-27 Onbo Hub の課金画面の型: 終わることより、この先にあるものを先に。不安を消す一言はボタンに、引き継げない注意はボタンの下に小さく
+  // 数は run.js から: 世界 3×8 夜（体験版は世界 1）・大一番は各世界の第 4・8 夜・大妖怪との決戦は第 8 夜（世界 1 は済み）。物語は tale.js の 25 頁
+  d.innerHTML = `<div class="panel trialpanel"><h2>${tr('第一の世界、突破！', 'First world cleared!')}</h2>
+<p class="triallead">${tr('この先に待っているもの', 'What is waiting for you')}</p>
+<ul class="trialgets">
+<li><b>${tr('あと2つの世界・16夜', '2 more worlds, 16 nights')}</b><span>${tr('雪の山里と、<wbr>百鬼の宵山', 'Snowy Mountain Village and Night of a Hundred Demons')}</span></li>
+<li><b>${tr('大一番 あと4戦', '4 more boss fights')}</b><span>${tr('大妖怪との決戦も、<wbr>あと2つ', 'including 2 final battles with Great Yokai')}</span></li>
+<li><b>${tr('灯の物語の続き', 'The rest of Akari\'s story')}</b><span>${tr('全25頁・声つき', '25 pages in all')}</span></li>
+</ul>
+<p class="trialaward"><img src="press/ilwg_best2026_badge.png" alt="I Love Web Games Best of 2026" width="250" height="56"><span>${tr('海外のゲームサイト<wbr> I&nbsp;Love&nbsp;Web&nbsp;Games の<wbr><i class="nb">「2026年のベスト20」で18位</i>', '18th in I&nbsp;Love&nbsp;Web&nbsp;Games\' Best&nbsp;of&nbsp;2026 (top 20)')}</span></p>
+<a class="bigbtn" id="trialGo" href="${trialUrl('trial-end2')}">${tr('Playgama で続きを遊ぶ', 'Continue on Playgama')}<small>${tr('無料・登録なし', 'Free, no sign-up')}</small></a>
+<p class="trialnote">${tr('Playgama では<wbr>第一の夜から<wbr>始まります（この体験版の<wbr>進みは<wbr>引き継げません）', 'On Playgama you start again from the first night (trial progress does not carry over).')}</p>
 <button class="bigbtn small" id="trialBack">${tr('タイトルへ', 'Title')}</button></div>`;
   d.classList.remove('hidden');
   try { audio.scene('calm'); } catch { /* 音が無くても進む */ }

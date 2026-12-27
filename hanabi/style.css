@@ -942,3 +942,27 @@ body.en .tveil .logo-en { font-size: min(5.8vw, 12vmin, 104px); }
 .trialpanel p { line-height: 1.8; margin: .4em 0; word-break: keep-all; overflow-wrap: anywhere; } /* 日本語は言葉の切れ目（<wbr>）でだけ折る */
 .trialpanel .trialnote { font-size: .85em; opacity: .75; }
 .trialpanel .bigbtn { display: inline-block; margin: .9em .4em 0; text-decoration: none; font-size: clamp(17px, 3vmin, 26px); padding: .55em 1.3em; white-space: normal; max-width: 100%; box-sizing: border-box; }
+.trialpanel .triallead { margin: .2em 0 .3em; font-size: .9em; opacity: .8; }
+.trialpanel .trialgets { list-style: none; margin: 0 auto .5em; padding: 0; text-align: left; display: inline-block; max-width: 100%; }
+.trialpanel .trialgets li { margin: .45em 0; padding-left: 1.3em; position: relative; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.trialpanel .trialgets li::before { content: "✺"; position: absolute; left: 0; top: .02em; color: #d0552a; }
+.trialpanel .trialgets b { display: block; font-size: 1.05em; font-weight: 800; }
+.trialpanel .trialgets span { display: block; font-size: .85em; opacity: .78; }
+.trialpanel .trialaward { display: flex; align-items: center; justify-content: center; gap: .7em; margin: .7em 0 .1em; font-size: .82em; line-height: 1.5; }
+.trialpanel .trialaward img { width: clamp(130px, 34vmin, 190px); height: auto; flex: none; }
+.trialpanel .trialaward span { text-align: left; opacity: .9; }
+.trialpanel .nb { white-space: nowrap; font-style: normal; }
+.trialpanel #trialGo small { display: block; font-size: .6em; opacity: .85; margin-top: .15em; letter-spacing: .05em; }
+.trialpanel .trialnote { margin-top: .6em; }
+/* 横向きのスマホ（高さが低い）: 一言の見出しと説明を詰めて、ボタンまで一画面に入れる */
+@media (max-height: 480px) {
+  .trialpanel h2 { margin: 0 0 .2em; }
+  .trialpanel .triallead { display: none; }
+  .trialpanel .trialgets li { margin: .15em 0; }
+  .trialpanel .trialgets b, .trialpanel .trialgets span { display: inline; }
+  .trialpanel .trialgets span::before { content: " "; }
+  .trialpanel .trialaward { margin: .35em 0 0; }
+  .trialpanel .trialaward img { width: 120px; }
+  .trialpanel .bigbtn { margin-top: .45em; }
+  .trialpanel .trialnote { margin: .3em 0 0; }
+}
