@@ -1436,7 +1436,7 @@ body.wt-on .mp-seek,body.wt-on .mp-row,body.wt-on .mp-more,body.wt-on #mpLock,bo
 .wt-say-in p small{display:block;font:500 12.5px/1.5 "Inter",sans-serif;color:rgba(255,243,223,.62);}
 .wt-say-b{display:flex;flex-wrap:wrap;align-items:center;gap:2px 16px;margin-top:10px;}
 .wt-say-b span{flex:1 1 100%;font:500 12px/1.4 "Inter",sans-serif;color:rgba(255,243,223,.55);}
-.wt-chip{border:0;border-bottom:1px solid rgba(255,214,150,.4);background:none;color:#ffe6b8;font:700 14.5px/1.3 "Shippori Mincho",serif;padding:9px 0 5px;cursor:pointer;}
+.wt-chip{border:0;border-bottom:1px solid rgba(255,214,150,.4);background:none;color:#ffe6b8;font:700 14.5px/1.3 "Shippori Mincho",serif;padding:9px 0 5px;cursor:pointer;white-space:nowrap;}
 .wt-chip:hover{color:#fff;border-color:#f0c878;}
 /* 着いたあと */
 .wt-end{position:absolute;left:0;right:0;top:58px;bottom:var(--wt-b);z-index:5;overflow-y:auto;overscroll-behavior:contain;display:none;padding:14px 20px 18px;text-align:center;background:linear-gradient(180deg,rgba(10,7,24,0),rgba(10,7,24,.82) 90px);}
@@ -1450,12 +1450,14 @@ body.wt-on .mp-seek,body.wt-on .mp-row,body.wt-on .mp-more,body.wt-on #mpLock,bo
 .wt-e-t small{display:block;font:500 12.5px/1.6 "Inter",sans-serif;color:rgba(255,243,223,.62);}
 .wt-e-v{margin-top:4px;font:700 17px/1.5 "Shippori Mincho",serif;color:#ffe2a8;}
 .wt-e-p{margin:9px auto 0;max-width:520px;font:700 14px/1.8 "Shippori Mincho",serif;}
-.wt-e-p span{display:inline-block;color:color-mix(in srgb,var(--c) 38%,#fff3df);}
-.wt-e-p span+span::before{content:"→";margin:0 7px;color:rgba(255,243,223,.4);font-weight:500;}
+.wt-e-p button{display:inline;padding:5px 0;border:0;background:none;font:inherit;cursor:pointer;color:color-mix(in srgb,var(--c) 38%,#fff3df);}
+.wt-e-p button:hover,.wt-e-p button:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:4px;outline:none;}
+.wt-e-p button+button::before{content:"→";display:inline-block;margin:0 7px 0 3px;color:rgba(255,243,223,.4);font-weight:500;}
+.wt-e-a{font:500 12px/1.5 "Inter",sans-serif;color:rgba(255,243,223,.5);}
 .wt-e-b{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:13px auto 0;max-width:560px;}
 .wt-e-b .ug-act{font-size:14px;padding:11px 15px;}
 .wt-e-b .ug-act small{display:block;font:600 11.5px/1.5 "Inter",sans-serif;opacity:.75;}
-.wt-e-b .ug-act.primary{text-wrap:balance;word-break:auto-phrase;flex:1 1 100%;max-width:420px;font:700 16px/1.4 "Shippori Mincho",serif;padding:12px 16px;}
+.wt-e-b .ug-act.primary{text-wrap:balance;word-break:auto-phrase;flex:1 1 100%;max-width:420px;margin:0 max(0px,calc(50% - 210px));font:700 16px/1.4 "Shippori Mincho",serif;padding:12px 16px;}
 .wt-e-k{display:block;width:104px;height:auto;margin:30px auto 0;filter:drop-shadow(0 0 14px rgba(255,200,120,.4));animation:wtHop .55s ease-in-out 5;}
 @keyframes wtHop{50%{transform:translateY(-16px)}}
 .wt-week{display:flex;justify-content:center;gap:4px;margin:16px 0 2px;}
@@ -1465,6 +1467,29 @@ body.wt-on .mp-seek,body.wt-on .mp-row,body.wt-on .mp-more,body.wt-on #mpLock,bo
 .wt-week em{display:block;height:13px;font-style:normal;font-size:9.5px;color:#ffd98a;letter-spacing:-.02em;}
 .wt-e-n{font:500 14.5px/1.7 "Shippori Mincho",serif;color:rgba(255,243,223,.86);margin-top:6px;text-wrap:balance;}
 .wt-e-n b{color:#ffe2a8;}
+/* 好きな2組をえらぶ */
+.wt-pick{position:absolute;left:0;right:0;top:0;bottom:0;z-index:7;display:none;overflow-y:auto;overscroll-behavior:contain;padding:0 18px calc(24px + var(--wt-b));background:#0b0819;}
+.wt.picking .wt-pick{display:block;animation:ugFade .25s ease both;}
+.wt-pick>*{max-width:620px;margin-left:auto;margin-right:auto;}
+.wt-p-t{display:flex;align-items:center;justify-content:space-between;padding-top:10px;}
+.wt-p-t b{font:700 19px/1.4 "Shippori Mincho",serif;color:#fff6e2;}
+.wt-p-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:8px;}
+.wt-p-i small{display:block;font:600 12px/1.6 "Inter",sans-serif;color:#e9c27a;}
+.wt-p-i input{width:100%;min-width:0;border:0;border-bottom:2px solid rgba(255,214,150,.35);border-radius:0;background:none;color:#fff3df;font:700 18px/1.4 "Shippori Mincho",serif;padding:6px 0 8px;outline:none;}
+.wt-p-i input::placeholder{color:rgba(255,243,223,.32);font-weight:500;font-size:15px;}
+.wt-p-i input:focus{border-color:#f0c878;}
+.wt-p-i input.on{color:color-mix(in srgb,var(--c) 42%,#fff3df);border-color:color-mix(in srgb,var(--c) 70%,transparent);}
+.wt-p-s{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:12px;}
+.wt-p-s p{font:500 13px/1.7 "Inter",sans-serif;color:rgba(255,243,223,.6);}
+.wt-p-s button,.wt-p-f button{border:0;background:none;padding:9px 0;font:700 15px/1.35 "Shippori Mincho",serif;color:color-mix(in srgb,var(--c,#f0c878) 42%,#fff3df);cursor:pointer;text-align:left;}
+.wt-p-s button:hover,.wt-p-f button:hover,.wt-p-s button:focus-visible,.wt-p-f button:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:5px;outline:none;}
+.wt-p-g>p{margin-top:22px;text-align:center;font:500 17px/1.4 "Shippori Mincho",serif;color:rgba(255,243,223,.8);}
+.wt-p-g>p b{font-size:40px;color:#fff3df;margin:0 4px;font-variant-numeric:tabular-nums;}
+.wt-p-g>p small{display:block;font:500 13px/1.6 "Inter",sans-serif;color:rgba(255,243,223,.6);}
+.wt-p-f{margin-top:22px;border-top:1px solid rgba(255,214,150,.16);padding-top:12px;}
+.wt-p-f p{font:600 12px/1.6 "Inter",sans-serif;color:#e9c27a;}
+.wt-p-f button{display:block;color:#fff0d2;}
+.wt.picking .wt-bar,.wt.picking .wt-stand{visibility:hidden;}
 /* 背の低い画面 */
 @media(max-height:700px) and (max-width:780px){
   .wt-bar{height:46px;}.wt-ttl b{font-size:15px;}.wt-cnt b{font-size:20px;}
@@ -1498,6 +1523,9 @@ body.wt-on .mp-seek,body.wt-on .mp-row,body.wt-on .mp-more,body.wt-on #mpLock,bo
   .wt-say-in{flex:0 1 560px;padding-top:4px;}
   .wt-say-in p{font-size:18.5px;line-height:1.55;}
   .wt-say-b{margin-top:2px;flex-wrap:nowrap;}
+  .wt-pick{padding:0 412px 30px 30px;}
+  .wt-p-t{padding-top:max(24px,9vh);}.wt-p-t b{font-size:26px;}
+  .wt-p-i input{font-size:22px;}.wt-p-s button,.wt-p-f button{font-size:16.5px;padding:7px 0;}
   .wt-say-b span{flex:0 0 auto;}
   .wt-chip{padding:5px 0 2px;}
   .wt-o b{font-size:16.5px;left:calc(var(--ox) - 90px);width:180px;top:calc(var(--oy) + 24px);}
@@ -1512,6 +1540,7 @@ body.wt-on .mp-seek,body.wt-on .mp-row,body.wt-on .mp-more,body.wt-on #mpLock,bo
 }
 /* たての画面のタブレット: 星は幅いっぱいに、ことばは再生の枠の左に */
 @media(min-width:781px) and (max-width:1023px){
+  .wt-pick{padding:0 30px 290px;}
   .wt{--wt-b:266px;}
   .wt-field,.wt-end{right:20px;}
   .wt-say{min-height:250px;align-items:center;}
@@ -5772,9 +5801,28 @@ main().catch(err => {
   // 選択肢の決まり（wOpts）は build_watari.py の opts と同じ。変えるときは両方。
   const wEl = $('wt'), wField = $('wtField'), wKon = $('wtKon');
   let wD = null, wWait = null, wRun = null, wBusy = false, wOn = false;
-  const wLoad = () => wWait || (wWait = fetch('assets/universe/watari.json').then((r) => { if (!r.ok) throw new Error('watari ' + r.status); return r.json(); }).then((d) => {
-    d.ix = new Map(d.n.map((x, i) => [x[0], i])); d.t0 = d.base.split('-').map(Number); wD = d; return d;
+  // すべてのことば。英語の Songs Apart（/songs-apart/）は同じこの部品を、ことばと盤面だけ替えて使う
+  const wT = Object.assign({
+    data: 'assets/universe/watari.json', kon: 'assets/universe/guide/kon.webp', map: true, tag: '\n#音楽の宇宙', wd: '日月火水木金土',
+    today: 'きょうの旅', on: (d) => `${d.getMonth() + 1}月${d.getDate()}日の旅`, first: 'はじめの旅', free: 'もうひとつの旅', own: 'えらんだ旅',
+    head: (k, n, a, b) => `<small>${k}　最短 ${n}歩</small><b>${a}</b><i>から</i><b>${b}</b><i>へ</i>`,
+    cnt: (n) => `<b>${n}</b>歩`, last: 'さわると到着', left: (n) => `あと <em>${n}</em>`, aGoal: (g) => `${g}。ゴールの星`, aLeft: (g, n) => `ゴールは ${g}。あと ${n}歩`, aBack: (a) => `${a} へもどる`, aStar: (a, b) => `${a}。${b}`,
+    seen: 'さっき通った', ad: '曲は広告のあと。先へ進んでもいいコン', quiet: 'ここは、しずかな星コン',
+    vs: (n) => `<b>${n}歩</b>で着いた人がいるよ。`, ask1: (g) => `コンが、${g}の星へ行きたいみたい。<br>似ている音楽の星をさわって、連れていってあげて。`, ask: (g) => `コンを、${g}の星へ連れていって。<br>似ている音楽の星だけを、わたっていけるよ。`,
+    near: 'ゴールの星だコン！', c: '近づいたコン！', s: 'おなじ遠さコン', f: '遠くなったコン…', lamp: '灯が、ひとつ照らしてくれたコン', go: 'あの光る星がいいコン！', got: '着いたコン！',
+    shHead: (d) => (d ? `星わたり ${d.getMonth() + 1}/${d.getDate()}` : '星わたり') + '　', shTail: (k, p, s) => ` ${k}歩（最短${p}歩）${s}`,
+    eStars: (n) => `${n}つ星`, eGot: (k) => `<b>${k}</b>歩で着いた`, eBestL: '灯といっしょに、いちばん短い道で', eBest: 'いちばん短い道だったよ', eMore: (p) => `いちばん短い道は ${p}歩`,
+    eVs: (v, k) => `${v}歩の人${k < v ? `に、${v - k}歩勝ち！` : k === v ? 'と、ひきわけ！' : `まで、あと ${k - v}歩`}`, again: '名前をさわると、その曲をもう一度',
+    next: 'つぎは、きょうの旅', send: '結果を送る', x: 'X に結果を投稿', copy: '結果をコピー', copied: 'コピーしたよ', paste: 'コピーしてね', more: 'もうひとつ旅をする', pick: '好きな2組で旅をつくる', way: '渡った道を地図で見る', week: 'この7日間',
+    streak: (n) => `<b>${n}日</b>つづけて旅をしたね。`, tom: (a, b) => `あしたは <b>${a}</b> から <b>${b}</b> へ。`,
+    pTitle: '好きな2組で、旅をつくる', pFrom: 'どこから', pTo: 'どこまで', pHint: '音楽家の名前', pNone: 'その名前の星は、この旅の地図には見つからないよ', pFar: '遠いのに、つながる', pN: (n) => `最短 <b>${n}</b>歩`, pSame: 'となりどうしの星だよ。もっと遠い2組でも試してみて', pGo: '出発', pSend: 'この旅を友だちに送る', pCopy: 'リンクをコピー', pX: 'X で誘う', pBack: 'もどる', pClear: (a) => `${a} をえらびなおす`,
+    dare: (a, b, n) => `${a} から ${b} まで、似ている音楽だけで何歩で行ける？（最短${n}歩）`,
+    pairs: [['joe hisaishi', 'slipknot'], ['あいみょん', 'metallica'], ['babymetal', 'erik satie'], ['ado', 'johann sebastian bach'], ['yoasobi', 'the beatles'], ['enya', 'x japan']],
+  }, window.WT_LANG || {});
+  const wLoad = () => wWait || (wWait = fetch(wT.data).then((r) => { if (!r.ok) throw new Error('watari ' + r.status); return r.json(); }).then((d) => {
+    d.ix = new Map(d.n.map((x, i) => [x[0], i])); d.cx = new Map(d.n.map((x, i) => [wCode(x[0]), i])); d.t0 = d.base.split('-').map(Number); wD = d; return d;
   }));
+  const wCode = (id) => hashStr(id).toString(36);   // a short name for a star in links (stays the same when the board is rebuilt)
   const wS = () => (S.wt = S.wt || { log: {}, free: 0 });
   const wId = (i) => wD.n[i][0], wName = (i) => wD.n[i][1], wGen = (i) => wD.g[wD.n[i][3]], _wc = new Map();
   // the colour of its galaxy, leaning a little to one side for each star (a journey inside one galaxy would be all one colour)
@@ -5822,6 +5870,13 @@ main().catch(err => {
     const D = wFar(i), c = wD.p.filter((x) => D[x] >= 3 && D[x] <= 4 && wGen(x) !== wGen(i));
     const l = c.length ? c : wD.p.filter((x) => D[x] >= 2);
     return l.length ? wMake('f:' + wId(i), i, l[hashStr('from-' + wId(i)) % l.length]) : null;
+  }
+  // any two stars: chosen here, or by whoever sent the link (?go=<from>-<to>&n=<steps>)
+  const wOwn = (a, b, more) => (a == null || b == null || a === b ? null : wMake(`c:${wCode(wId(a))}-${wCode(wId(b))}`, a, b, '', more));
+  function wLink(go, n){
+    const [a, b] = String(go).split('-').map((x) => wD.cx.get(x));
+    const first = a === wD.first[0] && b === wD.first[1], more = { vs: Math.min(99, parseInt(n, 10) || 0) };
+    return first && !wDone('first') ? Object.assign(wFirst(), more) : wOwn(a, b, more);
   }
   const wDone = (k) => (wS().log || {})[k];
   const wStars = (r) => (r.k <= r.p ? (r.l ? 2 : 3) : r.k <= r.p + 2 ? 2 : 1);   // three stars: the shortest way, without asking 灯
@@ -5921,28 +5976,28 @@ main().catch(err => {
   }
   function wTitle(run){
     const k = run.key;
-    return /^\d{8}$/.test(k) ? (k === wKey() ? 'きょうの旅' : `${wDate(k).getMonth() + 1}月${wDate(k).getDate()}日の旅`) : k === 'first' ? 'はじめの旅' : 'もうひとつの旅';
+    return /^\d{8}$/.test(k) ? (k === wKey() ? wT.today : wT.on(wDate(k))) : k === 'first' ? wT.first : k[0] === 'c' ? wT.own : wT.free;
   }
   const wCap = (x) => (wD.n[x][7] ? '♪ ' + wD.n[x][7] : '');   // the song that will play
   function wDraw(){
     const run = wRun, G = wGeo(), u = run.ids[run.ids.length - 1], left = run.D[u], end = left === 0;
-    $('wtT').innerHTML = `<small>${wTitle(run)}　最短 ${run.par}歩</small><b>${esc(wName(run.s))}</b><i>から</i><b>${esc(wName(run.g))}</b><i>へ</i>`;
-    $('wtCnt').innerHTML = `<b>${run.mv.length}</b>歩`;
+    $('wtT').innerHTML = wT.head(wTitle(run), run.par, esc(wName(run.s)), esc(wName(run.g)));
+    $('wtCnt').innerHTML = wT.cnt(run.mv.length);
     sky.ta = rgb(wCol(u)); sky.tb = rgb(wCol(run.g)); sky.tn = Math.max(0.05, 1 - (left - 1) / Math.max(4, run.par));
     // the goal: far away it is small; one step before, it comes down among the choices
     const goal = $('wtGoal'), next = left === 1;
     goal.style.setProperty('--c', wCol(run.g));
     goal.querySelector('b').textContent = wName(run.g);
-    goal.querySelector('small').innerHTML = end ? '' : next ? 'さわると到着' : `あと <em>${left}</em>`;
+    goal.querySelector('small').innerHTML = end ? '' : next ? wT.last : wT.left(left);
     goal.disabled = !next; goal.classList.toggle('next', next); goal.hidden = end;
-    goal.setAttribute('aria-label', next ? `${wName(run.g)}。ゴールの星` : `ゴールは ${wName(run.g)}。あと ${left}歩`);
+    goal.setAttribute('aria-label', next ? wT.aGoal(wName(run.g)) : wT.aLeft(wName(run.g), left));
     // where コン is
     const cur = $('wtCur'); cur.style.setProperty('--c', wCol(u)); cur.querySelector('b').textContent = wName(u); wTf(cur, G.cur);
     wKon.style.width = G.kon * 1.18 + 'px'; kTo(G.cur.x, G.cur.y - 7);
     // the way back
     const prev = $('wtPrev'), pv = run.ids.length > 1 ? run.ids[run.ids.length - 2] : -1;
     prev.hidden = pv < 0 || end;
-    if (pv >= 0){ prev.querySelector('b').textContent = wName(pv); prev.style.setProperty('--c', wCol(pv)); prev.setAttribute('aria-label', `${wName(pv)} へもどる`); }
+    if (pv >= 0){ prev.querySelector('b').textContent = wName(pv); prev.style.setProperty('--c', wCol(pv)); prev.setAttribute('aria-label', wT.aBack(wName(pv))); }
     $('wtLamp').hidden = end || next;
     const box = $('wtOpts'); box.innerHTML = '';
     let svg = '';
@@ -5965,8 +6020,8 @@ main().catch(err => {
       if (x === run.g) return;
       const seen = run.ids.includes(x), b = el('button', 'wt-o' + (seen ? ' seen' : '') + (x === lit ? ' lit' : ''));
       b.type = 'button'; b.style.setProperty('--c', wCol(x)); b.style.setProperty('--s', (0.86 + Math.min(6.5, wD.n[x][5]) * 0.05).toFixed(2)); b.style.setProperty('--n', n);
-      b.innerHTML = `<i></i><b>${esc(wName(x))}</b><small>${seen ? 'さっき通った' : esc(wCap(x) || genreJp(wGen(x)))}</small>`;
-      b.setAttribute('aria-label', `${wName(x)}。${genreJp(wGen(x))}`);
+      b.innerHTML = `<i></i><b>${esc(wName(x))}</b><small>${seen ? wT.seen : esc(wCap(x) || genreJp(wGen(x)))}</small>`;
+      b.setAttribute('aria-label', wT.aStar(wName(x), genreJp(wGen(x))));
       b.dataset.i = x; wTf(b, p); b.onclick = (e) => { e.stopPropagation(); wHop(x, b); };
       box.appendChild(b);
     });
@@ -5983,7 +6038,7 @@ main().catch(err => {
   let wAdSaid = false;
   function wAd(){
     if (!wOn || wAdSaid || !wRun || wRun.done) return;
-    wAdSaid = true; setTimeout(() => { if (wOn && !wBusy && PL.ad && wRun && !wRun.done) wPop('曲は広告のあと。先へ進んでもいいコン', 3600); }, 1900);
+    wAdSaid = true; setTimeout(() => { if (wOn && !wBusy && PL.ad && wRun && !wRun.done) wPop(wT.ad, 3600); }, 1900);
   }
   // 灯's words: the request at the start, then one line about the star you are on
   function wTalk(run){
@@ -5991,12 +6046,14 @@ main().catch(err => {
     b.innerHTML = ''; box.classList.toggle('on-way', !!run.mv.length);
     if (!run.mv.length){
       const g = `<b>${esc(wName(run.g))}</b>`;
-      t.innerHTML = (run.vs ? `<b>${run.vs}歩</b>で着いた人がいるよ。` : '') + (run.key === 'first' ? `コンが、${g}の星へ行きたいみたい。<br>似ている音楽の星をさわって、連れていってあげて。` : `コンを、${g}の星へ連れていって。<br>似ている音楽の星だけを、わたっていけるよ。`);
+      t.innerHTML = (run.vs ? wT.vs(run.vs) : '') + (run.key === 'first' ? wT.ask1(g) : wT.ask(g));
+      if (!wT.map){ if (run.key !== 'first') b.appendChild(btn(wT.pick, 'wt-chip', () => wPick())); return; }
       b.appendChild(el('span', '', '聴くだけなら'));
       const rec = listsNow().rec || LIST_BY_ID.any;
       for (const [label, fn] of [
-        ...[...new Set([rec.id, 'study', 'sleep'])].slice(0, 2).map((id) => [LIST_BY_ID[id].title, () => { ev('entry-list'); wClose(true); S.seen = true; save(); startList(id, { quiet: ready }); }]),
+        ...[...new Set([rec.id, 'study', 'sleep'])].slice(0, run.key === 'first' ? 2 : 1).map((id) => [LIST_BY_ID[id].title, () => { ev('entry-list'); wClose(true); S.seen = true; save(); startList(id, { quiet: ready }); }]),
         ['ほかの気分から', () => { ev('entry-ask'); wClose(true); openGate(); }],
+        ...(run.key === 'first' ? [] : [[wT.pick, () => wPick()]]),
       ]) b.appendChild(btn(label, 'wt-chip', fn));
       return;
     }
@@ -6005,7 +6062,7 @@ main().catch(err => {
   // the song of a star: a little way in, so that the music is already there
   function wPlay(i, start){
     const n = wD.n[i], id = n[0];
-    if (typeof DEAD_YT !== 'undefined' && DEAD_YT.has(n[2])){ wPop('ここは、しずかな星コン'); return; }
+    if (typeof DEAD_YT !== 'undefined' && DEAD_YT.has(n[2])){ wPop(wT.quiet); return; }
     if (_miniLocked) unlock();
     loadMiniPlayer(id, n[1], n[2], wD.st && wD.st[i] != null ? wD.st[i] : start && (!n[6] || n[6] > 120) ? 30 : 0);
   }
@@ -6048,23 +6105,32 @@ main().catch(err => {
     if (!wOn || wRun !== run) return;
     wTalk(run); wSizeField(); wDraw();
     const n = run.D[x];
-    wPop(run.par > 1 && n === 1 ? 'ゴールの星だコン！' : m === 'c' ? `近づいたコン！` : m === 's' ? 'おなじ遠さコン' : '遠くなったコン…', 1700);
+    wPop(run.par > 1 && n === 1 ? wT.near : wT[m], 1700);
   }
   $('wtGoal').onclick = (e) => { e.stopPropagation(); if (wRun && wRun.D[wRun.ids[wRun.ids.length - 1]] === 1) wHop(wRun.g, null); };
   $('wtPrev').onclick = (e) => { e.stopPropagation(); if (wRun && wRun.ids.length > 1) wHop(wRun.ids[wRun.ids.length - 2], null); };
   $('wtLamp').onclick = (e) => {
     e.stopPropagation(); const run = wRun; if (!run || wBusy) return;
     const u = run.ids[run.ids.length - 1]; if (run.lit === u) return;
-    run.lit = u; run.lamp++; ev('w-lamp'); wDraw(); if (S.voice) speak('w_hint'); wPop('灯が、ひとつ照らしてくれたコン', 2000);
+    run.lit = u; run.lamp++; ev('w-lamp'); wDraw(); if (S.voice) speak('w_hint'); wPop(wT.lamp, 2000);
   };
 
   // ── arrived ─────────────────────────────────────────────────────────
   const W_MARK = { c: '🟩', s: '🟨', f: '🟥' };
   function wShareText(k, r){
     const p = r.s != null ? [r.s, r.g] : wPair(k), day = /^\d{8}$/.test(k);
-    return `${day ? `星わたり ${wDate(k).getMonth() + 1}/${wDate(k).getDate()}` : '星わたり'}　${wName(p[0])} → ${wName(p[1])}\n${r.mv.split('').map((c) => W_MARK[c]).join('')}${r.l ? '💡' : ''} ${r.k}歩（最短${r.p}歩）${'★'.repeat(wStars(r))}`;
+    return wT.shHead(day ? wDate(k) : null) + `${wName(p[0])} → ${wName(p[1])}\n${r.mv.split('').map((c) => W_MARK[c]).join('')}${r.l ? '💡' : ''}` + wT.shTail(r.k, r.p, '★'.repeat(wStars(r)));
   }
-  const wUrl = (k, r) => location.origin + location.pathname + (/^\d{8}$/.test(k) ? `?w=${k}&n=${r.k}` : '?w=1');
+  const wGoUrl = (a, b, n) => location.origin + location.pathname + `?go=${wCode(wId(a))}-${wCode(wId(b))}` + (n ? `&n=${n}` : '');
+  const wUrl = (k, r) => (/^\d{8}$/.test(k) ? location.origin + location.pathname + `?w=${k}&n=${r.k}` : wGoUrl(r.s, r.g, r.k));
+  // hand it over: the phone's own share sheet, or X and the clipboard on a computer
+  function wSend(add, text, url, main, label){
+    if (IS_TOUCH && navigator.share) add(label || wT.send, main, async () => { ev('w-share'); try { await navigator.share({ text: text + wT.tag, url }); } catch (e) {} });
+    else {
+      add(label ? wT.pX : wT.x, main, () => { ev('w-share'); window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text + wT.tag) + '&url=' + encodeURIComponent(url), '_blank', 'noopener'); });
+      const c = add(label ? wT.pCopy : wT.copy, false, async () => { ev('w-share'); try { await navigator.clipboard.writeText(text + '\n' + url); c.textContent = wT.copied; } catch (e) { window.prompt(wT.paste, text + ' ' + url); } });
+    }
+  }
   function wArrive(){
     const run = wRun, k = run.mv.length, st = wS(), day = /^\d{8}$/.test(run.key), was = st.log[run.key];
     const r = { k, p: run.par, l: run.lamp, mv: run.mv.join(''), ids: run.ids.map(wId), on: wKey() };
@@ -6074,7 +6140,7 @@ main().catch(err => {
     ev(run.key === 'first' ? 'w-done-first' : day ? 'w-done-day' : 'w-done-free');
     wEl.classList.remove('moving'); wEl.classList.add('arrived');
     if (wKon.getAnimations) wKon.getAnimations().forEach((a) => a.cancel());
-    wDraw(); wTalk(run); wPop('着いたコン！', 2600);
+    wDraw(); wTalk(run); wPop(wT.got, 2600);
     const fb = wField.getBoundingClientRect(), cols = [...new Set(run.ids)].map(wCol);
     for (let i = 0; i < (calm ? 0 : 9); i++) setTimeout(() => { if (wOn) burst(fb.left + fb.width * (0.14 + 0.72 * Math.random()), fb.top + fb.height * (0.08 + 0.42 * Math.random()), cols[i % cols.length], 54, 210 + Math.random() * 130); }, 260 + i * 330);
     if (S.voice) setTimeout(() => { if (wOn) speak('w_goal'); }, 700);
@@ -6086,39 +6152,103 @@ main().catch(err => {
     let s = '';
     for (let i = 0; i < 7; i++){
       const k = wKey(d), r = st.log[k];
-      s += `<i class="${r ? 'on' : ''}${i === 6 ? ' today' : ''}"><em>${r ? '★'.repeat(wStars(r)) : ''}</em>${'日月火水木金土'[d.getDay()]}</i>`;
+      s += `<i class="${r ? 'on' : ''}${i === 6 ? ' today' : ''}"><em>${r ? '★'.repeat(wStars(r)) : ''}</em>${wT.wd[d.getDay()]}</i>`;
       d.setDate(d.getDate() + 1);
     }
-    return `<div class="wt-week" aria-label="この7日間">${s}</div>`;
+    return `<div class="wt-week" aria-label="${wT.week}">${s}</div>`;
   }
   function wEnd(run, r){
     const box = $('wtEnd'), day = /^\d{8}$/.test(run.key), n = wStars(r), today = wKey();
-    box.innerHTML = `<div class="wt-e-s" aria-label="${n}つ星">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></div>` +
-      `<p class="wt-e-t"><b>${r.k}</b>歩で着いた<small>${r.k === r.p ? (r.l ? '灯といっしょに、いちばん短い道で' : 'いちばん短い道だったよ') : `いちばん短い道は ${r.p}歩`}</small></p>` +
-      (run.vs ? `<p class="wt-e-v">${run.vs}歩の人${r.k < run.vs ? `に、${run.vs - r.k}歩勝ち！` : r.k === run.vs ? 'と、ひきわけ！' : `まで、あと ${r.k - run.vs}歩`}</p>` : '') +
-      `<p class="wt-e-p">${run.ids.map((i) => `<span style="--c:${wCol(i)}">${esc(wName(i))}</span>`).join('')}</p>`;
-    const row = el('div', 'wt-e-b'), add = (t, c, f) => row.appendChild(btn(t, 'ug-act' + (c ? ' primary' : ''), f));
+    box.innerHTML = `<div class="wt-e-s" aria-label="${wT.eStars(n)}">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></div>` +
+      `<p class="wt-e-t">${wT.eGot(r.k)}<small>${r.k === r.p ? (r.l ? wT.eBestL : wT.eBest) : wT.eMore(r.p)}</small></p>` +
+      (run.vs ? `<p class="wt-e-v">${wT.eVs(run.vs, r.k)}</p>` : '') + '<p class="wt-e-p"></p>' + `<p class="wt-e-a">${wT.again}</p>`;
+    const way = box.querySelector('.wt-e-p');
+    run.ids.forEach((i) => { const b = btn(wName(i), '', () => { ev('w-again'); wPlay(i, i !== run.g); }); b.style.setProperty('--c', wCol(i)); if (wCap(i)) b.title = wCap(i); way.append(b, ' '); });
+    const row = el('div', 'wt-e-b'), add = (t, c, f) => { const b = btn(t, 'ug-act' + (c ? ' primary' : ''), f); row.appendChild(b); return b; };
     const todo = !wDone(today) ? wPair(today) : null;
-    if (todo) add('', true, () => { ev('w-open-day'); wStart(wDay(today)); }).innerHTML = `<small>つぎは、きょうの旅</small>${esc(wName(todo[0]))} → ${esc(wName(todo[1]))}`;
-    if (day){
-      const text = wShareText(run.key, r), url = wUrl(run.key, r);
-      if (IS_TOUCH && navigator.share) add('結果を送る', !todo, async () => { ev('w-share'); try { await navigator.share({ text: text + '\n#音楽の宇宙', url }); } catch (e) {} });
-      else {
-        add('X に結果を投稿', !todo, () => { ev('w-share'); window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(text + '\n#音楽の宇宙') + '&url=' + encodeURIComponent(url), '_blank', 'noopener'); });
-        const c = btn('結果をコピー', 'ug-act', async () => { ev('w-share'); try { await navigator.clipboard.writeText(text + '\n' + url); c.textContent = 'コピーしたよ'; } catch (e) { window.prompt('コピーしてね', text + ' ' + url); } }); row.appendChild(c);
-      }
-    }
-    if (!todo) add('もうひとつ旅をする', !day, () => { ev('w-open-free'); wStart(wFree()); });
-    add('渡った道を地図で見る', false, () => wShowWay(r.ids));
+    if (todo) add('', true, () => { ev('w-open-day'); wStart(wDay(today)); }).innerHTML = `<small>${wT.next}</small>${esc(wName(todo[0]))} → ${esc(wName(todo[1]))}`;
+    const rr = Object.assign({ s: run.s, g: run.g }, r);
+    wSend(add, wShareText(run.key, rr), wUrl(run.key, rr), !todo && (day || run.key[0] === 'c'));
+    if (!todo) add(wT.more, !day && run.key[0] !== 'c', () => { ev('w-open-free'); wStart(wFree()); });
+    add(wT.pick, false, () => wPick());
+    if (wT.map) add(wT.way, false, () => wShowWay(r.ids));
     box.appendChild(row);
     if (day && run.key === today){
       const t = new Date(); t.setDate(t.getDate() + 1); const p = wPair(wKey(t)), s = wStreak();
-      box.insertAdjacentHTML('beforeend', wWeek() + `<p class="wt-e-n">${s >= 2 ? `<b>${s}日</b>つづけて旅をしたね。` : ''}あしたは <b>${esc(wName(p[0]))}</b> から <b>${esc(wName(p[1]))}</b> へ。</p>`);
+      box.insertAdjacentHTML('beforeend', wWeek() + `<p class="wt-e-n">${s >= 2 ? wT.streak(s) : ''}${wT.tom(esc(wName(p[0])), esc(wName(p[1])))}</p>`);
     }
-    box.insertAdjacentHTML('beforeend', '<img class="wt-e-k" src="assets/universe/guide/kon.webp" alt="" width="480" height="406">');
+    box.insertAdjacentHTML('beforeend', `<img class="wt-e-k" src="${wT.kon}" alt="" width="480" height="406">`);
     wEl.classList.add('ended'); box.scrollTop = 0;
     if (!IS_TOUCH){ const f = box.querySelector('.primary'); if (f) f.focus({ preventScroll: true }); }
   }
+  // ── any two artists: choose, set out, or send it as a dare ───────────
+  const wNorm = (s) => String(s).toLowerCase().replace(/\s+and\s+/g, '').replace(/\$/g, 's').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/[\s・.,'’\-‐&＆!！?？~〜。、\/／*+:()"“”]/g, '');
+  // つづりの差（1〜2字）。見つからない時だけ使う
+  const wOff = (a, b, m) => {
+    if (Math.abs(a.length - b.length) > m) return 9;
+    let r = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++){ const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(r[j] + 1, n[j - 1] + 1, r[j - 1] + (a[i - 1] !== b[j - 1])); r = n; }
+    return r[b.length];
+  };
+  function wFind(q){
+    const k = wNorm(q); if (!k) return [];
+    const L = [];
+    wD.n.forEach((x, i) => {
+      x.k = x.k || [x[1], x[0], ...(x[8] || '').split('|')].map(wNorm).filter(Boolean);
+      const at = Math.min(...x.k.map((s) => { const p = s.indexOf(k); return p < 0 ? 99 : s === k ? -1 : p ? 5 : 0; }));
+      if (at < 99) L.push([at, -x[5], i]);
+    });
+    if (!L.length && k.length > 4){
+      const m = k.length > 6 ? 2 : 1;
+      wD.n.forEach((x, i) => { const d = Math.min(...x.k.map((s) => wOff(k, s, m))); if (d <= m) L.push([d, -x[5], i]); });
+    }
+    return L.sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 12).map((x) => x[2]);
+  }
+  let wPk = null;
+  function wPick(a = null, b = null){
+    if (wBusy) return;
+    ev('w-pick');
+    if (!wPk){ wPk = el('div', 'wt-pick'); wPk.setAttribute('role', 'group'); wPk.setAttribute('aria-label', wT.pTitle); wEl.appendChild(wPk); }
+    const at = [a, b], off = hashStr(wKey()) % 40;
+    wEl.classList.add('picking'); wPk.innerHTML = '';
+    const top = el('div', 'wt-p-t'); top.append(el('b', '', wT.pTitle), btn(wT.pBack, 'wt-x', wPickOff)); wPk.appendChild(top);
+    const two = el('div', 'wt-p-2'), sug = el('div', 'wt-p-s'), go = el('div', 'wt-p-g'), far = el('div', 'wt-p-f'); wPk.append(two, sug, go, far);
+    let cur = a == null ? 0 : 1;
+    const inp = [0, 1].map((n) => {
+      const w = el('label', 'wt-p-i', `<small>${n ? wT.pTo : wT.pFrom}</small>`), i = el('input'); i.type = 'text'; i.autocomplete = 'off'; i.spellcheck = false; i.placeholder = wT.pHint; i.enterKeyHint = 'done';
+      i.onfocus = () => { cur = n; if (at[n] != null) i.select(); hint(); };
+      i.oninput = () => { at[n] = null; hint(); ready2(); };
+      i.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') wPickOff(); if (e.key === 'Enter' && !e.isComposing){ const f = wFind(i.value)[0]; if (f != null) take(f); } };
+      w.appendChild(i); two.appendChild(w); return i;
+    });
+    const show = () => inp.forEach((i, n) => { if (at[n] != null) i.value = wName(at[n]); i.classList.toggle('on', at[n] != null); i.style.setProperty('--c', at[n] != null ? wCol(at[n]) : '#fff3df'); });
+    function hint(){
+      const v = inp[cur].value, typed = v && at[cur] == null, l = typed ? wFind(v) : wD.p.filter((x) => !at.includes(x)).map((x, i, all) => all[(i * 7 + off) % all.length]).filter((x, i, all) => all.indexOf(x) === i).slice(0, IS_MOBILE ? 9 : 14);
+      sug.innerHTML = '';
+      if (typed && !l.length) sug.appendChild(el('p', '', wT.pNone));
+      l.forEach((x) => { const c = btn(wName(x), '', () => take(x)); c.style.setProperty('--c', wCol(x)); c.onpointerdown = (e) => e.preventDefault(); sug.appendChild(c); });
+    }
+    function take(x){ at[cur] = x; if (at[0] === at[1]) at[1 - cur] = null; if (at[1 - cur] == null){ inp[1 - cur].value = ''; cur = 1 - cur; if (!IS_TOUCH) inp[cur].focus(); } else inp[cur].blur(); show(); hint(); ready2(); }
+    function ready2(){
+      go.innerHTML = ''; const run = wOwn(at[0], at[1]);
+      far.hidden = !!run; sug.hidden = !!run && document.activeElement !== inp[cur];
+      if (!run) return;
+      go.appendChild(el('p', '', wT.pN(run.par) + (run.par === 1 ? `<small>${wT.pSame}</small>` : '')));
+      const row = el('div', 'wt-e-b'), add = (t, c, f) => { const b = btn(t, 'ug-act' + (c ? ' primary' : ''), f); row.appendChild(b); return b; };
+      add('▶ ' + wT.pGo, true, () => { wPickOff(); ev('w-open-pick'); wStart(run); });
+      wSend(add, wT.dare(wName(run.s), wName(run.g), run.par), wGoUrl(run.s, run.g), false, wT.pSend);
+      go.appendChild(row);
+    }
+    far.appendChild(el('p', '', wT.pFar));
+    for (const [x, y] of wT.pairs){
+      const i = wD.ix.get(x), j = wD.ix.get(y); if (i == null || j == null) continue;
+      const c = btn('', '', () => { at[0] = i; at[1] = j; show(); inp[cur].blur(); ready2(); wPk.scrollTop = 0; }); c.innerHTML = `${esc(wName(i))} → ${esc(wName(j))}`; far.appendChild(c);
+    }
+    show(); hint(); ready2(); wPk.scrollTop = 0;
+    if (!IS_TOUCH && at[1] == null) inp[cur].focus();
+  }
+  function wPickOff(){ wEl.classList.remove('picking'); if (wOn && wRun && !wRun.done) wDraw(); }
+
   // the stars you walked through count as met; the map may still be loading
   let wOwe = [];
   function wSync(){
@@ -6145,13 +6275,13 @@ main().catch(err => {
   function wStart(run){
     if (!run) return false;
     wRun = run; wBusy = false; whyNow = ''; leaveList(); renderNow();
-    wEl.classList.remove('ended', 'arrived', 'moving'); $('wtEnd').innerHTML = '';
+    wEl.classList.remove('ended', 'arrived', 'moving', 'picking'); $('wtEnd').innerHTML = '';
     wOn = true; wEl.hidden = false; document.body.classList.add('wt-on');
     closeAsk(); if (ug.classList.contains('open')) closeB();
     skySize(); wTalk(run); wSizeField(); wDraw();
     ['w_go', 'w_goal', 'w_hint'].forEach(audio);
     if (!run.mv.length && typeof warmPlayer === 'function') setTimeout(() => { if (wOn && wRun === run && !run.mv.length) warmPlayer(wD.n[(run.o || [])[0] ?? run.g][2]); }, 500);
-    if (run.key === 'first' && !run.mv.length) setTimeout(() => { if (wOn && wRun === run && !run.mv.length) wPop('あの光る星がいいコン！', 4200); }, 1500);
+    if (run.key === 'first' && !run.mv.length) setTimeout(() => { if (wOn && wRun === run && !run.mv.length) wPop(wT.go, 4200); }, 1500);
     return true;
   }
   // a journey left halfway (yesterday's daily one is over)
@@ -6190,11 +6320,27 @@ main().catch(err => {
   addEventListener('resize', () => { if (!wOn) return; clearTimeout(wRz); wRz = setTimeout(() => { if (wOn && !wBusy){ skySize(); wSizeField(); wDraw(); } }, 120); });
   if (window.ResizeObserver) new ResizeObserver(() => { if (wOn && !wBusy && IS_MOBILE){ const a = wEl.style.getPropertyValue('--wt-b'); wSizeField(); if (a !== wEl.style.getPropertyValue('--wt-b')) wDraw(); } }).observe($('miniPlayer'));
 
+  // five weeks of daily journeys; the ones already walked carry their stars
+  function wCal(onDay){
+    const log = wS().log, today = wKey(), grid = el('div', 'wt-cal'), d = new Date(), first = new Date(d); first.setDate(d.getDate() - d.getDay() - 28);
+    for (const w of wT.wd) grid.appendChild(el('span', '', w));
+    for (let i = 0; i < 35; i++){
+      const x = new Date(first); x.setDate(first.getDate() + i); const k = wKey(x), r = log[k], p = k <= today ? wPair(k) : null;
+      const b = btn(String(x.getDate()), (r ? 'on' : '') + (k === today ? ' today' : ''), () => onDay(k, r));
+      if (r) b.appendChild(el('small', '', '★'.repeat(wStars(r))));
+      b.disabled = !p; b.title = p ? `${wName(p[0])} → ${wName(p[1])}${r ? wT.shTail(r.k, r.p, '') : ''}` : '';
+      grid.appendChild(b);
+    }
+    return grid;
+  }
+
+  // ══ map only（ここから下は地図のある universe.html だけ） ══
   // ── in 灯にたずねる: today's journey, and the notebook ───────────────
   function wRow(){
     if (!wD) return null;
     const k = wKey(), p = wPair(k), r = wDone(k), s = wStreak();
     const row = el('div', 'ug-mine wt-row', `<div class="ug-today-t"><b>コンと旅する</b>${r ? `きょうは ${r.k}歩で着いた ${'★'.repeat(wStars(r))}${s >= 2 ? `　${s}日つづけて` : ''}` : `きょうは ${esc(wName(p[0]))} から ${esc(wName(p[1]))} へ`}</div>`);
+    if (r) row.appendChild(btn(wT.pick, 'ug-act', () => wOpen(wFree).then(() => wPick())));
     row.appendChild(btn('旅の手帳', 'ug-act', openNotebook));
     row.appendChild(btn(r ? 'もうひとつ' : '▶ 出発', 'ug-act primary', () => wOpen(r ? wFree : () => (wS().cur && wS().cur.key === k ? wNext() : wDay(k)))));
     return row;
@@ -6207,15 +6353,7 @@ main().catch(err => {
     bodyEl.appendChild(el('div', 'ug-lv-title', '旅の手帳'));
     const met = new Set([...Object.values(log).flatMap((r) => r.ids), ...(st.trail || []).flat()]);
     bodyEl.appendChild(el('p', 'ug-lv-sub', st.n ? `旅 ${st.n}回　・　${st.steps}歩　・　渡った星 ${met.size}` : 'まだ旅に出ていないよ。日付をさわると、その日の旅に出られるよ。'));
-    const grid = el('div', 'wt-cal'), d = new Date(), first = new Date(d); first.setDate(d.getDate() - d.getDay() - 28);
-    for (const w of '日月火水木金土') grid.appendChild(el('span', '', w));
-    for (let i = 0; i < 35; i++){
-      const x = new Date(first); x.setDate(first.getDate() + i); const k = wKey(x), r = log[k], p = k <= today ? wPair(k) : null;
-      const b = btn(String(x.getDate()), (r ? 'on' : '') + (k === today ? ' today' : ''), () => { if (r) wShowWay(r.ids), closeAsk(); else wOpen(() => wDay(k)); });
-      if (r) b.appendChild(el('small', '', '★'.repeat(wStars(r))));
-      b.disabled = !p; b.title = p ? `${wName(p[0])} → ${wName(p[1])}${r ? `　${r.k}歩` : ''}` : '';
-      grid.appendChild(b);
-    }
+    const grid = wCal((k, r) => { if (r) wShowWay(r.ids), closeAsk(); else wOpen(() => wDay(k)); });
     bodyEl.appendChild(grid);
     const row = el('div', 'ug-acts ug-lv-acts');
     row.appendChild(btn(wDone(today) ? '▶ もうひとつ旅をする' : '▶ きょうの旅', 'ug-act primary', () => wOpen(wDone(today) ? wFree : wNext)));
@@ -6419,12 +6557,14 @@ main().catch(err => {
   const cParam = params.get('c');
   if (cParam) sharedC = cParam.split('|').map((x) => x.trim()).filter(Boolean).slice(0, C_MAX);
   const firstTime = !S.seen && (visited.size === 0);
-  const wParam = params.get('w'), wFromId = params.get('from');
+  const wParam = params.get('w'), wFromId = params.get('from'), wGo = params.get('go');
   wLoad().then(wMark, () => {});
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wMark(); });
   if (S.days.length && !S.days.includes(ymd())) ev(`back-${Math.min(30, S.days.length + 1)}`);   // a new day for someone who came before
   if (params.get('guide') === '1') openGate();
-  else if (wParam || wFromId) wOpen(() => {
+  else if (wParam || wFromId || wGo) wOpen(() => {
+    if (wGo || params.get('n')) ev('w-link');   // someone sent this journey
+    if (wGo) return wLink(wGo, params.get('n')) || wNext();
     const i = wFromId ? wD.ix.get(wFromId) : null;
     if (i != null) return wFrom(i) || wNext();
     if (/^\d{8}$/.test(wParam) && wParam <= wKey()) return wDay(wParam, { vs: Math.min(99, parseInt(params.get('n'), 10) || 0) }) || wNext();
