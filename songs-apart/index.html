@@ -61,7 +61,7 @@ body.wt-on .mp-seek,body.wt-on .mp-row,body.wt-on .mp-more,body.wt-on #mpLock,bo
 @keyframes wtTw{0%,100%{filter:brightness(.92)}50%{filter:brightness(1.28)}}
 .wt-o b{position:absolute;top:calc(var(--oy) + 21px);left:calc(var(--ox) - 64px);width:128px;text-align:center;font:400 14.5px/1.28 "Young Serif",Georgia,serif;text-wrap:balance;overflow-wrap:anywhere;line-break:strict;text-shadow:0 0 6px #080612,0 0 3px #080612,0 1px 2px #080612;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-.wt-o small{position:absolute;top:calc(var(--oy) - 38px);left:calc(var(--ox) - 64px);width:128px;text-align:center;font:600 10.5px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:color-mix(in srgb,var(--c) 62%,#fff);text-shadow:0 0 5px #080612,0 0 3px #080612;}
+.wt-o small{position:absolute;top:calc(var(--oy) - 38px);left:calc(var(--ox) - 78px);width:156px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font:600 10.5px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:color-mix(in srgb,var(--c) 62%,#fff);text-shadow:0 0 5px #080612,0 0 3px #080612;}
 .wt-o:focus-visible,.wt-goal:focus-visible{outline:none;}
 .wt-o:focus-visible i,.wt-goal:focus-visible i{outline:2px solid #fff3df;outline-offset:2px;border-radius:50%;}
 @media(hover:hover){.wt-o:hover i{filter:brightness(1.5);}.wt-o:hover b{color:#ffe6b0;}}
@@ -168,7 +168,7 @@ body.wt-on .mp-seek,body.wt-on .mp-row,body.wt-on .mp-more,body.wt-on #mpLock,bo
 @media(max-height:700px) and (max-width:780px){
   .wt-bar{height:46px;}.wt-ttl b{font-size:15px;}.wt-cnt b{font-size:20px;}
   .wt-field,.wt-end{top:46px;}
-  .wt-o b{font-size:12.5px;top:calc(var(--oy) + 15px);left:calc(var(--ox) - 48px);width:96px;line-height:1.2;}
+  .wt-o b{font-size:12.5px;top:calc(var(--oy) + 15px);left:calc(var(--ox) - 55px);width:110px;line-height:1.2;}
   .wt-o small{display:none;}
   .wt-o i{left:calc(var(--ox) - 24px);top:calc(var(--oy) - 24px);width:48px;height:48px;}
   .wt-goal b{font-size:15px;top:calc(var(--oy) + 15px);}.wt-goal small{top:calc(var(--oy) + 35px);font-size:11px;}.wt-goal small em{font-size:18px;}
@@ -203,7 +203,7 @@ body.wt-on .mp-seek,body.wt-on .mp-row,body.wt-on .mp-more,body.wt-on #mpLock,bo
   .wt-say-b span{flex:0 0 auto;}
   .wt-chip{padding:5px 0 2px;}
   .wt-o b{font-size:16.5px;left:calc(var(--ox) - 90px);width:180px;top:calc(var(--oy) + 24px);}
-  .wt-o small{font-size:11.5px;top:calc(var(--oy) - 42px);}
+  .wt-o small{font-size:11.5px;top:calc(var(--oy) - 42px);left:calc(var(--ox) - 90px);width:180px;}
   .wt-o i{left:calc(var(--ox) - 36px);top:calc(var(--oy) - 36px);width:72px;height:72px;}
   .wt-goal b{font-size:23px;top:calc(var(--oy) + 28px);}.wt-goal small{top:calc(var(--oy) + 60px);}.wt-goal small em{font-size:29px;}
   .wt-goal i{left:calc(var(--ox) - 50px);top:calc(var(--oy) - 50px);width:100px;height:100px;}
@@ -281,7 +281,8 @@ button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;touch-
 .wt-ttl i{margin:0 7px;}
 .wt-o b,.wt-goal b,.wt-cur b{letter-spacing:.005em;}
 /* the menu */
-.sa-m{position:absolute;inset:0;z-index:9;display:none;overflow-y:auto;overscroll-behavior:contain;background:#0b0819;padding:0 20px 40px;}
+.sa-m{position:absolute;inset:0;z-index:9;display:none;overflow-y:auto;overscroll-behavior:contain;background:#0b0819;padding:0 20px calc(40px + var(--wt-b,0px));}
+@media(min-width:760px){.sa-m{padding-bottom:310px;}}
 .sa-m.on{display:block;animation:ugFade .2s ease both;}
 .sa-m>*{max-width:560px;margin-left:auto;margin-right:auto;}
 .sa-m h2{font:400 20px/1.4 "Young Serif",Georgia,serif;color:#fff6e2;margin-top:26px;}
@@ -341,7 +342,7 @@ window.WT_LANG = {
   streak: (n) => `<b>${n} days</b> in a row. `, tom: (a, b) => `Tomorrow: <b>${a}</b> to <b>${b}</b>.`,
   pTitle: 'How many songs apart?', pFrom: 'From', pTo: 'To', pHint: 'Artist name', pNone: 'That artist isn’t on this map yet', pFar: 'Far apart, yet connected', pN: (n) => `<b>${n}</b> song${n > 1 ? 's' : ''} apart`, pSame: 'These two are neighbours. Try a pair farther apart.', pGo: 'Set out', pSend: 'Dare a friend', pCopy: 'Copy the dare', pX: 'Dare on X', pBack: 'Close', pClear: (a) => `Change ${a}`,
   dare: (a, b, n) => `Can you get from ${a} to ${b}, hopping only between similar artists? They are ${n} songs apart.`,
-  pairs: [['the beatles', 'slipknot'], ['taylor swift', 'pink floyd'], ['joe hisaishi', 'slipknot'], ['adele', 'miles davis'], ['eminem', 'babymetal'], ['daft punk', 'frédéric chopin']],
+  pairs: [['the beatles', 'bts'], ['taylor swift', 'pink floyd'], ['enya', 'slipknot'], ['adele', 'miles davis'], ['eminem', 'babymetal'], ['daft punk', 'frédéric chopin']],
 };
 (() => {
 'use strict';
@@ -602,7 +603,7 @@ const GENRE_COLORS = {
     prev.classList.toggle('lit', pv >= 0 && lit === undefined);
     run.P = new Map();
     list.forEach((x, n) => {
-      const p = { x: Math.max(G.low ? 46 : 54, Math.min(G.w - (G.low ? 46 : 54), at[n][0] * G.w)), y: G.z0 + (G.z1 - G.z0) * at[n][1] };
+      const p = { x: Math.max(G.low ? 52 : 60, Math.min(G.w - (G.low ? 52 : 60), at[n][0] * G.w)), y: G.z0 + (G.z1 - G.z0) * at[n][1] };
       if (next && x === run.g) p.y = G.z0 + (G.z1 - G.z0) * 0.12;
       run.P.set(x, p);
       line({ x: G.cur.x + (p.x - G.cur.x) * 0.16, y: G.cur.y - 10 + (p.y - G.cur.y) * 0.16 }, { x: p.x + (G.cur.x - p.x) * 0.12, y: p.y + (G.cur.y - p.y) * 0.12 }, x === lit || x === run.g ? 'way lit' : 'way', wCol(x));
@@ -898,7 +899,7 @@ const GENRE_COLORS = {
     m.appendChild(el('h2', '', 'About'));
     m.appendChild(el('p', '', 'Made by <a href="https://x.com/ViewsEngineer" target="_blank" rel="noopener">ViewsEngineer</a> in Japan. The links between artists come from a curated map of similar music, so you may disagree with a hop or two. Songs play from YouTube.'));
     m.appendChild(el('p', '', 'Kon the fox and Akari come from the firework puzzle game <a href="https://playgama.com/game/hitofude-hanabi-2" target="_blank" rel="noopener">Hitofude Hanabi 2</a>. Their pictures were made using AI.'));
-    m.appendChild(el('p', '', 'The full map of 19,661 artists is <a href="/universe.html">here</a> (in Japanese).'));
+    m.appendChild(el('p', '', 'The full map of nearly 20,000 artists is <a href="/universe.html">here</a> (in Japanese).'));
     m.appendChild(el('p', 's', 'No account needed. Your progress stays in this browser.'));
     m.classList.add('on'); m.scrollTop = 0;
   }
