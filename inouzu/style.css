@@ -1,0 +1,106 @@
+:root {
+  --kami: #f3ede0;
+  --kami2: #f8f3e8;
+  --sumi: #2a2521;
+  --usuzumi: #6f675f;
+  --shu: #b8432f;
+  --sumu: #5f879e;
+  --hito: #b9ccd7;
+  --tochu: #e0c27c;
+  --shiro: #fbf8f1;
+  --mincho: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--kami); color: var(--sumi); font-family: var(--mincho); }
+body { max-width: 1400px; margin: 0 auto; padding: 24px 28px 40px; line-height: 1.7; }
+a { color: var(--sumi); text-underline-offset: 3px; }
+a:hover { color: var(--shu); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--shu); outline-offset: 2px; }
+
+.kashira { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 8px 28px;
+  border-bottom: 1px solid var(--sumi); padding-bottom: 12px; }
+h1 { margin: 0; font-size: 44px; font-weight: 600; letter-spacing: .12em; line-height: 1.1; }
+.soe { margin: 0; font-size: 14px; color: var(--usuzumi); }
+.kirikae { display: flex; gap: 28px; }
+.kirikae button { font-size: 18px; padding: 4px 0; border-bottom: 2px solid transparent; text-align: left; }
+.kirikae button span { display: block; font-size: 12px; color: var(--usuzumi); }
+.kirikae button[aria-pressed="true"] { border-bottom-color: var(--shu); }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 0; margin-top: 16px; }
+.zu { position: relative; padding-right: 24px; }
+.ashiato { border-left: 1px solid var(--sumi); padding: 4px 0 4px 24px; min-height: 420px; }
+
+.yoji[hidden] { display: none; }
+.yoji { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 4px 0 8px; font-size: 15px; }
+.yoji button { padding: 2px 0; border-bottom: 2px solid transparent; }
+.yoji button[aria-pressed="true"] { border-bottom-color: var(--shu); }
+.sagasu { display: flex; gap: 10px; align-items: baseline; font-size: 13px; color: var(--usuzumi); }
+.sagasu input { font: inherit; font-size: 14px; color: var(--sumi); background: var(--kami2); border: 0;
+  border-bottom: 1px solid var(--usuzumi); padding: 2px 4px; width: 12em; }
+
+#map { width: 100%; height: auto; display: block; margin-top: 6px; }
+#map path.machi { stroke: rgba(42, 37, 33, .5); stroke-width: .3; vector-effect: non-scaling-stroke; cursor: pointer; }
+#map path.machi:hover, #map path.machi.erabi { stroke: var(--shu); stroke-width: 2; }
+#map .waku { fill: none; stroke: var(--usuzumi); stroke-width: .8; vector-effect: non-scaling-stroke; }
+#map .waku-na { font-size: 13px; fill: var(--sumi); }
+#map .na { font-size: 34px; fill: var(--sumi); paint-order: stroke; stroke: var(--kami2); stroke-width: 6px;
+  pointer-events: none; text-anchor: middle; }
+#map .rose { stroke: var(--shu); stroke-width: .6; opacity: .25; vector-effect: non-scaling-stroke; }
+
+.lv-sumu { fill: var(--sumu); }
+.lv-hito { fill: var(--hito); }
+.lv-tochu { fill: var(--tochu); }
+.lv-todokazu { fill: url(#hatch); }
+.lv-mochi { fill: url(#dots); }
+.lv-misoku { fill: var(--shiro); }
+
+.hanrei { list-style: none; margin: 10px 0 0; padding: 0; display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 24px; font-size: 14px; }
+.hanrei li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: start; }
+.hanrei small { display: block; color: var(--usuzumi); font-size: 12px; line-height: 1.5; }
+.hanrei .kazu { font-variant-numeric: tabular-nums; }
+.iro { width: 20px; height: 16px; display: inline-block; border: 1px solid var(--sumi); margin-top: 4px; }
+svg.iro { padding: 0; }
+
+.ashiato h2 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: .06em; }
+.ashiato h2 small { font-size: 14px; color: var(--usuzumi); margin-left: .5em; letter-spacing: 0; }
+.ashiato .hajime { color: var(--usuzumi); font-size: 14px; }
+.ashiato .hantei { display: flex; align-items: center; gap: 10px; font-size: 18px; margin: 10px 0 2px; }
+.ashiato .wake { margin: 6px 0 12px; font-size: 14px; }
+.itsutsu { display: flex; gap: 4px; margin: 8px 0 4px; }
+.itsutsu button { display: grid; justify-items: center; font-size: 12px; gap: 2px; }
+.itsutsu button[aria-pressed="true"] { color: var(--shu); }
+.itsutsu .iro { width: 30px; height: 22px; margin: 0; }
+ol.michi { list-style: none; margin: 10px 0; padding: 0 0 0 4px; counter-reset: ho; font-size: 13.5px; }
+ol.michi li { position: relative; padding: 2px 0 10px 30px; border-left: 1px dashed var(--shu); margin-left: 9px;
+  overflow-wrap: anywhere; }
+ol.michi li:last-child { border-left-color: transparent; }
+ol.michi li::before { counter-increment: ho; content: counter(ho); position: absolute; left: -10px; top: 1px;
+  width: 19px; height: 19px; border-radius: 50%; background: var(--shu); color: var(--shiro); font-size: 11px;
+  text-align: center; line-height: 19px; }
+ol.michi .kotae { color: var(--shu); font-size: 12px; margin-left: 6px; }
+ol.michi .tomari { display: block; color: var(--sumi); font-size: 12px; margin-top: 2px; }
+dl.kuwashiku { display: grid; grid-template-columns: 6.5em 1fr; gap: 4px 10px; font-size: 13.5px; margin: 10px 0; }
+dl.kuwashiku dt { color: var(--usuzumi); }
+dl.kuwashiku dd { margin: 0; overflow-wrap: anywhere; }
+.ashiato .naoshi { font-size: 12.5px; color: var(--usuzumi); border-top: 1px solid var(--usuzumi); padding-top: 8px; }
+
+.chu { margin-top: 26px; border-top: 1px solid var(--usuzumi); padding-top: 12px; font-size: 13px; color: var(--sumi); }
+.chu p { max-width: 70em; white-space: pre-line; margin: 0 0 8px; }
+.chu .agent { color: var(--usuzumi); }
+
+.fukidashi { position: fixed; pointer-events: none; background: var(--shiro); border: 1px solid var(--sumi);
+  padding: 2px 8px; font-size: 13px; z-index: 10; white-space: nowrap; }
+
+@media (max-width: 860px) {
+  body { padding: 16px 14px 32px; }
+  .kashira { grid-template-columns: 1fr; }
+  h1 { font-size: 34px; }
+  main { grid-template-columns: 1fr; }
+  .zu { padding-right: 0; }
+  .ashiato { border-left: 0; border-top: 1px solid var(--sumi); padding: 14px 0 0; min-height: 0; margin-top: 14px; }
+  .sagasu input { width: 100%; }
+  .sagasu { flex-direction: column; gap: 2px; }
+  #map path.machi { stroke-width: .15; }
+}

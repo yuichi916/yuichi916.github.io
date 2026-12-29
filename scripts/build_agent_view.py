@@ -51,6 +51,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("firsts.html",          "入口"),
     ("about.html",           "入口"),
     ("ai-map.html",          "研究 — AIエージェント能力アトラス"),
+    ("inouzu/",              "研究 — AIの伊能図"),
     ("method/",              "研究 — 新しい形の型"),
     ("kototsugi/",           "物語 — ことつぎの星"),
     ("seikai",               "物語 — 正解の外側"),

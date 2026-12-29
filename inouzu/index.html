@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIの伊能図</title>
+<meta name="description" content="AI エージェントに市町村の公式サイトを歩かせ、住民の用事をどこまで片づけられたかを測った地図。">
+<link rel="canonical" href="https://yuichi916.github.io/inouzu/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AIの伊能図">
+<meta property="og:description" content="AI エージェントに全国1,741市町村の公式サイトを歩かせ、粗大ごみの出し方まで届くかを測った。高知の34市町村は5つの用事で。">
+<meta property="og:url" content="https://yuichi916.github.io/inouzu/">
+<meta property="og:image" content="https://yuichi916.github.io/assets/og/inouzu-1200x630.png">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Dataset",
+  "name": "AIの伊能図",
+  "description": "AI エージェントに全国1,741市町村の公式サイトを6ページまで歩かせ、粗大ごみの出し方まで届くかを4つの段で判定したデータ。高知県の34市町村は5つの用事。町ごとに読んだページの順と止まった所を付けた。",
+  "url": "https://yuichi916.github.io/inouzu/",
+  "creator": {"@type": "Person", "name": "Views Engineer", "url": "https://yuichi916.github.io/index.html"},
+  "dateModified": "2026-12-29",
+  "temporalCoverage": "2026-12-27/2026-12-28",
+  "spatialCoverage": "日本",
+  "inLanguage": "ja",
+  "distribution": [
+    {"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://yuichi916.github.io/inouzu/data/index.json"},
+    {"@type": "DataDownload", "encodingFormat": "text/plain", "contentUrl": "https://yuichi916.github.io/inouzu/data/llms.txt"}
+  ],
+  "keywords": ["AIエージェント", "市町村", "公式サイト", "粗大ごみ", "行政手続き", "llms.txt"]
+}
+</script>
+<link rel="stylesheet" href="style.css">
+<link rel="alternate" type="text/plain" href="data/llms.txt" title="エージェント向けの読み方">
+</head>
+<body>
+<header class="kashira">
+  <h1>AIの伊能図</h1>
+  <p class="soe">AI エージェントに市町村の公式サイトを歩かせ、<br>住民の用事をどこまで片づけられたかを測った。</p>
+  <nav class="kirikae" aria-label="地図の切りかえ">
+    <button type="button" data-view="n" aria-pressed="true">全国の小図<span>粗大ごみ</span></button>
+    <button type="button" data-view="k" aria-pressed="false">高知の大図<span>5つの用事</span></button>
+  </nav>
+</header>
+
+<main>
+  <section class="zu" aria-label="地図">
+    <div class="yoji" id="yoji" hidden role="group" aria-label="用事"></div>
+    <div class="sagasu">
+      <label for="q">町の名前で探す</label>
+      <input id="q" list="machi-list" autocomplete="off" placeholder="たとえば 高知市">
+      <datalist id="machi-list"></datalist>
+    </div>
+    <svg id="map" role="img" aria-label="市町村ごとの判定の地図"></svg>
+    <ol class="hanrei" id="hanrei" aria-label="凡例"></ol>
+  </section>
+
+  <aside class="ashiato" id="ashiato" aria-live="polite">
+    <p class="hajime">町を押すと、エージェントが読んだページの順と、止まった所が出ます。</p>
+  </aside>
+</main>
+
+<footer class="chu">
+  <p id="note">測った日：2026年12月27日〜28日。測った手：Claude Sonnet（claude-sonnet-5-5）。1市町村・1用事につき6ページまで（検索も1歩）。道具は検索・ページの読みこみ・PDF を文字にするプログラムだけ。読むだけで、送信・ログイン・ボットよけの回避はしていない。
+正解の見本（20ページまで歩き、中身を丸ごと読んで別に調べたもの）とくらべると、手が答えに届いた101件のうち87%で判定が合った。手が届かなかった30件のうち26件は、もっと深い所に答えがあった。見本でも判定できなかったのは3件。
+「たどり着けない」は、その歩数で届かなかったという意味で、町にその情報が無いという意味ではない。描いたのは探した範囲のことだけ。サイトは変わるので、使う前に答えのページを開いて確かめてほしい。まちがいは GitHub の Issues へ。市町村界：国土数値情報（行政区域データ、国土交通省）を加工。</p>
+  <p class="agent">エージェント向け：<a href="data/llms.txt">llms.txt</a>・<a href="data/index.json">index.json</a>・<code>data/machi/&lt;市町村の番号&gt;.json</code></p>
+  <p class="soto">紙の地図：<a href="ino_zu.png">PNG（7,280×4,862）</a>　まちがいの知らせ：<a href="https://github.com/yuichi916/yuichi916.github.io/issues">GitHub の Issues</a>　<a href="../">ひとりぶんの棚へ</a></p>
+</footer>
+
+<div class="fukidashi" id="tip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
