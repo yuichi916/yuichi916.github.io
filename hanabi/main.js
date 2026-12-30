@@ -8,6 +8,7 @@ import { createFx, PALETTES } from './fx.js';
 import { createAudio } from './audio.js';
 import { shellAtlas, noiseTex, placeholderBand, SHELL_ORDER, ATLAS_CELLS, drawBag, drawShellIcon, SHELL_NAME, SHELL_DESC, cellOf, HINOKO_CELL, CROW_CELL, HUB_CELL } from './art.js';
 import { createPlatform } from './platform.js';
+import { L as zhL, normLang, isZh, useLang } from './i18n.js';
 import { ACHIEVEMENTS, checkAchievements } from './ach.js';
 import { THEMES } from './levels.js';
 import { drawCast, CAST } from '../assets/hitofude/cast.js';
@@ -47,10 +48,19 @@ const NOFF = new URLSearchParams(location.search).has('noff'); // 確かめ用: 
 const save = () => { const j = JSON.stringify(DB); if (!window.HANABI_PG) { try { localStorage.setItem(SAVE, j); } catch { /* 保存できない環境でも遊べる */ } } PF.write(SAVE, j); };
 
 // 言葉: Playgama では場（Bridge）の言葉だけを見る（決まり 3.4.2。起動のとき PF.lang に合わせる）
-let lang = q.get('lang') || DB.lang || (!window.HANABI_PG && (navigator.language || 'en').startsWith('ja') ? 'ja' : 'en');
-const JA = () => lang === 'ja';
-const langCls = () => { document.body.classList.toggle('en', !JA()); document.documentElement.lang = JA() ? 'ja' : 'en'; }; langCls(); // 英語では題名のローマ字を主役にする（style.css body.en .logo）
-const tr = (ja, en) => (JA() ? ja : en);
+// 中国語（zh-Hans・zh-Hant）は i18n.js。Playgama の中ではこれまでどおり日本語と英語だけ
+const NL = (v) => (window.HANABI_PG ? (isZh(v) ? 'en' : v) : normLang(v));
+let lang = NL(q.get('lang')) || NL(DB.lang) || (!window.HANABI_PG && (navigator.language || 'en').startsWith('ja') ? 'ja' : !window.HANABI_PG && isZh(NL(navigator.language || 'en')) ? NL(navigator.language) : 'en');
+if (isZh(lang)) await useLang(lang);
+const JA = () => lang === 'ja', ZH = () => isZh(lang), CJK = () => JA() || ZH(), LC = () => (JA() ? 'ja' : ZH() ? lang : 'en');
+const langCls = () => { document.body.classList.toggle('en', !CJK()); document.documentElement.lang = LC(); document.querySelectorAll('.logo-ja').forEach((e) => { e.firstChild.data = lang === 'zh-Hans' ? '一笔烟花' : lang === 'zh-Hant' ? '一筆煙火' : '一筆花火'; }); document.querySelectorAll('.logo-no').forEach((e) => { e.textContent = ZH() ? '2' : '弐'; }); };
+// 言葉を変える（中国語は対訳を読んでから）
+const setLang = async (v, then) => { if (isZh(v)) await useLang(v); lang = v; DB.lang = v; langCls(); save(); then(); };
+const VT = (ln) => (CJK() ? ln.ja : ln.en); // 声の台詞: 中国語では日本語の声を流す
+const zhPick = () => { const v = (navigator.languages || []).map(normLang).find(isZh); return v || 'zh-Hans'; };
+// 切り替えの札: 日本語・英語のときは、もとの 1 枚に「中文」を足す。中国語のときは、ほかの 3 つ
+const langBtns = () => (window.HANABI_PG ? [] : ZH() ? [lang === 'zh-Hans' ? ['zh-Hant', '繁體中文'] : ['zh-Hans', '简体中文'], ['ja', '日本語']] : [[zhPick(), '中文']]); langCls(); // 英語では題名のローマ字を主役にする（style.css body.en .logo）
+const tr = (ja, en) => (JA() ? ja : zhL(en));
 // ---- 体験版（2026-12-05 依頼主「Playgama で出ているので、ホームページの広告なしの盤は Playgama にとぶようにして、一部機能限定版に」）
 // このサイト（yuichi916.github.io）をブラウザで開いたときだけ、世界1（8夜）まで。続きは Playgama（無料）へ。
 // Playgama・CrazyGames の中、Microsoft Store のアプリ（start_url の ?src=pwa・アプリの窓）、手元では全部遊べる。手元で体験版を見るには ?trial=1
@@ -176,12 +186,12 @@ function toTitle() {
   // 物語の結末を見たあとは、ここが「終わらない祭り」（灯が帰らずに逃げ続けていた世界）になる
   // 前の遊びの終わり方・何日ぶりか・時刻で、一言が変わる（読んだあとで「いま」を記録）
   if (!wasTitle) { S.td = null; S.tdGo = 0; S.hd = null; document.body.classList.remove('tdOn', 'hdOn'); }
-  const tl = (DB.meta.wins || 0) > 0 && !DB.meta.raku?.found ? { ja: 'コン「この空に、星をひと筆……コン」', en: 'Kon: "A star in this sky, in one stroke... kon."' } : Mem.titleLine(DB.meta); $('tagline').textContent = JA() ? tl.ja : tl.en;
+  const tl = (DB.meta.wins || 0) > 0 && !DB.meta.raku?.found ? { ja: 'コン「この空に、星をひと筆……コン」', en: 'Kon: "A star in this sky, in one stroke... kon."' } : Mem.titleLine(DB.meta); $('tagline').textContent = JA() ? tl.ja : zhL(tl.en);
   if (!S.titleSeen) { S.titleSeen = 1; mem().lastPlay = Date.now(); save(); }
   $('playBtn').textContent = DB.run ? tr('続きから', 'CONTINUE') : tr('あそぶ', 'PLAY');
   { const ci = $('contInfo'), r = DB.run; ci.classList.toggle('hidden', !r);
     if (r) { const wn = Run.worldOf(r.world), where = r.shopState?.sh && r.shopAt === `${r.world}-${r.night}` ? tr(`第 ${r.night} 夜のあとの屋台`, `stalls after night ${r.night}`) : tr(`第 ${r.night} 夜${r.inNight?.used ? 'の途中' : ''}`, `night ${r.night}${r.inNight?.used ? ' (in progress)' : ''}`);
-      ci.innerHTML = (S.savedNote ? `<b>${tr('保存しました。', 'Saved. ')}</b>` : '') + tr(`続き：${JA() ? wn.ja : wn.en} ${where}`, `Continue: ${wn.en}, ${where}`); S.savedNote = 0; } }
+      ci.innerHTML = (S.savedNote ? `<b>${tr('保存しました。', 'Saved. ')}</b>` : '') + tr(`続き：${JA() ? wn.ja : zhL(wn.en)} ${where}`, `Continue: ${wn.en}, ${where}`); S.savedNote = 0; } }
   const m = $('titleMenu'); m.innerHTML = '';
   const add = (t, f, sub) => { const b = document.createElement('button'); b.textContent = t; if (sub) { const sm = document.createElement('small'); sm.className = 'msub'; sm.textContent = sub; b.append(sm); } b.onclick = () => { audio.unlock(); audio.ui('tap'); f(); }; m.append(b); };
   if (DB.meta.runs > 0 || DB.run) add(tr('新しい祭り', 'New Run'), openNewRun, DB.run ? tr('今の続きをやめて、第 1 夜から', 'Drop this run, start from night 1') : tr('第 1 夜から、はじめる', 'Start from night 1'));
@@ -196,7 +206,8 @@ function toTitle() {
   if (!window.HANABI_NO_LINKS) add(tr('初代 一筆花火', 'Original Hitofude Hanabi'), () => { const u = window.HANABI_PKG ? 'https://yuichi916.github.io/hitofude.html' : '../hitofude.html'; if (window.HANABI_PKG) window.open(u, '_blank', 'noopener'); else location.href = u; });
   add(tr(`音 ${DB.sound ? 'ON' : 'OFF'}`, `Sound ${DB.sound ? 'ON' : 'OFF'}`), () => { DB.sound = !DB.sound; DB.music = DB.sound; applySound(); save(); toTitle(); });
   add(tr('設定', 'Settings'), () => openSettings('title'));
-  add(JA() ? 'English' : '日本語', () => { lang = JA() ? 'en' : 'ja'; DB.lang = lang; langCls(); save(); toTitle(); });
+  add(CJK() ? 'English' : '日本語', () => setLang(CJK() ? 'en' : 'ja', toTitle));
+  for (const [v, t] of langBtns()) add(t, () => setLang(v, toTitle));
   add(tr('おわる', 'Quit'), sayBye);
   audio.scene('calm');
 }
@@ -215,12 +226,12 @@ const BYE = {
 };
 function sayBye() {
   save(); PF.ev('bye', { run: DB.run ? 1 : 0 }); PF.stop();
-  const k = DB.run ? 'cont' : (mem().nights || 0) >= 8 ? 'many' : 'first', text = JA() ? BYE[k][0] : BYE[k][1];
+  const k = DB.run ? 'cont' : (mem().nights || 0) >= 8 ? 'many' : 'first', text = JA() ? BYE[k][0] : zhL(BYE[k][1]);
   let el = $('bye'); if (!el) { el = document.createElement('div'); el.id = 'bye'; el.className = 'bye hidden'; document.body.append(el); }
-  el.lang = JA() ? 'ja' : 'en';
+  el.lang = LC();
   el.innerHTML = `<img class="bye-stand" src="tale/img/akari_stand.webp" alt=""><div class="bye-box"><b>${tr('灯', 'Akari')}</b><p></p><small>${tr('遊んだところまで保存しました', 'Your progress is saved')}</small><button class="btn2" id="byeBack">${tr('タイトルへ', 'Back to title')}</button></div>`;
   el.querySelector('p').textContent = text; el.classList.remove('hidden');
-  talePlay('akari', text);
+  talePlay('akari', ZH() ? BYE[k][0] : text);
   $('byeBack').onclick = () => { audio.ui('tap'); taleVoice?.pause(); el.classList.add('hidden'); };
 }
 function openNewRun() {
@@ -231,7 +242,7 @@ function openNewRun() {
   for (const f of Run.FUSES) {
     const open = Run.fuseOpen(f, DB.meta);
     const b = document.createElement('button'); b.className = 'fuse' + (S.fuse === f.id ? ' on' : ''); b.disabled = !open;
-    b.innerHTML = `<b>${open ? (JA() ? f.ja : f.en) : '？？？'}</b><small>${open ? (JA() ? f.dj : f.de) : unlockText(f)}</small>`;
+    b.innerHTML = `<b>${open ? (JA() ? f.ja : zhL(f.en)) : '？？？'}</b><small>${open ? (JA() ? f.dj : zhL(f.de)) : unlockText(f)}</small>`;
     b.onclick = () => { S.fuse = f.id; audio.ui('tap'); openNewRun(); };
     list.append(b);
   }
@@ -241,13 +252,13 @@ function openNewRun() {
   for (const f of Run.SCHOOLS) {
     const open = Run.fuseOpen(f, DB.meta);
     const b = document.createElement('button'); b.className = 'fuse school' + (S.school === f.id ? ' on' : ''); b.disabled = !open;
-    b.innerHTML = `<b>${open ? (JA() ? f.ja : f.en) : '？？？'}</b><small>${open ? (JA() ? f.dj : f.de) : unlockText(f)}</small>`;
+    b.innerHTML = `<b>${open ? (JA() ? f.ja : zhL(f.en)) : '？？？'}</b><small>${open ? (JA() ? f.dj : zhL(f.de)) : unlockText(f)}</small>`;
     b.onclick = () => { S.school = f.id; audio.ui('tap'); openNewRun(); };
     sl.append(b);
   }
   const maxR = Math.min(Run.RANKS.length - 1, DB.meta.rankOpen || 0); S.rank = Math.min(S.rank, maxR);
   const r = Run.RANKS[S.rank];
-  $('rankName').textContent = `${tr('段位', 'Rank')} ${S.rank + 1} — ${JA() ? r.ja : r.en}`; $('rankDesc').textContent = (JA() ? r.dj : r.de) || tr('はじめての方はここから', 'A fair start');
+  $('rankName').textContent = `${tr('段位', 'Rank')} ${S.rank + 1} — ${JA() ? r.ja : zhL(r.en)}`; $('rankDesc').textContent = (JA() ? r.dj : zhL(r.de)) || tr('はじめての方はここから', 'A fair start');
   $('rankPrev').disabled = S.rank <= 0; $('rankNext').disabled = S.rank >= maxR;
 }
 const unlockText = (f) => (f.unlock.wins ? tr(`完走 ${f.unlock.wins} 回で開く`, `Finish ${f.unlock.wins} run(s)`) : tr(`${f.unlock.best} 夜を越えると開く`, `Reach night ${f.unlock.best}`));
@@ -265,7 +276,7 @@ function openBook() {
   for (const c of CHARMS) {
     const o = un.has(c.id), e = document.createElement('div'); e.className = 'bookitem' + (o ? '' : ' locked');
     const cv = document.createElement('canvas'); cv.width = 84; cv.height = 104; drawBag(cv, c);
-    const t = document.createElement('div'); t.innerHTML = `<b>${o ? (JA() ? c.ja : c.en) : '？？？'}</b>${o ? (JA() ? c.dj : c.de) : ''}`;
+    const t = document.createElement('div'); t.innerHTML = `<b>${o ? (JA() ? c.ja : zhL(c.en)) : '？？？'}</b>${o ? (JA() ? c.dj : zhL(c.de)) : ''}`;
     e.append(cv, t); list.append(e);
   }
   // 点を伸ばす技: 名前・やり方・効き目・これまでの回数。まだなら「？？？」とヒント
@@ -274,7 +285,7 @@ function openBook() {
     { const n = Math.max(0, Math.min(4, (mem().sky || 0) - 1)); if (n > 0) { const sk = document.createElement('div'); sk.className = 'bookhead skyword'; sk.textContent = tr('空の字　', 'Sky letters  ') + Mem.SKY_KANA.map((c, i) => (i < n ? c : '＿')).join(' '); th.before(sk); } }
     let after = th;
     for (const t of TECHS) { const n = tq[t[0]] || 0, e = document.createElement('div'); e.className = 'bookitem ach' + (n ? '' : ' locked'); e.onclick = () => e.classList.toggle('open');
-      e.innerHTML = `<span class="seal">${n ? '技' : '・'}</span><div><b>${n ? (JA() ? t[1] : t[2]) : '？？？'}${n ? `<small class="cnt">${tr(`${n} 回`, `×${n}`)}</small>` : ''}</b><span class="bd">${tr('やり方：', 'How: ')}${JA() ? t[3] : t[4]}<br>${tr('効き目：', 'Effect: ')}${JA() ? t[5] : t[6]}</span></div>`;
+      e.innerHTML = `<span class="seal">${n ? '技' : '・'}</span><div><b>${n ? (JA() ? t[1] : zhL(t[2])) : '？？？'}${n ? `<small class="cnt">${tr(`${n} 回`, `×${n}`)}</small>` : ''}</b><span class="bd">${tr('やり方：', 'How: ')}${JA() ? t[3] : zhL(t[4])}<br>${tr('効き目：', 'Effect: ')}${JA() ? t[5] : zhL(t[6])}</span></div>`;
       after.after(e); after = e; } }
   // 妖怪図鑑: 会った妖怪は絵・名前・ひと言・勝ち負け。まだなら影と、どこで会えるか
   { const y = ykRec(), nodes = [], zh = document.createElement('div'); zh.className = 'bookhead'; zh.textContent = tr(`妖怪図鑑 ${ykCount()} / ${ZUKAN.length}`, `Yokai Book ${ykCount()} / ${ZUKAN.length}`); nodes.push(zh);
@@ -285,9 +296,9 @@ function openBook() {
       try { drawCast(g, id, 64, 72, 92, { face: !met ? 'idle' : id === 'neko' || r.w > 0 ? 'joy' : 'taunt', still: true, glow: false }); } catch { /* 絵が無くても読める */ }
       if (!met) { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#2a1d14'; g.fillRect(0, 0, 128, 128); }
       const t = document.createElement('div');
-      if (id === 'neko') t.innerHTML = `<b>${tr('トラ', 'Tora')}<small class="cnt">${JA() ? c.title : c.titleEn}</small></b>${tr('「いらっしゃいニャ！ 屋台と、負けたあとの道案内はまかせるニャ」', '"Welcome, meow! Leave the stalls and the route tips to me."')}`;
-      else if (met) { const sy = JA() ? c.say : (c.sayEn || c.say), line = r.w > 0 ? sy.friend : sy.taunt[0];
-        t.innerHTML = `<b>${JA() ? `${c.ja}の${c.name}` : `${c.nameEn} the ${c.en}`}</b><span class="rec">${tr(`勝ち ${r.w || 0}・負け ${r.l || 0}`, `Won ${r.w || 0} · Lost ${r.l || 0}`)}</span>${tr(`「${line}」`, `"${line}"`)}`; }
+      if (id === 'neko') t.innerHTML = `<b>${tr('トラ', 'Tora')}<small class="cnt">${JA() ? c.title : zhL(c.titleEn)}</small></b>${tr('「いらっしゃいニャ！ 屋台と、負けたあとの道案内はまかせるニャ」', '"Welcome, meow! Leave the stalls and the route tips to me."')}`;
+      else if (met) { const sy = JA() ? c.say : (zhL(c.sayEn || c.say)), line = r.w > 0 ? sy.friend : sy.taunt[0];
+        t.innerHTML = `<b>${JA() ? `${c.ja}の${c.name}` : zhL(`${c.nameEn} the ${c.en}`)}</b><span class="rec">${tr(`勝ち ${r.w || 0}・負け ${r.l || 0}`, `Won ${r.w || 0} · Lost ${r.l || 0}`)}</span>${tr(`「${line}」`, `"${line}"`)}`; }
       else { const rule = Object.keys(Run.RULES).find((k) => Run.RULES[k].cast === id), W = Run.WORLDS.find((w) => w.rules.includes(rule));
         t.innerHTML = `<b>？？？</b>${W ? tr(`「${W.ja}」の大一番で会える`, `Waits at a boss night in ${W.en}`) : ''}`; }
       e.append(cv, t); nodes.push(e);
@@ -297,11 +308,11 @@ function openBook() {
   { const T = taleRec(), th = document.createElement('div'); th.className = 'bookhead'; th.textContent = tr(`灯の物語 ${T.n} / ${TALE_N}`, `Akari's Story ${T.n} / ${TALE_N}`) + (lastPageReady() ? tr('　・最後の頁が読める（いちばん下）', '  · Last page ready (bottom)') : ''); const nodes = [th];
     // 11/23 依頼主「妖怪図鑑の最初が文字ばっかりで汚い」: 読んだ頁は番号と情景の 1 行だけ。押すと、その頁を声つきで読み返す
     TALE.slice(0, T.n).forEach((p, i) => { const e = document.createElement('button'); e.className = 'bookitem tl';
-      e.innerHTML = `<span class="seal">${i + 1}</span><div><b>${JA() ? p.scene.ja : p.scene.en}</b><small>${tr('▶︎ 読み返す', '▶︎ Read again')}</small></div>`;
+      e.innerHTML = `<span class="seal">${i + 1}</span><div><b>${JA() ? p.scene.ja : zhL(p.scene.en)}</b><small>${tr('▶︎ 読み返す', '▶︎ Read again')}</small></div>`;
       e.onclick = () => { audio.ui('tap'); openTale(p, null, { review: true }); };
       nodes.push(e); });
     const p25 = lastPageReady();
-    if (p25) { const e = document.createElement('button'); e.className = 'bookitem tl'; e.innerHTML = `<span class="seal">${TALE_N}</span><div><b>${JA() ? p25.scene.ja : p25.scene.en}</b><small>${tr('▶︎ 読む（最後の頁）', '▶︎ Read (last page)')}</small></div>`; e.onclick = () => { audio.ui('tap'); openTale(p25, () => { if (S.mode === 'title' || S.mode === 'book') openBook?.(); }); }; nodes.push(e); }
+    if (p25) { const e = document.createElement('button'); e.className = 'bookitem tl'; e.innerHTML = `<span class="seal">${TALE_N}</span><div><b>${JA() ? p25.scene.ja : zhL(p25.scene.en)}</b><small>${tr('▶︎ 読む（最後の頁）', '▶︎ Read (last page)')}</small></div>`; e.onclick = () => { audio.ui('tap'); openTale(p25, () => { if (S.mode === 'title' || S.mode === 'book') openBook?.(); }); }; nodes.push(e); }
     else if (T.n < TALE_N) { const e = document.createElement('div'); e.className = 'bookitem locked'; e.innerHTML = `<span class="seal">・</span><div><b>？？？</b>${taleHint() || tr('夜を越えると、続きが読める', 'Clear a night to read on')}</div>`; nodes.push(e); }
     // コンの落書き帳（見つけたあと。大団円のあと・まだ見つけていない間はヒント）
     if (rakuRec().found || (DB.meta.wins || 0) > 0) { const f0 = rakuRec().found, h = document.createElement('div'); h.className = 'bookhead'; h.textContent = tr(`コンの落書き帳 ${f0 ? `${rakuN()} / ${RAKU_N}` : ''}`, `Kon's Scribble Book ${f0 ? `${rakuN()} / ${RAKU_N}` : ''}`); const e = document.createElement(f0 ? 'button' : 'div'); e.className = f0 ? 'bookitem tl' : 'bookitem locked';
@@ -311,7 +322,7 @@ function openBook() {
     if (skyN() > 0 || (DB.meta.best || 0) >= 1) { const sn = skyN(), fd = skyRec().found, h = document.createElement('div'); h.className = 'bookhead'; h.textContent = tr(`空の図鑑 ${sn} / ${SKY_N}`, `Sky Book ${sn} / ${SKY_N}`); nodes.push(h);
       for (const p of SKY) { const f = !!fd[p.id], e = document.createElement(f ? 'button' : 'div'); e.className = 'bookitem sky' + (f ? '' : ' locked');
         const cv = document.createElement('canvas'); cv.width = 84; cv.height = 104; skyThumb(cv, p, f);
-        const t = document.createElement('div'); t.innerHTML = f ? `<b>${JA() ? p.ja : p.en}</b><small>${tr('▶︎ もう一度見る', '▶︎ Watch again')}</small>` : '<b>？</b>';
+        const t = document.createElement('div'); t.innerHTML = f ? `<b>${JA() ? p.ja : zhL(p.en)}</b><small>${tr('▶︎ もう一度見る', '▶︎ Watch again')}</small>` : '<b>？</b>';
         if (f) e.onclick = () => { audio.ui('tap'); skyReplay(p.id); };
         e.append(cv, t); nodes.push(e); }
       PF.ev('sky_book', { n: sn }); }
@@ -323,7 +334,7 @@ function openBook() {
     const r = Run.RULES[rule];
     arr.forEach(([ja, en], i) => {
       const rec = sp[`${rule}${i}`], seen = !!rec, e = document.createElement('div'); e.className = 'bookitem ach' + (rec?.g ? '' : ' locked');
-      e.innerHTML = `<span class="seal">${rec?.g ? '技' : '・'}</span><div><b>${seen ? (JA() ? `${r.ja}「${ja}」` : `${r.en} "${en}"`) : '？？？'}</b>${i === 3 ? tr('奥義 ', 'Secret art ') : ''}${seen ? tr(`取った ${rec.g} / 挑んだ ${rec.t}`, `Captured ${rec.g} / ${rec.t}`) : tr('まだ見ていない', 'Not seen yet')}</div>`;
+      e.innerHTML = `<span class="seal">${rec?.g ? '技' : '・'}</span><div><b>${seen ? (JA() ? `${r.ja}「${ja}」` : zhL(`${r.en} "${en}"`)) : '？？？'}</b>${i === 3 ? tr('奥義 ', 'Secret art ') : ''}${seen ? tr(`取った ${rec.g} / 挑んだ ${rec.t}`, `Captured ${rec.g} / ${rec.t}`) : tr('まだ見ていない', 'Not seen yet')}</div>`;
       list.append(e);
     });
   }
@@ -331,7 +342,7 @@ function openBook() {
   const h = document.createElement('div'); h.className = 'bookhead'; h.textContent = tr(`実績 ${n} / ${ACHIEVEMENTS.length}`, `Achievements ${n} / ${ACHIEVEMENTS.length}`); list.append(h);
   for (const a of ACHIEVEMENTS) {
     const e = document.createElement('div'); e.className = 'bookitem ach' + (got[a.id] ? '' : ' locked');
-    e.innerHTML = `<span class="seal">${got[a.id] ? '★' : '☆'}</span><div><b>${JA() ? a.ja : a.en}</b><span class="bd">${JA() ? a.dj : a.de}</span></div>`; e.onclick = () => e.classList.toggle('open');
+    e.innerHTML = `<span class="seal">${got[a.id] ? '★' : '☆'}</span><div><b>${JA() ? a.ja : zhL(a.en)}</b><span class="bd">${JA() ? a.dj : zhL(a.de)}</span></div>`; e.onclick = () => e.classList.toggle('open');
     list.append(e);
   }
 }
@@ -362,7 +373,7 @@ function openOmikuji(done, opts = {}) {
   const run = S.run; let n = run.omiN || 0, drawn = 0, busy = false;
   run.omiBase = null; // ここでの値（小判・灯・札）を土台に、引いた運を足す
   $('omi')?.remove();
-  const el = document.createElement('div'); el.id = 'omi'; el.className = 'omi'; el.lang = JA() ? 'ja' : 'en';
+  const el = document.createElement('div'); el.id = 'omi'; el.className = 'omi'; el.lang = LC();
   el.innerHTML = `<div class="omi-box"><h3>${tr('おみくじ', 'Omikuji')}</h3><p class="omi-q">${opts.again ? (run.nightsCleared % 4 ? tr('はじめての夜を越えたお祝いに、一枚どうぞ', 'You cleared a night: draw a fortune') : tr('大一番のごほうびに、一枚どうぞ', 'Beat the boss: draw a fortune')) : tr('祭りの前に、一枚どうぞ', 'Draw a fortune before the festival')}</p>`
     + `<div class="omi-tube"><i></i></div><div class="omi-slip hidden"><b class="omi-r"></b><span class="omi-d"></span></div><p class="omi-tora hidden"></p>`
     + `<div class="omi-row"><button class="btn2 hidden" id="omiRe"></button><button class="bigbtn small" id="omiGo">${tr('おみくじを引く', 'Draw')}</button></div><button class="omi-skip" id="omiSkip">${tr('引かずに進む', 'Skip')}</button></div>`;
@@ -370,7 +381,7 @@ function openOmikuji(done, opts = {}) {
   const show = (key, idx) => {
     logOp('O', key, idx, drawn === 1 ? 1 : 0); $('omiSkip')?.remove();
     const o = Run.OMIKUJI[key]; Run.applyOmikuji(run, key);
-    const slip = el.querySelector('.omi-slip'); slip.className = 'omi-slip ' + key; slip.querySelector('.omi-r').textContent = JA() ? o.ja : o.en; slip.querySelector('.omi-d').textContent = JA() ? o.dj : o.de;
+    const slip = el.querySelector('.omi-slip'); slip.className = 'omi-slip ' + key; slip.querySelector('.omi-r').textContent = JA() ? o.ja : zhL(o.en); slip.querySelector('.omi-d').textContent = JA() ? o.dj : zhL(o.de);
     const t = el.querySelector('.omi-tora'); t.textContent = tr(`トラ「${o.tj}」`, `Tora: "${o.te}"`); t.classList.remove('hidden');
     el.querySelector('.omi-tube').classList.add('done');
     const re = $('omiRe'); re.textContent = tr('引き直す（1 回）', 'Redraw (once)'); re.classList.toggle('hidden', drawn > 1);
@@ -432,7 +443,7 @@ function resumeRun() {
   logOp('L', line.take ? 1 : 0);
   run.inNight = null; DB.run = run; save(); achCheck({});
   track('mem/left');
-  showTalk(tr('ねこ屋のトラ', 'Tora the cat'), 'neko', line.take ? 'sad' : 'joy', JA() ? line.ja : line.en, startNight);
+  showTalk(tr('ねこ屋のトラ', 'Tora the cat'), 'neko', line.take ? 'sad' : 'joy', JA() ? line.ja : zhL(line.en), startNight);
 }
 
 // ------------------------------------------------------------------ 夜
@@ -462,7 +473,7 @@ function startNight(resume = null) {
   if (!resume && !def.raid) { if (def.rule) { const st0 = S.st; clearTimeout(S.ncD); S.ncD = setTimeout(() => { if (S.st === st0) nightCard(def); }, 4400); } else nightCard(def); } /* 大一番は静かな間と名前のあとに */
   PF.ev('night_start', { idx: (def.world - 1) * 8 + def.night, world: def.world, night: def.night, boss: def.boss ? 1 : 0, raid: def.raid ? 1 : 0, retry: S.run.retry || 0, target: def.target, assist: S.run.assist ? 1 : 0 });
   show('none'); $('hud').classList.remove('hidden');
-  $('nWorld').textContent = (JA() ? W2.ja : W2.en) + (def.endless ? tr(`・千秋楽 ${def.world - Run.WORLDS.length} 巡`, ` · Encore ${def.world - Run.WORLDS.length}`) : '');
+  $('nWorld').textContent = (JA() ? W2.ja : zhL(W2.en)) + (def.endless ? tr(`・千秋楽 ${def.world - Run.WORLDS.length} 巡`, ` · Encore ${def.world - Run.WORLDS.length}`) : '');
   $('nName').textContent = tr(`第 ${def.night} 夜`, `Night ${def.night}`);
   { const wr = ((def.world - 1) % 3) + 1, tot = (mem().nights || 0) + 1;
     if (!resume && !def.endless && wr === 1 && def.night === 1 && (DB.meta.runs || 0) >= 1) { $('nName').textContent = tr(`第 ${tot} 夜`, `Night ${tot}`); setTimeout(() => { if (S.st?.level === def) { $('nName').firstChild.textContent = tr(`第 ${def.night} 夜`, `Night ${def.night}`); } }, 700); }
@@ -480,12 +491,12 @@ function startNight(resume = null) {
   if (!resume) guestPop(def);
   const tw = def.twist && Run.TWISTS[def.twist];
   const nodeT = ['shoubu', 'chaya', 'tonya', 'ennichi'].includes(def.node) ? Run.NODES[def.node] : null;
-  $('twistTag').textContent = [run.omi && Run.OMIKUJI[run.omi] ? tr(`おみくじ ${Run.OMIKUJI[run.omi].ja}`, `Omikuji: ${Run.OMIKUJI[run.omi].en}`) : '', tw ? (JA() ? tw.ja : tw.en) : '', nodeT ? (JA() ? nodeT.ja : nodeT.en) : '', ...(def.seals || []).map((x) => (JA() ? Run.SEALS[x].ja : Run.SEALS[x].en))].filter(Boolean).join(' ・ ');
+  $('twistTag').textContent = [run.omi && Run.OMIKUJI[run.omi] ? tr(`おみくじ ${Run.OMIKUJI[run.omi].ja}`, `Omikuji: ${Run.OMIKUJI[run.omi].en}`) : '', tw ? (JA() ? tw.ja : zhL(tw.en)) : '', nodeT ? (JA() ? nodeT.ja : zhL(nodeT.en)) : '', ...(def.seals || []).map((x) => (JA() ? Run.SEALS[x].ja : zhL(Run.SEALS[x].en)))].filter(Boolean).join(' ・ ');
   const zl = $('zoneLabels'); zl.innerHTML = '';
   for (const z of S.st.zones) { const e = document.createElement('div'); e.className = 'zl ' + z.kind; e.innerHTML = z.kind === 'oil' ? tr('油<small>火が速い・点 ×3</small>', 'OIL<small>fast flame, POINTS ×3</small>') : tr('水<small>火が遅い</small>', 'WATER<small>slow flame</small>'); e.style.left = (z.x / W) * 100 + '%'; e.style.top = (z.y / H) * 100 + '%'; zl.append(e); }
   // 大一番
   const boss = $('boss');
-  if (def.raid || def.rule) { if (cutOn() && !def.endless) { const wr = ((def.world - 1) % 3) + 1; for (const ln of [...(BATTLE.intro[(def.raid ? 'r' : 'b') + wr] || []), ...BATTLE.atk, ...BATTLE.hurt]) preVoice(ln.w, JA() ? ln.ja : ln.en); } }
+  if (def.raid || def.rule) { if (cutOn() && !def.endless) { const wr = ((def.world - 1) % 3) + 1; for (const ln of [...(BATTLE.intro[(def.raid ? 'r' : 'b') + wr] || []), ...BATTLE.atk, ...BATTLE.hurt]) preVoice(ln.w, VT(ln)); } }
   if (!resume && (def.raid || def.rule)) battleIntro(def);
   if (def.raid) { raidIntro(def, run, resume); if (!resume) ykMeet(def.raid.cast, 3200); }
   else if (def.rule) {
@@ -497,21 +508,21 @@ function startNight(resume = null) {
     if (!def.endless && wr === 1 && def.night === 4 && lore() < 1) { taunt = { ja: Mem.STORY.boss14[0], en: Mem.STORY.boss14[1] }; loreUp(1); renderLives(); }
     else if (!def.endless && wr === 3 && def.night === 8 && lore() >= 3) taunt = { ja: `${(DB.meta.runs || 0) + 1} 度目の夏だな、灯。迎え火の主が待っている。`, en: `Your summer number ${(DB.meta.runs || 0) + 1}, Akari. The keeper of the welcoming fire is waiting.` };
     else if (lost >= 1) taunt = { ja: `わたしに ${lost} 度敗れて、まだ来るのね。`, en: `You fell to me ${lost} times, and still you come.` };
-    const seals = (def.seals || []).map((x) => `<br><span class="seal">${tr('封じ', 'Seal')}「${JA() ? Run.SEALS[x].ja : Run.SEALS[x].en}」${JA() ? Run.SEALS[x].dj : Run.SEALS[x].de}</span>`).join('');
+    const seals = (def.seals || []).map((x) => `<br><span class="seal">${tr('封じ', 'Seal')}「${JA() ? Run.SEALS[x].ja : zhL(Run.SEALS[x].en)}」${JA() ? Run.SEALS[x].dj : zhL(Run.SEALS[x].de)}</span>`).join('');
     // 演出の強弱: 静かな間（暗く・曲を引く）→ 一打と揺れで名前を叩きつける
     const st0 = S.st, slam = () => { document.body.classList.remove('veil'); if (S.st !== st0) return; /* 間のうちに夜を出たら名前は出さない */ audio.boom(1.9, 0); R.shake = Math.max(R.shake, 14); R.flash = Math.max(R.flash, 0.25);
-      banner(`${JA() ? r.ja : r.en}<small>${JA() ? r.dj : r.de}${seals}${taunt ? `<br>「${JA() ? taunt.ja : taunt.en}」` : ''}</small>`, 62, taunt || seals ? 3600 : 2600); };
+      banner(`${JA() ? r.ja : zhL(r.en)}<small>${JA() ? r.dj : zhL(r.de)}${seals}${taunt ? `<br>「${JA() ? taunt.ja : zhL(taunt.en)}」` : ''}</small>`, 62, taunt || seals ? 3600 : 2600); };
     if (resume) slam(); else { document.body.classList.add('veil'); audio.duck(1.3, 0.12); audio.note(0, { vol: 0.12, dur: 0.9 }); setTimeout(slam, 900); }
   } else {
     boss.classList.add('hidden');
-    if (nodeT) banner(`${JA() ? nodeT.ja : nodeT.en}<small>${tr(`目標 ${fmt(def.target)}`, `Target ${fmt(def.target)}`)}</small>`, 60, 2200);
-    else if (tw) banner(`${def.twistHide ? tr('今夜の正体は…', 'Tonight is…') + '<br>' : ''}${JA() ? tw.ja : tw.en}`, 64, 1500);
+    if (nodeT) banner(`${JA() ? nodeT.ja : zhL(nodeT.en)}<small>${tr(`目標 ${fmt(def.target)}`, `Target ${fmt(def.target)}`)}</small>`, 60, 2200);
+    else if (tw) banner(`${def.twistHide ? tr('今夜の正体は…', 'Tonight is…') + '<br>' : ''}${JA() ? tw.ja : zhL(tw.en)}`, 64, 1500);
     else if (def.night === 1 && S.tveil) { /* 題名を重ねている */ }
-    else if (def.night === 1) banner(`${JA() ? W2.ja : W2.en}<small>${tr(`第 1 夜 ― 目標 ${fmt(def.target)}`, `Night 1 — Target ${fmt(def.target)}`)}</small>`, 54, 2200);
+    else if (def.night === 1) banner(`${JA() ? W2.ja : zhL(W2.en)}<small>${tr(`第 1 夜 ― 目標 ${fmt(def.target)}`, `Night 1 — Target ${fmt(def.target)}`)}</small>`, 54, 2200);
     else banner(`${tr(`第 ${def.night} 夜`, `Night ${def.night}`)}<small>${tr(`目標 ${fmt(def.target)}`, `Target ${fmt(def.target)}`)}${raidLeft(def) ? tr(` ・ 大妖怪まで あと ${raidLeft(def)} 夜`, ` · ${raidLeft(def)} nights to the great yokai`) : ''}</small>`, 54, 1600);
   }
   teachFor(def);
-  if (tw && def.twistHide && $('teach').classList.contains('hidden')) { const el = $('teach'); el.innerHTML = `<em>${JA() ? tw.ja : tw.en}</em> ${JA() ? tw.dj : tw.de}`; el.classList.remove('hidden'); } // 見えている趣向は札で言うので、帯ではくり返さない
+  if (tw && def.twistHide && $('teach').classList.contains('hidden')) { const el = $('teach'); el.innerHTML = `<em>${JA() ? tw.ja : zhL(tw.en)}</em> ${JA() ? tw.dj : zhL(tw.de)}`; el.classList.remove('hidden'); } // 見えている趣向は札で言うので、帯ではくり返さない
   preNextTalk(def);
   audio.scene('calm');
 }
@@ -528,7 +539,7 @@ function renderTech(bumpPv) {
 function renderStreak(up) { const n = S.st?.streak || 0, el = $('streak'); el.textContent = n > 0 ? tr(`連続満開 ${n}（次は ×${S.st.m.bloomX + Math.min(6, n)}）`, `Bloom streak ${n} (next ×${S.st.m.bloomX + Math.min(6, n)})`) : ''; if (up) { restartAnim(el, 'up'); } }
 // 大妖怪（各世界の最後の夜）の名前
 const RAID_NAME = { kamaitachi: ['大鎌鼬', 'Great Kamaitachi'], tengu: ['大天狗', 'Great Tengu'], yukionna: ['雪女郎', 'Snow Matriarch'], kitsune: ['九尾', 'Nine-Tails'], tanuki: ['大狸', 'Great Tanuki'], yamabiko: ['大山彦', 'Great Yamabiko'] };
-const raidName = (def) => { const n = RAID_NAME[def?.raid?.cast] || ['大妖怪', 'Great Yokai']; return JA() ? n[0] : n[1]; };
+const raidName = (def) => { const n = RAID_NAME[def?.raid?.cast] || ['大妖怪', 'Great Yokai']; return JA() ? n[0] : zhL(n[1]); };
 function drawBoss(id, face) {
   const c = $('boss'), g = c.getContext('2d'); g.clearRect(0, 0, 280, 280);
   try { drawCast(g, id, 140, 150, 190, { face, still: true, glow: true, tails: id === 'kitsune' && S.st?.level?.raid ? 9 : 1 }); } catch { /* 絵が無くても遊べる */ }
@@ -700,14 +711,14 @@ function tutStep(step) {
 }
 function showTeach(key) {
   const el = $('teach'), t = TEACH[key]; if (!t) return;
-  el.innerHTML = key === 'draw' ? drawText('aim0') : JA() ? t[0] : t[1]; el.classList.toggle('big', key === 'draw'); el.classList.remove('hidden'); S.teachKey = key;
+  el.innerHTML = key === 'draw' ? drawText('aim0') : JA() ? t[0] : zhL(t[1]); el.classList.toggle('big', key === 'draw'); el.classList.remove('hidden'); S.teachKey = key;
   if (key !== 'draw') DB.meta.taught[key] = 1;
 }
 function teachFor(def) {
   const el = $('teach'); el.classList.add('hidden'); S.teachKey = null;
   const taught = DB.meta.taught = DB.meta.taught || {};
   const sc = Run.schoolOf(S.run?.school);
-  if (sc.id !== 'hon' && def.id === 1 && def.world === 1) { el.innerHTML = `<em>${tr('流派', 'School')}「${JA() ? sc.ja : sc.en}」</em> ${JA() ? sc.dj : sc.de}`; el.classList.remove('hidden'); return; }
+  if (sc.id !== 'hon' && def.id === 1 && def.world === 1) { el.innerHTML = `<em>${tr('流派', 'School')}「${JA() ? sc.ja : zhL(sc.en)}」</em> ${JA() ? sc.dj : zhL(sc.de)}`; el.classList.remove('hidden'); return; }
   if (!taught.draw) return showTeach('draw');
   if (def.raid) { el.innerHTML = tr('花火を<em>なぞって攻撃</em> ・ <em>速く</em>通すほど強い ・ <em>赤い輪</em>から逃げろ', '<em>Trace to attack</em> · <em>Faster</em> hits harder · Escape the <em>red rings</em>'); el.classList.remove('hidden'); return; }
   for (const [k, n] of TEACH_ORDER) if (!taught[k] && def.id >= n && (k !== 'shaku' || def.boss) && (k !== 'loop' || (S.run?.rv || 1) >= 2)) return showTeach(k);
@@ -723,7 +734,7 @@ function renderStrokes() {
 function bagEl(c, size = 84) {
   const d = document.createElement('div'); d.className = 'bag'; d.dataset.id = c.id;
   const cv = document.createElement('canvas'); cv.width = size; cv.height = Math.round(size * 1.25); drawBag(cv, c); d.append(cv);
-  const name = JA() ? c.ja : c.en;
+  const name = JA() ? c.ja : zhL(c.en);
   d.addEventListener('pointerenter', (e) => showTip(e, name, charmDesc(c))); d.addEventListener('pointerleave', hideTip);
   if (TIMES.has(c.id)) d.insertAdjacentHTML('beforeend', '<i class="xm">×</i>');
   return d;
@@ -739,14 +750,14 @@ function renderEngi() {
   run.engi.forEach((id, i) => {
     const E = G.ENGI[id]; if (!E) return;
     const w = document.createElement('div'); w.className = 'engiw';
-    const b = document.createElement('button'); b.textContent = JA() ? E.ja : E.en; b.disabled = !can;
-    w.append(b); w.insertAdjacentHTML('beforeend', `<small>${JA() ? E.sj || '' : E.se || ''}</small>`);
-    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') showTip(e, JA() ? E.ja : E.en, (JA() ? E.dj : E.de) + tr('<br>狙いを決めている間に押す', '<br>Use while aiming')); });
+    const b = document.createElement('button'); b.textContent = JA() ? E.ja : zhL(E.en); b.disabled = !can;
+    w.append(b); w.insertAdjacentHTML('beforeend', `<small>${JA() ? E.sj || '' : zhL(E.se || '')}</small>`);
+    b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') showTip(e, JA() ? E.ja : zhL(E.en), (JA() ? E.dj : zhL(E.de)) + tr('<br>狙いを決めている間に押す', '<br>Use while aiming')); });
     b.addEventListener('pointerleave', hideTip);
     b.onclick = (e) => {
       e.stopPropagation();
-      if (!S.st || S.st.phase !== 'aim') { showTip(e, JA() ? E.ja : E.en, JA() ? E.dj : E.de); return; }
-      if (G.useEngi(S.st, id)) { S.rec?.ev.push([S.st.t, 'e', id]); run.engi.splice(i, 1); hideTip(); DB.run = run; save(); renderEngi(); renderStrokes(); floatText(W * 0.5, H * 0.3, `${JA() ? E.ja : E.en}：${JA() ? E.sj || '' : E.se || ''}`, 'gold', 34, 1400); audio.ui('win'); }
+      if (!S.st || S.st.phase !== 'aim') { showTip(e, JA() ? E.ja : zhL(E.en), JA() ? E.dj : zhL(E.de)); return; }
+      if (G.useEngi(S.st, id)) { S.rec?.ev.push([S.st.t, 'e', id]); run.engi.splice(i, 1); hideTip(); DB.run = run; save(); renderEngi(); renderStrokes(); floatText(W * 0.5, H * 0.3, `${JA() ? E.ja : zhL(E.en)}：${JA() ? E.sj || '' : zhL(E.se || '')}`, 'gold', 34, 1400); audio.ui('win'); }
     };
     el.append(w);
   });
@@ -759,8 +770,8 @@ function renderBags() {
 }
 // お守りの説明 + いまの育ち（育つお守り）
 function charmDesc(c, grow = S.run?.grow) {
-  const g = growText(c, (S.st?.grow || grow || {})[c.id], JA());
-  return (JA() ? c.dj : c.de) + (g ? `<br><b class="gr">${g}</b>` : '') + (TIMES.has(c.id) ? tr('<br><small>×倍率のお守り。右に置くほど強い（左から順に効く）</small>', '<br><small>A ×MULT charm: stronger further right (charms trigger left to right)</small>') : '');
+  const g = zhL(growText(c, (S.st?.grow || grow || {})[c.id], JA()));
+  return (JA() ? c.dj : zhL(c.de)) + (g ? `<br><b class="gr">${g}</b>` : '') + (TIMES.has(c.id) ? tr('<br><small>×倍率のお守り。右に置くほど強い（左から順に効く）</small>', '<br><small>A ×MULT charm: stronger further right (charms trigger left to right)</small>') : '');
 }
 function showTip(e, a, b) { const t = $('tip'); t.innerHTML = `<b>${a}</b>${b}`; t.classList.remove('hidden'); placeOver(t, (e.currentTarget || e.target).getBoundingClientRect()); }
 // 札を、指した物（r）の真上に置く。物にはかぶせない。上に入らなければ物の下へ
@@ -769,7 +780,7 @@ function hideTip() { $('tip').classList.add('hidden'); hideSellPop(); }
 function hideSellPop() { const p = $('sellPop'); if (p && !p.classList.contains('hidden')) { p.classList.add('hidden'); document.querySelectorAll('#held .armed').forEach((o) => o.classList.remove('armed')); } }
 // 屋台の持ち物を押したとき: 説明と「売る」ボタンの札（ボタンを押すか、同じ持ち物をもう一度押すと売れる）
 function openSellPop(d, c, i, price) {
-  const p = $('sellPop'); p.innerHTML = `<b>${JA() ? c.ja : c.en}</b><span class="ds">${charmDesc(c)}</span>${S.run.charms.length > 1 ? `<small>${tr('‹ › で順番を変える（左から効く）', '‹ › to reorder (left triggers first)')}</small>` : ''}`;
+  const p = $('sellPop'); p.innerHTML = `<b>${JA() ? c.ja : zhL(c.en)}</b><span class="ds">${charmDesc(c)}</span>${S.run.charms.length > 1 ? `<small>${tr('‹ › で順番を変える（左から効く）', '‹ › to reorder (left triggers first)')}</small>` : ''}`;
   const row = document.createElement('div'); row.className = 'sellrow'; // 11/23 依頼主「売るとやめるも欲しい」
   const no = document.createElement('button'); no.className = 'sellno'; no.textContent = tr('やめる', 'Cancel'); no.onclick = (e) => { e.stopPropagation(); audio.ui('tap'); hideSellPop(); };
   const bt = document.createElement('button'); bt.className = 'sellbtn'; bt.innerHTML = tr(`売る　<i class="coin"></i>+${price}`, `Sell　<i class="coin"></i>+${price}`); bt.onclick = (e) => { e.stopPropagation(); sellAt(i); };
@@ -797,7 +808,7 @@ function achCheck(extra = {}) {
 function achToast(a) {
   if (!$('revive').classList.contains('hidden')) { (S.achT ||= []).push(setTimeout(() => achToast(a), 1200)); return; } /* 画面が変わったら取り消せるように */
   const e = document.createElement('div'); e.className = 'achtoast ' + (S.mode === 'play' || S.mode === 'retry' ? 'inplay' : 'onpanel');
-  e.innerHTML = `<small>${tr('実績', 'Achievement')}</small><b>${JA() ? a.ja : a.en}</b>`;
+  e.innerHTML = `<small>${tr('実績', 'Achievement')}</small><b>${JA() ? a.ja : zhL(a.en)}</b>`;
   document.body.append(e); audio.note(17, { vol: 0.15, dur: 0.5 }); setTimeout(() => audio.note(20, { vol: 0.14, dur: 0.6 }), 90);
   setTimeout(() => e.remove(), 1900);
 }
@@ -830,7 +841,7 @@ function nightEnded() {
   // 屋台: ふつうの品・買い戻し・大勝負のほうび・縁日の取り引き（手続きは run.js。確かめ役も同じものを通る）
   S.sh = Run.openShop(run, Run.unlockedCharms(DB.meta)); S.giftInShop = false;
   const sl = Mem.shopLine(mem(), run, { buyBack: !!S.sh.back, ext: run.lastExt > 0, waited: st.waited > 0 });
-  S.toraLine = sl ? (JA() ? sl.ja : sl.en) : '';
+  S.toraLine = sl ? (JA() ? sl.ja : zhL(sl.en)) : '';
   { const wr = ((def.world - 1) % 3) + 1;
     if (!def.endless && wr === 1 && def.night === 2 && DB.meta.taught.shop && once('shop12')) /* はじめての屋台は買い方の一言を先に */ S.toraLine = story('shop12');
     if (S.hosei === 2 && once('hosei2')) { S.toraLine = story('hosei2'); loreUp(2); }
@@ -915,7 +926,7 @@ function openInter(def, st, stars, rw, interest, gain) {
 function renderAchLine() {
   let el = $('achLine'); if (!el) { el = document.createElement('div'); el.id = 'achLine'; el.className = 'achline'; $('techSum').after(el); }
   const a = S.achPend || []; S.achPend = [];
-  el.innerHTML = a.length ? `<small>${tr('実績', 'Achievement')}</small>${a.map((x) => `<b>${esc(JA() ? x.ja : x.en)}</b>`).join('・')}` : '';
+  el.innerHTML = a.length ? `<small>${tr('実績', 'Achievement')}</small>${a.map((x) => `<b>${esc(JA() ? x.ja : zhL(x.en))}</b>`).join('・')}` : '';
   if (a.length) audio.note(17, { vol: 0.13, dur: 0.45 });
 }
 // 高得点のコツ（11/23 依頼主「点数の仕組みがわかりにくい。冗長にならないように簡潔に」）: 今夜まだ使っていない、いちばん効く手を 1 行だけ。同じコツは 2 回まで
@@ -946,7 +957,7 @@ function renderTechSum(st) {
     run?.lastBroken ? `<span>${tr(`硝子が ${run.lastBroken} つ割れた`, `${run.lastBroken} glass shattered`)}</span>` : '',
     run?.lastNodeGot === 'life' ? `<span class="ext">${tr('茶屋でひと休み：灯 +1', 'Teahouse rest: +1 light')}</span>` : run?.lastNodeGot === 'coin' ? `<span class="ext">${tr('茶屋でひと休み：小判 +4', 'Teahouse rest: +4 coins')}</span>` : '',
     run?.lastNode === 'shoubu' ? `<span class="ext">${tr('大勝負に勝った！', 'High stakes won!')}</span>` : run?.lastNode === 'raid' ? `<span class="ext">${tr('大妖怪を討ち取った！', 'Great Yokai defeated!')}</span>` : '',
-    ...(run ? run.charms.filter((id) => CHARM_BY_ID[id]?.now && (run.grow?.[id] || 0) !== (S.growBefore?.[id] || 0)).map((id) => `<span class="grw">${JA() ? CHARM_BY_ID[id].ja : CHARM_BY_ID[id].en} ${tr('が育った', 'grew')}<b>${growText(CHARM_BY_ID[id], run.grow[id], JA())}</b></span>`) : []),
+    ...(run ? run.charms.filter((id) => CHARM_BY_ID[id]?.now && (run.grow?.[id] || 0) !== (S.growBefore?.[id] || 0)).map((id) => `<span class="grw">${JA() ? CHARM_BY_ID[id].ja : zhL(CHARM_BY_ID[id].en)} ${tr('が育った', 'grew')}<b>${zhL(growText(CHARM_BY_ID[id], run.grow[id], JA()))}</b></span>`) : []),
     DB.meta.taught.dust ? `<span>${tr('星屑の値', 'Dust value')}<b>${fmtM(st.pv)}</b></span>` : '',
     st.graze && DB.meta.taught.dust ? `<span>${tr('かすり', 'Graze')}<b>${st.graze}</b></span>` : '',
     st.dustGot && DB.meta.taught.dust ? `<span>${tr('星屑', 'Dust')}<b>${st.dustGot}${tr(' 粒', '')}</b>（${fmt(st.dustScore || 0)}${tr(' 点', ' pts')}）</span>` : '',
@@ -1006,7 +1017,7 @@ function ykMeet(id, delay = 2600) {
   S.achT ||= []; S.achT.push(setTimeout(() => {
     if (S.mode !== 'play' && S.mode !== 'retry') return; // 夜が先に終わったら出さない（屋台に残っていた。図鑑には載っている）
     const e = document.createElement('div'); e.className = 'achtoast zukan inplay';
-    e.innerHTML = `<small>${tr(`妖怪図鑑に載った　${n} / ${ZUKAN.length}`, `New in the Yokai Book  ${n} / ${ZUKAN.length}`)}</small><b>${JA() ? `${c.ja}の${c.name}` : `${c.nameEn} the ${c.en}`}</b>`;
+    e.innerHTML = `<small>${tr(`妖怪図鑑に載った　${n} / ${ZUKAN.length}`, `New in the Yokai Book  ${n} / ${ZUKAN.length}`)}</small><b>${JA() ? `${c.ja}の${c.name}` : zhL(`${c.nameEn} the ${c.en}`)}</b>`;
     document.body.append(e); audio.note(15, { vol: 0.15, dur: 0.5 }); setTimeout(() => audio.note(19, { vol: 0.14, dur: 0.7 }), 110);
     setTimeout(() => e.remove(), 2800);
   }, delay));
@@ -1023,9 +1034,9 @@ function guestPop(def) {
   if (def.night === 3 || def.night === 7) { id = bossCastOf(def.world, def.night + 1); kind = 'taunt'; }
   else if (def.night === 5) { id = bossCastOf(def.world, 4); kind = 'friend'; }
   const c = id && CAST[id]; if (!c) return;
-  const say = JA() ? c.say : (c.sayEn || c.say), line = kind === 'taunt' ? say.taunt[(def.night + S.run.seed) % say.taunt.length] : say.friend;
+  const say = JA() ? c.say : (zhL(c.sayEn || c.say)), line = kind === 'taunt' ? say.taunt[(def.night + S.run.seed) % say.taunt.length] : say.friend;
   const note = kind === 'taunt' ? tr('次の大一番の相手', 'Your next boss') : tr('大一番で倒した妖怪が、応援に来た', 'The yokai you beat came to cheer you on');
-  const go = () => { if (document.body.classList.contains('ncOn')) { setTimeout(go, 400); return; } if (S.st?.level === def && S.mode === 'play' && !S.coach) { toraSay(`<b>${JA() ? c.name : c.nameEn}</b>${line}<small>${note}</small>`, kind === 'taunt' ? 'taunt' : 'joy', id); S.toraT = 3.6; ykMeet(id, 3900); } };
+  const go = () => { if (document.body.classList.contains('ncOn')) { setTimeout(go, 400); return; } if (S.st?.level === def && S.mode === 'play' && !S.coach) { toraSay(`<b>${JA() ? c.name : zhL(c.nameEn)}</b>${line}<small>${note}</small>`, kind === 'taunt' ? 'taunt' : 'joy', id); S.toraT = 3.6; ykMeet(id, 3900); } };
   setTimeout(go, 900);
 }
 function toraHide() { document.body.classList.remove('toraOn'); if (toraEl) { toraEl.classList.add('hidden'); toraEl.dataset.t = ''; } }
@@ -1123,26 +1134,26 @@ function renderShop() {
     if (it.kind === 'charm' || it.kind === 'trade') {
       const c = CHARM_BY_ID[it.id]; if (c.rar !== 'c') b.classList.add(c.rar);
       const art = document.createElement('div'); art.className = 'art'; const cv = document.createElement('canvas'); cv.width = 120; cv.height = 150; drawBag(cv, c); art.append(cv);
-      b.innerHTML = it.back ? `<span class="tg back">${tr('買い戻し', 'Buy back')}</span>` : it.gift ? `<span class="tg gift">${tr('大勝負のほうび', 'Reward')}</span>` : it.kind === 'trade' ? `<span class="tg trade">${tr('縁日の取り引き', 'Fair trade')}</span>` : `<span class="tg" style="background:${TAG_COLOR[c.tag]}">${TAG_NAME[c.tag][JA() ? 0 : 1]}</span>`;
+      b.innerHTML = it.back ? `<span class="tg back">${tr('買い戻し', 'Buy back')}</span>` : it.gift ? `<span class="tg gift">${tr('大勝負のほうび', 'Reward')}</span>` : it.kind === 'trade' ? `<span class="tg trade">${tr('縁日の取り引き', 'Fair trade')}</span>` : `<span class="tg" style="background:${TAG_COLOR[c.tag]}">${zhL(TAG_NAME[c.tag][JA() ? 0 : 1])}</span>`;
       if (it.gift) b.classList.add('gift'); if (it.kind === 'trade') { b.classList.add('trade'); if (run.lives < 2) b.classList.add('cant'); }
       if (TIMES.has(c.id)) b.insertAdjacentHTML('beforeend', '<span class="xm">×</span>');
       b.append(art);
-      const g = growText(c, run.grow?.[c.id], JA());
+      const g = zhL(growText(c, run.grow?.[c.id], JA()));
       const price = it.kind === 'trade' ? `<span class="pr life">${tr('灯 1 つ', '1 light')}</span>` : it.gift ? `<span class="pr free">${tr('ただ', 'FREE')}</span>` : `<span class="pr"><i class="coin"></i>${it.cost}</span>`;
-      b.insertAdjacentHTML('beforeend', `<span class="nm">${JA() ? c.ja : c.en}</span><span class="ds">${short1(JA() ? c.dj : c.de)}${g ? `<br><b class="gr">${g}</b>` : ''}</span>${pvTag(i)}${price}`);
+      b.insertAdjacentHTML('beforeend', `<span class="nm">${JA() ? c.ja : zhL(c.en)}</span><span class="ds">${short1(JA() ? c.dj : zhL(c.de))}${g ? `<br><b class="gr">${g}</b>` : ''}</span>${pvTag(i)}${price}`);
     } else if (it.kind === 'slot') {
-      b.innerHTML = `<span class="tg" style="background:#5a4228">${tr('袋を広げる', 'Bigger bag')}</span><div class="art engiart${JA() ? '' : ' en'}">${tr('枠 +1', '+1 slot')}</div><span class="nm">${tr('お守りの枠 +1', '+1 charm slot')}</span><span class="ds">${tr(`持てるお守りが ${run.slots} → ${run.slots + 1} つに（${Run.MAX_SLOTS} まで）`, `Hold ${run.slots} → ${run.slots + 1} charms (max ${Run.MAX_SLOTS})`)}</span><span class="pr"><i class="coin"></i>${it.cost}</span>`;
+      b.innerHTML = `<span class="tg" style="background:#5a4228">${tr('袋を広げる', 'Bigger bag')}</span><div class="art engiart${CJK() ? '' : ' en'}">${tr('枠 +1', '+1 slot')}</div><span class="nm">${tr('お守りの枠 +1', '+1 charm slot')}</span><span class="ds">${tr(`持てるお守りが ${run.slots} → ${run.slots + 1} つに（${Run.MAX_SLOTS} まで）`, `Hold ${run.slots} → ${run.slots + 1} charms (max ${Run.MAX_SLOTS})`)}</span><span class="pr"><i class="coin"></i>${it.cost}</span>`;
     } else if (it.kind === 'engi') {
       const E = G.ENGI[it.id], full = (run.engi || []).length >= Run.ENGI_SLOTS;
-      b.innerHTML = `<span class="tg engitag">${tr('札', 'Talisman')}</span><div class="art engiart${JA() ? '' : ' en'}">${JA() ? E.ja : E.en}</div><span class="nm">${JA() ? E.ja : E.en}</span><span class="ds">${JA() ? E.sj : E.se}${tr('（1 回）', ' (once)')}${full ? tr('<br><b>満杯</b>', '<br><b>Full</b>') : ''}</span><span class="pr"><i class="coin"></i>${it.cost}</span>`;
+      b.innerHTML = `<span class="tg engitag">${tr('札', 'Talisman')}</span><div class="art engiart${CJK() ? '' : ' en'}">${JA() ? E.ja : zhL(E.en)}</div><span class="nm">${JA() ? E.ja : zhL(E.en)}</span><span class="ds">${JA() ? E.sj : zhL(E.se)}${tr('（1 回）', ' (once)')}${full ? tr('<br><b>満杯</b>', '<br><b>Full</b>') : ''}</span><span class="pr"><i class="coin"></i>${it.cost}</span>`;
       if (full) b.classList.add('cant');
     } else if (it.kind === 'add' || it.kind === 'thin' || it.kind === 'engrave') {
       const art = document.createElement('div'); art.className = 'art'; const cv = document.createElement('canvas'); cv.width = 120; cv.height = 150;
       drawShellIcon(cv, it.kind === 'engrave' ? it.target : it.id); art.append(cv);
-      const sn = (SHELL_NAME[it.kind === 'engrave' ? it.target : it.id] || ['', ''])[JA() ? 0 : 1], M = Run.MODS[it.id];
-      const [tag, col, nm, ds] = it.kind === 'add' ? [tr('玉を足す', 'Add shell'), '#3a7a4a', sn, (SHELL_DESC[it.id] || ['', ''])[JA() ? 0 : 1]]
+      const sn = zhL((SHELL_NAME[it.kind === 'engrave' ? it.target : it.id] || ['', ''])[JA() ? 0 : 1]), M = Run.MODS[it.id];
+      const [tag, col, nm, ds] = it.kind === 'add' ? [tr('玉を足す', 'Add shell'), '#3a7a4a', sn, zhL((SHELL_DESC[it.id] || ['', ''])[JA() ? 0 : 1])]
         : it.kind === 'thin' ? [tr('間引き', 'Thin out'), '#6a5a4a', tr('菊玉をひとつ抜く', 'Remove a Peony'), tr('袋が濃くなり、ほかの玉が出やすくなる', 'A denser bag: your other shells show up more')]
-          : [tr('刻印', 'Engrave'), M.col, tr(`${sn}に「${M.ja}」`, `${M.en} on a ${sn}`), JA() ? M.dj : M.de];
+          : [tr('刻印', 'Engrave'), M.col, tr(`${sn}に「${M.ja}」`, `${M.en} on a ${sn}`), JA() ? M.dj : zhL(M.de)];
       b.innerHTML = `<span class="tg" style="background:${col}">${tag}</span>`;
       if (it.kind === 'thin') cv.style.opacity = 0.45;
       b.append(art);
@@ -1150,7 +1161,7 @@ function renderShop() {
       b.insertAdjacentHTML('beforeend', `<span class="nm">${nm}</span><span class="ds">${short1(ds)}</span><span class="pr"><i class="coin"></i>${it.cost}</span>`);
     } else {
       const art = document.createElement('div'); art.className = 'art'; const cv = document.createElement('canvas'); cv.width = 120; cv.height = 150; drawShellIcon(cv, it.id); art.append(cv);
-      const lv = run.recipes[it.id] || 0, sn = SHELL_NAME[it.id][JA() ? 0 : 1];
+      const lv = run.recipes[it.id] || 0, sn = zhL(SHELL_NAME[it.id][JA() ? 0 : 1]);
       b.innerHTML = `<span class="tg" style="background:#4a4a58">${tr('秘伝', 'Recipe')}</span>`;
       b.append(art);
       b.insertAdjacentHTML('beforeend', `<span class="nm">${sn} Lv${lv + 1}</span><span class="ds">${it.id === 'kin' ? tr('金の玉の倍率 +1（いま +' + (1 + lv) + '）', 'Gold MULT +1 (now +' + (1 + lv) + ')') : tr(`この玉の点 +${Math.max(5, Math.round(G.SHELLS[it.id].pts * 0.5))}（いま ${G.SHELLS[it.id].pts + lv * Math.max(5, Math.round(G.SHELLS[it.id].pts * 0.5))}）`, `+${Math.max(5, Math.round(G.SHELLS[it.id].pts * 0.5))} POINTS (now ${G.SHELLS[it.id].pts + lv * Math.max(5, Math.round(G.SHELLS[it.id].pts * 0.5))})`)}</span>${pvTag(i)}<span class="pr"><i class="coin"></i>${it.cost}</span>`);
@@ -1191,7 +1202,7 @@ function renderMap() {
     nodes += `<button class="fn${past ? ' past' : ''}${past && laneAt(x.n) === x.lane ? ' walked' : ''}${here ? ' here' : ''}${can ? ' can' : ''}${on ? ' on' : ''}${pk ? ' pk' : ''}" data-n="${x.n}" data-l="${x.lane}" style="left:${X(x.n)}%;top:${Y(col, x)}%;--c:${N.col}">${x.type === 'nazo' || !past || laneAt(x.n) === x.lane || col.length === 1 ? N.k : '・'}${seal}</button>`;
   }
   const W2 = Run.worldOf(w);
-  box.innerHTML = `<div class="fmap"><div class="fmhead"><b>${JA() ? W2.ja : W2.en}</b>${route.length ? tr('　道をえらぶ（となりの道まで移れる）', '  Pick your road (one lane at a time)') : ''}</div><div class="fmbox"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${nodes}</div><div class="fmdesc">${mapDesc(cols, w, peek)}</div></div>`;
+  box.innerHTML = `<div class="fmap"><div class="fmhead"><b>${JA() ? W2.ja : zhL(W2.en)}</b>${route.length ? tr('　道をえらぶ（となりの道まで移れる）', '  Pick your road (one lane at a time)') : ''}</div><div class="fmbox"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${nodes}</div><div class="fmdesc">${mapDesc(cols, w, peek)}</div></div>`;
   box.querySelectorAll('.fn').forEach((el) => {
     el.onclick = () => {
       const n = +el.dataset.n, lane = +el.dataset.l; S.mapPeek = { n, lane };
@@ -1208,10 +1219,10 @@ function mapDesc(cols, w, peek) {
   const run = S.run, N = Run.NODES[x.type], key = `${w}-${x.n}`;
   const r2 = { ...run, retry: 0, plan: { ...run.plan, [key]: x.type === 'boss' || x.type === 'plain' ? run.plan?.[key] : { node: x.type, id: x.twist || null, coin: x.coin, hide: x.type === 'nazo', lane: x.lane } } };
   const def = Run.nightDef(r2, w, x.n), tw = x.twist && Run.TWISTS[x.twist];
-  const parts = [`<b>${tr(`第 ${x.n} 夜`, `Night ${x.n}`)} ${JA() ? N.ja : N.en}</b>${tr(`目標 ${fmt(def.target)}`, `Target ${fmt(def.target)}`)}${x.coin ? tr(`・小判 +${x.coin}`, ` · +${x.coin} coins`) : ''}`];
-  if (x.type === 'boss' && def.rule) { const r = Run.RULES[def.rule]; parts.push(`<em>${JA() ? r.ja : r.en}</em> ${JA() ? r.dj : r.de}`); for (const s of def.seals) parts.push(`<span class="seal">${tr('封じ', 'Seal')}「${JA() ? Run.SEALS[s].ja : Run.SEALS[s].en}」${JA() ? Run.SEALS[s].dj : Run.SEALS[s].de}</span>`); }
-  else if (x.type !== 'plain') parts.push(JA() ? N.dj : N.de);
-  if (tw && x.type !== 'nazo') parts.push(`<em>${JA() ? tw.ja : tw.en}</em> ${JA() ? tw.dj : tw.de}`);
+  const parts = [`<b>${tr(`第 ${x.n} 夜`, `Night ${x.n}`)} ${JA() ? N.ja : zhL(N.en)}</b>${tr(`目標 ${fmt(def.target)}`, `Target ${fmt(def.target)}`)}${x.coin ? tr(`・小判 +${x.coin}`, ` · +${x.coin} coins`) : ''}`];
+  if (x.type === 'boss' && def.rule) { const r = Run.RULES[def.rule]; parts.push(`<em>${JA() ? r.ja : zhL(r.en)}</em> ${JA() ? r.dj : zhL(r.de)}`); for (const s of def.seals) parts.push(`<span class="seal">${tr('封じ', 'Seal')}「${JA() ? Run.SEALS[s].ja : zhL(Run.SEALS[s].en)}」${JA() ? Run.SEALS[s].dj : zhL(Run.SEALS[s].de)}</span>`); }
+  else if (x.type !== 'plain') parts.push(JA() ? N.dj : zhL(N.de));
+  if (tw && x.type !== 'nazo') parts.push(`<em>${JA() ? tw.ja : zhL(tw.en)}</em> ${JA() ? tw.dj : zhL(tw.de)}`);
   return parts.join('<br>');
 }
 function nextLabel() { $('nextBtn').classList.remove('ask'); const c = S.route?.[S.routeSel || 0]; return c ? tr(`次へ：${Run.NODES[c.node].ja}`, `Go: ${Run.NODES[c.node].en}`) : tr('次の夜へ', 'NEXT NIGHT'); }
@@ -1228,9 +1239,9 @@ function openGift() {
   for (const [it, i] of gifts) {
     const c = CHARM_BY_ID[it.id], b = document.createElement('button'); b.className = 'card gift ' + (c.rar !== 'c' ? c.rar : '');
     const cv = document.createElement('canvas'); cv.width = 120; cv.height = 150; drawBag(cv, c);
-    b.innerHTML = `<span class="tg" style="background:${TAG_COLOR[c.tag]}">${TAG_NAME[c.tag][JA() ? 0 : 1]}</span>${TIMES.has(c.id) ? '<span class="xm">×</span>' : ''}`;
+    b.innerHTML = `<span class="tg" style="background:${TAG_COLOR[c.tag]}">${zhL(TAG_NAME[c.tag][JA() ? 0 : 1])}</span>${TIMES.has(c.id) ? '<span class="xm">×</span>' : ''}`;
     const art = document.createElement('div'); art.className = 'art'; art.append(cv); b.append(art);
-    b.insertAdjacentHTML('beforeend', `<span class="nm">${JA() ? c.ja : c.en}</span><span class="ds">${JA() ? c.dj : c.de}</span>${pvTag(i)}`);
+    b.insertAdjacentHTML('beforeend', `<span class="nm">${JA() ? c.ja : zhL(c.en)}</span><span class="ds">${JA() ? c.dj : zhL(c.de)}</span>${pvTag(i)}`);
     b.dataset.i = i;
     b.onclick = () => { if (full) { toast(tr('枠がいっぱい', 'Slots full')); return; } buy(i); ov.remove(); audio.ui('win'); };
     cards.append(b);
@@ -1254,8 +1265,8 @@ function renderPouch() {
     const d = document.createElement('span'); d.className = 'pi';
     const cv = document.createElement('canvas'); cv.width = 44; cv.height = 44; drawShellIcon(cv, t); d.append(cv);
     d.insertAdjacentHTML('beforeend', `<b>×${g.n}</b>${g.mods.map((m, i) => `<i style="background:${Run.MODS[m].col};left:${12 + i * 5}px"></i>`).join('')}`);
-    const nm = (SHELL_NAME[t] || ['', ''])[JA() ? 0 : 1], ds = (SHELL_DESC[t] || ['', ''])[JA() ? 0 : 1];
-    d.addEventListener('pointerenter', (e) => showTip(e, `${nm} ×${g.n}`, ds + (g.mods.length ? '<br>' + g.mods.map((m) => (JA() ? Run.MODS[m].ja : Run.MODS[m].en)).join('・') : '')));
+    const nm = zhL((SHELL_NAME[t] || ['', ''])[JA() ? 0 : 1]), ds = zhL((SHELL_DESC[t] || ['', ''])[JA() ? 0 : 1]);
+    d.addEventListener('pointerenter', (e) => showTip(e, `${nm} ×${g.n}`, ds + (g.mods.length ? '<br>' + g.mods.map((m) => (JA() ? Run.MODS[m].ja : zhL(Run.MODS[m].en))).join('・') : '')));
     d.addEventListener('pointerleave', hideTip);
     row.append(d);
   }
@@ -1298,9 +1309,9 @@ function previewShop() {
 function renderCharmWork(work) {
   const el = $('charmWork'); if (!el || S.mode !== 'inter') return;
   const rows = Object.entries(work).sort((a, b) => (b[1] ?? -1e15) - (a[1] ?? -1e15)).map(([id, d]) => { const c = CHARM_BY_ID[id];
-    if (d === null) return `<div><span>${JA() ? c.ja : c.en}</span><b class="flat">${esc(short1(JA() ? c.dj : c.de))}</b></div>`; // 盤を変えるお守りは、点でなく効き目を書く
+    if (d === null) return `<div><span>${JA() ? c.ja : zhL(c.en)}</span><b class="flat">${esc(short1(JA() ? c.dj : zhL(c.de)))}</b></div>`; // 盤を変えるお守りは、点でなく効き目を書く
     const v = Math.round(d);
-    return `<div><span>${JA() ? c.ja : c.en}</span><b class="${v > 0 ? 'up' : 'flat'}">${v > 0 ? '+' + fmt(v) + tr(' 点', ' pts') : tr('効かず', 'no effect')}</b></div>`; });
+    return `<div><span>${JA() ? c.ja : zhL(c.en)}</span><b class="${v > 0 ? 'up' : 'flat'}">${v > 0 ? '+' + fmt(v) + tr(' 点', ' pts') : tr('効かず', 'no effect')}</b></div>`; });
   el.innerHTML = rows.length ? `<h4>${tr('お守りの働き（この夜）', 'What your charms earned tonight')}</h4>${rows.join('')}` : '';
 }
 function peekNext() { const r = S.run, n = Run.nextCoord(r); return n ? Run.nightDef(r, n[0], n[1]) : null; }
@@ -1313,7 +1324,7 @@ function renderHeld(el, sell) {
       const c = CHARM_BY_ID[id], cv = document.createElement('canvas'); cv.width = 84; cv.height = 105; drawBag(cv, c); d.append(cv);
       const price = Run.sellPrice(S.run, id);
       if (TIMES.has(id)) d.insertAdjacentHTML('beforeend', '<i class="xm">×</i>');
-      const tip = (e, armed) => showTip(e, JA() ? c.ja : c.en, charmDesc(c) + (sell ? (armed ? tr(`<br><em>もう一度押すと ${price} 小判で売る</em>。‹ › で並べ替え（左から順に効く）`, `<br><em>Tap again to sell for ${price}</em>. ‹ › to reorder (left triggers first)`) : tr(`<br>2 回押すと ${price} 小判で売る`, `<br>Tap twice to sell for ${price}`)) : ''));
+      const tip = (e, armed) => showTip(e, JA() ? c.ja : zhL(c.en), charmDesc(c) + (sell ? (armed ? tr(`<br><em>もう一度押すと ${price} 小判で売る</em>。‹ › で並べ替え（左から順に効く）`, `<br><em>Tap again to sell for ${price}</em>. ‹ › to reorder (left triggers first)`) : tr(`<br>2 回押すと ${price} 小判で売る`, `<br>Tap twice to sell for ${price}`)) : ''));
       if (sell) for (const [dir, ch] of [[-1, '‹'], [1, '›']]) {
         const j = i + dir; if (j < 0 || j >= S.run.charms.length) continue;
         const mv = document.createElement('button'); mv.className = 'mv ' + (dir < 0 ? 'l' : 'r'); mv.textContent = ch;
@@ -1497,7 +1508,7 @@ function senkoFx(dt) {
   if (!k.held) { fx.add(x, y, 0, 0, one, 3.5, 0, 0, [2, 0.8, 0.2], [2, 0.8, 0.2], 0.8); return; }
   k.t += dt; k.shake = Math.max(0, k.shake - dt * 1.2);
   let st = 0; for (let i = 0; i < SK.length; i++) if (k.t >= SK[i].t) st = i;
-  if (st !== k.stage) { k.stage = st; $('skName').textContent = JA() ? SK[st].ja : SK[st].en; $('skMsg').textContent = st ? tr(`いま離すと 小判 +${SK[st].coin}`, `Let go now: +${SK[st].coin} coins`) : ''; if (st) { audio.note(8 + st * 3, { vol: 0.13, dur: 0.9 }); fx.light(x, y, 0.8 + st * 0.3, 360, [1, 0.6, 0.25]); } }
+  if (st !== k.stage) { k.stage = st; $('skName').textContent = JA() ? SK[st].ja : zhL(SK[st].en); $('skMsg').textContent = st ? tr(`いま離すと 小判 +${SK[st].coin}`, `Let go now: +${SK[st].coin} coins`) : ''; if (st) { audio.note(8 + st * 3, { vol: 0.13, dur: 0.9 }); fx.light(x, y, 0.8 + st * 0.3, 360, [1, 0.6, 0.25]); } }
   const size = 4 + Math.min(1, k.t / 2.2) * 7 + Math.sin(R.time * 30) * 0.5;
   fx.add(x, y, 0, 0, one, size, 0, 0, [3.2, 1.2, 0.3], [3.2, 1.2, 0.3], 1.3);
   fx.add(x, y, 0, 0, one, size * 3.2, 0, 0, [1, 0.32, 0.06], [1, 0.32, 0.06], 0.3);
@@ -1520,12 +1531,12 @@ const rakuRec = () => { const m = DB.meta; m.raku ||= { found: 0, done: {}, purs
 const rakuN = () => Object.keys(rakuRec().done).length;
 const rakuOpen = (i) => i < RAKU_N && (!!rakuRec().done[RAKU[i].id] || i <= rakuN() + 1); // 1 枚飛ばして先へ進める
 const rakuFirst = () => { const i = RAKU.findIndex((f) => !rakuRec().done[f.id]); return i < 0 ? 0 : i; };
-function konSay(ln, show = true) { if (!ln) return; const t = JA() ? ln.ja : ln.en; if (show) $('skMsg').innerHTML = `<img class="rk-kon" src="tale/img/kon_face.webp" alt=""><span>${tr(`コン「${t}」`, `Kon: "${t}"`)}</span>`; talePlay('kon', t); }
+function konSay(ln, show = true) { if (!ln) return; const t = JA() ? ln.ja : zhL(ln.en); if (show) $('skMsg').innerHTML = `<img class="rk-kon" src="tale/img/kon_face.webp" alt=""><span>${tr(`コン「${t}」`, `Kon: "${t}"`)}</span>`; talePlay('kon', VT(ln)); }
 function openRaku(i) {
   const rec = rakuRec(), first = !rec.found; rec.found = 1; save(); achCheck({});
   S.mode = 'raku'; S.st = null; S.td = null; S.sk = null; S.seq.length = 0; S.rkFromBook = i === 'book'; show('senko'); $('hud').classList.add('hidden'); audio.scene('calm'); document.body.classList.add('rakuOn');
   PF.ev('raku_open', { first: first ? 1 : 0, n: rakuN() }); track('raku/open');
-  for (const k of ['win', 'miss']) for (const l of RAKU_SAY[k]) preVoice('kon', JA() ? l.ja : l.en); preVoice('kon', JA() ? RAKU_SAY.demo.ja : RAKU_SAY.demo.en);
+  for (const k of ['win', 'miss']) for (const l of RAKU_SAY[k]) preVoice('kon', VT(l)); preVoice('kon', VT(RAKU_SAY.demo));
   rakuPage(typeof i === 'number' ? i : rakuFirst()); if (first) konSay(RAKU_SAY.open);
 }
 function rakuClose() { S.ip = null; document.body.classList.remove('rakuOn'); try { taleVoice?.pause(); } catch { /* */ } const cv = $('ipCanvas'); cv?.getContext('2d').clearRect(0, 0, cv.width, cv.height); audio.fuse(0, 0); if (S.rkFromBook) { S.mode = 'title'; toTitle(); openBook(); } else toTitle(); }
@@ -1534,7 +1545,7 @@ function rakuNext() { const k = S.ip; if (!k) return rakuClose(); if (k.done && 
 function rakuPage(i) {
   const fig = RAKU[i], rec = rakuRec();
   S.ip = { fig, deg: degrees(fig), raku: 1, i, left: passes(fig), used: [], cur: -1, path: [], len: 0, drawing: false, tries: 0, done: false, fireD: 0, t: 0, hint: false, pts: [], demo: null, demoSeen: 0, hitR: 24, tot: 1 };
-  $('skName').innerHTML = `<small class="rk-no">${i + 1} / ${RAKU_N}</small>${JA() ? fig.ja : fig.en}`; // 筆の書体だと 1 が 7 に見えるので、番号は本文の書体で
+  $('skName').innerHTML = `<small class="rk-no">${i + 1} / ${RAKU_N}</small>${JA() ? fig.ja : zhL(fig.en)}`; // 筆の書体だと 1 が 7 に見えるので、番号は本文の書体で
   const one = Object.keys(fig.d).length, two = fig.m.length;
   $('skMsg').innerHTML = `<span>${tr('点から書き始め、すべての線を、指を離さずに一筆で', 'Start on a dot. Trace every line without lifting')}${one ? tr('。矢印は一方通行', '. Arrows are one-way') : ''}${two ? tr('。二重線は二度なぞる', '. Trace double lines twice') : ''}${tr('。火が追ってくる', '. Fire chases you')}</span>`;
   $('skNext').textContent = tr('題名へ', 'Title'); rakuBar(); ipLayout(); requestAnimationFrame(ipLayout);
@@ -1543,7 +1554,7 @@ function rakuPage(i) {
 function rakuBar() {
   let el = $('rkBar'); if (!el) { el = document.createElement('div'); el.id = 'rkBar'; $('senko').prepend(el); }
   const rec = rakuRec(), k = S.ip; el.innerHTML = `<b>${tr('コンの落書き帳', "Kon's Scribble Book")}</b><div class="rk-dots"></div><span class="rk-purse"><i class="coin"></i>${tr(`支度金 ${rec.purse || 0}`, `Gift ${rec.purse || 0}`)}</span>`;
-  const box = el.querySelector('.rk-dots'); RAKU.forEach((f, i) => { const b = document.createElement('button'), st = rec.done[f.id] || 0, op = rakuOpen(i); b.className = 'rk-dot' + (st ? ' s' + st : '') + (k?.i === i ? ' on' : ''); b.disabled = !op; b.innerHTML = `${i + 1}${st ? `<small>${'★'.repeat(st)}</small>` : ''}`; b.title = op ? (JA() ? f.ja : f.en) : ''; b.onclick = () => { audio.ui('tap'); rakuPage(i); }; box.append(b); });
+  const box = el.querySelector('.rk-dots'); RAKU.forEach((f, i) => { const b = document.createElement('button'), st = rec.done[f.id] || 0, op = rakuOpen(i); b.className = 'rk-dot' + (st ? ' s' + st : '') + (k?.i === i ? ' on' : ''); b.disabled = !op; b.innerHTML = `${i + 1}${st ? `<small>${'★'.repeat(st)}</small>` : ''}`; b.title = op ? (JA() ? f.ja : zhL(f.en)) : ''; b.onclick = () => { audio.ui('tap'); rakuPage(i); }; box.append(b); });
   let d = $('rkDemo'); if (!d) { d = document.createElement('button'); d.id = 'rkDemo'; d.className = 'btn2 light'; $('skNext').before(d); d.onclick = () => { const k2 = S.ip; if (!k2?.raku || k2.done || k2.demo) return; audio.ui('tap'); k2.drawing = false; k2.demoSeen = 1; k2.left = passes(k2.fig); k2.used = []; k2.path = []; k2.demo = { t: 0 }; konSay(RAKU_SAY.demo); }; }
   d.textContent = tr('お手本を見る（★1）', 'Watch Kon (★1)'); d.classList.toggle('hidden', !(k && k.tries >= 4 && !k.done));
 }
@@ -1588,7 +1599,7 @@ function rakuWin(k) {
   audio.ui('win'); $('skNext').textContent = k.i + 1 < RAKU_N ? tr('次の落書き', 'Next page') : tr('題名へ', 'Title'); rakuBar();
   const gtx = got ? tr(`支度金 +${got}（次の祭りの初めに、小判 ${PURSE_MAX} 枚まで）`, `Gift +${got} (up to ${PURSE_MAX} coins at your next run's start)`) : '';
   $('skMsg').innerHTML = `<span class="rk-ok"><b>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</b> ${tr('一筆、成る！', 'One stroke complete!')} ${gtx}</span>`;
-  if (fin) setTimeout(() => { if (S.ip === k) konSay(RAKU_SAY.all); }, 900); else talePlay('kon', JA() ? RAKU_SAY.win[k.i % RAKU_SAY.win.length].ja : RAKU_SAY.win[k.i % RAKU_SAY.win.length].en);
+  if (fin) setTimeout(() => { if (S.ip === k) konSay(RAKU_SAY.all); }, 900); else talePlay('kon', VT(RAKU_SAY.win[k.i % RAKU_SAY.win.length]));
 }
 function rakuFx(k, g, d, dt) {
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, innerWidth, innerHeight); g.lineCap = 'round'; g.lineJoin = 'round';
@@ -1616,8 +1627,8 @@ const starSvg = () => { const v = [0, 2, 4, 1, 3, 0].map((i) => [50 + 42 * Math.
 function rakuHint(box) {
   const rec = rakuRec(); if (rec.all) return; const el = document.createElement('button'); el.className = 'rakuhint'; el.type = 'button';
   el.innerHTML = rec.found ? `<img class="rk-kon" src="tale/img/kon_face.webp" alt=""><span>${tr(`コンの落書き帳 ${rakuN()} / ${RAKU_N}（題名の空に、星をひと筆）`, `Kon's Scribble Book ${rakuN()} / ${RAKU_N} (draw a star on the title sky)`)}</span>` : `${starSvg()}<span>${tr(`コン「${RAKU_SAY.hint.ja}」`, `Kon: "${RAKU_SAY.hint.en}"`)}</span>`;
-  el.onclick = () => talePlay('kon', JA() ? RAKU_SAY.hint.ja : RAKU_SAY.hint.en); box.prepend(el);
-  if (!rec.found) { PF.ev('raku_hint'); const t0 = S.taleEnd; setTimeout(() => { if (S.mode === 'over' && !t0) talePlay('kon', JA() ? RAKU_SAY.hint.ja : RAKU_SAY.hint.en); }, 3200); }
+  el.onclick = () => talePlay('kon', VT(RAKU_SAY.hint)); box.prepend(el);
+  if (!rec.found) { PF.ev('raku_hint'); const t0 = S.taleEnd; setTimeout(() => { if (S.mode === 'over' && !t0) talePlay('kon', VT(RAKU_SAY.hint)); }, 3200); }
 }
 $('senko').addEventListener('pointerdown', (e) => { if (e.target.closest?.('button')) return; if (S.ip) return ipDown(e); audio.unlock(); const k = S.sk; if (!k || k.done) return; k.held = true; k.px = e.clientX; k.py = e.clientY; try { $('senko').setPointerCapture(e.pointerId); } catch { /* 無くても動く */ } });
 $('senko').addEventListener('pointermove', (e) => { if (S.ip) { for (const ev of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e])) ipMove(ev); return; } const k = S.sk; if (!k || !k.held) return; k.shake += Math.hypot(e.clientX - k.px, e.clientY - k.py) * 0.004; k.px = e.clientX; k.py = e.clientY; });
@@ -1649,7 +1660,7 @@ function runOver(won) {
       const d = nb - n - 1; // 散った夜（第 n+1 夜）から数える。遊んでいる間の「大一番まで あと N 夜」と同じ数え方
       if (!won && nb && d > 0 && (!prevBest || prevBest < nb)) bits.push(tr(`大一番（第 ${nb} 夜）まで あと ${d} 夜`, `${d} more to the boss (night ${nb})`));
       return bits.length ? `<small class="cmp">${bits.map((x) => `<span>${x}</span>`).join('')}</small>` : '';
-    })()) + (sub ? `<small>${sub}</small>` : '') + (!won && S.st ? `<small class="hint">${lossHint()}</small>` : '') + (mercy ? `<small class="mercy">${(JA() ? ME.body.ja : ME.body.en).split('\n').join('<br>')}</small>` : '');
+    })()) + (sub ? `<small>${sub}</small>` : '') + (!won && S.st ? `<small class="hint">${lossHint()}</small>` : '') + (mercy ? `<small class="mercy">${(JA() ? ME.body.ja : zhL(ME.body.en)).split('\n').join('<br>')}</small>` : '');
   if (!won && !run.endless && talkOn()) { const th = taleHint(); if (th) $('ovNights').insertAdjacentHTML('beforeend', `<small class="talehint">${th}</small>`); }
   const sp = Object.values(run.spells || {}), spT = sp.reduce((a, x) => a + x.t, 0), spG = sp.reduce((a, x) => a + x.g, 0);
   meta.bestScore = Math.max(meta.bestScore || 0, run.totalScore);
@@ -1679,10 +1690,10 @@ function runOver(won) {
 ` : ''}一筆花火2 ${won ? '祭りを大団円！' : `${run.nightsCleared} / 24 夜で散った`}
 合計 ${fmt(run.totalScore)} 点・最大連鎖 ${run.bestChain}
 線を引け。火が追いかけてくる。 #一筆花火`
-    : `${S.daily ? `Daily (${day})
+    : zhL(`${S.daily ? `Daily (${day})
 ` : ''}Hitofude Hanabi 2 — ${won ? 'festival complete!' : `${run.nightsCleared}/24 nights`}
 ${fmt(run.totalScore)} pts, best chain ${run.bestChain}
-Draw the fuse. The flame is right behind you. #HitofudeHanabi`;
+Draw the fuse. The flame is right behind you. #HitofudeHanabi`);
   sh.onclick = () => { audio.ui('tap'); share(msg, S.daily ? 'share-daily' : 'share'); };
   // 24 夜を越えたら、そのまま千秋楽（終わらない祭り）へ続けられる
   const en = $('ovEndless'); en.classList.toggle('hidden', !(won && !run.endless)); en.textContent = tr('千秋楽へ（まだ続ける）', 'ENCORE: keep going');
@@ -1738,7 +1749,7 @@ function openSettings(from) {
   const lab = () => {
     $('pzSound').textContent = tr(`効果音 ${DB.sound ? 'ON' : 'OFF'}`, `Sound ${DB.sound ? 'ON' : 'OFF'}`);
     $('pzMusic').textContent = tr(`音楽 ${DB.music ? 'ON' : 'OFF'}`, `Music ${DB.music ? 'ON' : 'OFF'}`);
-    $('pzLang').textContent = JA() ? 'English' : '日本語';
+    $('pzLang').textContent = CJK() ? 'English' : '日本語';
     $('pzTouch').textContent = tr(`指の操作：${['ふつう', '先を上に', '先をもっと上に'][touchMode()]}`, `Touch: ${['normal', 'tip above finger', 'tip far above'][touchMode()]}`);
     $('pzTalk').textContent = tr(`会話 ${talkOn() ? 'ON' : 'OFF'}`, `Story talk ${talkOn() ? 'ON' : 'OFF'}`);
     $('pzCut').textContent = tr(`カットイン ${cutOn() ? 'ON' : 'OFF'}`, `Cut-ins ${cutOn() ? 'ON' : 'OFF'}`);
@@ -1754,12 +1765,14 @@ function openSettings(from) {
   $('pzCut').onclick = () => { DB.cut = !cutOn(); save(); lab(); PF.ev('set_cut', { on: cutOn() ? 1 : 0 }); };
   $('pzSkin').onclick = () => { DB.meta.skin = nextSkin(DB.meta.skin || '', !!DB.meta.raku?.all, !!skyRec().all); save(); lab(); };
   $('pzHaptic').onclick = () => { DB.haptic = DB.haptic === false; save(); lab(); buzz(20); };
-  $('pzLang').onclick = () => { lang = JA() ? 'en' : 'ja'; DB.lang = lang; langCls(); save(); openSettings(from); };
+  $('pzLang').onclick = () => setLang(CJK() ? 'en' : 'ja', () => openSettings(from));
+  document.querySelectorAll('.pzl2').forEach((e) => e.remove());
+  if (from !== 'inter') for (const [v, t] of langBtns().reverse()) { const b = document.createElement('button'); b.className = 'btn2 pzl2'; b.textContent = t; b.onclick = () => setLang(v, () => openSettings(from)); $('pzLang').after(b); }
   $('pzLang').classList.toggle('hidden', from === 'inter'); // 屋台の途中で言葉を変えると、画面の半分が前の言葉のまま残る
   const play = from === 'play'; $('pzHeld').classList.toggle('hidden', !play); $('pzQuit').classList.toggle('hidden', !play);
   if (play) renderHeld($('pzHeld'), false);
   { let d = $('pzRules'); if (!d) { $('pzHeld').insertAdjacentHTML('beforebegin', '<details id="pzRules" class="rules"><summary></summary><ul></ul></details>'); d = $('pzRules'); }
-    d.querySelector('summary').textContent = tr('点のしくみ', 'How scoring works'); d.querySelector('ul').innerHTML = ['score', 'heat', 'bloom', 'tsugi', 'dust'].map((k) => `<li>${JA() ? TEACH[k][0] : TEACH[k][1]}</li>`).join(''); }
+    d.querySelector('summary').textContent = tr('点のしくみ', 'How scoring works'); d.querySelector('ul').innerHTML = ['score', 'heat', 'bloom', 'tsugi', 'dust'].map((k) => `<li>${JA() ? TEACH[k][0] : zhL(TEACH[k][1])}</li>`).join(''); }
   $('pzQuit').textContent = tr('タイトルへ（続きから遊べます）', 'Title (you can continue later)'); $('pzResume').textContent = play ? tr('つづける', 'RESUME') : tr('もどる', 'Back');
 }
 function closePause() { S.paused = false; show('none'); last = performance.now(); PF.start(); if (S.st) PF.level('resumed', S.st.level.world, S.st.level.night); }
@@ -1992,15 +2005,15 @@ function nightCard(def) {
   else if (def.grand?.kind === 'renpatsu') items.push([tr('大仕掛け「連発」', 'Grand Set Piece: Starmine'), tr('<b>一筆で 6 つ以上</b>ひらいて、中ほどの<b>発射台</b>へ火を届けると 16 連発', 'Open <b>6+ in one stroke</b>, then reach the <b>Launcher</b>: 16 shots')]);
   else if (def.grand) items.push([tr('大仕掛け「火の滝」', 'Grand Set Piece: Fire Falls'), tr('<b>一筆で 6 つ以上</b>ひらいて、右端の<b>滝の玉</b>へ火を届けると火の滝', 'Open <b>6+ in one stroke</b>, then reach the <b>Falls shell</b> at the right')]);
   const nodeT = ['shoubu', 'chaya', 'tonya', 'ennichi'].includes(def.node) ? Run.NODES[def.node] : null;
-  if (nodeT && !def.rule) items.push([JA() ? nodeT.ja : nodeT.en, JA() ? nodeT.dj : nodeT.de]);
+  if (nodeT && !def.rule) items.push([JA() ? nodeT.ja : zhL(nodeT.en), JA() ? nodeT.dj : zhL(nodeT.de)]);
   const tw = def.twist && Run.TWISTS[def.twist];
-  if (tw && !def.twistHide) items.push([tr(`趣向「${tw.ja}」`, `Twist: ${tw.en}`), JA() ? tw.dj : tw.de]);
-  for (const x of def.rule ? [] : def.seals || []) { const z = Run.SEALS[x]; /* 大一番の封じは名前の札で言う */ if (z) items.push([tr(`封じ「${z.ja}」`, `Seal: ${z.en}`), JA() ? (z.dj || '') : (z.de || '')]); }
+  if (tw && !def.twistHide) items.push([tr(`趣向「${tw.ja}」`, `Twist: ${tw.en}`), JA() ? tw.dj : zhL(tw.de)]);
+  for (const x of def.rule ? [] : def.seals || []) { const z = Run.SEALS[x]; /* 大一番の封じは名前の札で言う */ if (z) items.push([tr(`封じ「${z.ja}」`, `Seal: ${z.en}`), JA() ? (z.dj || '') : (zhL(z.de || ''))]); }
   if (!items.length) { el.classList.add('hidden'); return; }
   const show3 = items.slice(0, 3);
   el.innerHTML = show3.map(([a, b]) => `<div class="nc"><h3>${a}</h3><p>${b}</p></div>`).join('');
   // 読める長さだけ出す（11/23 依頼主「面のはじめの説明が長い。読めないときがある」）。線を引き始めたら閉じる。札は指を通す（下の玉を押すと線が始まる）
-  const len = show3.reduce((a, [h, b]) => a + (h + b).replace(/<[^>]+>/g, '').length, 0), life = Math.max(3000, Math.min(8000, JA() ? 1300 + len * 80 : 1300 + len * 40));
+  const len = show3.reduce((a, [h, b]) => a + (h + b).replace(/<[^>]+>/g, '').length, 0), life = Math.max(3000, Math.min(8000, CJK() ? 1300 + len * 80 : 1300 + len * 40));
   el.classList.remove('hidden'); document.body.classList.add('ncOn'); clearTimeout(S.ncT); S.ncT = setTimeout(hideNightCard, life);
 }
 function hideNightCard() { clearTimeout(S.ncT); $('nightCard')?.classList.add('hidden'); document.body.classList.remove('ncOn'); }
@@ -2013,7 +2026,7 @@ function skyKanji(ch) {
     fx.add(cx + (x - 48) * k, cy + (y - 48) * k, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8, 2.4 + Math.random() * 0.6, 3.4, 0.6, 8, [3, 2.5, 1.3], [1.8, 0.7, 0.2], 1.5);
 }
 // ---- 物語の手がかり: 一度だけの一言（seen）と、明かしの段（lore）を順に
-const story = (k) => { const s = Mem.STORY[k]; return s ? (JA() ? s[0] : s[1]) : ''; };
+const story = (k) => { const s = Mem.STORY[k]; return s ? (JA() ? s[0] : zhL(s[1])) : ''; };
 const lore = () => mem().lore || 0;
 const loreUp = (n) => { const m = mem(); if ((m.lore || 0) === n - 1) { m.lore = n; save(); } };
 // ------------------------------------------------------------------ 夜明けの頁（灯の物語）。頁の中身は tale.js
@@ -2031,8 +2044,8 @@ function taleName(p, id) {
   if (p.who === 'jii') return tr('じいちゃん', 'Grandpa');
   if (p.who === 'nar') return '';
   if (p.who === 'tora') return tr('トラ', 'Tora');
-  if (p.gate && p.gate[0] === 'r' && RAID_NAME[id]) return JA() ? RAID_NAME[id][0] : RAID_NAME[id][1];
-  const c = CAST[id]; return c ? (JA() ? `${c.ja}の${c.name}` : `${c.nameEn} the ${c.en}`) : tr('妖怪', 'Yokai');
+  if (p.gate && p.gate[0] === 'r' && RAID_NAME[id]) return JA() ? RAID_NAME[id][0] : zhL(RAID_NAME[id][1]);
+  const c = CAST[id]; return c ? (JA() ? `${c.ja}の${c.name}` : zhL(`${c.nameEn} the ${c.en}`)) : tr('妖怪', 'Yokai');
 }
 // 25 頁（次の年の盆）: 大妖怪を討って 24 頁まで読んでいれば、すぐ読める（大団円の 24 頁のあとに続けて開く・図鑑からも）
 const lastPageReady = () => { const T = taleRec(), p = TALE[TALE_N - 1]; return T.n === TALE_N - 1 && p && (!p.gate || T.g[p.gate]) ? p : null; };
@@ -2060,12 +2073,12 @@ function preVoice(who, text) {
 }
 // 声の持ち主: 妖怪は、その頁に出ている妖怪の声（yokai.<名>）
 const voiceOf = (ln, p) => (ln.w === 'yokai' ? 'yokai.' + taleCast({ who: 'yokai', gate: p.gate, w: p.w }) : ln.w);
-function preTale(p) { if (p) for (const ln of p.lines) preVoice(voiceOf(ln, p), JA() ? ln.ja : ln.en); }
+function preTale(p) { if (p) for (const ln of p.lines) preVoice(voiceOf(ln, p), VT(ln)); }
 function preNextTalk(def) {
   try {
     if (!talkOn() || !S.run || S.run.endless) return;
     const T = taleRec(); preTale(nextPage(T.n, T.g, def.world, { nights: (mem().nights || 0) + 1, last: T.last || 0 }));
-    const wk = String(((def.world - 1) % 3) + 1), list = BANTER[+wk]; if (list?.length) { const k = (((DB.meta.banter || {})[wk] ?? -1) + 1) % list.length; for (const ln of list[k]) preVoice(ln.w, JA() ? ln.ja : ln.en); }
+    const wk = String(((def.world - 1) % 3) + 1), list = BANTER[+wk]; if (list?.length) { const k = (((DB.meta.banter || {})[wk] ?? -1) + 1) % list.length; for (const ln of list[k]) preVoice(ln.w, VT(ln)); }
   } catch { /* 先読みできなくても遊べる */ }
 }
 // 声を鳴らす。鳴った長さ（秒）を返す Promise（鳴らせなければ 0）
@@ -2095,26 +2108,26 @@ function taleLineName(who, p, id) {
 function openTale(p, done, opts = {}) {
   const T = taleRec(), idx = TALE.indexOf(p), el = $('tale'); if (!el || idx < 0) { done?.(); return; }
   if (!opts.review) { T.n = Math.max(T.n, idx + 1); T.last = mem().nights || 0; save(); PF.ev('tale', { n: idx + 1 }); track(`tale/${idx + 1}`); }
-  el.lang = JA() ? 'ja' : 'en'; // 日本語の折り返し（word-break: auto-phrase）は lang が ja のときだけ効く
+  el.lang = LC(); // 日本語の折り返し（word-break: auto-phrase）は lang が ja のときだけ効く
   $('tlHead').textContent = tr(`灯の物語　${idx + 1} / ${TALE_N}`, `Akari's Story  ${idx + 1} / ${TALE_N}`);
-  $('tlScene').textContent = JA() ? p.scene.ja : p.scene.en;
+  $('tlScene').textContent = JA() ? p.scene.ja : zhL(p.scene.en);
   const log = $('tlLog'); log.innerHTML = '';
   $('tlTail').textContent = ''; $('tlNext').textContent = '';
   const off = $('tlOff'); off.textContent = tr('とばす', 'Skip'); off.onclick = (e) => { e.stopPropagation(); close(); };
   el.classList.remove('hidden', 'done', 'out', 'in'); el.classList.toggle('end', !!p.end); el.classList.toggle('first', idx === 0);
   const yid = taleCast({ who: 'yokai', gate: p.gate, w: p.w });
   let i = 0, tm = 0, closed = false, finished = false, tok = 0;
-  const finish = () => { finished = true; el.classList.add('done'); $('tlTail').textContent = p.tail ? (JA() ? p.tail.ja : p.tail.en) : ''; $('tlNext').textContent = tr('さわって つづける', 'Tap to continue'); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); }; /* 結びの一言が出ると欄が縮み、最後の行が隠れていた */
+  const finish = () => { finished = true; el.classList.add('done'); $('tlTail').textContent = p.tail ? (JA() ? p.tail.ja : zhL(p.tail.en)) : ''; $('tlNext').textContent = tr('さわって つづける', 'Tap to continue'); requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); }; /* 結びの一言が出ると欄が縮み、最後の行が隠れていた */
   const step = () => {
     clearTimeout(tm); if (closed) return;
     if (i >= p.lines.length) { finish(); return; }
-    const ln = p.lines[i++], text = JA() ? ln.ja : ln.en, id = ln.w === 'tora' ? 'neko' : ln.w === 'yokai' ? yid : null;
+    const ln = p.lines[i++], text = JA() ? ln.ja : zhL(ln.en), id = ln.w === 'tora' ? 'neko' : ln.w === 'yokai' ? yid : null;
     const row = document.createElement('div'); row.className = 'tl-ln ' + ln.w + (ln.w === 'akari' ? ' me' : '');
     const say = document.createElement('div'); say.className = 'tl-say'; say.innerHTML = `<b></b><span></span>`; say.firstChild.textContent = taleLineName(ln.w, p, id); say.lastChild.textContent = text;
     row.append(taleIcon(ln.w, ln.f, id), say); log.append(row); log.scrollTop = log.scrollHeight;
     if (ln.w === 'kon') el.classList.add('konhop'), setTimeout(() => el.classList.remove('konhop'), 520);
-    const my = ++tok, t0 = performance.now(), read = JA() ? Math.min(4200, 900 + text.length * 75) : Math.min(5600, 1100 + text.length * 55);
-    talePlay(ln.w === 'yokai' ? 'yokai.' + yid : ln.w, text).then((d) => { if (my !== tok || closed) return; tm = setTimeout(step, Math.max(d ? 450 : 0, read - (performance.now() - t0))); });
+    const my = ++tok, t0 = performance.now(), read = CJK() ? Math.min(4200, 900 + text.length * 75) : Math.min(5600, 1100 + text.length * 55);
+    talePlay(ln.w === 'yokai' ? 'yokai.' + yid : ln.w, VT(ln)).then((d) => { if (my !== tok || closed) return; tm = setTimeout(step, Math.max(d ? 450 : 0, read - (performance.now() - t0))); });
   };
   const close = () => { if (closed) return; closed = true; clearTimeout(tm); el.onclick = null; S.taleKey = null; taleVoice?.pause(); audio.ui('tap'); el.classList.add('out'); setTimeout(() => { el.classList.add('hidden'); el.classList.remove('out', 'in', 'done'); done?.(); }, 260); };
   const start = () => { if (S.adPause) { tm = setTimeout(start, 300); return; } el.classList.add('in'); tm = setTimeout(step, opts.end ? 900 : 260); }; // 11/23 依頼主「会話の始まりが遅くてフリーズしているように見える」: 0.9 秒 → 0.26 秒
@@ -2127,19 +2140,19 @@ function openTale(p, done, opts = {}) {
 function showKakeai(world) {
   const el = $('kakeai'), list = BANTER[((world - 1) % 3) + 1]; if (!el || !list?.length) return;
   const m = DB.meta; m.banter ||= {}; const wk = String(((world - 1) % 3) + 1), k = m.banter[wk] = ((m.banter[wk] ?? -1) + 1) % list.length; save();
-  const my = S.kkTok = (S.kkTok || 0) + 1; el.innerHTML = ''; el.lang = JA() ? 'ja' : 'en'; el.classList.remove('hidden', 'on');
+  const my = S.kkTok = (S.kkTok || 0) + 1; el.innerHTML = ''; el.lang = LC(); el.classList.remove('hidden', 'on');
   PF.ev('kakeai', { w: world, k });
   // 1 行ずつ: 声があれば声が終わるまで、なければ読み終える時間だけ待って次の行。最後の行のあと少しして消える
   const lines = list[k];
   const step = (j) => {
     if (S.kkTok !== my || S.mode !== 'inter') return;
     if (j >= lines.length) { setTimeout(() => { if (S.kkTok === my) hideKakeai(); }, 1600); return; }
-    const ln = lines[j], text = JA() ? ln.ja : ln.en, t0 = performance.now(), read = JA() ? Math.min(3400, 900 + text.length * 70) : Math.min(4200, 1000 + text.length * 50);
+    const ln = lines[j], text = JA() ? ln.ja : zhL(ln.en), t0 = performance.now(), read = CJK() ? Math.min(3400, 900 + text.length * 70) : Math.min(4200, 1000 + text.length * 50);
     const row = document.createElement('div'); row.className = 'kk-ln ' + ln.w;
     const sp = document.createElement('span'); sp.textContent = text;
     row.append(taleIcon(ln.w, ln.f), sp); el.append(row); el.classList.add('on'); document.body.classList.add('kkOn');
     let went = false; const go = (ms) => { if (went || S.kkTok !== my) return; went = true; setTimeout(() => step(j + 1), ms); };
-    talePlay(ln.w, text).then((d) => go(Math.max(d ? 350 : 0, read - (performance.now() - t0))));
+    talePlay(ln.w, VT(ln)).then((d) => go(Math.max(d ? 350 : 0, read - (performance.now() - t0))));
     setTimeout(() => go(0), Math.max(read, 7000)); // 声が止まって終わりが来なくても先へ
   };
   setTimeout(() => step(0), 1100); // 夜の結果（題・点・小判）を先に見せてから（11/23 2.2 秒 → 1.1 秒）
@@ -2164,15 +2177,15 @@ function placeCut(el) {
   el.style.left = Math.round(left) + 'px'; el.style.bottom = Math.round(bottom) + 'px'; el.style.height = h + 'px'; el.style.maxWidth = Math.round(Math.max(150, Math.min(tall ? vw * 0.72 : 460, right - left))) + 'px';
 }
 function showCut(ln, kind) {
-  const el = $('cutin'); if (!el || !ln) return; el.lang = JA() ? 'ja' : 'en';
+  const el = $('cutin'); if (!el || !ln) return; el.lang = LC();
   const img = ln.w === 'kon' ? 'cut_kon' : kind === 'hurt' || ln.f === 'hurt' ? 'cut_hurt' : ln.f === 'angry' ? 'cut_atk' : `akari_${ln.f || 'smile'}`;
-  $('ciImg').src = `tale/img/${img}.webp`; $('ciName').textContent = ln.w === 'kon' ? tr('コン', 'Kon') : tr('灯', 'Akari'); $('ciLine').textContent = JA() ? ln.ja : ln.en;
+  $('ciImg').src = `tale/img/${img}.webp`; $('ciName').textContent = ln.w === 'kon' ? tr('コン', 'Kon') : tr('灯', 'Akari'); $('ciLine').textContent = JA() ? ln.ja : zhL(ln.en);
   el.className = `cutin ${kind} ${ln.w}`; placeCut(el);
   // 11/23 依頼主「カットインの声が遅くてずれる」: 声が鳴り始めたら絵を出す（読みこみが遅くても 0.35 秒で出す）。声が終わるまでは下げない
-  const tok = S.cutTok = (S.cutTok || 0) + 1, base = (kind === 'intro' ? 1900 : 1350) + (JA() ? 0 : Math.max(0, (ln.en.length - 18) * 30));
+  const tok = S.cutTok = (S.cutTok || 0) + 1, base = (kind === 'intro' ? 1900 : 1350) + (CJK() ? 0 : Math.max(0, (ln.en.length - 18) * 30));
   let shownAt = 0, ended = false; const show = () => { if (shownAt || S.cutTok !== tok) return; shownAt = performance.now(); el.classList.add('on'); document.body.classList.add('cutOn'); clearTimeout(S.cutHide); S.cutHide = setTimeout(() => { if (S.cutTok === tok && ended) hideCut(); }, base); };
   setTimeout(show, 350); setTimeout(() => { if (S.cutTok === tok) hideCut(); }, base + 4200); /* 声の終わりの知らせが来なくても残さない */
-  talePlay(ln.w, JA() ? ln.ja : ln.en, () => requestAnimationFrame(show)).then(() => { ended = true; if (S.cutTok !== tok) return; const left = base - (performance.now() - (shownAt || performance.now())); clearTimeout(S.cutHide); S.cutHide = setTimeout(() => { if (S.cutTok === tok) hideCut(); }, Math.max(250, left)); });
+  talePlay(ln.w, VT(ln), () => requestAnimationFrame(show)).then(() => { ended = true; if (S.cutTok !== tok) return; const left = base - (performance.now() - (shownAt || performance.now())); clearTimeout(S.cutHide); S.cutHide = setTimeout(() => { if (S.cutTok === tok) hideCut(); }, Math.max(250, left)); });
 }
 function hideCut() { $('cutin')?.classList.remove('on'); document.body.classList.remove('cutOn'); }
 function battleCut(kind) {
@@ -2216,7 +2229,7 @@ function techCall(id, effect) {
   const m = DB.meta; m.tq ||= {}; const first = !m.tq[id]; m.tq[id] = (m.tq[id] || 0) + 1;
   const box = $('techFeed'); if (!box) return;
   const e = document.createElement('div'); e.className = 'tf' + (first ? ' first' : '');
-  e.innerHTML = `<b>${JA() ? t[1] : t[2]}</b><span>${effect || (JA() ? t[5] : t[6])}</span>${first ? `<i>${tr('はじめて！', 'First!')}</i>` : ''}`;
+  e.innerHTML = `<b>${JA() ? t[1] : zhL(t[2])}</b><span>${effect || (JA() ? t[5] : zhL(t[6]))}</span>${first ? `<i>${tr('はじめて！', 'First!')}</i>` : ''}`;
   box.prepend(e); while (box.children.length > 4) box.lastChild.remove();
   setTimeout(() => e.classList.add('out'), 2400); setTimeout(() => e.remove(), 3000);
 }
@@ -2319,7 +2332,7 @@ function handle(ev) {
     }
     case 'chainMark': // 連鎖の節目: 名前と小判
       if (ev.n === 15) techCall('chain');
-      floatText(W / 2, H * 0.36, `${ev.n}${tr('連', ' chain')} ${JA() ? ev.ja : ev.en}！ +${ev.coin}`, 'mark', 34);
+      floatText(W / 2, H * 0.36, `${ev.n}${tr('連', ' chain')} ${JA() ? ev.ja : zhL(ev.en)}！ +${ev.coin}`, 'mark', 34);
       audio.note(18 + Math.min(6, ev.coin), { vol: 0.2, dur: 0.5 }); setTimeout(() => audio.note(21 + Math.min(6, ev.coin), { vol: 0.18, dur: 0.6 }), 80);
       R.flash = Math.max(R.flash, 0.1); hitStop(45); renderBags();
       break;
@@ -2357,17 +2370,17 @@ function handle(ev) {
       { const c = CHARM_BY_ID[ev.id], now = performance.now(); S.cfAt ||= {};
         if (c && (now - (S.cfAt[ev.id] || 0)) > 600 && (ev.dMult || ev.dPts)) { S.cfAt[ev.id] = now;
           const what = ev.dMult ? tr(`倍率${ev.dMult > 0 ? '+' : ''}${fmtM(ev.dMult)}`, `MULT ${ev.dMult > 0 ? '+' : ''}${fmtM(ev.dMult)}`) : tr(`点+${fmt(Math.round(ev.dPts))}`, `+${fmt(Math.round(ev.dPts))} pts`);
-          const x = ev.x ?? W * 0.5, y = ev.y ?? H * 0.3; floatText(x, Math.max(H * 0.16, y - 54), `${JA() ? c.ja : c.en} ${what}`, 'charm', 19, 1100); } }
+          const x = ev.x ?? W * 0.5, y = ev.y ?? H * 0.3; floatText(x, Math.max(H * 0.16, y - 54), `${JA() ? c.ja : zhL(c.en)} ${what}`, 'charm', 19, 1100); } }
       break;
     }
     case 'ihen': { // 異変: 大きな字 1 つと、短い一行だけ
       const I = G.IHEN[ev.id];
-      banner(`<b class="ik">${I.k}</b><small>${JA() ? I.ja : I.en}${tr('　点 ×1.5', '  POINTS ×1.5')}</small>`, 120, 1700, 'ihen');
+      banner(`<b class="ik">${I.k}</b><small>${JA() ? I.ja : zhL(I.en)}${tr('　点 ×1.5', '  POINTS ×1.5')}</small>`, 120, 1700, 'ihen');
       R.flash = Math.max(R.flash, 0.5); R.shake = 26; hitStop(160); audio.boom(2, 0); audio.duck(0.25, 0.5); audio.note(2, { vol: 0.2, dur: 0.9 });
       document.body.classList.add('ihen-' + ev.id);
       if (ev.id === 'katamuku') S.tilt = { a: S.tilt?.a || 0, to: 36 };
-      if (ev.id === 'utsuru' && ev.rule) { const wd = { kaze: 'summer', ame: 'winter', kagami: 'demon' }[ev.rule]; if (wd) setTheme(wd); const r = Run.RULES[ev.rule]; setTimeout(() => banner(`${JA() ? r.ja : r.en}<small>${JA() ? r.dj : r.de}</small>`, 56, 1800, 'top'), 1500); }
-      $('twistTag').textContent = [$('twistTag').textContent, `${I.k} ${JA() ? I.ja : I.en}`].filter(Boolean).join(' ・ ');
+      if (ev.id === 'utsuru' && ev.rule) { const wd = { kaze: 'summer', ame: 'winter', kagami: 'demon' }[ev.rule]; if (wd) setTheme(wd); const r = Run.RULES[ev.rule]; setTimeout(() => banner(`${JA() ? r.ja : zhL(r.en)}<small>${JA() ? r.dj : zhL(r.de)}</small>`, 56, 1800, 'top'), 1500); }
+      $('twistTag').textContent = [$('twistTag').textContent, `${I.k} ${JA() ? I.ja : zhL(I.en)}`].filter(Boolean).join(' ・ ');
       track(`ihen/${ev.id}`);
       break;
     }
@@ -2408,7 +2421,7 @@ function handle(ev) {
       if (ev.waited) {
         const m = mem(); m.waited++; save(); achCheck({});
         const line = Mem.hinokoLine(m.waited);
-        if (line) S.seq.push({ at: 0.5, f: () => floatText(ev.x, Math.max(H * 0.18, ev.y - 30), JA() ? line.ja : line.en, 'hinoko', 30, 2900) });
+        if (line) S.seq.push({ at: 0.5, f: () => floatText(ev.x, Math.max(H * 0.18, ev.y - 30), JA() ? line.ja : zhL(line.en), 'hinoko', 30, 2900) });
       }
       fx.tick(ev.x, ev.y, [2.6, 0.6, 0.15], 60, 260); fx.light(ev.x, ev.y, 0.9, 260, [1, 0.25, 0.08], 8);
       R.shake = Math.min(14, R.shake + 6); kick(ev.x, ev.y, 9);
@@ -2440,7 +2453,7 @@ function handle(ev) {
       if (ev.k === 10 || ev.k === 30 || ev.k === 60) floatText(p?.x ?? ev.x, (p?.y ?? ev.y) - 40, tr(`かすり ${ev.k}！`, `Graze ${ev.k}!`), 'graze', 22 + ev.k / 6);
       break;
     }
-    case 'engi': { const E = G.ENGI[ev.id]; banner(`${JA() ? E.ja : E.en}<small>${JA() ? E.dj : E.de}</small>`, 44, 1200, 'top'); audio.ui('tsugi'); R.flash = Math.max(R.flash, 0.1);
+    case 'engi': { const E = G.ENGI[ev.id]; banner(`${JA() ? E.ja : zhL(E.en)}<small>${JA() ? E.dj : zhL(E.de)}</small>`, 44, 1200, 'top'); audio.ui('tsugi'); R.flash = Math.max(R.flash, 0.1);
       if (ev.id === 'kinka' || ev.id === 'yose') for (const o of st.shells) if (o.state === 'idle') fx.tick(o.x, o.y, [3, 2.4, 0.8], 10, 120);
       break; }
     case 'twice': floatText(ev.x, ev.y - 36, tr('二度咲き！', 'Again!'), 'gold', 24); audio.note(19, { vol: 0.15, dur: 0.4 }); break;
@@ -2459,7 +2472,7 @@ function handle(ev) {
     case 'spell': { // 技の名乗り: 右に名前とボーナス。初めの一筆は 技の説明も
       const r = Run.RULES[st.rule], bar = $('spellBar');
       $('spLabel').textContent = (ev.oku ? tr('奥義', 'SECRET ART') : tr(`技 其の${'一二三'[ev.i]}`, `TECHNIQUE ${ev.i + 1}`)) + tr('・捕まらずに 6 割ひらけ', ' · open 60% uncaught');
-      $('spName').textContent = JA() ? `${r?.ja || ''}「${ev.ja}」` : `${r?.en || ''} "${ev.en}"`;
+      $('spName').textContent = JA() ? `${r?.ja || ''}「${ev.ja}」` : zhL(`${r?.en || ''} "${ev.en}"`);
       bar.className = 'spellbar declare'; void bar.offsetWidth;
       audio.ui('spell'); R.flash = Math.max(R.flash, 0.12);
       if (ev.i === 0 && !DB.meta.taught.spell) { DB.meta.taught.spell = 1; floatText(W / 2, H * 0.32, tr('技: 捕まらずに 6 割ひらけば、ボーナス', 'Technique: open 60% without getting caught for a bonus'), 'spell', 22); }
@@ -2513,7 +2526,7 @@ function handle(ev) {
     case 'runner': audio.launch(panOf(ev.x)); break;
     case 'kids': audio.note(15, { vol: 0.14, dur: 0.3 }); floatText(ev.x, ev.y - 30, tr('子玉！', 'Babies!'), 'gold', 22); break;
     case 'meoto': { const n = 14; for (let i = 0; i <= n; i++) { const u = i / n; fx.add(ev.x + (ev.ox - ev.x) * u, ev.y + (ev.oy - ev.y) * u, 0, 0, 0.35, 3.4, 0, 0, [3, 1.2, 2], [1, 0.3, 0.6], 1.6); } audio.note(19, { vol: 0.17, dur: 0.4 }); floatText(ev.ox, ev.oy - 30, tr('夫婦！', 'Twins!'), 'gold', 24); $('cMult').textContent = fmtM(ev.mult); bump($('cMult')); break; }
-    case 'bake': { const T = { fuku: ['福！ 倍率 +3', 'Luck! +3 MULT'], koban: ['小判 +3', '+3 coins'], tanuki: ['どろん！ 玉が入れかわった', 'Poof! Shells swapped places'], oni: ['鬼だ！ 火が跳ねる', 'Oni! The flame jumps'], tane: ['玉がわいた！', 'More shells!'], kinka: ['金に化けた！', 'Turned to gold!'] }[ev.what]; floatText(ev.x, ev.y - 40, JA() ? T[0] : T[1], ev.what === 'oni' || ev.what === 'tanuki' ? 'mult' : 'gold', 28); audio.note(ev.what === 'oni' ? 2 : 20, { vol: 0.18, dur: 0.4 }); if (ev.what === 'oni') R.shake += 8; if (ev.what === 'tanuki') for (const o of st.shells) if (o.state === 'idle') fx.tick(o.x, o.y, [1.8, 1.8, 2], 8, 90); renderBags(); $('cMult').textContent = fmtM(ev.mult); break; }
+    case 'bake': { const T = { fuku: ['福！ 倍率 +3', 'Luck! +3 MULT'], koban: ['小判 +3', '+3 coins'], tanuki: ['どろん！ 玉が入れかわった', 'Poof! Shells swapped places'], oni: ['鬼だ！ 火が跳ねる', 'Oni! The flame jumps'], tane: ['玉がわいた！', 'More shells!'], kinka: ['金に化けた！', 'Turned to gold!'] }[ev.what]; floatText(ev.x, ev.y - 40, JA() ? T[0] : zhL(T[1]), ev.what === 'oni' || ev.what === 'tanuki' ? 'mult' : 'gold', 28); audio.note(ev.what === 'oni' ? 2 : 20, { vol: 0.18, dur: 0.4 }); if (ev.what === 'oni') R.shake += 8; if (ev.what === 'tanuki') for (const o of st.shells) if (o.state === 'idle') fx.tick(o.x, o.y, [1.8, 1.8, 2], 8, 90); renderBags(); $('cMult').textContent = fmtM(ev.mult); break; }
     case 'tome': floatText(ev.x, ev.y - 34, tr('火が止まった！', 'Flame stopped!'), 'gold', 26); audio.note(4, { vol: 0.18, dur: 0.6 }); fx.tick(ev.x, ev.y, [1.6, 1.8, 1.4], 24, 150); break;
     case 'juzu': if (ev.ok) { floatText(ev.x, ev.y - 30, `${ev.n}`, 'gold', 34); audio.note(10 + ev.n * 2, { vol: 0.18, dur: 0.35 }); $('cMult').textContent = fmtM(ev.mult); bump($('cMult')); } else { floatText(ev.x, ev.y - 30, tr('順番ちがい', 'Wrong order'), 'mult', 20); audio.note(1, { vol: 0.1, dur: 0.2 }); } break;
     case 'juzuDone': banner(tr('玉がぜんぶつながった！', 'Chain complete!'), 48, 1100); audio.ui('win'); $('cMult').textContent = fmtM(ev.mult); break;
@@ -2530,7 +2543,7 @@ function handle(ev) {
       audio.boom(1.8, 0); R.flash = 0.4; R.shake = 16; renderStrokes(); audio.scene('finale', 0.4);
       break;
     }
-    case 'intrude': { const t = Run.INTRUDES[ev.kind]; if (ev.kind === 'fuku') { toraSay(`<b>${tr('トラ', 'Tora')}</b>${tr('おまけニャ！ <em>金の玉</em>もつなぐニャ', 'A little gift! Chain the <em>gold shells</em> too!')}`, 'wow'); S.toraT = 2.6; } banner(`${JA() ? t.ja : t.en}<small>${JA() ? t.dj : t.de}</small>`, 58, 1900); audio.boom(1, 0); R.shake = Math.min(14, R.shake + 7); R.flash = Math.max(R.flash, 0.12); break; }
+    case 'intrude': { const t = Run.INTRUDES[ev.kind]; if (ev.kind === 'fuku') { toraSay(`<b>${tr('トラ', 'Tora')}</b>${tr('おまけニャ！ <em>金の玉</em>もつなぐニャ', 'A little gift! Chain the <em>gold shells</em> too!')}`, 'wow'); S.toraT = 2.6; } banner(`${JA() ? t.ja : zhL(t.en)}<small>${JA() ? t.dj : zhL(t.de)}</small>`, 58, 1900); audio.boom(1, 0); R.shake = Math.min(14, R.shake + 7); R.flash = Math.max(R.flash, 0.12); break; }
     case 'raidWarn': audio.note(ev.kind === 'band' ? 3 : 10, { vol: 0.14, dur: 0.22 }); if (S.raidV) { S.raidV.face = 'wow'; S.raidV.faceT = 0.5; } break;
     case 'raidImpact':
       if (ev.kind === 'ball') { fx.burst('peony', ev.x, ev.y, 80, 'oni', 1); audio.boom(1, panOf(ev.x)); R.shake = Math.max(R.shake, 6); }
@@ -3204,7 +3217,7 @@ async function boot() {
     if (fixed.length) PF.ev('snd_fix', { what: fixed.join(','), mode: S.mode, ok: ok ? 1 : 0, ctx: audio.ctx?.state || '-' });
   }
   setInterval(soundResync, 2000);
-  if (PF.ready) { const j = await PF.load(SAVE); if (j) { try { const c = JSON.parse(j); if ((c.meta?.xp || 0) >= (DB.meta.xp || 0)) { Object.assign(DB, c); S.run = DB.run; } } catch { /* */ } } if (DB.lang && !q.get('lang')) { lang = DB.lang; langCls(); } } // 自分で選んだ言葉は、次に来た時も
+  if (PF.ready) { const j = await PF.load(SAVE); if (j) { try { const c = JSON.parse(j); if ((c.meta?.xp || 0) >= (DB.meta.xp || 0)) { Object.assign(DB, c); S.run = DB.run; } } catch { /* */ } } if (DB.lang && !q.get('lang')) { lang = NL(DB.lang); langCls(); } } // 自分で選んだ言葉は、次に来た時も
   skyRec(); // 前の版でハート→アヒルを見た人の記録を、空の図鑑へ移す（保存を読み終えてから 1 回）
   // 玉の字の筆文字は 0.25 秒だけ待つ。間に合わなければ、ふつうの字で始めて、届いたら描きなおす（遅い回線で起動を止めない）
   const glyphs = '一筆花火金大千灯雫氷鬼尺' + CHARMS.map((c) => c.ja[0]).join('');
@@ -3314,7 +3327,7 @@ async function openRank(tab = 'daily', pick = null) {
   S.rankView = { tab, rank: pick?.rank ?? S.rankView?.rank ?? 0, school: pick?.school ?? S.rankView?.school ?? 'hon' };
   const v = S.rankView, el = $('rankPanel');
   const tabs = `<div class="rktabs"><button class="${v.tab === 'daily' ? 'on' : ''}" data-t="daily">${tr('今日の祭り', 'Daily')}</button><button class="${v.tab === 'all' ? 'on' : ''}" data-t="all">${tr('歴代', 'All-time')}</button></div>`;
-  const sel = v.tab === 'all' ? `<div class="rksel"><select id="rkRank">${Run.RANKS.map((r, i) => `<option value="${i}"${i === v.rank ? ' selected' : ''}>${tr('段位', 'Rank')} ${i + 1} ${JA() ? r.ja : r.en}</option>`).join('')}</select><select id="rkSchool">${Run.SCHOOLS.map((s) => `<option value="${s.id}"${s.id === v.school ? ' selected' : ''}>${JA() ? s.ja : s.en}</option>`).join('')}</select></div>` : `<div class="rksel"><small>${tr('全員が同じ盤。毎日 9 時（日本時間）に入れかわる', 'Everyone plays the same board. Resets daily at 00:00 UTC')}</small></div>`;
+  const sel = v.tab === 'all' ? `<div class="rksel"><select id="rkRank">${Run.RANKS.map((r, i) => `<option value="${i}"${i === v.rank ? ' selected' : ''}>${tr('段位', 'Rank')} ${i + 1} ${JA() ? r.ja : zhL(r.en)}</option>`).join('')}</select><select id="rkSchool">${Run.SCHOOLS.map((s) => `<option value="${s.id}"${s.id === v.school ? ' selected' : ''}>${JA() ? s.ja : zhL(s.en)}</option>`).join('')}</select></div>` : `<div class="rksel"><small>${tr('全員が同じ盤。毎日 9 時（日本時間）に入れかわる', 'Everyone plays the same board. Resets daily at 00:00 UTC')}</small></div>`;
   el.innerHTML = `<h2>${tr('世界ランキング', 'World Ranking')}</h2>${tabs}${sel}<div class="rklist"><small>${tr('読みこみ中…', 'Loading...')}</small></div><div class="row"><button class="btn2" id="rkBack">${tr('もどる', 'Back')}</button>${v.tab === 'daily' ? `<button class="bigbtn small" id="rkPlay">${tr('今日の祭りを遊ぶ', 'Play the Daily')}</button>` : ''}</div><small class="rknote">${tr('✓ は、本物のルールで流しなおして確かめた記録', '✓ = replayed and verified with the real rules')}</small>`;
   el.querySelectorAll('.rktabs button').forEach((b) => { b.onclick = () => { audio.ui('tap'); openRank(b.dataset.t); }; });
   if ($('rkRank')) { $('rkRank').onchange = (e) => { v.rank = +e.target.value; openRank('all'); }; $('rkSchool').onchange = (e) => { v.school = e.target.value; openRank('all'); }; }
