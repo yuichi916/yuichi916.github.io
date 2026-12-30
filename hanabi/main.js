@@ -182,8 +182,8 @@ function toTitle() {
   show('title'); $('hud').classList.add('hidden'); $('teach').classList.add('hidden');
   { const tl = $('trialLink'); if (tl) { tl.classList.toggle('hidden', !trialNow()); tl.textContent = tr('体験版です（第一の世界まで）。完全版は Playgama で無料 →', 'Free trial (first world only). Full game on Playgama, free →'); tl.href = trialUrl('trial-title'); } }
   { const te = $('trialEnd'); if (te) te.classList.add('hidden'); }
-  // 遊んだ人の言葉（2026-12-28 の中国語の投稿から抜粋）。体験版のタイトルにだけ出す
-  { const v = $('voice'); if (v) { v.classList.toggle('hidden', !trialNow()); v.innerHTML = '<q lang="zh-Hans"><i>……游戏好解压……</i><i>没有比这个更舒服的了🥰</i></q>' + (ZH() ? '' : `<small>${JA() ? 'ストレス解消になる。<wbr>これより気持ちいいものはない' : 'So relaxing. Nothing feels better than this.'}</small>`); if (lang === 'zh-Hant') v.firstChild.innerHTML = '<i>……遊戲好解壓……</i><i>沒有比這個更舒服的了🥰</i>'; } }
+  // 遊んだ人の声（要旨）。体験版のタイトルにだけ、日本語と英語で出す（原文は載せない）
+  { const v = $('voice'); if (v) { v.classList.toggle('hidden', !trialNow() || ZH()); v.innerHTML = JA() ? '<small>遊んだ人の声</small>スキマ時間のストレス解消になる。<wbr>これより気持ちいいものはない' : '<small>What a player says</small>Great stress relief for a spare moment. <wbr>Nothing feels better'; } }
   setTheme('summer');
   // 物語の結末を見たあとは、ここが「終わらない祭り」（灯が帰らずに逃げ続けていた世界）になる
   // 前の遊びの終わり方・何日ぶりか・時刻で、一言が変わる（読んだあとで「いま」を記録）
