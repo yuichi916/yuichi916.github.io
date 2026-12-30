@@ -201,7 +201,7 @@ function toTitle() {
   else if (PF.lbType() === 'native_popup') add(tr('ランキング', 'Leaderboard'), () => PF.lbPopup());
   add(tr('妖怪図鑑・お守り帳', 'Yokai & Charm Book'), openBook);
   // 物語は日本語のみ。ゲームサイト用の書き出し（story.html を入れない）では出さない
-  if (!window.HANABI_NO_STORY) add(tr('物語', 'Story (Japanese)'), () => { location.href = 'story.html'; });
+  if (!window.HANABI_NO_STORY) add(tr('物語', 'Story (Japanese)'), () => { location.href = ZH() ? `story.html?lang=${lang}` : 'story.html'; });
   // 初代（旧版）へ。CrazyGames など外へのリンクを禁じる書き出しでは出さない
   if (!window.HANABI_NO_LINKS) add(tr('初代 一筆花火', 'Original Hitofude Hanabi'), () => { const u = window.HANABI_PKG ? 'https://yuichi916.github.io/hitofude.html' : '../hitofude.html'; if (window.HANABI_PKG) window.open(u, '_blank', 'noopener'); else location.href = u; });
   add(tr(`音 ${DB.sound ? 'ON' : 'OFF'}`, `Sound ${DB.sound ? 'ON' : 'OFF'}`), () => { DB.sound = !DB.sound; DB.music = DB.sound; applySound(); save(); toTitle(); });

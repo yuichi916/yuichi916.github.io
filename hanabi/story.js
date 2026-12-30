@@ -11,6 +11,7 @@ import { drawHinoko } from '../assets/hitofude/hinoko.js';
 import { CHAPTERS } from './ch/index.js';
 import { SCRIPT, FINALE_PRE, FINALE_END, PROLOGUE } from './script.js';
 import { track, share, canShare } from './track.js';
+import { T, Z, storyLang } from './story-zh.js';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -102,9 +103,9 @@ function say(lines) {
       if (i >= lines.length) { clearInterval(tick); tick = null; dlg.classList.add('hidden'); S.talking = null; S.skipTalk = null; done(); return; }
       const l = lines[i], w = WHO[l.who] || WHO.neko;
       dlg.className = w.cls || (l.who.startsWith('hinoko') ? 'hinoko' : '');
-      $('dName').textContent = w.name; g.clearRect(0, 0, 200, 200);
+      $('dName').textContent = Z(w.name); g.clearRect(0, 0, 200, 200);
       try { if (w.cast) drawCast(g, w.cast, 100, 106, 150, { face: l.face || 'idle', still: true, glow: false }); else w.face(g, l.face); } catch { /* 絵が無くても読める */ }
-      full = l.text; shown = 0; $('dText').textContent = '';
+      full = T(l.text); shown = 0; $('dText').textContent = '';
       clearInterval(tick);
       tick = setInterval(() => { shown = Math.min(full.length, shown + 1); $('dText').textContent = full.slice(0, shown); if (shown >= full.length) { clearInterval(tick); tick = null; } if (shown % 3 === 0 && l.who !== 'book' && l.who !== 'memory') audio.note(l.who.startsWith('hinoko') ? 20 : 15, { vol: 0.03, dur: 0.05 }); }, 34);
     };
@@ -116,15 +117,15 @@ function say(lines) {
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 function banner(html, size = 70, life = 1800) {
   $('float').querySelectorAll('.banner').forEach((o) => o.remove());
-  const e = document.createElement('div'); e.className = 'banner'; e.innerHTML = html; e.style.fontSize = size * (Math.min(innerWidth, innerHeight) / 720) + 'px'; e.style.animationDuration = life + 'ms';
+  const e = document.createElement('div'); e.className = 'banner'; e.innerHTML = Z(html); e.style.fontSize = size * (Math.min(innerWidth, innerHeight) / 720) + 'px'; e.style.animationDuration = life + 'ms';
   $('float').append(e); setTimeout(() => e.remove(), life);
 }
 function floatText(x, y, text, cls = '', size = 24) {
-  const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = text;
+  const e = document.createElement('div'); e.className = 'pop ' + cls; e.textContent = Z(text);
   e.style.left = (x / W) * 100 + '%'; e.style.top = (y / H) * 100 + '%'; e.style.fontSize = size * (innerHeight / H) + 'px';
   $('float').append(e); setTimeout(() => e.remove(), 950);
 }
-function whisper(x, y, text) { const e = document.createElement('div'); e.className = 'whisper'; e.textContent = text; e.style.left = (x / W) * 100 + '%'; e.style.top = (y / H) * 100 + '%'; $('float').append(e); setTimeout(() => e.remove(), 2600); }
+function whisper(x, y, text) { const e = document.createElement('div'); e.className = 'whisper'; e.textContent = Z(text); e.style.left = (x / W) * 100 + '%'; e.style.top = (y / H) * 100 + '%'; $('float').append(e); setTimeout(() => e.remove(), 2600); }
 const pan = (x) => Math.max(-0.8, Math.min(0.8, (x / W) * 2 - 1));
 
 // 線や星座を、そのまま空いっぱいの花火にする（segs: [[{x,y},{x,y}], ...]、points: [{x,y}]）
@@ -152,23 +153,23 @@ function showMenu() {
   for (const id of ['smenu', 'card']) $(id).classList.toggle('hidden', id !== 'smenu');
   $('shud').classList.add('hidden'); $('dlg').classList.add('hidden');
   const m = $('sMenu'); m.innerHTML = '';
-  const add = (title, sub, f, cls = '') => { const b = document.createElement('button'); b.className = cls; b.innerHTML = `${title}<small>${sub}</small>`; b.onclick = () => { audio.unlock(); audio.ui('tap'); f(); }; m.append(b); };
+  const add = (title, sub, f, cls = '') => { const b = document.createElement('button'); b.className = cls; b.innerHTML = `${Z(title)}<small>${Z(sub)}</small>`; b.onclick = () => { audio.unlock(); audio.ui('tap'); f(); }; m.append(b); };
   for (const ch of CHAPTERS) {
     const C = ch.mod.CHAPTER, got = ch.mod.LEVELS.reduce((a, l) => a + (DB.stars[`${C.id}:${l.id}`] || 0), 0);
     add(`${C.no === 1 ? '序章・' : ''}第${KANJI[C.no - 1]}章「${C.ja}」${DB.done[C.id] ? ' ✓' : ''}`, `${SCRIPT[C.id]?.tag || ''}　全 ${ch.mod.LEVELS.length} 夜・星 ${got} / ${ch.mod.LEVELS.length * 3}`, () => playChapter(ch));
   }
   add(`最終章「送り火」${DB.done.finale ? ' ✓' : ''}`, '物語の結末', () => finale(), 'spoil');
   add(`会話: ${DB.skipTalk ? '飛ばす' : '表示する'}`, DB.skipTalk ? '物語の会話を毎回飛ばします。押すと、表示に戻す' : '押すと、物語の会話を毎回飛ばす（会話の窓の「スキップ」でも、その場面だけ飛ばせます）', () => { DB.skipTalk = !DB.skipTalk; save(); showMenu(); });
-  add('祭りへ戻る', DB.done.finale ? '終わらない祭り' : 'これまでの一筆花火（ローグライク）', () => { location.href = 'index.html'; });
+  add('祭りへ戻る', DB.done.finale ? '終わらない祭り' : 'これまでの一筆花火（ローグライク）', () => { location.href = storyLang === 'ja' ? 'index.html' : `index.html?lang=${storyLang}`; });
   audio.scene('calm');
 }
 function hideMenu() { $('smenu').classList.add('hidden'); $('card').classList.add('hidden'); }
 function card(main, sub, btn, msg = null) {
   return new Promise((ok) => {
-    $('card').classList.remove('hidden'); $('cMain').innerHTML = main; $('cSub').innerHTML = sub; $('cBtn').textContent = btn;
+    $('card').classList.remove('hidden'); $('cMain').innerHTML = Z(main); $('cSub').innerHTML = Z(sub); $('cBtn').textContent = Z(btn);
     S.mode = 'card'; $('shud').classList.add('hidden');
-    const sh = $('cShare'); sh.classList.toggle('hidden', !msg || !canShare() || S.auto); sh.textContent = '共有する';
-    sh.onclick = () => { audio.ui('tap'); share(msg, 'share-story'); };
+    const sh = $('cShare'); sh.classList.toggle('hidden', !msg || !canShare() || S.auto); sh.textContent = Z('共有する');
+    sh.onclick = () => { audio.ui('tap'); share(Z(msg), 'share-story'); };
     $('cBtn').onclick = () => { audio.ui('tap'); $('card').classList.add('hidden'); ok(); };
   });
 }
@@ -200,7 +201,7 @@ async function playLevel(ch, i) {
   S.mode = 'talk'; await say(sc.pre?.[i]);
   for (;;) {
     S.st = M.newStage(lv, W, H, S.opt); S.mem = {}; S.mode = 'play';
-    $('shud').classList.remove('hidden'); $('sName').innerHTML = `${lv.ja}<small>第${KANJI[C.no - 1]}章 ${C.ja} — 第 ${i + 1} 夜</small>`;
+    $('shud').classList.remove('hidden'); $('sName').innerHTML = Z(`${lv.ja}<small>第${KANJI[C.no - 1]}章 ${C.ja} — 第 ${i + 1} 夜</small>`);
     audio.scene('calm');
     const res = await new Promise((ok) => { S.onResult = ok; });
     if (res === 'done') {
@@ -237,7 +238,7 @@ async function finale() {
   await say(FINALE_PRE);
   for (;;) {
     S.F = newFinale(); S.mode = 'finale';
-    $('shud').classList.remove('hidden'); $('sName').innerHTML = '送り火<small>最終章</small>'; $('sInfo').textContent = '';
+    $('shud').classList.remove('hidden'); $('sName').innerHTML = Z('送り火<small>最終章</small>'); $('sInfo').textContent = '';
     const res = await new Promise((ok) => { S.onResult = ok; });
     if (res === 'end') break;
   }
@@ -378,19 +379,19 @@ function drawWorld({ gl, cam, P, vaoSpr, vaoF, sprBuf, sprData, fuseBuf, tex, W:
 // 章が出す字（年号・お題の名前など）。[{ x, y, text, cls? }] を毎コマ受け取り、要素を使い回す
 function renderLabels(list) {
   const box = $('labels'); while (box.children.length < list.length) { const e = document.createElement('div'); e.className = 'lbl'; box.append(e); }
-  [...box.children].forEach((e, i) => { const l = list[i]; if (!l) { e.style.display = 'none'; return; } e.style.display = ''; if (e.textContent !== l.text) e.textContent = l.text; e.className = 'lbl ' + (l.cls || ''); e.style.left = (l.x / W) * 100 + '%'; e.style.top = (l.y / H) * 100 + '%'; });
+  [...box.children].forEach((e, i) => { const l = list[i]; if (!l) { e.style.display = 'none'; return; } e.style.display = ''; const t = Z(l.text); if (e.textContent !== t) e.textContent = t; e.className = 'lbl ' + (l.cls || ''); e.style.left = (l.x / W) * 100 + '%'; e.style.top = (l.y / H) * 100 + '%'; });
 }
 function perFrameFx(dt) {
   const one = Math.max(dt, 0.001) * 1.2, t = R.time;
   if ((S.mode === 'play' || S.mode === 'talk') && S.st && S.ch) {
     try { S.ch.mod.particles && S.ch.mod.particles(S.st, { ...API, fx, one, dt, t }); } catch (e) { if (!S.fxErr) { S.fxErr = e; console.error(e); } }
-    if (S.mode === 'play') $('sInfo').innerHTML = S.ch.mod.info ? S.ch.mod.info(S.st) : '';
+    if (S.mode === 'play') $('sInfo').innerHTML = S.ch.mod.info ? Z(S.ch.mod.info(S.st)) : '';
     renderLabels(S.ch.mod.labels ? S.ch.mod.labels(S.st) : []);
   } else renderLabels([]);
   const F = S.F;
   if (F && (S.mode === 'finale' || S.mode === 'talk')) {
     if (!F.opened) { const s = F.shell; fx.add(s.x, s.y, 0, 0, one, 60, 0, 0, [1, 0.6, 0.2], [1, 0.6, 0.2], 0.25); }
-    if (F.phase === 'aim') $('sInfo').innerHTML = '空の<em>尺玉</em>へ、線を引く'; else if (F.phase === 'run') $('sInfo').textContent = '';
+    if (F.phase === 'aim') $('sInfo').innerHTML = Z('空の<em>尺玉</em>へ、線を引く'); else if (F.phase === 'run') $('sInfo').textContent = '';
     if (F.fireOn && F.phase === 'run') { fx.flame(F.fx, F.fy, 0, -1, 2, dt); audio.fuse(1, 2); }
     if (F.hinoko) fx.add(F.hinoko.x, F.hinoko.y, 0, 0, one, 70, 0, 0, [1.4, 0.7, 0.2], [1.4, 0.7, 0.2], 0.3);
   }
