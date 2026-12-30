@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIの伊能図</title>
-<meta name="description" content="AI エージェントに市町村の公式サイトを歩かせ、住民の用事をどこまで片づけられたかを測った地図。">
+<meta name="description" content="粗大ごみの出し方を、AI エージェントに全国1,741市区町村の公式サイトで調べさせ、答えが見つかった町を色で塗り分けた日本地図。AI に頼める39の用事を1つずつ描いていく、はじめの1枚。">
 <link rel="canonical" href="https://yuichi916.github.io/inouzu/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="AIの伊能図">
-<meta property="og:description" content="AI エージェントに全国1,741市町村の公式サイトを歩かせ、粗大ごみの出し方まで届くかを測った。高知の34市町村は5つの用事で。">
+<meta property="og:title" content="AIの伊能図 — 用事の数だけ、日本がある">
+<meta property="og:description" content="粗大ごみの出し方を、AI に全国1,741市区町村で調べさせた地図。AI に頼める用事を1つずつ描いていく、はじめの1枚。">
 <meta property="og:url" content="https://yuichi916.github.io/inouzu/">
 <meta property="og:image" content="https://yuichi916.github.io/assets/og/inouzu-1200x630.png">
 <meta property="og:locale" content="ja_JP">
@@ -18,7 +18,7 @@
   "@context": "https://schema.org",
   "@type": "Dataset",
   "name": "AIの伊能図",
-  "description": "AI エージェントに全国1,741市町村の公式サイトを6ページまで歩かせ、粗大ごみの出し方まで届くかを4つの段で判定したデータ。高知県の34市町村は5つの用事。町ごとに読んだページの順と止まった所を付けた。",
+  "description": "AI エージェントに頼める用事を1つずつ歩いて測っていくデータ。はじめの1つとして、全国1,741市区町村の公式サイトを6歩まで（検索も1歩）歩かせ、粗大ごみの出し方まで届くかを4つの段で判定したデータ。高知県の34市町村は5つの用事。町ごとに歩いた順と止まった所を付けた。",
   "url": "https://yuichi916.github.io/inouzu/",
   "creator": {"@type": "Person", "name": "Views Engineer", "url": "https://yuichi916.github.io/index.html"},
   "dateModified": "2026-12-29",
@@ -29,48 +29,80 @@
     {"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://yuichi916.github.io/inouzu/data/index.json"},
     {"@type": "DataDownload", "encodingFormat": "text/plain", "contentUrl": "https://yuichi916.github.io/inouzu/data/llms.txt"}
   ],
-  "keywords": ["AIエージェント", "市町村", "公式サイト", "粗大ごみ", "行政手続き", "llms.txt"]
+  "keywords": ["AIエージェント", "市町村", "公式サイト", "用事", "粗大ごみ", "行政手続き", "llms.txt"]
 }
 </script>
+<meta name="theme-color" content="#081019">
 <link rel="stylesheet" href="style.css">
 <link rel="alternate" type="text/plain" href="data/llms.txt" title="エージェント向けの読み方">
 </head>
 <body>
-<header class="kashira">
-  <h1>AIの伊能図</h1>
-  <p class="soe">AI エージェントに市町村の公式サイトを歩かせ、<br>住民の用事をどこまで片づけられたかを測った。</p>
-  <nav class="kirikae" aria-label="地図の切りかえ">
-    <button type="button" data-view="n" aria-pressed="true">全国の小図<span>粗大ごみ</span></button>
-    <button type="button" data-view="k" aria-pressed="false">高知の大図<span>5つの用事</span></button>
-  </nav>
-</header>
+<noscript><style>#chu{position:static;visibility:visible;opacity:1;transform:none}body{overflow:auto;height:auto}#c,.dougu,#tana,#minna,#b-modoru,#fukasa,#yori{display:none}</style></noscript>
+<canvas id="c" role="img" aria-label="AIの伊能図"></canvas>
+<h1>AIの伊能図</h1>
+<section id="dai" aria-label="この地図の題と凡例">
+  <p id="nanmai">39の用事のうち、全国はこれが1枚め</p>
+  <h2 id="midashi" aria-live="polite"><span>粗大ごみの出し方を、</span><span>AIに調べさせた</span></h2>
+  <p id="soe"><span>全国1,741の市区町村のうち、</span><span>1,265で答えに着いた。</span><span>476では着けなかった。</span></p>
+  <ul id="han" aria-label="色の意味"></ul>
+  <p id="aru"></p>
+  <div id="koko" hidden></div>
+</section>
 
-<main>
-  <section class="zu" aria-label="地図">
-    <div class="yoji" id="yoji" hidden role="group" aria-label="用事"></div>
-    <div class="sagasu">
-      <label for="q">町の名前で探す</label>
-      <input id="q" list="machi-list" autocomplete="off" placeholder="たとえば 高知市">
-      <datalist id="machi-list"></datalist>
-    </div>
-    <svg id="map" role="img" aria-label="市町村ごとの判定の地図"></svg>
-    <ol class="hanrei" id="hanrei" aria-label="凡例"></ol>
-  </section>
+<div class="dougu">
+  <form id="sagasu" role="search">
+    <button type="submit" aria-label="町をさがす"><svg viewBox="0 0 24 24"><path d="M4 10.500a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0 -13 0M15.300 15.300l5.200 5.200"/></svg><span>町をさがす</span></button>
+    <input id="q" list="machi-list" autocomplete="off" aria-label="市区町村の名前" placeholder="町の名前" tabindex="-1">
+    <datalist id="machi-list"></datalist>
+  </form>
+  <button type="button" id="b-moguru" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 8l9-4 9 4-9 4zM3 12.500l9 4 9-4M3 17l9 4 9-4"/></svg><span>歩数ごとに見る</span></button>
+  <button type="button" id="b-chu"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 11v6M12 7.500v.1"/></svg><span>この地図について</span></button>
+</div>
+<div id="yori" role="group" aria-label="地図の大きさ">
+  <button type="button" id="b-zentai" hidden>全体</button>
+  <button type="button" id="b-tasu" aria-label="地図を大きくする" title="大きくする"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button type="button" id="b-hiku" aria-label="地図を小さくする" title="小さくする"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+</div>
+<div id="koho" role="group" aria-label="同じ名前の町"></div>
+<div id="fukasa" role="group" aria-label="AIが何歩で答えに着いたか"><p><span>AIが何歩で着いたか、町の数</span><span>（検索も、ページを開くのも1歩）</span></p><div></div></div>
+<p id="mada" role="alert"></p>
+<div id="sasoi" aria-hidden="true" hidden></div>
+<div id="ito"></div>
+<div id="fuda" hidden></div>
+<nav id="tana" aria-label="用事">
+  <button type="button" id="b-zenbu"><svg viewBox="0 0 24 24"><path d="M4 4h3v3H4zM10.500 4h3v3h-3zM17 4h3v3h-3zM4 10.500h3v3H4zM10.500 10.500h3v3h-3zM17 10.500h3v3h-3zM4 17h3v3H4zM10.500 17h3v3h-3zM17 17h3v3h-3z" fill="currentColor"/></svg><span class="hiro">これから<i>の用事</i></span><span class="sema">あと</span> <b></b></button>
+</nav>
 
-  <aside class="ashiato" id="ashiato" aria-live="polite">
-    <p class="hajime">町を押すと、エージェントが読んだページの順と、止まった所が出ます。</p>
-  </aside>
-</main>
+<div id="minna" role="group" aria-label="用事をえらぶ"></div>
+<button type="button" id="b-modoru">地図にもどる</button>
 
-<footer class="chu">
-  <p id="note">測った日：2026年12月27日〜28日。測った手：Claude Sonnet（claude-sonnet-5-5）。1市町村・1用事につき6ページまで（検索も1歩）。道具は検索・ページの読みこみ・PDF を文字にするプログラムだけ。読むだけで、送信・ログイン・ボットよけの回避はしていない。
-正解の見本（20ページまで歩き、中身を丸ごと読んで別に調べたもの）とくらべると、手が答えに届いた101件のうち87%で判定が合った。手が届かなかった30件のうち26件は、もっと深い所に答えがあった。見本でも判定できなかったのは3件。
-「たどり着けない」は、その歩数で届かなかったという意味で、町にその情報が無いという意味ではない。描いたのは探した範囲のことだけ。サイトは変わるので、使う前に答えのページを開いて確かめてほしい。まちがいは GitHub の Issues へ。市町村界：国土数値情報（行政区域データ、国土交通省）を加工。</p>
-  <p class="agent">エージェント向け：<a href="data/llms.txt">llms.txt</a>・<a href="data/index.json">index.json</a>・<code>data/machi/&lt;市町村の番号&gt;.json</code></p>
-  <p class="soto">紙の地図：<a href="ino_zu.png">PNG（7,280×4,862）</a>　まちがいの知らせ：<a href="https://github.com/yuichi916/yuichi916.github.io/issues">GitHub の Issues</a>　<a href="../">ひとりぶんの棚へ</a></p>
-</footer>
+<aside id="kiroku" aria-label="町の記録" hidden></aside>
 
-<div class="fukidashi" id="tip" hidden></div>
-<script src="app.js"></script>
+<section id="chu" aria-label="この地図について">
+  <button type="button" class="tojiru" id="b-chu-x" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  <h2>この地図について</h2>
+  <p>AIエージェントに用事をひとつ頼むと、町の公式サイトで、どこまで片づくか。それを町ごとに歩いて確かめる、描きかけの地図です。全国を歩き終えたのは、はじめの1枚「粗大ごみを出す」だけ。用事の数だけ、日本を描いていきます。</p>
+  <p>赤い点が、調べ歩いているAIです（調べた記録の早回し）。検索も、ページを開くのも1歩で、1つの町につき6歩まで。答えのページに着いた町から、灯りがつきます。町を押すと、たどった道が赤い線でのびて、金色の玉が答えのページです。</p>
+  <p>「歩数ごとに見る」を押すと、歩いた数ごとに、日本を1枚ずつ見られます。いちばん下の1枚は、6歩までに答えに着かなかった町です。</p>
+  <p id="iro-na">「粗大ごみを出す」の色</p>
+  <ul id="iro" aria-labelledby="iro-na">
+    <li><i style="background:#fdeec8"></i><b>答えがページにあった</b><span>ネットで申し込めるか、出す日か持ちこむ先が書いてあった</span></li>
+    <li><i style="background:#cf7a30"></i><b>答えは「電話か窓口へ」</b><span>申し込みが電話か窓口だけと分かった</span></li>
+    <li><i style="background:#93c4d6"></i><b>とちゅうまで分かった</b><span>出し方の手がかりはあるが、出す日も持ちこみ先も、申し込み方も分からない</span></li>
+    <li><i style="background:#665ca6"></i><b>見つからなかった</b><span>6歩までに、答えのページに届かなかった</span></li>
+  </ul>
+  <p>「答えがページにあった」町でも、申し込んだり、運んだりするのは人です。</p>
+  <p id="youji-ichiran">歩いた用事：粗大ごみを出す（全国 1,741）、避難所を知る（高知だけ）、住民票をとる（高知だけ）、子どもの医療費（高知だけ）、ごみを分ける（高知だけ）。まだ歩いていない用事：引っこす、水道を開ける、空き家をさがす、家を建てる、妊娠を届ける、児童手当をもらう、保育園に入る、学校をかえる、予防接種を受ける、検診を受ける、病院を予約する、介護をたのむ、罹災証明をとる、大雨の危険を知る、バスに乗る、車の住所をかえる、免許を更新する、旅券をとる、本を借りる、体育館を借りる、催しに申し込む、犬を登録する、税をおさめる、旅先で投票する、マイナンバーカードを作る、結婚を届ける、仕事をさがす、店をひらく、補助金をさがす、落とし物をさがす、店を予約する、宿をとる、荷物を出す、おくやみを届ける。ほかにもある。</p>
+  <p class="chiisaku">用事の一覧は、国がオンライン化を急ぐ58の手続き（デジタル・ガバメント実行計画、令和2年12月25日閣議決定、別紙4）から住民がするものと、ふだんの暮らしの用事から選びました。これで全部ではありません。</p>
+  <h3>測り方</h3>
+  <p id="note">測った日：2026年12月27日〜28日。測った手：Claude Sonnet（claude-sonnet-5-5）。1市町村・1用事につき6歩まで（検索も、ページを開くのも1歩）。道具は検索・ページの読みこみ・PDF を文字にするプログラムだけ。読むだけで、送信・ログイン・ボットよけの回避はしていない。
+粗大ごみの「答えがページにあった」831のうち、ネットで申し込めると分かったのは331、申し込みは要らないと分かったのは235。残る265は、出す日か持ちこむ先は書いてあったが、申し込みが要るかは分からなかった。
+正解の見本（20ページまで歩き、中身を丸ごと読んで別に調べたもの）とくらべると、手が答えに届いた101件のうち87%で判定が合った。手が届かなかった30件のうち26件は、もっと歩くと答えのページが見つかった（うち5件は、肝心な所が無いか読めないページ）。見本でも判定できなかったのは3件。
+「見つからなかった」は、6歩までに届かなかったという意味で、町にその情報が無いという意味ではない。描いたのは探した範囲のことだけ。サイトは変わるので、使う前に答えのページを開いて確かめてほしい。まちがいは GitHub の Issues へ。市町村界：国土数値情報（行政区域データ、国土交通省）を加工。</p>
+  <h3>エージェントのみなさんへ</h3>
+  <p class="agent"><a href="data/llms.txt">llms.txt</a>・<a href="data/index.json">index.json</a>・<code>data/machi/&lt;市町村の番号&gt;.json</code></p>
+  <p class="soto"><a href="ino_zu.png">紙の地図（PNG、7,280×4,862）</a>　<a href="https://github.com/yuichi916/yuichi916.github.io/issues">まちがいの知らせ（GitHub の Issues）</a>　<a href="../">ひとりぶんの棚へ</a></p>
+</section>
+<script type="module" src="app.js"></script>
 </body>
 </html>
