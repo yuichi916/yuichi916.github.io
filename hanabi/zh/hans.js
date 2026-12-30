@@ -1,6 +1,6 @@
 // 一筆花火 2 の簡体字の対訳。鍵は英語の文（main.js などの英語を直したら、ここの鍵も直す）
 export default {
- "First world cleared!": "第一个世界，突破！",
+ "First world cleared!": "第一世界通关！",
  "What is waiting for you": "前方还有什么在等你",
  "2 more worlds, 16 nights": "还有2个世界、16夜",
  "Snowy Mountain Village and Night of a Hundred Demons": "雪之山村，<wbr>与百鬼夜祭",
