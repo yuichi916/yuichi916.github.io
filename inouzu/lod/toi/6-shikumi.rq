@@ -1,0 +1,13 @@
+# 申し込みのページの住所から、同じしくみを使っている町を数える
+PREFIX ino: <https://yuichi916.github.io/inouzu/lod/goi#>
+PREFIX earl: <http://www.w3.org/ns/earl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?しくみの住所 (COUNT(DISTINCT ?machi) AS ?町の数) (SAMPLE(?na) AS ?たとえば)
+WHERE {
+  ?t a ino:Tameshi ; earl:test ino:sodai ; earl:subject ?machi ; ino:applyPage ?p .
+  ?machi rdfs:label ?na .
+  BIND(REPLACE(STR(?p), "^https?://([^/]+).*$", "$1") AS ?しくみの住所)
+}
+GROUP BY ?しくみの住所 HAVING (COUNT(DISTINCT ?machi) > 1) ORDER BY DESC(?町の数)

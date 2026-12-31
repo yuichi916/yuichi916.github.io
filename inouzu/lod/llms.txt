@@ -1,0 +1,39 @@
+# AIの伊能図 LOD版
+
+> 全国1,741市区町村の公式サイトを AI エージェントが歩き、住民の用事のやり方が見つかるかをためした記録の RDF 版。
+> 用事を始める前に読むと、前に見つけた答えのページの住所と、電話や窓口が要るかが分かる。
+
+## ファイル
+- https://yuichi916.github.io/inouzu/lod/inouzu.ttl ：全国ぶん（Turtle）
+- https://yuichi916.github.io/inouzu/lod/<県の番号2けた>.ttl ：県ごと（例 39.ttl は高知県）。1つの町だけを見るなら、これが軽い。
+- https://yuichi916.github.io/inouzu/lod/inouzu.csv ：表。歩いた道は入っていない。
+- https://yuichi916.github.io/inouzu/lod/goi.ttl ：語彙（OWL・SKOS）
+- https://yuichi916.github.io/inouzu/lod/data.ttl ：目録（DCAT・VoID）
+- https://yuichi916.github.io/inouzu/lod/toi/ の 1-jinko.rq 2-dx.rq 3-denwa.rq 4-pdf.rq 5-fukai.rq 6-shikumi.rq 7-ashiato.rq ：SPARQL の例
+
+## URI の形
+- 町：https://yuichi916.github.io/inouzu/lod/<県2けた>#<団体コード5けた>（例 https://yuichi916.github.io/inouzu/lod/39#39201）
+- ためし：…#<団体コード>-<用事>-202612（用事は sodai / hinan / juminhyo / iryohi / bunbetsu）
+- 歩み：…#<団体コード>-<用事>-202612-<何歩め>
+- 答え合わせ：…#<団体コード>-<用事>-202612-kenchi
+
+## 1つの町の引き方
+1. 団体コードの前2けたの .ttl を開く。
+2. p:<団体コード>-sodai-202612 を見る。ino:level が段、ino:answerPage が答えのページ、ino:contact が問い合わせ先。
+3. 答えのページを開いて、いまも同じかを確かめてから使う。
+
+## 段
+- ino:sumu：答えがページにあった。役所のページを読むだけで用事のやり方が分かった段。用事ごとのくわしい決まりは、それぞれの用事の定義にある。
+- ino:hito：答えは「電話か窓口へ」。答えのページには着いた。ただし、その先は人が電話をするか、窓口や郵便で手続きをする。
+- ino:tochu：とちゅうまで分かった。手がかりはあったが、用事を決められるところまでは分からなかった。
+- ino:todokazu：見つからなかった。決めた歩数までに答えのページに着かなかった。町にその情報が無いという意味ではない。
+- ino:cannot：確かめられなかった。答え合わせのときだけに使う。ページが開けない、または機械よけで止まり、判定できなかった。
+
+## 気をつけること
+- 全国にあるのは粗大ごみ（sodai）だけ。ほかの4つの用事は高知県の34市町村だけ。
+- 測った日は 2026-12-27〜28。1件につき6歩まで（6歩をこえた行が4つある）。
+- 答え合わせ134件のうち、歩いたAIが答えに着いた101件では88件が同じ判定だった。
+
+## 使うときの決まり
+- CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）。表示の例：AIの伊能図 LOD版（Views Engineer）
+- まちがいの知らせ：https://github.com/yuichi916/yuichi916.github.io/issues

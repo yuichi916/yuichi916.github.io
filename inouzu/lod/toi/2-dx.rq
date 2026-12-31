@@ -1,0 +1,20 @@
+# 自治体DX計画一覧（LODチャレンジ2025 公共LOD賞の作品、CC0）と重ねる。同じ大きさの町どうしでくらべる
+PREFIX ino: <https://yuichi916.github.io/inouzu/lod/goi#>
+PREFIX earl: <http://www.w3.org/ns/earl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX sdmx-dimension: <http://purl.org/linked-data/sdmx/2009/dimension#>
+PREFIX estat-measure: <http://data.e-stat.go.jp/lod/ontology/measure/>
+
+SELECT ?人口 ?DX計画 (COUNT(?t) AS ?町の数) (ROUND(AVG(?ok) * 1000) / 10 AS ?答えがページにあった割合)
+WHERE {
+  ?t a ino:Tameshi ; earl:test ino:sodai ; earl:subject ?machi ; ino:level ?dan .
+  ?machi rdfs:seeAlso ?ichiran ; ino:areaCode ?chiiki .
+  ?obs sdmx-dimension:refArea ?chiiki ; estat-measure:population ?n .
+  OPTIONAL { ?ichiran <http://linkdata.org/property/rdf1s8807i#DX%E8%A8%88%E7%94%BB%E5%90%8D%E7%A7%B0> ?keikaku }
+  BIND(IF(BOUND(?keikaku), "のっている", "のっていない") AS ?DX計画)
+  BIND(IF(?dan = ino:sumu, 1.0, 0.0) AS ?ok)
+  BIND(IF(?n < 5000, "1. 5千人まで", IF(?n < 20000, "2. 5千〜2万人", IF(?n < 50000, "3. 2万〜5万人",
+       IF(?n < 200000, "4. 5万〜20万人", "5. 20万人から")))) AS ?人口)
+}
+GROUP BY ?人口 ?DX計画 ORDER BY ?人口 ?DX計画

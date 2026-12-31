@@ -1,0 +1,86 @@
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+@prefix void: <http://rdfs.org/ns/void#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix d: <https://yuichi916.github.io/inouzu/lod/data#> .
+
+d:inouzu
+    a dcat:Dataset, void:Dataset ;
+    dcterms:title "AIの伊能図 LOD版"@ja, "Inouzu: how far an AI agent gets on 1,741 Japanese municipal websites"@en ;
+    dcterms:description "全国1,741市区町村の公式サイトで、住民の用事のやり方が見つかるかを、AIにためさせた記録。町ごとの結果、答えのページ、問い合わせ先、歩いた道、答え合わせを入れた。"@ja ;
+    dcterms:creator d:sakusha ;
+    dcterms:publisher d:sakusha ;
+    dcterms:license <https://creativecommons.org/licenses/by/4.0/> ;
+    dcterms:issued "2026-12-31"^^xsd:date ;
+    dcterms:language "ja" ;
+    dcterms:temporal [ a dcterms:PeriodOfTime ; dcat:startDate "2026-12-27"^^xsd:date ; dcat:endDate "2026-12-28"^^xsd:date ] ;
+    dcterms:spatial <http://www.wikidata.org/entity/Q17> ;
+    dcat:keyword "AIエージェント"@ja, "市区町村"@ja, "公式サイト"@ja, "粗大ごみ"@ja, "行政手続き"@ja ;
+    dcat:landingPage <https://yuichi916.github.io/inouzu/lod/> ;
+    foaf:homepage <https://yuichi916.github.io/inouzu/lod/> ;
+    prov:wasDerivedFrom <https://yuichi916.github.io/inouzu/> ;
+    void:uriSpace "https://yuichi916.github.io/inouzu/lod/" ;
+    void:vocabulary <https://yuichi916.github.io/inouzu/lod/goi#>, <http://www.w3.org/ns/earl#>, <http://www.w3.org/2004/02/skos/core#>, <http://schema.org/> ;
+    void:triples 97822 ;
+    void:dataDump <https://yuichi916.github.io/inouzu/lod/inouzu.ttl> ;
+    void:exampleResource <https://yuichi916.github.io/inouzu/lod/39#39201>, <https://yuichi916.github.io/inouzu/lod/39#39201-sodai-202612> ;
+    dcat:distribution d:ttl, d:csv .
+
+d:sakusha
+    a foaf:Agent ;
+    foaf:name "Views Engineer" ;
+    foaf:homepage <https://yuichi916.github.io/index.html> .
+
+d:ttl
+    a dcat:Distribution ;
+    dcterms:title "全国ぶん（Turtle）"@ja ;
+    dcat:downloadURL <https://yuichi916.github.io/inouzu/lod/inouzu.ttl> ;
+    dcat:mediaType <https://www.iana.org/assignments/media-types/text/turtle> ;
+    dcterms:license <https://creativecommons.org/licenses/by/4.0/> ;
+    dcat:byteSize 4377339 .
+
+d:csv
+    a dcat:Distribution ;
+    dcterms:title "表計算で開ける形（CSV）"@ja ;
+    dcat:downloadURL <https://yuichi916.github.io/inouzu/lod/inouzu.csv> ;
+    dcat:mediaType <https://www.iana.org/assignments/media-types/text/csv> ;
+    dcterms:license <https://creativecommons.org/licenses/by/4.0/> ;
+    dcat:byteSize 659531 .
+
+d:tsunagi-estat
+    a void:Linkset ;
+    dcterms:title "国の統計LODへのつなぎ"@ja ;
+    void:subjectsTarget d:inouzu ;
+    void:objectsTarget <http://data.e-stat.go.jp/lod/sac> ;
+    void:linkPredicate <https://yuichi916.github.io/inouzu/lod/goi#areaCode> ;
+    void:entities 1741 .
+
+d:tsunagi-wikidata
+    a void:Linkset ;
+    dcterms:title "ウィキデータへのつなぎ"@ja ;
+    void:subjectsTarget d:inouzu ;
+    void:objectsTarget <http://www.wikidata.org/entity/> ;
+    void:linkPredicate owl:sameAs ;
+    void:entities 1741 .
+
+d:tsunagi-dx
+    a void:Linkset ;
+    dcterms:title "自治体DX計画一覧へのつなぎ"@ja ;
+    void:subjectsTarget d:inouzu ;
+    void:objectsTarget <http://linkdata.org/work/rdf1s8807i> ;
+    void:linkPredicate rdfs:seeAlso ;
+    void:entities 1741 .
+
+d:tsunagi-ndl
+    a void:Linkset ;
+    dcterms:title "国立国会図書館の地名典拠へのつなぎ"@ja ;
+    void:subjectsTarget d:inouzu ;
+    void:objectsTarget <http://id.ndl.go.jp/auth/ndlna/> ;
+    void:linkPredicate <https://yuichi916.github.io/inouzu/lod/goi#ndlAuthority> ;
+    void:entities 1710 .
+

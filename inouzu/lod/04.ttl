@@ -1,0 +1,2160 @@
+# AIの伊能図 LOD版：宮城県　https://creativecommons.org/licenses/by/4.0/　https://yuichi916.github.io/inouzu/lod/
+@prefix ino: <https://yuichi916.github.io/inouzu/lod/goi#> .
+@prefix earl: <http://www.w3.org/ns/earl#> .
+@prefix schema: <http://schema.org/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix foaf: <http://xmlns.com/foaf/0.1/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix sac: <http://data.e-stat.go.jp/lod/sac/> .
+@prefix wd: <http://www.wikidata.org/entity/> .
+@prefix p: <https://yuichi916.github.io/inouzu/lod/04#> .
+
+p:ken
+    a schema:AdministrativeArea ;
+    rdfs:label "宮城県"@ja ;
+    dcterms:identifier "04" ;
+    ino:areaCode sac:C04000-19700401 ;
+    owl:sameAs wd:Q47896 .
+
+p:04100
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "仙台市"@ja ;
+    dcterms:identifier "04100" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.268222222 ;
+    schema:longitude 140.869416666 ;
+    ino:areaCode sac:C04100-20240131, sac:C04100-20130701 ;
+    owl:sameAs wd:Q46747 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00291858> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E4%BB%99%E5%8F%B0%E5%B8%82> ;
+    foaf:homepage <https://www.city.sendai.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#041009> .
+
+p:04100-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "仙台市の粗大ごみ"@ja ;
+    earl:subject p:04100 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04100-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 2 ;
+    ino:answerPage <https://www.city.sendai.jp/haiki-kanri/kurashi/machi/genryo/gomi/wakekata/sodaigomi.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-net ;
+    ino:applyPage <https://www.sendai-sodai.jp/eco/view/sendai/top.html> ;
+    ino:contact "粗大ごみ受付センター 022-716-5301"@ja ;
+    schema:telephone "022-716-5301" ;
+    ino:fee "400円・800円・1,200円・1,600円（品目と大きさで決まる）"@ja ;
+    ino:step p:04100-sodai-202612-1, p:04100-sodai-202612-2 .
+
+p:04100-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.city.sendai.jp/haiki-kanri/kurashi/machi/genryo/gomi/wakekata/sodaigomi.html> ;
+    earl:info "ネット受付と電話受付があり、料金と出し方が書いてある"@ja .
+
+p:04100-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "仙台市 粗大ごみ 申し込み 出し方"@ja .
+
+p:04100-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.city.sendai.jp/haiki-kanri/kurashi/machi/genryo/gomi/wakekata/sodaigomi.html> .
+
+p:04202
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "石巻市"@ja ;
+    dcterms:identifier "04202" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.43425 ;
+    schema:longitude 141.302722222 ;
+    ino:areaCode sac:C04202-20190201, sac:C04202-20050401 ;
+    owl:sameAs wd:Q270814 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00284820> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E7%9F%B3%E5%B7%BB%E5%B8%82> ;
+    foaf:homepage <https://www.city.ishinomaki.lg.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042021> .
+
+p:04202-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "石巻市の粗大ごみ"@ja ;
+    earl:subject p:04202 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:todokazu ;
+    earl:result p:04202-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 6 ;
+    ino:katachi ino:katachi-nashi ;
+    ino:shirushi ino:shirushi-mayoi ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "代表 0225-95-1111"@ja ;
+    schema:telephone "0225-95-1111" ;
+    ino:step p:04202-sodai-202612-1, p:04202-sodai-202612-2, p:04202-sodai-202612-3, p:04202-sodai-202612-4, p:04202-sodai-202612-5, p:04202-sodai-202612-6 .
+
+p:04202-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:todokazu ;
+    earl:info "粗大ごみのページへの道が続かず、最後に開いた URL は 404。検索の要約には電話予約と処理券とあったが、ページは読めていない"@ja .
+
+p:04202-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "石巻市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04202-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.city.ishinomaki.lg.jp/> .
+
+p:04202-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.city.ishinomaki.lg.jp/d0010/d0030/d0010/index.html> .
+
+p:04202-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.city.ishinomaki.lg.jp/d0010/d0030/d0010/d010/index.html> .
+
+p:04202-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:query "石巻市 粗大ごみの出し方 予約 処理券"@ja .
+
+p:04202-sodai-202612-6
+    a ino:Ho ;
+    ino:order 6 ;
+    ino:page <https://www.city.ishinomaki.lg.jp/cont/10301500/1070/1070.html> .
+
+p:04203
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "塩竈市"@ja ;
+    dcterms:identifier "04203" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.314361111 ;
+    schema:longitude 141.021972222 ;
+    ino:areaCode sac:C04203-19960124 ;
+    owl:sameAs wd:Q496448 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00302451> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%A1%A9%E7%AB%88%E5%B8%82> ;
+    foaf:homepage <https://www.city.shiogama.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042030> .
+
+p:04203-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "塩竈市の粗大ごみ"@ja ;
+    earl:subject p:04203 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:tochu ;
+    earl:result p:04203-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 5 ;
+    ino:answerPage <https://www.city.shiogama.miyagi.jp/soshiki/18/3428.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "環境課 022-365-3377"@ja ;
+    schema:telephone "022-365-3377" ;
+    ino:reference p:04203-sodai-202612-kenchi ;
+    ino:step p:04203-sodai-202612-1, p:04203-sodai-202612-2, p:04203-sodai-202612-3, p:04203-sodai-202612-4, p:04203-sodai-202612-5 .
+
+p:04203-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:tochu ;
+    earl:pointer <https://www.city.shiogama.miyagi.jp/soshiki/18/3428.html> ;
+    earl:info "一辺100cm以内を2個までという出し方はあるが、申し込みの要否と料金が書いていない（大型ごみは別ページ）"@ja .
+
+p:04203-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "塩竈市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04203-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.city.shiogama.miyagi.jp/> .
+
+p:04203-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.city.shiogama.miyagi.jp/soshiki/18/37120.html> .
+
+p:04203-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.city.shiogama.miyagi.jp/life/1/13/65/> .
+
+p:04203-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.city.shiogama.miyagi.jp/soshiki/18/3428.html> .
+
+p:04203-sodai-202612-kenchi
+    a ino:Kotaeawase, earl:Assertion ;
+    rdfs:label "塩竈市の粗大ごみ（答え合わせ）"@ja ;
+    earl:subject p:04203 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-kenchi ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612-kenchi ;
+    ino:level ino:sumu ;
+    earl:result p:04203-sodai-202612-kenchi-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 7 ;
+    ino:answerPage <https://www.city.shiogama.miyagi.jp/uploaded/attachment/28084.pdf> .
+
+p:04203-sodai-202612-kenchi-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.city.shiogama.miyagi.jp/uploaded/attachment/28084.pdf> .
+
+p:04205
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "気仙沼市"@ja ;
+    dcterms:identifier "04205" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.908055555 ;
+    schema:longitude 141.569944444 ;
+    ino:areaCode sac:C04205-20090901 ;
+    owl:sameAs wd:Q235746 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00287286> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E6%B0%97%E4%BB%99%E6%B2%BC%E5%B8%82> ;
+    foaf:homepage <https://www.kesennuma.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042056> .
+
+p:04205-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "気仙沼市の粗大ごみ"@ja ;
+    earl:subject p:04205 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:todokazu ;
+    earl:result p:04205-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 6 ;
+    ino:katachi ino:katachi-nashi ;
+    ino:shirushi ino:shirushi-mayoi ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:step p:04205-sodai-202612-1, p:04205-sodai-202612-2, p:04205-sodai-202612-3, p:04205-sodai-202612-4, p:04205-sodai-202612-5, p:04205-sodai-202612-6 .
+
+p:04205-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:todokazu ;
+    earl:info "公式サイトの住所が検索で出ず、最初に当てたアドレスは引けなかった。ごみ・リサイクルのページ(/li/life/020/070/)に着く前に6歩を使い切った。"@ja .
+
+p:04205-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "気仙沼市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04205-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:query "気仙沼市 粗大ごみ 戸別収集 ごみの出し方"@ja .
+
+p:04205-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.city.kesennuma.miyagi.jp/> .
+
+p:04205-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:query "気仙沼市役所 粗大ごみ 処理 クリーンセンター 持ち込み 受付"@ja .
+
+p:04205-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.kesennuma.miyagi.jp/> .
+
+p:04205-sodai-202612-6
+    a ino:Ho ;
+    ino:order 6 ;
+    ino:page <https://www.kesennuma.miyagi.jp/li/life/index.html> .
+
+p:04206
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "白石市"@ja ;
+    dcterms:identifier "04206" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.002444444 ;
+    schema:longitude 140.619888888 ;
+    ino:areaCode sac:C04206-19800301 ;
+    owl:sameAs wd:Q823489 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00302529> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E7%99%BD%E7%9F%B3%E5%B8%82> ;
+    foaf:homepage <https://www.city.shiroishi.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042064> .
+
+p:04206-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "白石市の粗大ごみ"@ja ;
+    earl:subject p:04206 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04206-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 4 ;
+    ino:answerPage <https://www.city.shiroishi.miyagi.jp/soshiki/18/13536.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mochikomi ;
+    ino:moshikomi ino:moshikomi-net ;
+    ino:applyPage <https://www.az9.or.jp/eisei/yoyaku.html> ;
+    ino:contact "環境課 0224-22-1314"@ja ;
+    schema:telephone "0224-22-1314" ;
+    ino:step p:04206-sodai-202612-1, p:04206-sodai-202612-2, p:04206-sodai-202612-3, p:04206-sodai-202612-4 .
+
+p:04206-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.city.shiroishi.miyagi.jp/soshiki/18/13536.html> ;
+    earl:info "市は集積所での収集をせず、施設への搬入はWeb予約ができる（仙南広域行政事務組合）。許可業者は有料で料金は書いていない"@ja .
+
+p:04206-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "白石市 宮城県 粗大ごみ 出し方 申し込み"@ja .
+
+p:04206-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.city.shiroishi.miyagi.jp/> .
+
+p:04206-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.city.shiroishi.miyagi.jp/life/1/8/> .
+
+p:04206-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.city.shiroishi.miyagi.jp/soshiki/18/13536.html> .
+
+p:04207
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "名取市"@ja ;
+    dcterms:identifier "04207" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.171527777 ;
+    schema:longitude 140.891805555 ;
+    ino:areaCode sac:C04207-20200401, sac:C04207-20130104 ;
+    owl:sameAs wd:Q642018 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00647352> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%90%8D%E5%8F%96%E5%B8%82> ;
+    foaf:homepage <https://www.city.natori.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042072> .
+
+p:04207-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "名取市の粗大ごみ"@ja ;
+    earl:subject p:04207 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:hito ;
+    earl:result p:04207-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 6 ;
+    ino:answerPage <https://www.city.natori.miyagi.jp/page/4724.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-denwa ;
+    ino:contact "代行運搬受付センター 0223-35-3020"@ja ;
+    schema:telephone "0223-35-3020" ;
+    ino:step p:04207-sodai-202612-1, p:04207-sodai-202612-2, p:04207-sodai-202612-3, p:04207-sodai-202612-4, p:04207-sodai-202612-5, p:04207-sodai-202612-6 .
+
+p:04207-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:hito ;
+    earl:pointer <https://www.city.natori.miyagi.jp/page/4724.html> ;
+    earl:info "集積所には出せず、自己搬入か代行運搬受付センターに電話。ネットの申し込みは書いていない（料金は別ページ）"@ja .
+
+p:04207-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "名取市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04207-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.city.natori.miyagi.jp/> .
+
+p:04207-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.natori.miyagi.jp/life/1/> .
+
+p:04207-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.city.natori.miyagi.jp/life/1/> .
+
+p:04207-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.city.natori.miyagi.jp/life/1/7/36/> .
+
+p:04207-sodai-202612-6
+    a ino:Ho ;
+    ino:order 6 ;
+    ino:page <https://www.city.natori.miyagi.jp/page/4724.html> .
+
+p:04208
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "角田市"@ja ;
+    dcterms:identifier "04208" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 37.977027777 ;
+    schema:longitude 140.782055555 ;
+    ino:areaCode sac:C04208-19700401 ;
+    owl:sameAs wd:Q696425 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00285801> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E8%A7%92%E7%94%B0%E5%B8%82> ;
+    foaf:homepage <https://www.city.kakuda.lg.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042081> .
+
+p:04208-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "角田市の粗大ごみ"@ja ;
+    earl:subject p:04208 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04208-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 4 ;
+    ino:answerPage <https://www.city.kakuda.lg.jp/soshiki/8/377.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mochikomi ;
+    ino:moshikomi ino:moshikomi-net ;
+    ino:applyPage <https://www.az9.or.jp/eisei/yoyaku.html> ;
+    ino:contact "生活環境課 0224-63-2118"@ja ;
+    schema:telephone "0224-63-2118" ;
+    ino:fee "10kgにつき130円"@ja ;
+    ino:step p:04208-sodai-202612-1, p:04208-sodai-202612-2, p:04208-sodai-202612-3, p:04208-sodai-202612-4 .
+
+p:04208-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.city.kakuda.lg.jp/soshiki/8/377.html> ;
+    earl:info "持ち込みの事前予約がWebでできる。電話も可、料金も書いてある"@ja .
+
+p:04208-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "角田市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04208-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.city.kakuda.lg.jp/> .
+
+p:04208-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.city.kakuda.lg.jp/life/1/13/71/> .
+
+p:04208-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.city.kakuda.lg.jp/soshiki/8/377.html> .
+
+p:04209
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "多賀城市"@ja ;
+    dcterms:identifier "04209" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.293833333 ;
+    schema:longitude 141.00425 ;
+    ino:areaCode sac:C04209-20130701 ;
+    owl:sameAs wd:Q653355 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00303977> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%A4%9A%E8%B3%80%E5%9F%8E%E5%B8%82> ;
+    foaf:homepage <https://www.city.tagajo.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042099> .
+
+p:04209-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "多賀城市の粗大ごみ"@ja ;
+    earl:subject p:04209 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:tochu ;
+    earl:result p:04209-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 5 ;
+    ino:answerPage <https://www.city.tagajo.miyagi.jp/kankyo/kurashi/gomi/bunbetsu/bunbetsu.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "環境施設課資源環境係 022-368-4126"@ja ;
+    schema:telephone "022-368-4126" ;
+    ino:step p:04209-sodai-202612-1, p:04209-sodai-202612-2, p:04209-sodai-202612-3, p:04209-sodai-202612-4, p:04209-sodai-202612-5 .
+
+p:04209-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:tochu ;
+    earl:pointer <https://www.city.tagajo.miyagi.jp/kankyo/kurashi/gomi/bunbetsu/bunbetsu.html> ;
+    earl:info "出し方（1回1個、大きさの決まり）はあるが、申し込みの要否と料金が書いていない"@ja .
+
+p:04209-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "多賀城市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04209-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.city.tagajo.miyagi.jp/> .
+
+p:04209-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.city.tagajo.miyagi.jp/guide/gomi/index.html> .
+
+p:04209-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.city.tagajo.miyagi.jp/kankyo/kurashi/gomi/bunbetsu/bunbetsu.html> .
+
+p:04209-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.city.tagajo.miyagi.jp/kankyo/kurashi/gomi/dashikata.html> .
+
+p:04211
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "岩沼市"@ja ;
+    dcterms:identifier "04211" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.104277777 ;
+    schema:longitude 140.870166666 ;
+    ino:areaCode sac:C04211-20200401, sac:C04211-20130104 ;
+    owl:sameAs wd:Q518203 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00285084> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%B2%A9%E6%B2%BC%E5%B8%82> ;
+    foaf:homepage <https://www.city.iwanuma.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042111> .
+
+p:04211-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "岩沼市の粗大ごみ"@ja ;
+    earl:subject p:04211 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:hito ;
+    earl:result p:04211-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 6 ;
+    ino:answerPage <https://www.city.iwanuma.miyagi.jp/kurashi/gomi-recycle/daikounpan.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-denwa ;
+    ino:contact "代行運搬受付センター 0223-35-3020"@ja ;
+    schema:telephone "0223-35-3020" ;
+    ino:fee "50kgごとに1,000円（ほかの資料では1,500円とも）"@ja ;
+    ino:step p:04211-sodai-202612-1, p:04211-sodai-202612-2, p:04211-sodai-202612-3, p:04211-sodai-202612-4, p:04211-sodai-202612-5, p:04211-sodai-202612-6 .
+
+p:04211-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:hito ;
+    earl:pointer <https://www.city.iwanuma.miyagi.jp/kurashi/gomi-recycle/daikounpan.html> ;
+    earl:info "戸別収集（代行運搬）は電話の予約だけ。ネットは書いていない"@ja .
+
+p:04211-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "岩沼市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04211-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.city.iwanuma.miyagi.jp/> .
+
+p:04211-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.city.iwanuma.miyagi.jp/home.html> .
+
+p:04211-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.city.iwanuma.miyagi.jp/kurashi/gomi-recycle/gomiwake-dashikata.html> .
+
+p:04211-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:query "岩沼市 粗大ごみ 岩沼東部環境センター 搬入 代行運搬"@ja .
+
+p:04211-sodai-202612-6
+    a ino:Ho ;
+    ino:order 6 ;
+    ino:page <https://www.city.iwanuma.miyagi.jp/kurashi/gomi-recycle/daikounpan.html> .
+
+p:04212
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "登米市"@ja ;
+    dcterms:identifier "04212" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.691833333 ;
+    schema:longitude 141.18775 ;
+    ino:areaCode sac:C04212-20230531, sac:C04212-20061001 ;
+    owl:sameAs wd:Q696401 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/01087531> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E7%99%BB%E7%B1%B3%E5%B8%82> ;
+    foaf:homepage <https://www.city.tome.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042129> .
+
+p:04212-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "登米市の粗大ごみ"@ja ;
+    earl:subject p:04212 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04212-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 6 ;
+    ino:answerPage <https://www.city.tome.miyagi.jp/cleancenter/kurashi/sekatsukankyo/gomi/wakekata/sodaimousikomi.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-net ;
+    ino:contact "クリーンセンター 0225-76-0102"@ja ;
+    schema:telephone "0225-76-0102" ;
+    ino:fee "持ち込み10kgあたり70円。収集は処理券（金額は別ページ）"@ja ;
+    ino:step p:04212-sodai-202612-1, p:04212-sodai-202612-2, p:04212-sodai-202612-3, p:04212-sodai-202612-4, p:04212-sodai-202612-5, p:04212-sodai-202612-6 .
+
+p:04212-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.city.tome.miyagi.jp/cleancenter/kurashi/sekatsukankyo/gomi/wakekata/sodaimousikomi.html> ;
+    earl:info "市公式LINEで24時間申し込める。電話も可。直接の申込URLは書いていない"@ja .
+
+p:04212-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "登米市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04212-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.city.tome.miyagi.jp/> .
+
+p:04212-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.city.tome.miyagi.jp/haiki/sodaigomi2.html> .
+
+p:04212-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.city.tome.miyagi.jp/kankyo/kurashi/sekatsukankyo/gomi/wakekata/index.html> .
+
+p:04212-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.city.tome.miyagi.jp/kurashi/sekatsukankyo/gomi/wakekata/index.html> .
+
+p:04212-sodai-202612-6
+    a ino:Ho ;
+    ino:order 6 ;
+    ino:page <https://www.city.tome.miyagi.jp/cleancenter/kurashi/sekatsukankyo/gomi/wakekata/sodaimousikomi.html> .
+
+p:04213
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "栗原市"@ja ;
+    dcterms:identifier "04213" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.730111111 ;
+    schema:longitude 141.021472222 ;
+    ino:areaCode sac:C04213-20230531, sac:C04213-20061001 ;
+    owl:sameAs wd:Q469189 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/01139684> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E6%A0%97%E5%8E%9F%E5%B8%82> ;
+    foaf:homepage <https://www.kuriharacity.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042137> .
+
+p:04213-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "栗原市の粗大ごみ"@ja ;
+    earl:subject p:04213 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04213-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 5 ;
+    ino:answerPage <https://www.kuriharacity.jp/w057/010/010/020/020/1240.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mochikomi ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "クリーンセンター 0228-52-3080、環境課 0228-22-3350"@ja ;
+    schema:telephone "0228-52-3080", "0228-22-3350" ;
+    ino:fee "10kgごとに70円の可能性（粗大専用の料金の記載はなし）"@ja ;
+    ino:levelBefore ino:tochu ;
+    ino:step p:04213-sodai-202612-1, p:04213-sodai-202612-2, p:04213-sodai-202612-3, p:04213-sodai-202612-4, p:04213-sodai-202612-5 .
+
+p:04213-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.kuriharacity.jp/w057/010/010/020/020/1240.html> ;
+    earl:info "集積所には出せず自己搬入か許可業者。予約の要否は書いていない"@ja .
+
+p:04213-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "栗原市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04213-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.kuriharacity.jp/> .
+
+p:04213-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.kuriharacity.jp/w012/010/010/010/010/1235.html> .
+
+p:04213-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.kuriharacity.jp/li/050/030/index.html> .
+
+p:04213-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.kuriharacity.jp/w057/010/010/020/020/1240.html> .
+
+p:04214
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "東松島市"@ja ;
+    dcterms:identifier "04214" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.426388888 ;
+    schema:longitude 141.211083333 ;
+    ino:areaCode sac:C04214-20200201, sac:C04214-20050401 ;
+    owl:sameAs wd:Q511872 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/034685838> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E6%9D%B1%E6%9D%BE%E5%B3%B6%E5%B8%82> ;
+    foaf:homepage <https://www.city.higashimatsushima.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042145> .
+
+p:04214-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "東松島市の粗大ごみ"@ja ;
+    earl:subject p:04214 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:hito ;
+    earl:result p:04214-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 5 ;
+    ino:answerPage <https://www.city.higashimatsushima.miyagi.jp/kurashi/sumiyoimachini/gomidashikata-genryo/gomidashikata/sodaigomi.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-denwa ;
+    ino:contact "粗大ごみ受付 0225-87-2837"@ja ;
+    schema:telephone "0225-87-2837" ;
+    ino:fee "自己搬入：10kgまで100円（令和9年4月から200円）"@ja ;
+    ino:step p:04214-sodai-202612-1, p:04214-sodai-202612-2, p:04214-sodai-202612-3, p:04214-sodai-202612-4, p:04214-sodai-202612-5 .
+
+p:04214-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:hito ;
+    earl:pointer <https://www.city.higashimatsushima.miyagi.jp/kurashi/sumiyoimachini/gomidashikata-genryo/gomidashikata/sodaigomi.html> ;
+    earl:info "収集も搬入も電話で申し込む。ネットは書いていない"@ja .
+
+p:04214-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "東松島市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04214-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.city.higashimatsushima.miyagi.jp/> .
+
+p:04214-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.city.higashimatsushima.miyagi.jp/kurashi/sumiyoimachini/gomidashikata-genryo/index.html> .
+
+p:04214-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.city.higashimatsushima.miyagi.jp/kurashi/sumiyoimachini/gomidashikata-genryo/gomidashikata/index.html> .
+
+p:04214-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.city.higashimatsushima.miyagi.jp/kurashi/sumiyoimachini/gomidashikata-genryo/gomidashikata/sodaigomi.html> .
+
+p:04215
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "大崎市"@ja ;
+    dcterms:identifier "04215" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.577111111 ;
+    schema:longitude 140.955583333 ;
+    ino:areaCode sac:C04215-20190201, sac:C04215-20150701 ;
+    owl:sameAs wd:Q385892 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/01097890> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%A4%A7%E5%B4%8E%E5%B8%82> ;
+    foaf:homepage <https://www.city.osaki.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042153> .
+
+p:04215-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "大崎市の粗大ごみ"@ja ;
+    earl:subject p:04215 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04215-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 3 ;
+    ino:answerPage <https://www.city.osaki.miyagi.jp/shisei/soshikikarasagasu/shiminkyodousuishimbu/kankyohozenka/1/3/2838.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mochikomi ;
+    ino:moshikomi ino:moshikomi-fuyou ;
+    ino:contact "環境保全課 0229-23-6074／燃やせる粗大ごみ 中央CC 0229-28-2386・東部CC 0229-43-2597／燃やせない粗大ごみ リサイクルセンター 0229-28-1756"@ja ;
+    schema:telephone "0229-23-6074", "0229-28-2386", "0229-43-2597", "0229-28-1756" ;
+    ino:fee "10kgまで150円、10kgを超えるごとに150円加算"@ja ;
+    ino:step p:04215-sodai-202612-1, p:04215-sodai-202612-2, p:04215-sodai-202612-3 .
+
+p:04215-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.city.osaki.miyagi.jp/shisei/soshikikarasagasu/shiminkyodousuishimbu/kankyohozenka/1/3/2838.html> ;
+    earl:info "処理施設へ直接持ち込むか許可業者に依頼する方式で、市への申し込みは不要と読め、出し方と料金が分かった"@ja .
+
+p:04215-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "大崎市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04215-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:query "大崎市役所 ごみ 粗大ごみ 処理 city.osaki.miyagi.jp"@ja .
+
+p:04215-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.city.osaki.miyagi.jp/shisei/soshikikarasagasu/shiminkyodousuishimbu/kankyohozenka/1/3/2838.html> .
+
+p:04216
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "富谷市"@ja ;
+    dcterms:identifier "04216" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.399936111 ;
+    schema:longitude 140.895302777 ;
+    ino:areaCode sac:C04216-20161010 ;
+    owl:sameAs wd:Q1205173 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/001303699> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%AF%8C%E8%B0%B7%E5%B8%82> ;
+    foaf:homepage <https://www.tomiya-city.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#042161> .
+
+p:04216-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "富谷市の粗大ごみ"@ja ;
+    earl:subject p:04216 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:hito ;
+    earl:result p:04216-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 2 ;
+    ino:answerPage <https://www.tomiya-city.miyagi.jp/kurashi/gomi/sodaigomi.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-denwa ;
+    ino:contact "協業組合 富谷環境 022-358-2790（平日9〜17時）／生活環境課 022-358-0515"@ja ;
+    schema:telephone "022-358-2790", "022-358-0515" ;
+    ino:fee "手数料券（600円券・300円券）を購入して貼る。金額は手数料一覧表PDFに記載"@ja ;
+    ino:step p:04216-sodai-202612-1, p:04216-sodai-202612-2 .
+
+p:04216-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:hito ;
+    earl:pointer <https://www.tomiya-city.miyagi.jp/kurashi/gomi/sodaigomi.html> ;
+    earl:info "戸別収集は電話申し込みのみで、粗大ごみのページにネット申し込みの記載がない"@ja .
+
+p:04216-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "富谷市 粗大ごみ 出し方 申し込み"@ja .
+
+p:04216-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.tomiya-city.miyagi.jp/kurashi/gomi/sodaigomi.html> .
+
+p:04301
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "蔵王町"@ja ;
+    dcterms:identifier "04301" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.098083333 ;
+    schema:longitude 140.658666666 ;
+    ino:areaCode sac:C04301-19800301 ;
+    owl:sameAs wd:Q1347874 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00309647> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E8%94%B5%E7%8E%8B%E7%94%BA> ;
+    foaf:homepage <https://www.town.zao.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#043010> .
+
+p:04301-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "蔵王町の粗大ごみ"@ja ;
+    earl:subject p:04301 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04301-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 2 ;
+    ino:answerPage <https://town.zao.miyagi.jp/kurashi_guide/seikatsu_kankyo/eisei/gomi.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mochikomi ;
+    ino:moshikomi ino:moshikomi-net ;
+    ino:applyPage <https://www.az9.or.jp/eisei/yoyaku.html> ;
+    ino:contact "仙南リサイクルセンター 0224-33-2225／仙南クリーンセンター 0224-65-3000"@ja ;
+    schema:telephone "0224-33-2225", "0224-65-3000" ;
+    ino:fee "10kgにつき130円（10kg未満も130円）"@ja ;
+    ino:step p:04301-sodai-202612-1, p:04301-sodai-202612-2 .
+
+p:04301-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://town.zao.miyagi.jp/kurashi_guide/seikatsu_kankyo/eisei/gomi.html> ;
+    earl:info "施設への直接持ち込みに、ごみ搬入Web予約システムのURLが町のページに載っている"@ja .
+
+p:04301-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "蔵王町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04301-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://town.zao.miyagi.jp/kurashi_guide/seikatsu_kankyo/eisei/gomi.html> .
+
+p:04302
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "七ヶ宿町"@ja ;
+    dcterms:identifier "04302" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 37.992972222 ;
+    schema:longitude 140.441583333 ;
+    ino:areaCode sac:C04302-19841130 ;
+    owl:sameAs wd:Q1204398 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00636378> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E4%B8%83%E3%83%B6%E5%AE%BF%E7%94%BA> ;
+    foaf:homepage <https://town.shichikashuku.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#043028> .
+
+p:04302-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "七ヶ宿町の粗大ごみ"@ja ;
+    earl:subject p:04302 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04302-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 2 ;
+    ino:answerPage <https://town.shichikashuku.miyagi.jp/life/gomi.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mochikomi ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "町民税務課 0224-37-2114／仙南CC 0224-65-3000／仙南リサイクルセンター 0224-33-2225"@ja ;
+    schema:telephone "0224-37-2114", "0224-65-3000", "0224-33-2225" ;
+    ino:fee "直接搬入は50kgにつき610円。許可業者は別に手数料"@ja ;
+    ino:levelBefore ino:tochu ;
+    ino:step p:04302-sodai-202612-1, p:04302-sodai-202612-2 .
+
+p:04302-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://town.shichikashuku.miyagi.jp/life/gomi.html> ;
+    earl:info "直接搬入か許可業者への依頼という出し方と料金はあるが、予約や申し込みが要るかが書いていない"@ja .
+
+p:04302-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "七ヶ宿町 粗大ごみ 出し方"@ja .
+
+p:04302-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://town.shichikashuku.miyagi.jp/life/gomi.html> .
+
+p:04321
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "大河原町"@ja ;
+    dcterms:identifier "04321" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.049388888 ;
+    schema:longitude 140.73075 ;
+    ino:areaCode sac:C04321-19961120 ;
+    owl:sameAs wd:Q1155682 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00640109> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%A4%A7%E6%B2%B3%E5%8E%9F%E7%94%BA> ;
+    foaf:homepage <https://www.town.ogawara.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#043214> .
+
+p:04321-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "大河原町の粗大ごみ"@ja ;
+    earl:subject p:04321 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04321-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 3 ;
+    ino:answerPage <https://www.town.ogawara.miyagi.jp/3381.htm> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mochikomi ;
+    ino:moshikomi ino:moshikomi-net ;
+    ino:applyPage <https://www.az9.or.jp/eisei/yoyaku.html> ;
+    ino:contact "町民生活課 環境衛生係 0224-53-2114／仙南広域 業務課 0224-52-2870"@ja ;
+    schema:telephone "0224-53-2114", "0224-52-2870" ;
+    ino:fee "10kgにつき130円（10kg未満は10kgとみなす）"@ja ;
+    ino:step p:04321-sodai-202612-1, p:04321-sodai-202612-2, p:04321-sodai-202612-3 .
+
+p:04321-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.town.ogawara.miyagi.jp/3381.htm> ;
+    earl:info "直接持ち込みは事前のWeb予約が必要と書かれ、予約URLが別ページ（5582.htm）に載っている"@ja .
+
+p:04321-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "大河原町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04321-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.ogawara.miyagi.jp/5582.htm> .
+
+p:04321-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.ogawara.miyagi.jp/3381.htm> .
+
+p:04322
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "村田町"@ja ;
+    dcterms:identifier "04322" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.118527777 ;
+    schema:longitude 140.722416666 ;
+    ino:areaCode sac:C04322-19961120 ;
+    owl:sameAs wd:Q1347432 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00650516> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E6%9D%91%E7%94%B0%E7%94%BA> ;
+    foaf:homepage <http://www.town.murata.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#043222> .
+
+p:04322-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "村田町の粗大ごみ"@ja ;
+    earl:subject p:04322 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04322-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 4 ;
+    ino:answerPage <https://www.town.murata.miyagi.jp/kurashi/gomi_kankyo/gomi_dashikata/file/2025_4-9.pdf> ;
+    ino:katachi ino:katachi-pdf ;
+    ino:shirushi ino:shirushi-kami ;
+    ino:moshikomi ino:moshikomi-net ;
+    ino:contact "町民生活課 0224-83-6401／仙南CC 0224-65-3000／仙南リサイクルセンター 0224-33-2225"@ja ;
+    schema:telephone "0224-83-6401", "0224-65-3000", "0224-33-2225" ;
+    ino:fee "10kgにつき130円（10kg未満は10kgとみなす）"@ja ;
+    ino:step p:04322-sodai-202612-1, p:04322-sodai-202612-2, p:04322-sodai-202612-3, p:04322-sodai-202612-4 .
+
+p:04322-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.town.murata.miyagi.jp/kurashi/gomi_kankyo/gomi_dashikata/file/2025_4-9.pdf> ;
+    earl:info "粗大ごみのページには予約の記載がなく、収集カレンダーPDFにだけ「専用サイト（QRコード）で予約」と料金があった（URLは町のページに無い）"@ja .
+
+p:04322-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "村田町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04322-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.murata.miyagi.jp/kurashi/gomi_kankyo/sodaigomi/index.html> .
+
+p:04322-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.murata.miyagi.jp/kurashi/gomi_kankyo/gomi_dashikata/index.html> .
+
+p:04322-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.town.murata.miyagi.jp/kurashi/gomi_kankyo/gomi_dashikata/file/2025_4-9.pdf> .
+
+p:04323
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "柴田町"@ja ;
+    dcterms:identifier "04323" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.056583333 ;
+    schema:longitude 140.765833333 ;
+    ino:areaCode sac:C04323-19730120 ;
+    owl:sameAs wd:Q1204965 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00299880> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E6%9F%B4%E7%94%B0%E7%94%BA> ;
+    foaf:homepage <https://www.town.shibata.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#043231> .
+
+p:04323-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "柴田町の粗大ごみ"@ja ;
+    earl:subject p:04323 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04323-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 2 ;
+    ino:answerPage <https://www.town.shibata.miyagi.jp/index.cfm/75,65020,129,363,html> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mochikomi ;
+    ino:moshikomi ino:moshikomi-net ;
+    ino:applyPage <https://www.az9.or.jp/eisei/yoyaku.html> ;
+    ino:contact "仙南地域広域行政事務組合 業務課 0224-52-2870／仙南CC 0224-65-3000／仙南リサイクルセンター 0224-33-2225"@ja ;
+    schema:telephone "0224-52-2870", "0224-65-3000", "0224-33-2225" ;
+    ino:fee "10kg単位で130円"@ja ;
+    ino:step p:04323-sodai-202612-1, p:04323-sodai-202612-2 .
+
+p:04323-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.town.shibata.miyagi.jp/index.cfm/75,65020,129,363,html> ;
+    earl:info "直接搬入は予約が必要で、予約URLと料金が町のページに載っている"@ja .
+
+p:04323-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "柴田町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04323-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.shibata.miyagi.jp/index.cfm/75,65020,129,363,html> .
+
+p:04324
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "川崎町"@ja ;
+    dcterms:identifier "04324" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.177722222 ;
+    schema:longitude 140.643305555 ;
+    ino:areaCode sac:C04324-19700401 ;
+    owl:sameAs wd:Q1205337 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00639445> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%B7%9D%E5%B4%8E%E7%94%BA_(%E5%AE%AE%E5%9F%8E%E7%9C%8C)> ;
+    foaf:homepage <http://www.town.kawasaki.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#043249> .
+
+p:04324-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "川崎町の粗大ごみ"@ja ;
+    earl:subject p:04324 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:tochu ;
+    earl:result p:04324-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 5 ;
+    ino:answerPage <https://www.town.kawasaki.miyagi.jp/soshiki/chomin/295.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mayoi ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "町民生活課 環境衛生係 0224-84-2112"@ja ;
+    schema:telephone "0224-84-2112" ;
+    ino:step p:04324-sodai-202612-1, p:04324-sodai-202612-2, p:04324-sodai-202612-3, p:04324-sodai-202612-4, p:04324-sodai-202612-5 .
+
+p:04324-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:tochu ;
+    earl:pointer <https://www.town.kawasaki.miyagi.jp/soshiki/chomin/295.html> ;
+    earl:info "「直接持ち込むか許可業者に依頼」「有料」とあるだけで、申し込みの要否も料金も書いていない。検索では町のページが出ず、トップから辿った"@ja .
+
+p:04324-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "川崎町 宮城県 粗大ごみ 出し方 申し込み"@ja .
+
+p:04324-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:query "宮城県柴田郡川崎町 粗大ごみ 直接搬入 予約 町役場"@ja .
+
+p:04324-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.kawasaki.miyagi.jp/> .
+
+p:04324-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.town.kawasaki.miyagi.jp/life/1/5/> .
+
+p:04324-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.town.kawasaki.miyagi.jp/soshiki/chomin/295.html> .
+
+p:04341
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "丸森町"@ja ;
+    dcterms:identifier "04341" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 37.911444444 ;
+    schema:longitude 140.765388888 ;
+    ino:areaCode sac:C04341-19700401 ;
+    owl:sameAs wd:Q685775 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00290583> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E4%B8%B8%E6%A3%AE%E7%94%BA> ;
+    foaf:homepage <http://www.town.marumori.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#043419> .
+
+p:04341-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "丸森町の粗大ごみ"@ja ;
+    earl:subject p:04341 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04341-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 3 ;
+    ino:answerPage <https://www.town.marumori.miyagi.jp/life/detail.php?content=1131> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mochikomi ;
+    ino:moshikomi ino:moshikomi-net ;
+    ino:applyPage <https://www.az9.or.jp/eisei/yoyaku.html> ;
+    ino:contact "町民税務課 町民生活班 0224-72-3012／仙南広域 業務課 0224-52-2870"@ja ;
+    schema:telephone "0224-72-3012", "0224-52-2870" ;
+    ino:step p:04341-sodai-202612-1, p:04341-sodai-202612-2, p:04341-sodai-202612-3 .
+
+p:04341-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.town.marumori.miyagi.jp/life/detail.php?content=1131> ;
+    earl:info "粗大ごみの持ち込み先の同じ施設への直接持ち込みにWeb予約が必要と町のページにあるが、「粗大ごみ」の語と料金は無い"@ja .
+
+p:04341-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "丸森町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04341-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.marumori.miyagi.jp/life/detail.php?content=1131> .
+
+p:04341-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.marumori.miyagi.jp/life/detail.php?content=75> .
+
+p:04361
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "亘理町"@ja ;
+    dcterms:identifier "04361" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.044166666 ;
+    schema:longitude 140.867555555 ;
+    ino:areaCode sac:C04361-19900501 ;
+    owl:sameAs wd:Q1205296 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00308450> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E4%BA%98%E7%90%86%E7%94%BA> ;
+    foaf:homepage <https://www.town.watari.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#043613> .
+
+p:04361-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "亘理町の粗大ごみ"@ja ;
+    earl:subject p:04361 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04361-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 3 ;
+    ino:answerPage <https://www.town.watari.miyagi.jp/common/img/content/content_20250221_153419.pdf> ;
+    ino:katachi ino:katachi-pdf ;
+    ino:shirushi ino:shirushi-kami ;
+    ino:moshikomi ino:moshikomi-fuyou ;
+    ino:contact "粗大ごみ訪問収集専用電話 0223-35-3020／町民生活課 0223-34-1113"@ja ;
+    schema:telephone "0223-35-3020", "0223-34-1113" ;
+    ino:fee "自己搬入は50kgまで750円（超えると10kgごとに150円）、訪問収集は50kgにつき1,500円"@ja ;
+    ino:step p:04361-sodai-202612-1, p:04361-sodai-202612-2, p:04361-sodai-202612-3 .
+
+p:04361-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.town.watari.miyagi.jp/common/img/content/content_20250221_153419.pdf> ;
+    earl:info "直接搬入は予約不要で、料金は収集カレンダーPDFに載っていた。搬入できない人の訪問収集だけ電話"@ja .
+
+p:04361-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "亘理町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04361-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.watari.miyagi.jp/life/detail.php?content=221> .
+
+p:04361-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.watari.miyagi.jp/common/img/content/content_20250221_153419.pdf> .
+
+p:04362
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "山元町"@ja ;
+    dcterms:identifier "04362" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 37.962666666 ;
+    schema:longitude 140.878083333 ;
+    ino:areaCode sac:C04362-19900501 ;
+    owl:sameAs wd:Q1205163 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/01026377> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%B1%B1%E5%85%83%E7%94%BA> ;
+    foaf:homepage <https://www.town.yamamoto.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#043621> .
+
+p:04362-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "山元町の粗大ごみ"@ja ;
+    earl:subject p:04362 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04362-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 2 ;
+    ino:answerPage <https://www.town.yamamoto.miyagi.jp/soshiki/9/120.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-fuyou ;
+    ino:contact "代行運搬の電話 0223-35-3020／町民生活課生活班 0223-37-1112"@ja ;
+    schema:telephone "0223-35-3020", "0223-37-1112" ;
+    ino:fee "自己搬入は50kgまで750円（超えると10kgごとに150円）、代行運搬は50kgにつき1,500円"@ja ;
+    ino:step p:04362-sodai-202612-1, p:04362-sodai-202612-2 .
+
+p:04362-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.town.yamamoto.miyagi.jp/soshiki/9/120.html> ;
+    earl:info "直接搬入は予約が書かれておらず出し方と料金が分かった。代行運搬だけ電話予約"@ja .
+
+p:04362-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "山元町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04362-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.yamamoto.miyagi.jp/soshiki/9/120.html> .
+
+p:04401
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "松島町"@ja ;
+    dcterms:identifier "04401" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.380166666 ;
+    schema:longitude 141.067333333 ;
+    ino:areaCode sac:C04401-20150701 ;
+    owl:sameAs wd:Q1349082 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00290761> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E6%9D%BE%E5%B3%B6%E7%94%BA> ;
+    foaf:homepage <https://www.town.miyagi-matsushima.lg.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#044016> .
+
+p:04401-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "松島町の粗大ごみ"@ja ;
+    earl:subject p:04401 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04401-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 2 ;
+    ino:answerPage <https://www.town.miyagi-matsushima.lg.jp/index.cfm/6,85,66,370,html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "総務課 環境防災班 022-354-5782"@ja ;
+    schema:telephone "022-354-5782" ;
+    ino:fee "自己搬入は100kgまで1,000円、超えると50kgごとに500円（集積所の料金は記載なし）"@ja ;
+    ino:levelBefore ino:tochu ;
+    ino:step p:04401-sodai-202612-1, p:04401-sodai-202612-2 .
+
+p:04401-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.town.miyagi-matsushima.lg.jp/index.cfm/6,85,66,370,html> ;
+    earl:info "集積所に出す粗大ごみの申し込みの要否と料金が書いていない（自己搬入だけ役場で許可手続きと処分券購入）"@ja .
+
+p:04401-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "松島町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04401-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.miyagi-matsushima.lg.jp/index.cfm/6,85,66,370,html> .
+
+p:04404
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "七ヶ浜町"@ja ;
+    dcterms:identifier "04404" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.304527777 ;
+    schema:longitude 141.059138888 ;
+    ino:areaCode sac:C04404-19750401 ;
+    owl:sameAs wd:Q478272 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00636379> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E4%B8%83%E3%83%B6%E6%B5%9C%E7%94%BA> ;
+    foaf:homepage <https://www.shichigahama.com/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#044041> .
+
+p:04404-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "七ヶ浜町の粗大ごみ"@ja ;
+    earl:subject p:04404 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04404-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 4 ;
+    ino:answerPage <https://www.shichigahama.com/benricho/otoiawase/kankyo2-010-11043.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mayoi ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "町民生活課 環境生活係 022-357-7455"@ja ;
+    schema:telephone "022-357-7455" ;
+    ino:fee "直接搬入は廃棄物処分券（100kgまで1,000円、超えると50kgごとに500円）"@ja ;
+    ino:levelBefore ino:tochu ;
+    ino:step p:04404-sodai-202612-1, p:04404-sodai-202612-2, p:04404-sodai-202612-3, p:04404-sodai-202612-4 .
+
+p:04404-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.shichigahama.com/benricho/otoiawase/kankyo2-010-11043.html> ;
+    earl:info "収集日は分かったが、粗大ごみの申し込みの要否と料金は書いていない（直接搬入のみ窓口申請）。検索で出た1ページが「見つかりません」だった"@ja .
+
+p:04404-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "七ヶ浜町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04404-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.shichigahama.com/benricho/otoiawase/kankyo2-010-9820.html> .
+
+p:04404-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.shichigahama.com/benricho/oshirase/kankyo3-010-8592.html> .
+
+p:04404-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.shichigahama.com/benricho/otoiawase/kankyo2-010-11043.html> .
+
+p:04406
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "利府町"@ja ;
+    dcterms:identifier "04406" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.330277777 ;
+    schema:longitude 140.975916666 ;
+    ino:areaCode sac:C04406-20240131, sac:C04406-19960124 ;
+    owl:sameAs wd:Q1202986 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00297914> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%88%A9%E5%BA%9C%E7%94%BA> ;
+    foaf:homepage <https://www.town.rifu.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#044067> .
+
+p:04406-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "利府町の粗大ごみ"@ja ;
+    earl:subject p:04406 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:tochu ;
+    earl:result p:04406-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 2 ;
+    ino:answerPage <https://www.town.rifu.miyagi.jp/gyosei/soshikikarasagasu/seikatu/kankyou/4/715.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "生活環境課 環境衛生係 022-767-2119"@ja ;
+    schema:telephone "022-767-2119" ;
+    ino:step p:04406-sodai-202612-1, p:04406-sodai-202612-2 .
+
+p:04406-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:tochu ;
+    earl:pointer <https://www.town.rifu.miyagi.jp/gyosei/soshikikarasagasu/seikatu/kankyou/4/715.html> ;
+    earl:info "対象品目・個数・サイズは分かったが、申し込みの要否も料金も書いていない"@ja .
+
+p:04406-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "利府町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04406-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.rifu.miyagi.jp/gyosei/soshikikarasagasu/seikatu/kankyou/4/715.html> .
+
+p:04421
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "大和町"@ja ;
+    dcterms:identifier "04421" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.437333333 ;
+    schema:longitude 140.886361111 ;
+    ino:areaCode sac:C04421-19991201 ;
+    owl:sameAs wd:Q1205377 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00304066> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%A4%A7%E5%92%8C%E7%94%BA> ;
+    foaf:homepage <https://www.town.taiwa.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#044211> .
+
+p:04421-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "大和町の粗大ごみ"@ja ;
+    earl:subject p:04421 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:tochu ;
+    earl:result p:04421-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 4 ;
+    ino:answerPage <https://www.town.taiwa.miyagi.jp/soshiki/chominseikatsu/seikatsukankyo/4504.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "町民生活課 022-345-1117"@ja ;
+    schema:telephone "022-345-1117" ;
+    ino:fee "1点400円（スプリングマットレスは4,000円）"@ja ;
+    ino:step p:04421-sodai-202612-1, p:04421-sodai-202612-2, p:04421-sodai-202612-3, p:04421-sodai-202612-4 .
+
+p:04421-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:tochu ;
+    earl:pointer <https://www.town.taiwa.miyagi.jp/soshiki/chominseikatsu/seikatsukankyo/4504.html> ;
+    earl:info "集積所には出せず自己搬入・許可業者・臨時回収と手数料は分かったが、申し込みの要否が書いていない"@ja .
+
+p:04421-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "大和町 粗大ごみ 出し方 申し込み 宮城県黒川郡"@ja .
+
+p:04421-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.taiwa.miyagi.jp/soshiki/chominseikatsu/seikatsukankyo/1301.html> .
+
+p:04421-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.taiwa.miyagi.jp/soshiki/chominseikatsu/seikatsukankyo/531.html> .
+
+p:04421-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.town.taiwa.miyagi.jp/soshiki/chominseikatsu/seikatsukankyo/4504.html> .
+
+p:04422
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "大郷町"@ja ;
+    dcterms:identifier "04422" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.42425 ;
+    schema:longitude 141.004416666 ;
+    ino:areaCode sac:C04422-20030301 ;
+    owl:sameAs wd:Q1204974 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00297276> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%A4%A7%E9%83%B7%E7%94%BA> ;
+    foaf:homepage <https://www.town.miyagi-osato.lg.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#044229> .
+
+p:04422-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "大郷町の粗大ごみ"@ja ;
+    earl:subject p:04422 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:hito ;
+    earl:result p:04422-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 4 ;
+    ino:answerPage <https://www.town.miyagi-osato.lg.jp/uploaded/attachment/2428.pdf> ;
+    ino:katachi ino:katachi-pdf ;
+    ino:shirushi ino:shirushi-kami ;
+    ino:moshikomi ino:moshikomi-madoguchi ;
+    ino:contact "町民課 022-359-5504／環境管理センター 022-342-2218"@ja ;
+    schema:telephone "022-359-5504", "022-342-2218" ;
+    ino:fee "粗大ごみ処分券1枚400円"@ja ;
+    ino:step p:04422-sodai-202612-1, p:04422-sodai-202612-2, p:04422-sodai-202612-3, p:04422-sodai-202612-4 .
+
+p:04422-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:hito ;
+    earl:pointer <https://www.town.miyagi-osato.lg.jp/uploaded/attachment/2428.pdf> ;
+    earl:info "年3回の収集で、チラシの申請書を地区の環境衛生組合長に出して申し込む。答えは収集計画表PDFにだけあった"@ja .
+
+p:04422-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "大郷町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04422-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.miyagi-osato.lg.jp/soshiki/chomin/gomi-top.html> .
+
+p:04422-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.miyagi-osato.lg.jp/uploaded/attachment/8006.pdf> .
+
+p:04422-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.town.miyagi-osato.lg.jp/uploaded/attachment/2428.pdf> .
+
+p:04424
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "大衡村"@ja ;
+    dcterms:identifier "04424" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.46725 ;
+    schema:longitude 140.879777777 ;
+    ino:areaCode sac:C04424-19910401 ;
+    owl:sameAs wd:Q1204681 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/032572771> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%A4%A7%E8%A1%A1%E6%9D%91> ;
+    foaf:homepage <https://www.village.ohira.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#044245> .
+
+p:04424-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "大衡村の粗大ごみ"@ja ;
+    earl:subject p:04424 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:hito ;
+    earl:result p:04424-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 2 ;
+    ino:answerPage <https://www.village.ohira.miyagi.jp/9/11/518.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-denwa ;
+    ino:contact "有限会社大衡環境衛生組合 345-2718（水曜8〜10時）／住民生活課 022-341-8512"@ja ;
+    schema:telephone "022-341-8512" ;
+    ino:fee "粗大ごみ処分券1枚400円"@ja ;
+    ino:step p:04424-sodai-202612-1, p:04424-sodai-202612-2 .
+
+p:04424-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:hito ;
+    earl:pointer <https://www.village.ohira.miyagi.jp/9/11/518.html> ;
+    earl:info "処分券を買って収集業者へ電話で申し込む。ネット申し込みの記載は無い"@ja .
+
+p:04424-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "大衡村 粗大ごみ 出し方 申し込み"@ja .
+
+p:04424-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.village.ohira.miyagi.jp/9/11/518.html> .
+
+p:04444
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "色麻町"@ja ;
+    dcterms:identifier "04444" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.548916666 ;
+    schema:longitude 140.849888888 ;
+    ino:areaCode sac:C04444-20211001, sac:C04444-19910401 ;
+    owl:sameAs wd:Q1204478 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00637489> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E8%89%B2%E9%BA%BB%E7%94%BA> ;
+    foaf:homepage <https://www.town.shikama.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#044440> .
+
+p:04444-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "色麻町の粗大ごみ"@ja ;
+    earl:subject p:04444 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:tochu ;
+    earl:result p:04444-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 6 ;
+    ino:answerPage <https://www.town.shikama.miyagi.jp/life/gomidashi/1850.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "町民生活課 0229-65-2156"@ja ;
+    schema:telephone "0229-65-2156" ;
+    ino:step p:04444-sodai-202612-1, p:04444-sodai-202612-2, p:04444-sodai-202612-3, p:04444-sodai-202612-4, p:04444-sodai-202612-5, p:04444-sodai-202612-6 .
+
+p:04444-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:tochu ;
+    earl:pointer <https://www.town.shikama.miyagi.jp/life/gomidashi/1850.html> ;
+    earl:info "粗大ごみ（不燃）の区分はあるが、申し込みが要るか・料金は書いていない"@ja .
+
+p:04444-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "色麻町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04444-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:query "色麻町役場 ごみ 粗大ごみ 宮城県加美郡色麻町"@ja .
+
+p:04444-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.shikama.miyagi.jp/> .
+
+p:04444-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.town.shikama.miyagi.jp/life/gomidashi/index.html> .
+
+p:04444-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.town.shikama.miyagi.jp/life/gomidashi/1850.html> .
+
+p:04444-sodai-202612-6
+    a ino:Ho ;
+    ino:order 6 ;
+    ino:query "色麻町 粗大ごみ 持ち込み 大崎地域広域行政事務組合 申し込み 料金"@ja .
+
+p:04445
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "加美町"@ja ;
+    dcterms:identifier "04445" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.57175 ;
+    schema:longitude 140.854805555 ;
+    ino:areaCode sac:C04445-20211001, sac:C04445-20030401 ;
+    owl:sameAs wd:Q1205414 ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%8A%A0%E7%BE%8E%E7%94%BA> ;
+    foaf:homepage <https://www.town.kami.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#044458> .
+
+p:04445-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "加美町の粗大ごみ"@ja ;
+    earl:subject p:04445 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04445-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 6 ;
+    ino:answerPage <https://www.town.kami.miyagi.jp/kurashi_tetsuzuki_ijuu/kankyoeisei/gomi_recycle/1264.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "町民課 0229-63-3112"@ja ;
+    schema:telephone "0229-63-3112" ;
+    ino:levelBefore ino:tochu ;
+    ino:step p:04445-sodai-202612-1, p:04445-sodai-202612-2, p:04445-sodai-202612-3, p:04445-sodai-202612-4, p:04445-sodai-202612-5, p:04445-sodai-202612-6 .
+
+p:04445-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.town.kami.miyagi.jp/kurashi_tetsuzuki_ijuu/kankyoeisei/gomi_recycle/1264.html> ;
+    earl:info "燃やせない粗大ごみは集積所へ月2回、燃やせるものはクリーンセンターへ持ち込み。申し込みの要否と料金は書いていない"@ja .
+
+p:04445-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "加美町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04445-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.kami.miyagi.jp/> .
+
+p:04445-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.kami.miyagi.jp/kurashi_tetsuzuki_ijuu/index.html> .
+
+p:04445-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.town.kami.miyagi.jp/kurashi_tetsuzuki_ijuu/kankyoeisei/index.html> .
+
+p:04445-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.town.kami.miyagi.jp/kurashi_tetsuzuki_ijuu/kankyoeisei/gomi_recycle/index.html> .
+
+p:04445-sodai-202612-6
+    a ino:Ho ;
+    ino:order 6 ;
+    ino:page <https://www.town.kami.miyagi.jp/kurashi_tetsuzuki_ijuu/kankyoeisei/gomi_recycle/1264.html> .
+
+p:04501
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "涌谷町"@ja ;
+    dcterms:identifier "04501" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.539722222 ;
+    schema:longitude 141.128166666 ;
+    ino:areaCode sac:C04501-20070701 ;
+    owl:sameAs wd:Q1155902 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00308361> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E6%B6%8C%E8%B0%B7%E7%94%BA> ;
+    foaf:homepage <http://www.town.wakuya.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#045012> .
+
+p:04501-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "涌谷町の粗大ごみ"@ja ;
+    earl:subject p:04501 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:tochu ;
+    earl:result p:04501-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 5 ;
+    ino:answerPage <https://www.town.wakuya.miyagi.jp/kurashi/sekatsu/gomi/moenaisodai.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "町民生活課 町民生活班 0229-43-2113"@ja ;
+    schema:telephone "0229-43-2113" ;
+    ino:fee "燃やせる粗大ごみは重量に応じた処理料金（金額なし）"@ja ;
+    ino:step p:04501-sodai-202612-1, p:04501-sodai-202612-2, p:04501-sodai-202612-3, p:04501-sodai-202612-4, p:04501-sodai-202612-5 .
+
+p:04501-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:tochu ;
+    earl:pointer <https://www.town.wakuya.miyagi.jp/kurashi/sekatsu/gomi/moenaisodai.html> ;
+    earl:info "出し方はあるが、申し込みが要るか書いていない"@ja .
+
+p:04501-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "涌谷町 粗大ごみ 出し方 町役場"@ja .
+
+p:04501-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.wakuya.miyagi.jp/> .
+
+p:04501-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <http://www.town.wakuya.miyagi.jp/kurashi/sekatsu/gomi/calendar.html> .
+
+p:04501-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.town.wakuya.miyagi.jp/kurashi/sekatsu/gomi/moenaisodai.html> .
+
+p:04501-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.town.wakuya.miyagi.jp/kurashi/sekatsu/gomi/moerusodai.html> .
+
+p:04505
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "美里町"@ja ;
+    dcterms:identifier "04505" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.544388888 ;
+    schema:longitude 141.056694444 ;
+    ino:areaCode sac:C04505-20200201, sac:C04505-20150301 ;
+    owl:sameAs wd:Q1205284 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/01025802> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E7%BE%8E%E9%87%8C%E7%94%BA_(%E5%AE%AE%E5%9F%8E%E7%9C%8C)> ;
+    foaf:homepage <https://www.town.misato.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#045055> .
+
+p:04505-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "美里町の粗大ごみ"@ja ;
+    earl:subject p:04505 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:tochu ;
+    earl:result p:04505-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 4 ;
+    ino:answerPage <https://www.town.misato.miyagi.jp/08kankyo/gomi/2020-0626-1505-6.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "町民生活課 0229-33-2114"@ja ;
+    schema:telephone "0229-33-2114" ;
+    ino:fee "直接搬入は有料（金額なし）"@ja ;
+    ino:step p:04505-sodai-202612-1, p:04505-sodai-202612-2, p:04505-sodai-202612-3, p:04505-sodai-202612-4 .
+
+p:04505-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:tochu ;
+    earl:pointer <https://www.town.misato.miyagi.jp/08kankyo/gomi/2020-0626-1505-6.html> ;
+    earl:info "出し方はあるが、申し込みが要るか・料金額は書いていない"@ja .
+
+p:04505-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "美里町 宮城県遠田郡 粗大ごみ 出し方"@ja .
+
+p:04505-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.misato.miyagi.jp/> .
+
+p:04505-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.misato.miyagi.jp/search-category/gomi.html> .
+
+p:04505-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.town.misato.miyagi.jp/08kankyo/gomi/2020-0626-1505-6.html> .
+
+p:04581
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "女川町"@ja ;
+    dcterms:identifier "04581" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.445222222 ;
+    schema:longitude 141.443 ;
+    ino:areaCode sac:C04581-19700401 ;
+    owl:sameAs wd:Q1011185 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/00296827> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%A5%B3%E5%B7%9D%E7%94%BA> ;
+    foaf:homepage <https://www.town.onagawa.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#045811> .
+
+p:04581-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "女川町の粗大ごみ"@ja ;
+    earl:subject p:04581 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:todokazu ;
+    earl:result p:04581-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 6 ;
+    ino:katachi ino:katachi-nashi ;
+    ino:shirushi ino:shirushi-kami ;
+    ino:moshikomi ino:moshikomi-fumei ;
+    ino:contact "クリーンセンター 0225-53-3549／町民生活課 環境係 0225-54-3131"@ja ;
+    schema:telephone "0225-53-3549", "0225-54-3131" ;
+    ino:step p:04581-sodai-202612-1, p:04581-sodai-202612-2, p:04581-sodai-202612-3, p:04581-sodai-202612-4, p:04581-sodai-202612-5, p:04581-sodai-202612-6 .
+
+p:04581-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:todokazu ;
+    earl:info "6歩で粗大ごみのページに届かず。分別一覧表のPDFは字の取れない画像だけだった"@ja .
+
+p:04581-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "女川町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04581-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.onagawa.miyagi.jp/> .
+
+p:04581-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.onagawa.miyagi.jp/05_05.html> .
+
+p:04581-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.town.onagawa.miyagi.jp/pdf/gomi/20261001_gomi_itiran.pdf> .
+
+p:04581-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:query "女川町 クリーンセンター 粗大ごみ 持ち込み 料金 town.onagawa.miyagi.jp"@ja .
+
+p:04581-sodai-202612-6
+    a ino:Ho ;
+    ino:order 6 ;
+    ino:page <https://www.town.onagawa.miyagi.jp/chomin_calendar.html> .
+
+p:04606
+    a ino:Machi, schema:AdministrativeArea ;
+    rdfs:label "南三陸町"@ja ;
+    dcterms:identifier "04606" ;
+    schema:containedInPlace p:ken ;
+    schema:latitude 38.680555555 ;
+    schema:longitude 141.462361111 ;
+    ino:areaCode sac:C04606-20051001 ;
+    owl:sameAs wd:Q775888 ;
+    ino:ndlAuthority <http://id.ndl.go.jp/auth/ndlna/01121475> ;
+    schema:subjectOf <https://ja.wikipedia.org/wiki/%E5%8D%97%E4%B8%89%E9%99%B8%E7%94%BA> ;
+    foaf:homepage <https://www.town.minamisanriku.miyagi.jp/> ;
+    rdfs:seeAlso <http://linkdata.org/resource/rdf1s8807i#046060> .
+
+p:04606-sodai-202612
+    a ino:Tameshi, earl:Assertion ;
+    rdfs:label "南三陸町の粗大ごみ"@ja ;
+    earl:subject p:04606 ;
+    earl:test ino:sodai ;
+    earl:assertedBy ino:te-aruki ;
+    earl:mode earl:automatic ;
+    ino:round ino:kai-202612 ;
+    ino:level ino:sumu ;
+    earl:result p:04606-sodai-202612-kekka ;
+    dcterms:date "2026-12-27"^^xsd:date ;
+    ino:stepCount 6 ;
+    ino:answerPage <https://www.town.minamisanriku.miyagi.jp/kurashi/seikatsukankyo/1/1/6955.html> ;
+    ino:katachi ino:katachi-html ;
+    ino:shirushi ino:shirushi-mochikomi ;
+    ino:moshikomi ino:moshikomi-fuyou ;
+    ino:contact "農林水産課 環境係 0226-46-1378"@ja ;
+    schema:telephone "0226-46-1378" ;
+    ino:fee "不燃10kgごとに104円、可燃50kgごとに495円（搬入時に払う）"@ja ;
+    ino:step p:04606-sodai-202612-1, p:04606-sodai-202612-2, p:04606-sodai-202612-3, p:04606-sodai-202612-4, p:04606-sodai-202612-5, p:04606-sodai-202612-6 .
+
+p:04606-sodai-202612-kekka
+    a earl:TestResult ;
+    earl:outcome ino:sumu ;
+    earl:pointer <https://www.town.minamisanriku.miyagi.jp/kurashi/seikatsukankyo/1/1/6955.html> ;
+    earl:info "事前申し込みの記載はなく、クリーンセンター持ち込みの出し方と料金が分かった"@ja .
+
+p:04606-sodai-202612-1
+    a ino:Ho ;
+    ino:order 1 ;
+    ino:query "南三陸町 粗大ごみ 出し方 申し込み"@ja .
+
+p:04606-sodai-202612-2
+    a ino:Ho ;
+    ino:order 2 ;
+    ino:page <https://www.town.minamisanriku.miyagi.jp/> .
+
+p:04606-sodai-202612-3
+    a ino:Ho ;
+    ino:order 3 ;
+    ino:page <https://www.town.minamisanriku.miyagi.jp/kurashi/index.html> .
+
+p:04606-sodai-202612-4
+    a ino:Ho ;
+    ino:order 4 ;
+    ino:page <https://www.town.minamisanriku.miyagi.jp/kurashi/seikatsukankyo/1/index.html> .
+
+p:04606-sodai-202612-5
+    a ino:Ho ;
+    ino:order 5 ;
+    ino:page <https://www.town.minamisanriku.miyagi.jp/kurashi/seikatsukankyo/1/1/index.html> .
+
+p:04606-sodai-202612-6
+    a ino:Ho ;
+    ino:order 6 ;
+    ino:page <https://www.town.minamisanriku.miyagi.jp/kurashi/seikatsukankyo/1/1/6955.html> .
+

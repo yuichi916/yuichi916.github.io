@@ -1,0 +1,14 @@
+# 1つの町を、AIがどう歩いたか。町の名前を書きかえてみてください
+PREFIX ino: <https://yuichi916.github.io/inouzu/lod/goi#>
+PREFIX earl: <http://www.w3.org/ns/earl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?何歩め ?検索のことば ?開いたページ
+WHERE {
+  ?machi a ino:Machi ; rdfs:label "黒潮町"@ja .
+  ?t a ino:Tameshi ; earl:test ino:sodai ; earl:subject ?machi ; ino:step ?ho .
+  ?ho ino:order ?何歩め .
+  OPTIONAL { ?ho ino:query ?検索のことば } OPTIONAL { ?ho ino:page ?開いたページ }
+}
+ORDER BY ?何歩め

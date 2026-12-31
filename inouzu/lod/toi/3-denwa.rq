@@ -1,0 +1,15 @@
+# 県の名前を書きかえると、ほかの県も引ける
+PREFIX ino: <https://yuichi916.github.io/inouzu/lod/goi#>
+PREFIX earl: <http://www.w3.org/ns/earl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX schema: <http://schema.org/>
+
+SELECT ?町 ?問い合わせ先 ?答えのページ
+WHERE {
+  ?ken rdfs:label "埼玉県"@ja .
+  ?machi schema:containedInPlace ?ken ; rdfs:label ?町 .
+  ?t a ino:Tameshi ; earl:test ino:sodai ; earl:subject ?machi ; ino:level ino:hito ; ino:contact ?問い合わせ先 .
+  OPTIONAL { ?t ino:answerPage ?答えのページ }
+}
+ORDER BY ?machi

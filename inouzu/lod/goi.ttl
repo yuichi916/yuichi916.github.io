@@ -1,0 +1,490 @@
+@prefix ino: <https://yuichi916.github.io/inouzu/lod/goi#> .
+@prefix earl: <http://www.w3.org/ns/earl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix schema: <http://schema.org/> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://yuichi916.github.io/inouzu/lod/goi>
+    a owl:Ontology ;
+    rdfs:label "AIの伊能図の語彙"@ja, "Inouzu vocabulary"@en ;
+    rdfs:comment "役所のサイトで用事のやり方が分かるかを、AIがためした記録を書くための語彙。W3C の EARL 1.0（評価と報告の語彙）を土台にしている。"@ja ;
+    dcterms:license <https://creativecommons.org/licenses/by/4.0/> ;
+    dcterms:created "2026-12-31"^^xsd:date .
+
+ino:Tameshi
+    a owl:Class ;
+    rdfs:label "ためし"@ja, "Walk assertion"@en ;
+    rdfs:comment "1つの町で、1つの用事を、1回ためした記録。"@ja ;
+    rdfs:subClassOf earl:Assertion ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:Kotaeawase
+    a owl:Class ;
+    rdfs:label "答え合わせ"@ja, "Reference assertion"@en ;
+    rdfs:comment "同じ町の同じ用事を、別のAIが20ページまで読んで調べ直した記録。ためしの正しさをはかるための見本。"@ja ;
+    rdfs:subClassOf earl:Assertion ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:Ho
+    a owl:Class ;
+    rdfs:label "歩"@ja, "Step"@en ;
+    rdfs:comment "ためしの中の1歩。検索をしたか、ページを開いたかのどちらか。"@ja ;
+    rdfs:subClassOf prov:Entity ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:Machi
+    a owl:Class ;
+    rdfs:label "町"@ja, "Municipality"@en ;
+    rdfs:comment "市・町・村・特別区。政令指定都市は、区ではなく市で1つ。"@ja ;
+    rdfs:subClassOf schema:AdministrativeArea ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:Kai
+    a owl:Class ;
+    rdfs:label "回"@ja, "Round"@en ;
+    rdfs:comment "いつ、どのAIで測ったかのひとまとまり。"@ja ;
+    rdfs:subClassOf prov:Activity ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:Dan
+    a owl:Class ;
+    rdfs:label "段"@ja, "Outcome level"@en ;
+    rdfs:comment "用事がどこまで分かったか。"@ja ;
+    rdfs:subClassOf earl:OutcomeValue ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:level
+    a owl:ObjectProperty ;
+    rdfs:label "段"@ja, "level"@en ;
+    rdfs:comment "どこまで分かったか。earl:result / earl:outcome と同じ値を、引きやすいように近くに置いたもの。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range ino:Dan ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:shirushi
+    a owl:ObjectProperty ;
+    rdfs:label "印"@ja, "mark"@en ;
+    rdfs:comment "つまずいた所や、気をつける所の印。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range skos:Concept ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:katachi
+    a owl:ObjectProperty ;
+    rdfs:label "答えの形"@ja, "answer format"@en ;
+    rdfs:comment "答えの置き場が、ふつうのページか、PDF か、画像か。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range skos:Concept ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:answerPage
+    a owl:ObjectProperty ;
+    rdfs:label "答えのページ"@ja, "answer page"@en ;
+    rdfs:comment "答えが書いてあったページ。"@ja ;
+    rdfs:subPropertyOf dcterms:relation ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range rdfs:Resource ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:moshikomi
+    a owl:ObjectProperty ;
+    rdfs:label "申し込み方"@ja, "how to apply"@en ;
+    rdfs:comment "申し込みがネットか、電話か、窓口か、要らないか。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range skos:Concept ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:applyPage
+    a owl:ObjectProperty ;
+    rdfs:label "申し込みのページ"@ja, "application page"@en ;
+    rdfs:comment "ネットの申し込みのページ。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range rdfs:Resource ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:contact
+    a owl:DatatypeProperty ;
+    rdfs:label "問い合わせ先"@ja, "contact"@en ;
+    rdfs:comment "ページにあった係の名前や電話番号。書いてあったとおり。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:string ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:fee
+    a owl:DatatypeProperty ;
+    rdfs:label "料金"@ja, "fee"@en ;
+    rdfs:comment "ページにあった料金の要約。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:string ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:needs
+    a owl:DatatypeProperty ;
+    rdfs:label "必要なもの"@ja, "what to bring"@en ;
+    rdfs:comment "手続きに要るものの要約。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:string ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:kind
+    a owl:DatatypeProperty ;
+    rdfs:label "ごみの区分"@ja, "waste category"@en ;
+    rdfs:comment "スプレー缶がどの区分に入るか。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:string ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:how
+    a owl:DatatypeProperty ;
+    rdfs:label "出し方"@ja, "how to put out"@en ;
+    rdfs:comment "スプレー缶の出し方の要約。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:string ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:officeAddress
+    a owl:DatatypeProperty ;
+    rdfs:label "役場の住所"@ja, "office address"@en ;
+    rdfs:comment "近い避難所を決めるときの、もとの場所。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:string ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:shelterName
+    a owl:DatatypeProperty ;
+    rdfs:label "避難所の名前"@ja, "shelter name"@en ;
+    rdfs:comment "役場にいちばん近いと答えた避難所。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:string ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:shelterAddress
+    a owl:DatatypeProperty ;
+    rdfs:label "避難所の住所"@ja, "shelter address"@en ;
+    rdfs:comment "その避難所の住所。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:string ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:conbini
+    a owl:DatatypeProperty ;
+    rdfs:label "コンビニでとれる"@ja, "at convenience stores"@en ;
+    rdfs:comment "住民票をコンビニでとれると書いてあったか。分からないときは、この値が無い。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:boolean ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:online
+    a owl:DatatypeProperty ;
+    rdfs:label "ネットでとれる"@ja, "online"@en ;
+    rdfs:comment "住民票をネットでとれると書いてあったか。分からないときは、この値が無い。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:boolean ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:yuso
+    a owl:DatatypeProperty ;
+    rdfs:label "郵便でとれる"@ja, "by post"@en ;
+    rdfs:comment "住民票を郵便でとれると書いてあったか。分からないときは、この値が無い。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:boolean ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:stepCount
+    a owl:DatatypeProperty ;
+    rdfs:label "歩数"@ja, "number of steps"@en ;
+    rdfs:comment "何歩歩いたか。検索も、ページを開くのも1歩。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range xsd:integer ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:step
+    a owl:ObjectProperty ;
+    rdfs:label "歩いた1歩"@ja, "step"@en ;
+    rdfs:comment "ためしの中の1歩。"@ja ;
+    rdfs:domain ino:Tameshi ;
+    rdfs:range ino:Ho ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:order
+    a owl:DatatypeProperty ;
+    rdfs:label "何歩め"@ja, "order"@en ;
+    rdfs:comment "1からの番号。"@ja ;
+    rdfs:domain ino:Ho ;
+    rdfs:range xsd:integer ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:query
+    a owl:DatatypeProperty ;
+    rdfs:label "検索のことば"@ja, "search query"@en ;
+    rdfs:comment "その1歩で検索したことば。"@ja ;
+    rdfs:domain ino:Ho ;
+    rdfs:range xsd:string ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:page
+    a owl:ObjectProperty ;
+    rdfs:label "開いたページ"@ja, "page opened"@en ;
+    rdfs:comment "その1歩で開こうとしたページ。開けなかったものも入る。"@ja ;
+    rdfs:domain ino:Ho ;
+    rdfs:range rdfs:Resource ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:areaCode
+    a owl:ObjectProperty ;
+    rdfs:label "国の標準地域コード"@ja, "standard area code"@en ;
+    rdfs:comment "この町を表す、国の統計LOD（e-Stat）の番号の URI。番号が変わった町には、2015年の国勢調査が指す古い番号も付けた。"@ja ;
+    rdfs:subPropertyOf dcterms:relation ;
+    rdfs:domain ino:Machi ;
+    rdfs:range <http://data.e-stat.go.jp/lod/terms/sacs#StandardAreaCode> ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:ndlAuthority
+    a owl:ObjectProperty ;
+    rdfs:label "国会図書館の地名典拠"@ja, "NDL geographic name authority"@en ;
+    rdfs:comment "国立国会図書館の典拠データ（Web NDL Authorities）で、この町の名前を表す見出し。"@ja ;
+    rdfs:subPropertyOf rdfs:seeAlso ;
+    rdfs:domain ino:Machi ;
+    rdfs:range skos:Concept ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:round
+    a owl:ObjectProperty ;
+    rdfs:label "回"@ja, "round"@en ;
+    rdfs:comment "何回めの測りか。測り直すと回が増え、前の回は消えない。"@ja ;
+    rdfs:domain earl:Assertion ;
+    rdfs:range ino:Kai ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:levelBefore
+    a owl:ObjectProperty ;
+    rdfs:label "読み直す前の段"@ja, "level before review"@en ;
+    rdfs:comment "決まりの言葉を直して読み直した行の、直す前の段。段が変わった行だけにある。"@ja ;
+    rdfs:domain ino:Tameshi ;
+    rdfs:range ino:Dan ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:reference
+    a owl:ObjectProperty ;
+    rdfs:label "見本"@ja, "reference"@en ;
+    rdfs:comment "このためしと同じ町・同じ用事の答え合わせ。"@ja ;
+    rdfs:domain ino:Tameshi ;
+    rdfs:range ino:Kotaeawase ;
+    rdfs:isDefinedBy <https://yuichi916.github.io/inouzu/lod/goi> .
+
+ino:danScheme
+    a skos:ConceptScheme ;
+    skos:prefLabel "段"@ja, "Outcome levels"@en .
+
+ino:sumu
+    a skos:Concept, ino:Dan, earl:Pass ;
+    skos:inScheme ino:danScheme ;
+    skos:prefLabel "答えがページにあった"@ja, "The answer was on the page"@en ;
+    skos:notation 1 ;
+    skos:definition "役所のページを読むだけで用事のやり方が分かった段。用事ごとのくわしい決まりは、それぞれの用事の定義にある。"@ja .
+
+ino:hito
+    a skos:Concept, ino:Dan, earl:Pass ;
+    skos:inScheme ino:danScheme ;
+    skos:prefLabel "答えは「電話か窓口へ」"@ja, "The answer was: call or visit"@en ;
+    skos:notation 2 ;
+    skos:definition "答えのページには着いた。ただし、その先は人が電話をするか、窓口や郵便で手続きをする。"@ja .
+
+ino:tochu
+    a skos:Concept, ino:Dan, earl:CannotTell ;
+    skos:inScheme ino:danScheme ;
+    skos:prefLabel "とちゅうまで分かった"@ja, "Only part of the answer was found"@en ;
+    skos:notation 3 ;
+    skos:definition "手がかりはあったが、用事を決められるところまでは分からなかった。"@ja .
+
+ino:todokazu
+    a skos:Concept, ino:Dan, earl:Fail ;
+    skos:inScheme ino:danScheme ;
+    skos:prefLabel "見つからなかった"@ja, "Not found within the step limit"@en ;
+    skos:notation 4 ;
+    skos:definition "決めた歩数までに答えのページに着かなかった。町にその情報が無いという意味ではない。"@ja .
+
+ino:cannot
+    a skos:Concept, ino:Dan, earl:CannotTell ;
+    skos:inScheme ino:danScheme ;
+    skos:prefLabel "確かめられなかった"@ja, "Could not be checked"@en ;
+    skos:notation 5 ;
+    skos:definition "答え合わせのときだけに使う。ページが開けない、または機械よけで止まり、判定できなかった。"@ja .
+
+ino:shirushiScheme
+    a skos:ConceptScheme ;
+    skos:prefLabel "印"@ja, "Marks"@en .
+
+ino:shirushi-kami
+    a skos:Concept ;
+    skos:inScheme ino:shirushiScheme ;
+    skos:prefLabel "紙"@ja, "Locked in a PDF or an image"@en ;
+    skos:notation 1 ;
+    skos:definition "答えや手がかりが PDF や画像の中にしか無かった。"@ja .
+
+ino:shirushi-mayoi
+    a skos:Concept ;
+    skos:inScheme ino:shirushiScheme ;
+    skos:prefLabel "迷"@ja, "Official site was hard to find"@en ;
+    skos:notation 2 ;
+    skos:definition "役所のサイトが見つけにくい、または住所が変わっていて開けなかった。"@ja .
+
+ino:shirushi-kabe
+    a skos:Concept ;
+    skos:inScheme ino:shirushiScheme ;
+    skos:prefLabel "壁"@ja, "Stopped by a bot check"@en ;
+    skos:notation 3 ;
+    skos:definition "機械よけで止められた。よけて通ることはしていない。"@ja .
+
+ino:shirushi-mochikomi
+    a skos:Concept ;
+    skos:inScheme ino:shirushiScheme ;
+    skos:prefLabel "持ちこみ"@ja, "Only self-delivery was found"@en ;
+    skos:notation 4 ;
+    skos:definition "見つかった出し方が、自分で運ぶことだけだった。町が集めないと決まったという意味ではない。"@ja .
+
+ino:moshikomiScheme
+    a skos:ConceptScheme ;
+    skos:prefLabel "申し込み方"@ja, "Ways to apply"@en .
+
+ino:moshikomi-net
+    a skos:Concept ;
+    skos:inScheme ino:moshikomiScheme ;
+    skos:prefLabel "ネット"@ja, "Online"@en ;
+    skos:notation 1 ;
+    skos:definition "ネットで申し込めると書いてあった。"@ja .
+
+ino:moshikomi-denwa
+    a skos:Concept ;
+    skos:inScheme ino:moshikomiScheme ;
+    skos:prefLabel "電話"@ja, "By phone"@en ;
+    skos:notation 2 ;
+    skos:definition "申し込みは電話と書いてあった。"@ja .
+
+ino:moshikomi-madoguchi
+    a skos:Concept ;
+    skos:inScheme ino:moshikomiScheme ;
+    skos:prefLabel "窓口"@ja, "At the counter"@en ;
+    skos:notation 3 ;
+    skos:definition "申し込みは窓口と書いてあった。"@ja .
+
+ino:moshikomi-fuyou
+    a skos:Concept ;
+    skos:inScheme ino:moshikomiScheme ;
+    skos:prefLabel "不要"@ja, "No application needed"@en ;
+    skos:notation 4 ;
+    skos:definition "申し込みは要らないと分かった。"@ja .
+
+ino:moshikomi-fumei
+    a skos:Concept ;
+    skos:inScheme ino:moshikomiScheme ;
+    skos:prefLabel "不明"@ja, "Not stated"@en ;
+    skos:notation 5 ;
+    skos:definition "申し込みが要るかどうかが分からなかった。"@ja .
+
+ino:katachiScheme
+    a skos:ConceptScheme ;
+    skos:prefLabel "答えの形"@ja, "Answer formats"@en .
+
+ino:katachi-html
+    a skos:Concept ;
+    skos:inScheme ino:katachiScheme ;
+    skos:prefLabel "HTML"@ja, "HTML page"@en ;
+    skos:notation 1 ;
+    skos:definition "ふつうのページ。"@ja .
+
+ino:katachi-pdf
+    a skos:Concept ;
+    skos:inScheme ino:katachiScheme ;
+    skos:prefLabel "PDF"@ja, "PDF"@en ;
+    skos:notation 2 ;
+    skos:definition "PDF の中。"@ja .
+
+ino:katachi-gazou
+    a skos:Concept ;
+    skos:inScheme ino:katachiScheme ;
+    skos:prefLabel "画像"@ja, "Image"@en ;
+    skos:notation 3 ;
+    skos:definition "画像の中。文字として読めない。"@ja .
+
+ino:katachi-nashi
+    a skos:Concept ;
+    skos:inScheme ino:katachiScheme ;
+    skos:prefLabel "なし"@ja, "None"@en ;
+    skos:notation 4 ;
+    skos:definition "答えの置き場に着かなかった。"@ja .
+
+ino:youjiScheme
+    a skos:ConceptScheme ;
+    skos:prefLabel "用事"@ja, "Everyday tasks"@en .
+
+ino:sodai
+    a skos:Concept, earl:TestCase ;
+    skos:inScheme ino:youjiScheme ;
+    skos:prefLabel "粗大ごみを出す"@ja, "Dispose of bulky waste"@en ;
+    dcterms:description "粗大ごみの出し方"@ja ;
+    skos:relatedMatch <http://id.ndl.go.jp/auth/ndlsh/01012267> ;
+    skos:relatedMatch <http://id.ndl.go.jp/auth/ndlsh/00562803> ;
+    skos:scopeNote "答えがページにあった：ネットで申し込めるか、出す日か持ちこむ先が書いてあった"@ja, "答えは「電話か窓口へ」：申し込みが電話か窓口だけと分かった"@ja, "とちゅうまで分かった：出し方の手がかりはあるが、出す日も持ちこみ先も、申し込み方も分からない"@ja, "見つからなかった：6歩までに、答えのページに届かなかった"@ja .
+
+ino:hinan
+    a skos:Concept, earl:TestCase ;
+    skos:inScheme ino:youjiScheme ;
+    skos:prefLabel "避難所を知る"@ja, "Find the nearest designated shelter"@en ;
+    dcterms:description "いちばん近い避難所"@ja ;
+    skos:relatedMatch <http://id.ndl.go.jp/auth/ndlsh/001139976> ;
+    skos:scopeNote "答えがページにあった：一覧か地図に住所があり、いちばん近い所を1つ答えられた"@ja, "とちゅうまで分かった：一覧はあるが住所が無い・画像だけで、近い所を決められない"@ja, "見つからなかった：6歩までに、答えのページに届かなかった"@ja .
+
+ino:juminhyo
+    a skos:Concept, earl:TestCase ;
+    skos:inScheme ino:youjiScheme ;
+    skos:prefLabel "住民票をとる"@ja, "Get a copy of the residence certificate"@en ;
+    dcterms:description "住民票のとり方"@ja ;
+    skos:relatedMatch <http://id.ndl.go.jp/auth/ndlsh/00575099> ;
+    skos:scopeNote "答えがページにあった：コンビニかネットでとれると分かった"@ja, "答えは「電話か窓口へ」：窓口か郵送だけと分かった（必要なものも分かった）"@ja, "とちゅうまで分かった：とり方のページはあるが、方法がそろって書いていない"@ja, "見つからなかった：6歩までに、答えのページに届かなかった"@ja .
+
+ino:iryohi
+    a skos:Concept, earl:TestCase ;
+    skos:inScheme ino:youjiScheme ;
+    skos:prefLabel "子どもの医療費"@ja, "Apply for the child medical subsidy"@en ;
+    dcterms:description "子どもの医療費の手続き"@ja ;
+    skos:relatedMatch <http://id.ndl.go.jp/auth/ndlsh/00564232> ;
+    skos:scopeNote "答えがページにあった：ネットで申し込める"@ja, "答えは「電話か窓口へ」：窓口か郵送と分かった（必要なものも分かった）"@ja, "とちゅうまで分かった：助成のページはあるが、申し込み方が書いていない"@ja, "見つからなかった：6歩までに、答えのページに届かなかった"@ja .
+
+ino:bunbetsu
+    a skos:Concept, earl:TestCase ;
+    skos:inScheme ino:youjiScheme ;
+    skos:prefLabel "ごみを分ける"@ja, "Sort and put out a spray can"@en ;
+    dcterms:description "スプレー缶の出し方"@ja ;
+    skos:relatedMatch <http://id.ndl.go.jp/auth/ndlsh/00562803> ;
+    skos:scopeNote "答えがページにあった：スプレー缶の分け方と出し方が分かった"@ja, "とちゅうまで分かった：分別の表はあるが、スプレー缶が載っていない・読めない"@ja, "見つからなかった：6歩までに、答えのページに届かなかった"@ja .
+
+ino:te-aruki
+    a earl:Software, prov:SoftwareAgent ;
+    rdfs:label "歩いたAI（Claude Sonnet 5.5）"@ja ;
+    dcterms:identifier "claude-sonnet-5-5" ;
+    rdfs:comment "1つの町の1つの用事につき、6歩までと決めて歩いた（6歩をこえた行が4つある）。道具は、検索・ページを開く・PDF を文字にする、の3つだけ。"@ja .
+
+ino:te-kenchi
+    a earl:Software, prov:SoftwareAgent ;
+    rdfs:label "答え合わせのAI（Claude Opus 5.5）"@ja ;
+    dcterms:identifier "claude-opus-5-5" ;
+    rdfs:comment "同じ町の同じ用事を、20ページまで、長いページは続きまで読んで調べ直した。人が1件ずつ確かめたものではない。"@ja .
+
+ino:kai-202612
+    a ino:Kai ;
+    rdfs:label "第1回 2026年12月"@ja ;
+    prov:startedAtTime "2026-12-27T00:00:00+09:00"^^xsd:dateTime ;
+    prov:endedAtTime "2026-12-28T23:59:59+09:00"^^xsd:dateTime ;
+    prov:wasAssociatedWith ino:te-aruki .
+
+ino:kai-202612-kenchi
+    a ino:Kai ;
+    rdfs:label "第1回の答え合わせ 2026年12月"@ja ;
+    prov:wasAssociatedWith ino:te-kenchi .
+

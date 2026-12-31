@@ -1,0 +1,15 @@
+# 6歩では見つからなかったが、20ページまで読むと答えが見つかった町
+PREFIX ino: <https://yuichi916.github.io/inouzu/lod/goi#>
+PREFIX earl: <http://www.w3.org/ns/earl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+
+SELECT ?町 ?用事 ?答え合わせの段 ?見つけるまでに歩いた数 ?見つけたページ
+WHERE {
+  ?t a ino:Tameshi ; ino:level ino:todokazu ; earl:subject/rdfs:label ?町 ; earl:test/skos:prefLabel ?用事 ; ino:reference ?m .
+  ?m ino:level ?dan ; ino:stepCount ?見つけるまでに歩いた数 .
+  ?dan skos:prefLabel ?答え合わせの段 .
+  OPTIONAL { ?m ino:answerPage ?見つけたページ }
+  FILTER(?dan NOT IN (ino:todokazu, ino:cannot) && lang(?用事) = "ja" && lang(?答え合わせの段) = "ja")
+}
+ORDER BY DESC(?見つけるまでに歩いた数)

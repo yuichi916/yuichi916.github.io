@@ -1,0 +1,14 @@
+# 印「紙」＝答えや手がかりが、PDF や画像の中にしか無かった町
+PREFIX ino: <https://yuichi916.github.io/inouzu/lod/goi#>
+PREFIX earl: <http://www.w3.org/ns/earl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+PREFIX schema: <http://schema.org/>
+
+SELECT ?県 (COUNT(?t) AS ?町の数) (SUM(?k) AS ?紙の印の町) (ROUND(AVG(?k) * 1000) / 10 AS ?割合)
+WHERE {
+  ?t a ino:Tameshi ; earl:test ino:sodai ; earl:subject ?machi .
+  ?machi schema:containedInPlace/rdfs:label ?県 .
+  BIND(IF(EXISTS { ?t ino:shirushi ino:shirushi-kami }, 1, 0) AS ?k)
+}
+GROUP BY ?県 ORDER BY DESC(?割合)
